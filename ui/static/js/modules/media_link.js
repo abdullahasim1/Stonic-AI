@@ -1,0 +1,339 @@
+// =========================================================
+// MEDIA LINK & SCREEN VISION MODULE (media_link.js)
+// =========================================================
+
+import { state, playSciFiSound } from "./state.js";
+import { appendChatMessage } from "./chat_terminal.js";
+
+let mediaCtx = null;
+let radarAngle = 0;
+let phonePollTimer = null;
+
+export function initMediaLink(onSendCommand) {
+  const mediaCanvas = document.getElementById("media-canvas");
+  if (!mediaCanvas) return;
+  mediaCtx = mediaCanvas.getContext("2d");
+  mediaCanvas.width = mediaCanvas.clientWidth || 280;
+  mediaCanvas.height = mediaCanvas.clientHeight || 140;
+
+  renderRadarSweep();
+
+  document
+    .getElementById("btn-media-radar")
+    ?.addEventListener("click", () => switchMediaMode("radar"));
+  document
+    .getElementById("btn-media-phone")
+    ?.addEventListener("click", () => switchMediaMode("phone"));
+  document
+    .getElementById("btn-media-screen")
+    ?.addEventListener("click", () => switchMediaMode("screen"));
+  document
+    .getElementById("toggle-cam-btn")
+    ?.addEventListener("click", toggleWebcamFeed);
+
+  document
+    .getElementById("screen-refresh-btn")
+    ?.addEventListener("click", captureScreenVision);
+  document
+    .getElementById("screen-eye-quick-btn")
+    ?.addEventListener("click", () => {
+      switchMediaMode("screen");
+      captureScreenVision();
+    });
+
+  setupPhoneMirrorInteraction(onSendCommand);
+  initWebRTCShare();
+}
+
+export function initWebRTCShare() {
+  const webrtcVideo = document.getElementById("webrtc-video");
+  const btnWebrtc = document.getElementById("btn-media-webrtc");
+  const btnStopShare = document.getElementById("btn-stop-share");
+
+  btnWebrtc?.addEventListener("click", async () => {
+    if (!state.isScreenSharing) {
+      try {
+        state.screenStream = await navigator.mediaDevices.getDisplayMedia({
+          video: true,
+          audio: false,
+        });
+        if (webrtcVideo) webrtcVideo.srcObject = state.screenStream;
+        state.isScreenSharing = true;
+
+        switchMediaMode("webrtc");
+        playSciFiSound("activate");
+        appendChatMessage(
+          "SYSTEM",
+          "WebRTC Desktop Screen Share active for remote assistance.",
+          "msg-system",
+        );
+
+        state.screenStream.getVideoTracks()[0].onended = () => {
+          stopScreenShare();
+        };
+      } catch (err) {
+        appendChatMessage(
+          "SYSTEM",
+          "Screen sharing cancelled or unavailable.",
+          "msg-system",
+        );
+      }
+    } else {
+      stopScreenShare();
+    }
+  });
+
+  btnStopShare?.addEventListener("click", stopScreenShare);
+}
+
+export function stopScreenShare() {
+  if (state.screenStream) {
+    state.screenStream.getTracks().forEach((t) => t.stop());
+    state.screenStream = null;
+  }
+  state.isScreenSharing = false;
+  switchMediaMode("radar");
+  appendChatMessage("SYSTEM", "Screen sharing stopped.", "msg-system");
+}
+
+export function switchMediaMode(mode) {
+  state.mediaViewMode = mode;
+  const mediaCanvas = document.getElementById("media-canvas");
+  const phoneMirrorContainer = document.getElementById(
+    "phone-mirror-container",
+  );
+  const screenVisionContainer = document.getElementById(
+    "screen-vision-container",
+  );
+  const webrtcContainer = document.getElementById("webrtc-stream-container");
+  const mediaOfflineOverlay = document.getElementById("media-offline-overlay");
+
+  [
+    "btn-media-radar",
+    "btn-media-phone",
+    "btn-media-screen",
+    "btn-media-webrtc",
+  ].forEach((id) => {
+    document.getElementById(id)?.classList.remove("active");
+  });
+
+  if (mediaCanvas) mediaCanvas.style.display = "none";
+  if (phoneMirrorContainer) phoneMirrorContainer.style.display = "none";
+  if (screenVisionContainer) screenVisionContainer.style.display = "none";
+  if (webrtcContainer) webrtcContainer.style.display = "none";
+  if (mediaOfflineOverlay) mediaOfflineOverlay.style.display = "none";
+  clearInterval(phonePollTimer);
+
+  if (mode === "radar") {
+    document.getElementById("btn-media-radar")?.classList.add("active");
+    if (mediaCanvas) mediaCanvas.style.display = "block";
+    if (mediaOfflineOverlay) mediaOfflineOverlay.style.display = "flex";
+  } else if (mode === "phone") {
+    document.getElementById("btn-media-phone")?.classList.add("active");
+    if (phoneMirrorContainer) phoneMirrorContainer.style.display = "flex";
+    pollPhoneFrame();
+    phonePollTimer = setInterval(pollPhoneFrame, 2000);
+  } else if (mode === "screen") {
+    document.getElementById("btn-media-screen")?.classList.add("active");
+    if (screenVisionContainer) screenVisionContainer.style.display = "flex";
+    captureScreenVision();
+  } else if (mode === "webrtc") {
+    document.getElementById("btn-media-webrtc")?.classList.add("active");
+    if (webrtcContainer) webrtcContainer.style.display = "flex";
+  }
+}
+
+async function pollPhoneFrame() {
+  const phoneMirrorCanvas = document.getElementById("phone-mirror-canvas");
+  try {
+    const res = await fetch("/api/phone/frame");
+    const data = await res.json();
+    if (data.success && data.frame && phoneMirrorCanvas) {
+      const img = new Image();
+      img.onload = () => {
+        const pCtx = phoneMirrorCanvas.getContext("2d");
+        pCtx.drawImage(
+          img,
+          0,
+          0,
+          phoneMirrorCanvas.width,
+          phoneMirrorCanvas.height,
+        );
+      };
+      img.src = data.frame;
+      const appGrid = document.getElementById("phone-app-grid");
+      if (appGrid) appGrid.style.display = "none";
+    } else {
+      renderVirtualPhoneScreen();
+    }
+  } catch (e) {
+    renderVirtualPhoneScreen();
+  }
+}
+
+function renderVirtualPhoneScreen() {
+  const phoneMirrorCanvas = document.getElementById("phone-mirror-canvas");
+  if (!phoneMirrorCanvas) return;
+  const pCtx = phoneMirrorCanvas.getContext("2d");
+  const w = phoneMirrorCanvas.width;
+  const h = phoneMirrorCanvas.height;
+
+  pCtx.fillStyle = "#0b1320";
+  pCtx.fillRect(0, 0, w, h);
+  pCtx.strokeStyle = "rgba(99, 102, 241, 0.2)";
+  pCtx.strokeRect(4, 4, w - 8, h - 8);
+
+  pCtx.fillStyle = "#38bdf8";
+  pCtx.font = "10px monospace";
+  pCtx.fillText("ANDROID ADB VIRTUAL MIRROR", 20, 35);
+  const appGrid = document.getElementById("phone-app-grid");
+  if (appGrid) appGrid.style.display = "grid";
+}
+
+function setupPhoneMirrorInteraction(onSendCommand) {
+  const viewport = document.getElementById("phone-mirror-viewport");
+  if (!viewport) return;
+
+  viewport.addEventListener("click", async (e) => {
+    const rect = viewport.getBoundingClientRect();
+    const x_pct = ((e.clientX - rect.left) / rect.width).toFixed(2);
+    const y_pct = ((e.clientY - rect.top) / rect.height).toFixed(2);
+
+    playSciFiSound("activate");
+    try {
+      await fetch("/api/phone/touch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ x_pct, y_pct }),
+      });
+    } catch (e) {}
+  });
+
+  document.querySelectorAll(".phone-app-icon").forEach((icon) => {
+    icon.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const app = icon.getAttribute("data-app");
+      if (!onSendCommand) return;
+      if (app === "whatsapp") onSendCommand("unlock phone");
+      else onSendCommand(`open ${app}`);
+    });
+  });
+
+  document.getElementById("phone-btn-back")?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (onSendCommand) onSendCommand("run adb shell input keyevent 4");
+  });
+  document.getElementById("phone-btn-home")?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (onSendCommand) onSendCommand("run adb shell input keyevent 3");
+  });
+  document.getElementById("phone-btn-tasks")?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (onSendCommand) onSendCommand("run adb shell input keyevent 187");
+  });
+}
+
+async function captureScreenVision() {
+  const screenVisionImg = document.getElementById("screen-vision-img");
+  try {
+    const res = await fetch("/api/screen/capture");
+    const data = await res.json();
+    if (data.success && data.base64 && screenVisionImg) {
+      screenVisionImg.src = `data:image/png;base64,${data.base64}`;
+      playSciFiSound("activate");
+      appendChatMessage(
+        "SYSTEM",
+        "Desktop screen captured. Ready for multimodal analysis.",
+        "msg-system",
+      );
+    } else {
+      appendChatMessage(
+        "SYSTEM",
+        "Screen vision: " + (data.output || "Captured"),
+        "msg-system",
+      );
+    }
+  } catch (e) {
+    appendChatMessage("SYSTEM", "Screen capture failed: " + e, "msg-system");
+  }
+}
+
+function renderRadarSweep() {
+  const mediaCanvas = document.getElementById("media-canvas");
+  if (
+    !state.isCameraActive &&
+    mediaCtx &&
+    state.mediaViewMode === "radar" &&
+    mediaCanvas
+  ) {
+    const w = mediaCanvas.width;
+    const h = mediaCanvas.height;
+    const cx = w / 2;
+    const cy = h / 2;
+
+    mediaCtx.fillStyle = "rgba(2, 5, 11, 0.18)";
+    mediaCtx.fillRect(0, 0, w, h);
+
+    mediaCtx.strokeStyle = "rgba(99, 102, 241, 0.15)";
+    mediaCtx.lineWidth = 1;
+    mediaCtx.beginPath();
+    mediaCtx.moveTo(cx, 0);
+    mediaCtx.lineTo(cx, h);
+    mediaCtx.moveTo(0, cy);
+    mediaCtx.lineTo(w, cy);
+    mediaCtx.stroke();
+
+    mediaCtx.beginPath();
+    mediaCtx.arc(cx, cy, 30, 0, Math.PI * 2);
+    mediaCtx.arc(cx, cy, 55, 0, Math.PI * 2);
+    mediaCtx.stroke();
+
+    radarAngle += 0.035;
+    mediaCtx.strokeStyle = "rgba(99, 102, 241, 0.75)";
+    mediaCtx.lineWidth = 1.5;
+    mediaCtx.beginPath();
+    mediaCtx.moveTo(cx, cy);
+    mediaCtx.lineTo(
+      cx + Math.cos(radarAngle) * 65,
+      cy + Math.sin(radarAngle) * 65,
+    );
+    mediaCtx.stroke();
+  }
+
+  requestAnimationFrame(renderRadarSweep);
+}
+
+async function toggleWebcamFeed() {
+  const webcamVideo = document.getElementById("webcam-video");
+  const mediaCanvas = document.getElementById("media-canvas");
+  const mediaOfflineOverlay = document.getElementById("media-offline-overlay");
+
+  if (!state.isCameraActive) {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { width: 320, height: 240 },
+      });
+      if (webcamVideo) {
+        webcamVideo.srcObject = stream;
+        webcamVideo.style.display = "block";
+      }
+      if (mediaCanvas) mediaCanvas.style.display = "none";
+      if (mediaOfflineOverlay) mediaOfflineOverlay.style.display = "none";
+      state.isCameraActive = true;
+    } catch (err) {
+      appendChatMessage(
+        "SYSTEM",
+        "Camera feed unavailable or access denied.",
+        "msg-system",
+      );
+    }
+  } else {
+    if (webcamVideo && webcamVideo.srcObject) {
+      webcamVideo.srcObject.getTracks().forEach((track) => track.stop());
+      webcamVideo.style.display = "none";
+    }
+    if (mediaCanvas) mediaCanvas.style.display = "block";
+    if (mediaOfflineOverlay) mediaOfflineOverlay.style.display = "flex";
+    state.isCameraActive = false;
+  }
+}

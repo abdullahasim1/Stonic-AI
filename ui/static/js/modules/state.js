@@ -1,0 +1,119 @@
+// =========================================================
+// STATE & UTILITIES MODULE (state.js)
+// =========================================================
+
+export const clientId = `stonic_${Math.random().toString(36).substr(2, 9)}`;
+
+export const state = {
+  currentAgentState: "STANDBY",
+  isListening: false,
+  isCameraActive: false,
+  isScreenSharing: false,
+  screenStream: null,
+  globeMode: "3D",
+  mediaViewMode: "radar",
+  circuitsData: {},
+  activeTheme: localStorage.getItem("stonic_theme") || "professional",
+  currentFontScale:
+    parseFloat(localStorage.getItem("stonic_font_scale")) || 1.0,
+  currentEmotion: {
+    emotion: "Calm",
+    color: "#6366f1",
+    rate: 1.0,
+    pitch: 0.95,
+  },
+  currentStreamingMsgEl: null,
+  currentStreamingContentEl: null,
+  activeNeuralAudio: null,
+};
+
+// --- Web Audio API (Futuristic Sci-Fi Sound FX) ---
+let audioCtx = null;
+
+export function getAudioContext() {
+  if (!audioCtx) {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  }
+  return audioCtx;
+}
+
+export function playSciFiSound(type = "activate") {
+  try {
+    const ctx = getAudioContext();
+    if (!ctx) return;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+
+    const now = ctx.currentTime;
+    if (type === "activate") {
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(520, now);
+      osc.frequency.exponentialRampToValueAtTime(980, now + 0.15);
+      gain.gain.setValueAtTime(0.06, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+      osc.start(now);
+      osc.stop(now + 0.22);
+    } else if (type === "response") {
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(440, now);
+      osc.frequency.exponentialRampToValueAtTime(660, now + 0.12);
+      gain.gain.setValueAtTime(0.05, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+      osc.start(now);
+      osc.stop(now + 0.18);
+    } else if (type === "complete") {
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(660, now);
+      osc.frequency.exponentialRampToValueAtTime(1100, now + 0.25);
+      gain.gain.setValueAtTime(0.07, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+      osc.start(now);
+      osc.stop(now + 0.3);
+    } else if (type === "error") {
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(180, now);
+      osc.frequency.exponentialRampToValueAtTime(90, now + 0.25);
+      gain.gain.setValueAtTime(0.08, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+      osc.start(now);
+      osc.stop(now + 0.3);
+    }
+  } catch (e) {
+    // Audio policy
+  }
+}
+
+// --- HTML Escaping & Formatting ---
+export function escapeHtml(str) {
+  if (typeof str !== "string") return str;
+  return str
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
+}
+
+export function escapeAndFormatHtml(text) {
+  if (!text) return "";
+  let safe = escapeHtml(text);
+  safe = safe.replace(/`([^`]+)`/g, "<code>$1</code>");
+  safe = safe.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+  safe = safe.replace(/\n/g, "<br>");
+  return safe;
+}
+
+export function stopAnyActiveSpeech() {
+  if (state.activeNeuralAudio) {
+    try {
+      state.activeNeuralAudio.pause();
+      state.activeNeuralAudio.currentTime = 0;
+    } catch (e) {}
+    state.activeNeuralAudio = null;
+  }
+  if (window.speechSynthesis && window.speechSynthesis.speaking) {
+    window.speechSynthesis.cancel();
+  }
+}

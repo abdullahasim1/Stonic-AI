@@ -1,0 +1,1359 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>STONIC AI - Enterprise Autonomous Command Center</title>
+    <!-- Enterprise High-Contrast & Modern Font Stack with font-display: swap -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&family=Fira+Code:wght@400;500;600&family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <!-- Font Awesome -->
+    <link
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css"
+      rel="stylesheet"
+    />
+    <!-- Three.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <link rel="stylesheet" href="/static/css/style.css" />
+  </head>
+  <body class="stonic-body theme-professional" id="app-body">
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="toast-container"></div>
+
+    <!-- Atmospheric Visual FX -->
+    <div class="hud-scanline"></div>
+    <div class="hud-vignette"></div>
+
+    <div class="stonic-window-frame" id="app-window-frame">
+      <!-- Top App Titlebar -->
+      <header class="app-titlebar">
+        <div class="titlebar-left">
+          <div class="stonic-brand">
+            <div class="brand-logo-mark">
+              <span class="mark-inner"></span>
+            </div>
+            <span class="brand-name" data-text="STONIC AI">STONIC AI</span>
+            <span class="brand-tag">ENTERPRISE OS v3.0</span>
+          </div>
+
+          <!-- Quick Tool Suite -->
+          <div class="titlebar-actions">
+            <button
+              class="titlebar-btn"
+              id="btn-open-whiteboard"
+              title="Collaborative Whiteboard"
+            >
+              <i class="fas fa-pen-nib"></i> Whiteboard
+            </button>
+            <button
+              class="titlebar-btn"
+              id="btn-open-comm-hub"
+              title="Communication Hub (WhatsApp, SMS, Email)"
+            >
+              <i class="fas fa-comments"></i> Comm Hub
+            </button>
+            <button
+              class="titlebar-btn"
+              id="btn-open-analytics"
+              title="Agent & System Analytics"
+            >
+              <i class="fas fa-chart-line"></i> Analytics
+            </button>
+            <button
+              class="titlebar-btn"
+              id="btn-open-reports"
+              title="Executive Audit Reports"
+            >
+              <i class="fas fa-file-alt"></i> Reports
+            </button>
+            <button
+              class="titlebar-btn"
+              id="open-process-btn"
+              title="Task Manager & Process Killer"
+            >
+              <i class="fas fa-microchip"></i> Tasks
+            </button>
+          </div>
+        </div>
+
+        <!-- Titlebar Center: Theme Selector & Room Ambiance -->
+        <div class="titlebar-center">
+          <div class="theme-switch-group">
+            <span class="theme-label"
+              ><i class="fas fa-palette"></i> THEME:</span
+            >
+            <button
+              class="theme-pill active"
+              data-theme="professional"
+              title="Enterprise Slate & Indigo (Eye-Friendly)"
+            >
+              Slate
+            </button>
+            <button
+              class="theme-pill"
+              data-theme="cyberpunk"
+              title="Futuristic Electric Cyan Neon"
+            >
+              Cyan
+            </button>
+            <button
+              class="theme-pill"
+              data-theme="light"
+              title="Modern Daylight Clean Office"
+            >
+              Light
+            </button>
+            <button
+              class="theme-pill"
+              data-theme="dark"
+              title="Pure Obsidian Dark"
+            >
+              Dark
+            </button>
+          </div>
+
+          <div
+            class="font-scale-group"
+            title="Accessibility Font Size Controls"
+          >
+            <button
+              class="font-scale-btn"
+              id="font-scale-down"
+              title="Decrease Font Size"
+            >
+              A−
+            </button>
+            <button
+              class="font-scale-btn"
+              id="font-scale-reset"
+              title="Reset Font Size"
+            >
+              A
+            </button>
+            <button
+              class="font-scale-btn"
+              id="font-scale-up"
+              title="Increase Font Size"
+            >
+              A+
+            </button>
+          </div>
+        </div>
+
+        <div class="titlebar-right">
+          <div class="live-clock" id="live-clock">00:00:00</div>
+          <button class="theme-toggle-btn" id="theme-toggle" title="Toggle Theme">
+              <i class="fas fa-adjust"></i>
+          </button>
+          <div
+            class="wake-word-pill"
+            id="wake-word-status"
+            title="Continuous ambient wake word listening"
+          >
+            <span class="wake-dot"></span>
+            <span class="wake-label">WAKE WORD: "HEY JARVIS"</span>
+          </div>
+          <div class="window-controls">
+            <button class="win-btn win-min" title="Minimize">―</button>
+            <button class="win-btn win-max" title="Maximize">□</button>
+            <button class="win-btn win-close" title="Close">✕</button>
+          </div>
+        </div>
+      </header>
+
+      <!-- 3-Column Command Center Grid -->
+      <main class="command-grid">
+        <!-- ================= LEFT COLUMN ================= -->
+        <section class="grid-col col-left">
+          <!-- 1. Media Link, Phone Mirroring & Screen Sharing Card -->
+          <div class="hud-card media-link-card">
+            <div class="card-header">
+              <div class="header-left">
+                <span class="hud-bullet bullet-cyan"></span>
+                <span class="card-title">MEDIA & DEVICE MIRROR</span>
+              </div>
+              <div class="header-right media-mode-selector">
+                <button
+                  class="mode-btn active"
+                  id="btn-media-radar"
+                  title="Tactical Radar"
+                >
+                  <i class="fas fa-satellite-dish"></i> Radar
+                </button>
+                <button
+                  class="mode-btn"
+                  id="btn-media-phone"
+                  title="Live Phone Mirroring"
+                >
+                  <i class="fas fa-mobile-alt"></i> Phone
+                </button>
+                <button
+                  class="mode-btn"
+                  id="btn-media-screen"
+                  title="Screen Vision"
+                >
+                  <i class="fas fa-desktop"></i> Screen
+                </button>
+                <button
+                  class="mode-btn"
+                  id="btn-media-webrtc"
+                  title="WebRTC Screen Share"
+                >
+                  <i class="fas fa-share-square"></i> Share
+                </button>
+                <button
+                  class="icon-toggle-btn"
+                  id="toggle-cam-btn"
+                  title="Toggle Cam Feed"
+                >
+                  <i class="fas fa-video"></i>
+                </button>
+              </div>
+            </div>
+            <div class="card-content media-display" id="media-display-box">
+              <!-- 1. Tactical Radar Canvas -->
+              <canvas id="media-canvas" class="media-canvas"></canvas>
+
+              <!-- 2. Interactive Phone Mirroring Container -->
+              <div
+                id="phone-mirror-container"
+                class="phone-mirror-container hidden"
+              >
+                <div class="phone-mirror-viewport" id="phone-mirror-viewport">
+                  <canvas
+                    id="phone-mirror-canvas"
+                    width="270"
+                    height="480"
+                  ></canvas>
+                  <div class="phone-mirror-overlay" id="phone-mirror-overlay">
+                    <div class="phone-mock-topbar">
+                      <span id="phone-clock">12:00</span>
+                      <span
+                        ><i class="fas fa-wifi"></i>
+                        <i class="fas fa-battery-full"></i
+                      ></span>
+                    </div>
+                    <div class="phone-app-grid" id="phone-app-grid">
+                      <div class="phone-app-icon" data-app="whatsapp">
+                        <i class="fab fa-whatsapp"></i><span>WhatsApp</span>
+                      </div>
+                      <div class="phone-app-icon" data-app="chrome">
+                        <i class="fab fa-chrome"></i><span>Chrome</span>
+                      </div>
+                      <div class="phone-app-icon" data-app="settings">
+                        <i class="fas fa-cog"></i><span>Settings</span>
+                      </div>
+                      <div class="phone-app-icon" data-app="camera">
+                        <i class="fas fa-camera"></i><span>Camera</span>
+                      </div>
+                    </div>
+                    <div class="phone-nav-bar">
+                      <button class="phone-nav-btn" id="phone-btn-back">
+                        <i class="fas fa-chevron-left"></i>
+                      </button>
+                      <button class="phone-nav-btn" id="phone-btn-home">
+                        <i class="far fa-circle"></i>
+                      </button>
+                      <button class="phone-nav-btn" id="phone-btn-tasks">
+                        <i class="fas fa-square"></i>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 3. Desktop Screen Vision Viewport -->
+              <div
+                id="screen-vision-container"
+                class="screen-vision-container hidden"
+              >
+                <img
+                  id="screen-vision-img"
+                  src=""
+                  alt="Screen Vision"
+                  class="media-contain"
+                />
+                <button class="screen-refresh-pill" id="screen-refresh-btn">
+                  <i class="fas fa-sync-alt"></i> Snapshot
+                </button>
+              </div>
+
+              <!-- 4. WebRTC Live Screen Stream Viewport -->
+              <div
+                id="webrtc-stream-container"
+                class="webrtc-stream-container hidden"
+              >
+                <video
+                  id="webrtc-video"
+                  autoplay
+                  playsinline
+                  muted
+                  class="media-contain"
+                ></video>
+                <button class="screen-refresh-pill" id="btn-stop-share">
+                  <i class="fas fa-stop"></i> Stop Share
+                </button>
+              </div>
+
+              <!-- Overlay Radar Text -->
+              <div class="media-overlay" id="media-offline-overlay">
+                <i class="fas fa-satellite-dish radar-icon"></i>
+                <span class="radar-text">TACTICAL SENSOR ARRAY</span>
+                <span class="radar-subtext"
+                  >Select Phone Mirror / Screen Eye</span
+                >
+              </div>
+              <video
+                id="webcam-video"
+                autoplay
+                playsinline
+                muted
+                class="hidden"
+              ></video>
+            </div>
+          </div>
+
+          <!-- 2. Satellite Stream (World Monitor & Cyber Threat Radar) -->
+          <div class="hud-card satellite-card">
+            <div class="card-header">
+              <div class="header-left">
+                <span class="hud-bullet bullet-cyan"></span>
+                <div class="world-monitor-title-group">
+                  <span class="card-title">WORLD MONITOR</span>
+                  <span class="wm-subtitle"
+                    >The whole world, on your radar.</span
+                  >
+                </div>
+              </div>
+              <div class="header-right">
+                <div class="view-mode-toggle">
+                  <button class="mode-btn active" id="btn-mode-3d">3D</button>
+                  <button
+                    class="mode-btn"
+                    id="btn-mode-cyber"
+                    title="Cyber Threat Missile Arcs"
+                  >
+                    CYBER
+                  </button>
+                  <button
+                    class="mode-btn"
+                    id="btn-mode-iss"
+                    title="ISS Satellite Tracking"
+                  >
+                    ISS
+                  </button>
+                  <button class="mode-btn" id="btn-mode-2d">2D</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Defcon / Threat Banner -->
+            <div class="satellite-notification">
+              <div class="notif-left">
+                <span class="defcon-pill defcon-3" id="defcon-badge"
+                  >DEFCON 3</span
+                >
+                <div class="notif-text">
+                  <span class="notif-title" id="radar-status-title"
+                    >Cyber Threats & Hotspots Monitored</span
+                  >
+                  <span class="notif-desc" id="radar-status-desc"
+                    >ISS telemetry 418km altitude active</span
+                  >
+                </div>
+              </div>
+              <button class="reload-pill-btn" id="sat-reload-btn">
+                <i class="fas fa-sync-alt"></i> Sync
+              </button>
+            </div>
+
+            <!-- 3D Globe / 2D Map Container -->
+            <div class="globe-viewport" id="globe-container">
+              <canvas id="globe-canvas"></canvas>
+              <canvas id="map-2d-canvas"></canvas>
+
+              <div class="globe-hud-controls">
+                <button class="globe-btn" id="globe-zoom-in" title="Zoom In">
+                  +
+                </button>
+                <button class="globe-btn" id="globe-zoom-out" title="Zoom Out">
+                  −
+                </button>
+                <button class="globe-btn" id="globe-reset" title="Reset View">
+                  <i class="fas fa-crosshairs"></i>
+                </button>
+              </div>
+              <div class="active-hotspot-label" id="hotspot-tooltip">
+                <span class="hotspot-beacon"></span>
+                <span id="hotspot-text"
+                  >RADAR: 5 HOTSPOTS + 3 CYBER ARCS ACTIVE</span
+                >
+              </div>
+            </div>
+          </div>
+
+          <!-- 3. Today Headlines -->
+          <div class="hud-card headlines-card">
+            <div class="card-header">
+              <div class="header-left">
+                <span class="hud-bullet bullet-cyan"></span>
+                <span class="card-title">TODAY HEADLINES</span>
+              </div>
+              <div class="header-right filter-pills">
+                <span class="filter-pill active" data-filter="today"
+                  >Today</span
+                >
+                <span class="filter-pill" data-filter="cyber">Cyber</span>
+                <span class="filter-pill" data-filter="ai">AI</span>
+              </div>
+            </div>
+            <div class="headlines-feed" id="headlines-container">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= CENTER COLUMN ================= -->
+        <section class="grid-col col-center">
+          <!-- 1. Voice Assistant (Living Core & Emotion Engine) -->
+          <div class="hud-card voice-assistant-card exact-sci-fi-box">
+            <div class="mind-chassis">
+              <!-- Left Circuit Controls (Memory, Skills, Soul, Setting) -->
+              <div class="circuit-pills-column" id="circuit-pills">
+                <button
+                  class="circuit-pill pill-memory"
+                  data-circuit="memory"
+                  id="pill-memory"
+                  title="Living Context Memory"
+                >
+                  <div class="pill-icon-box"><i class="fas fa-atom"></i></div>
+                  <span class="pill-label">MEMORY</span>
+                  <span class="pill-connector-dot"></span>
+                </button>
+
+                <button
+                  class="circuit-pill pill-skills"
+                  data-circuit="skills"
+                  id="pill-skills"
+                  title="Registered System Tools"
+                >
+                  <div class="pill-icon-box">
+                    <i class="fas fa-book-open"></i>
+                  </div>
+                  <span class="pill-label">SKILLS</span>
+                  <span class="pill-connector-dot"></span>
+                </button>
+
+                <button
+                  class="circuit-pill pill-soul"
+                  data-circuit="soul"
+                  id="pill-soul"
+                  title="Personality & Cognition"
+                >
+                  <div class="pill-icon-box"><i class="fas fa-lock"></i></div>
+                  <span class="pill-label">SOUL</span>
+                  <span class="pill-connector-dot"></span>
+                </button>
+
+                <button
+                  class="circuit-pill pill-settings"
+                  data-circuit="settings"
+                  id="pill-settings"
+                  title="System Settings"
+                >
+                  <div class="pill-icon-box"><i class="fas fa-cog"></i></div>
+                  <span class="pill-label">SETTING</span>
+                  <span class="pill-connector-dot"></span>
+                </button>
+              </div>
+
+              <!-- Dynamic SVG 45-Degree Circuit Traces -->
+              <div class="circuit-svg-container">
+                <svg id="mind-circuits-svg" class="mind-circuits-svg"></svg>
+              </div>
+
+              <!-- Right Chamber: Framed 3D Voice Brain Chamber -->
+              <div class="voice-brain-chamber" id="core-chamber">
+                <!-- Top-Left Thinking Status Capsule -->
+                <div class="chamber-thinking-badge" id="mind-state-badge">
+                  <span class="th-dot">⊙</span>
+                  <span id="mind-state-text">THINKING</span>
+                  <span class="th-toggle"
+                    ><span class="th-toggle-knob"></span
+                  ></span>
+                </div>
+
+                <!-- 3D Particle Cloud Canvas -->
+                <div class="core-canvas-wrap">
+                  <canvas
+                    id="core-canvas"
+                    class="core-canvas"
+                    width="200"
+                    height="200"
+                  ></canvas>
+                  <canvas
+                    id="audio-visualizer-canvas"
+                    class="audio-spectrum-canvas hidden"
+                  ></canvas>
+                </div>
+
+                <!-- Start AI Hexagonal Red-Border Button -->
+                <button class="start-ai-hex-button" id="start-ai-btn">
+                  <span>START AI</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 2. Agent Town: Retro Pixel-Art Autonomous Co-working Headquarters -->
+          <div class="hud-card agent-town-card exact-pixel-town-card">
+            <!-- Top Retro Bar -->
+            <div class="pixel-town-topbar">
+              <div class="pixel-topbar-left">
+                <span class="pixel-red-dot">●</span>
+                <span class="pixel-title">AGENT TOWN</span>
+                <span class="pixel-ready-badge">READY</span>
+              </div>
+
+              <!-- Center Nav Tabs -->
+              <div class="pixel-center-tabs">
+                <button class="pixel-tab active" data-tab="agents">
+                  agents
+                </button>
+                <button class="pixel-tab" data-tab="visual">visual hub</button>
+                <button class="pixel-tab" data-tab="gesture">gesture</button>
+              </div>
+
+              <!-- 4 Agent Face Cards -->
+              <div class="pixel-agent-faces" id="pixel-agent-faces">
+                <div
+                  class="pixel-face-card active"
+                  data-agent="ALICE"
+                  title="Alice: Executive & Strategy"
+                >
+                  <span class="face-avatar alice-face"></span>
+                  <span class="face-name">Alice</span>
+                  <span class="face-dot"></span>
+                </div>
+                <div
+                  class="pixel-face-card"
+                  data-agent="BOB"
+                  title="Bob: Linux Dev & Servers"
+                >
+                  <span class="face-avatar bob-face"></span>
+                  <span class="face-name">Bob</span>
+                  <span class="face-dot"></span>
+                </div>
+                <div
+                  class="pixel-face-card"
+                  data-agent="CAROL"
+                  title="Carol: Mobile ADB Center"
+                >
+                  <span class="face-avatar carol-face"></span>
+                  <span class="face-name">Carol</span>
+                  <span class="face-dot"></span>
+                </div>
+                <div
+                  class="pixel-face-card"
+                  data-agent="DAVE"
+                  title="Dave: Cyber Threat Intel"
+                >
+                  <span class="face-avatar dave-face"></span>
+                  <span class="face-name">Dave</span>
+                  <span class="face-dot"></span>
+                </div>
+              </div>
+
+              <!-- Right Action Icon Buttons -->
+              <div class="pixel-topbar-actions">
+                <button
+                  class="pixel-icon-btn"
+                  id="pixel-btn-share"
+                  title="Share Office State"
+                >
+                  <i class="fas fa-share-alt"></i>
+                </button>
+                <button
+                  class="pixel-icon-btn"
+                  id="pixel-btn-tasks"
+                  title="Active Tasks List"
+                >
+                  <i class="fas fa-list-ul"></i>
+                </button>
+                <button
+                  class="pixel-icon-btn"
+                  id="pixel-btn-hire"
+                  title="Personnel Directory"
+                >
+                  <i class="fas fa-user-friends"></i>
+                </button>
+                <button
+                  class="pixel-icon-btn"
+                  id="pixel-btn-refresh"
+                  title="Reset View"
+                >
+                  <i class="fas fa-redo-alt"></i>
+                </button>
+              </div>
+            </div>
+
+            <!-- Main 2.5D Pixel-Art Office Viewport -->
+            <div class="pixel-town-viewport" id="pixel-town-viewport">
+              <canvas id="town-pixel-canvas" class="town-pixel-canvas"></canvas>
+              <div
+                id="speech-bubbles-overlay"
+                class="speech-bubbles-overlay"
+              ></div>
+            </div>
+
+            <!-- Bottom Retro Telemetry Bar -->
+            <div class="pixel-town-bottombar">
+              <div class="pixel-bottom-left">
+                <span class="compass-badge" title="Compass North">N</span>
+                <span class="bottom-tag tag-online"
+                  ><span class="pulse-cyan-dot"></span> Online</span
+                >
+                <span class="bottom-tag tag-model"
+                  ><i class="fas fa-bolt"></i> FreeLLMAPI Auto</span
+                >
+                <div class="bottom-tag tag-ctx">
+                  <span class="ctx-label">CTX</span>
+                  <div class="ctx-bar-track">
+                    <div class="ctx-bar-fill"></div>
+                  </div>
+                  <span class="ctx-hint">...?</span>
+                </div>
+                <span class="bottom-tag"
+                  ><i class="fas fa-chair"></i>
+                  <span id="resident-count-tag">4/7 seat</span></span
+                >
+                <span class="bottom-tag"
+                  ><i class="fas fa-briefcase"></i> 0/4 busy</span
+                >
+              </div>
+
+              <div class="resident-badges">
+                <div class="res-badge active" id="badge-alice" onclick="selectAgentBadge('ALICE')" style="cursor:pointer;">
+                  <span class="res-avatar alice">A</span>
+                  <span class="res-name">Alice</span>
+                  <span class="res-dot"></span>
+                </div>
+                <div class="res-badge" id="badge-bob" onclick="selectAgentBadge('BOB')" style="cursor:pointer;">
+                  <span class="res-avatar bob">B</span>
+                  <span class="res-name">Bob</span>
+                  <span class="res-dot"></span>
+                </div>
+                <div class="res-badge" id="badge-carol" onclick="selectAgentBadge('CAROL')" style="cursor:pointer;">
+                  <span class="res-avatar carol">C</span>
+                  <span class="res-name">Carol</span>
+                  <span class="res-dot"></span>
+                </div>
+                <div class="res-badge" id="badge-dave" onclick="selectAgentBadge('DAVE')" style="cursor:pointer;">
+                  <span class="res-avatar dave">D</span>
+                  <span class="res-name">Dave</span>
+                  <span class="res-dot"></span>
+                </div>
+              </div>
+
+              <div class="pixel-bottom-right">
+                <button
+                  class="pixel-chat-btn"
+                  id="pixel-chat-toggle"
+                  title="Quick Communication Drawer"
+                >
+                  <i class="fas fa-envelope"></i> CHAT
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= RIGHT COLUMN ================= -->
+        <section class="grid-col col-right">
+          <!-- 1. Interactive Developer Code Editor & Execution Inspector -->
+          <div class="hud-card code-inspector-card">
+            <div class="card-header">
+              <div class="header-left inspector-tabs">
+                <select
+                  id="code-lang-selector"
+                  class="lang-dropdown"
+                  title="Programming Language"
+                  aria-label="Programming Language"
+                >
+                  <option value="python">Python 3.12</option>
+                  <option value="bash">Bash Shell</option>
+                </select>
+                <button class="run-code-btn" id="btn-run-code">
+                  <i class="fas fa-play"></i> RUN
+                </button>
+              </div>
+              <div class="header-right">
+                <span class="exec-time-pill" id="exec-duration-tag">0.00s</span>
+              </div>
+            </div>
+
+            <!-- Interactive Code Editor Box -->
+            <div class="code-view-container">
+              <div class="code-header-line">
+                <span class="file-name" id="exec-filename"
+                  >script_editor.py</span
+                >
+                <span class="code-editor-hint"
+                  >Edit & click RUN to execute</span
+                >
+              </div>
+              <textarea
+                class="interactive-code-editor"
+                id="interactive-code-input"
+                title="Interactive Code Editor"
+                aria-label="Interactive Code Editor"
+                placeholder="Type Python or Bash code here..."
+                spellcheck="false"
+              >
+# Stonic Autonomous Developer Console
+import time, psutil
+print(f"System CPU: {psutil.cpu_percent()}% | RAM: {psutil.virtual_memory().percent}%")</textarea
+              >
+            </div>
+
+            <!-- Output JSON Box -->
+            <div class="output-preview-container">
+              <div class="output-header-line">
+                <span>OUTPUT / TELEMETRY</span>
+                <span class="badge-success" id="exec-status-badge">READY</span>
+              </div>
+              <pre class="output-editor" id="output-content">
+{"status": "ready", "agent": "BOB", "duration_seconds": 0.00}</pre
+              >
+            </div>
+          </div>
+
+          <!-- 2. Stonic AI / Jarvis Command Terminal & Real-Time Chat -->
+          <div class="hud-card terminal-card">
+            <div class="card-header">
+              <div class="header-left">
+                <span class="hud-bullet bullet-cyan"></span>
+                <span class="card-title">NEURAL CHAT CONSOLE</span>
+              </div>
+              <div class="header-right">
+                <span class="model-badge">AI LIVE</span>
+                <span class="cursor-blink">_</span>
+              </div>
+            </div>
+
+            <!-- Scrollable Terminal Stream with Rich Message Cards -->
+            <div class="terminal-stream" id="terminal-stream">
+              <div class="chat-msg msg-system">
+                <div class="msg-avatar"><i class="fas fa-terminal"></i></div>
+                <div class="msg-body">
+                  <div class="msg-header">
+                    <span>SYSTEM</span> <span class="msg-time">ONLINE</span>
+                  </div>
+                  <div class="msg-text">
+                    Jarvis Enterprise Console online. Say <b>"Hey Jarvis"</b> or
+                    type commands to control PC, collaborate on Whiteboard,
+                    manage processes, or dispatch messages.
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Typing Indicator -->
+            <div class="chat-typing-indicator" id="chat-typing" class="hidden">
+              <span class="typing-dot"></span>
+              <span class="typing-dot"></span>
+              <span class="typing-dot"></span>
+              <span class="typing-text">Jarvis is formulating response...</span>
+            </div>
+
+            <!-- Input Hub Bar -->
+            <div class="command-input-bar" style="position:relative;">
+              <div class="emoji-popup" id="emoji-popup" style="display:none;"></div>
+              <div class="autocomplete-dropdown" id="autocomplete-dropdown" style="display:none;"></div>
+              <button
+                class="input-tool-btn"
+                id="voice-input-toggle"
+                title="Voice Input (Microphone)"
+              >
+                <i class="fas fa-microphone"></i>
+              </button>
+              <button class="input-tool-btn" id="emoji-picker-btn" title="Add Emoji">
+                  <i class="far fa-smile"></i>
+              </button>
+              <button
+                class="input-tool-btn"
+                id="screen-eye-quick-btn"
+                title="Look at My Screen (Vision)"
+              >
+                <i class="fas fa-eye"></i>
+              </button>
+              <button
+                class="input-tool-btn"
+                id="media-play-quick-btn"
+                title="Play/Pause System Media"
+              >
+                <i class="fas fa-play"></i>
+              </button>
+              <button
+                class="input-tool-btn"
+                id="whatsapp-quick-btn"
+                title="Communication Hub"
+              >
+                <i class="fab fa-whatsapp"></i>
+              </button>
+              <input
+                type="text"
+                id="command-input-box"
+                class="command-input-box"
+                placeholder="Ask anything, say 'Hey Jarvis', or enter command..."
+                autocomplete="off"
+              />
+              <button
+                class="input-send-btn"
+                id="send-command-btn"
+                title="Execute"
+              >
+                <i class="fas fa-paper-plane"></i>
+              </button>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- ================= ENTERPRISE MODALS SUITE ================= -->
+
+    <!-- 1. Interactive Whiteboard Modal -->
+    <div class="hud-modal-overlay" id="modal-whiteboard">
+      <div class="hud-modal-box modal-box-lg">
+        <div class="modal-header">
+          <span class="modal-title"
+            ><i class="fas fa-pen-nib" class="icon-cyan"></i> COLLABORATIVE
+            WHITEBOARD & SCRATCHPAD</span
+          >
+          <button class="modal-close-btn" data-close="modal-whiteboard">
+            ✕
+          </button>
+        </div>
+        <div class="modal-body p-10">
+          <!-- Whiteboard Toolbar -->
+          <div class="whiteboard-toolbar">
+            <button class="wb-tool-btn active" id="wb-tool-pen" title="Pen">
+              <i class="fas fa-pen"></i>
+            </button>
+            <button
+              class="wb-tool-btn"
+              id="wb-tool-highlighter"
+              title="Highlighter"
+            >
+              <i class="fas fa-highlighter"></i>
+            </button>
+            <button class="wb-tool-btn" id="wb-tool-eraser" title="Eraser">
+              <i class="fas fa-eraser"></i>
+            </button>
+
+            <div class="wb-colors">
+              <span class="wb-color-dot active" data-color="#00f0ff"></span>
+              <span class="wb-color-dot" data-color="#6366f1"></span>
+              <span class="wb-color-dot" data-color="#10b981"></span>
+              <span class="wb-color-dot" data-color="#ff4757"></span>
+              <span class="wb-color-dot" data-color="#fbbf24"></span>
+              <span class="wb-color-dot" data-color="#ffffff"></span>
+            </div>
+
+            <input
+              type="range"
+              id="wb-brush-size"
+              min="1"
+              max="20"
+              value="3"
+              class="modal-range w-70"
+              title="Brush Width"
+            />
+
+            <div class="flex-auto-right">
+              <button class="modal-pill-btn" id="wb-clear-btn">
+                <i class="fas fa-trash"></i> Clear
+              </button>
+              <button class="modal-pill-btn" id="wb-download-btn">
+                <i class="fas fa-download"></i> Save PNG
+              </button>
+            </div>
+          </div>
+
+          <!-- Drawing Canvas -->
+          <div class="whiteboard-canvas-wrap">
+            <canvas id="whiteboard-canvas" width="740" height="380"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. Enterprise Communication Hub Modal -->
+    <div class="hud-modal-overlay" id="modal-comm-hub">
+      <div class="hud-modal-box modal-box-md">
+        <div class="modal-header">
+          <span class="modal-title"
+            ><i class="fas fa-comments" class="icon-green"></i> ENTERPRISE
+            COMMUNICATION HUB</span
+          >
+          <button class="modal-close-btn" data-close="modal-comm-hub">✕</button>
+        </div>
+        <div class="modal-body">
+          <div class="comm-tabs">
+            <button class="comm-tab active" data-tab="whatsapp">
+              <i class="fab fa-whatsapp"></i> WhatsApp
+            </button>
+            <button class="comm-tab" data-tab="sms">
+              <i class="fas fa-sms"></i> SMS Gateway
+            </button>
+            <button class="comm-tab" data-tab="email">
+              <i class="fas fa-envelope"></i> Quick Email
+            </button>
+          </div>
+
+          <!-- WhatsApp Tab -->
+          <div class="comm-tab-pane active" id="pane-whatsapp">
+            <div class="form-group">
+              <label>Phone Number (with Country Code):</label>
+              <input
+                type="text"
+                id="comm-wa-phone"
+                class="modal-input"
+                placeholder="+923001234567"
+              />
+            </div>
+            <div class="form-group">
+              <label>Message Content:</label>
+              <textarea
+                id="comm-wa-msg"
+                class="modal-input modal-textarea"
+                rows="3"
+                placeholder="Type WhatsApp dispatch..."
+              ></textarea>
+            </div>
+            <button class="modal-submit-btn" id="btn-send-wa">
+              TRANSMIT VIA ANDROID ADB
+            </button>
+          </div>
+
+          <!-- SMS Tab -->
+          <div class="comm-tab-pane hidden" id="pane-sms">
+            <div class="form-group">
+              <label>Mobile Number:</label>
+              <input
+                type="text"
+                id="comm-sms-phone"
+                class="modal-input"
+                placeholder="+923001234567"
+              />
+            </div>
+            <div class="form-group">
+              <label>SMS Text:</label>
+              <textarea
+                id="comm-sms-msg"
+                class="modal-input modal-textarea"
+                rows="2"
+                placeholder="SMS message text..."
+              ></textarea>
+            </div>
+            <div class="flex-gap-8">
+              <button class="modal-submit-btn flex-1" id="btn-send-sms">
+                SEND SMS VIA ADB
+              </button>
+              <button class="modal-pill-btn" id="btn-fetch-sms">
+                <i class="fas fa-inbox"></i> Read Inbox
+              </button>
+            </div>
+          </div>
+
+          <!-- Quick Email Tab -->
+          <div class="comm-tab-pane hidden" id="pane-email">
+            <div class="form-group">
+              <label>Recipient Email:</label>
+              <input
+                type="email"
+                id="comm-email-to"
+                class="modal-input"
+                placeholder="client@example.com"
+              />
+            </div>
+            <div class="form-group">
+              <label>Subject:</label>
+              <input
+                type="text"
+                id="comm-email-subject"
+                class="modal-input"
+                placeholder="Executive System Report"
+              />
+            </div>
+            <div class="form-group">
+              <label>Body:</label>
+              <textarea
+                id="comm-email-body"
+                class="modal-input modal-textarea"
+                rows="3"
+                placeholder="Draft your email body..."
+              ></textarea>
+            </div>
+            <button class="modal-submit-btn" id="btn-launch-email">
+              DRAFT & LAUNCH EMAIL CLIENT
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. Agent & System Analytics Modal -->
+    <div class="hud-modal-overlay" id="modal-analytics">
+      <div class="hud-modal-box modal-box-md">
+        <div class="modal-header">
+          <span class="modal-title"
+            ><i class="fas fa-chart-line" class="icon-purple"></i> AGENT TOWN
+            PERFORMANCE & LATENCY ANALYTICS</span
+          >
+          <button class="modal-close-btn" data-close="modal-analytics">
+            ✕
+          </button>
+        </div>
+        <div class="modal-body">
+          <!-- Analytics Metrics Row -->
+          <div class="analytics-kpi-grid">
+            <div class="kpi-card">
+              <span class="kpi-label">TOTAL COMMANDS</span>
+              <span class="kpi-val" id="kpi-total-cmds">0</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">MEAN LATENCY</span>
+              <span class="kpi-val" id="kpi-mean-latency">0 ms</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">SUCCESS RATE</span>
+              <span class="kpi-val" id="kpi-success-rate">100%</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">HEALTH SCORE</span>
+              <span class="kpi-val" id="kpi-health-score">98/100</span>
+            </div>
+          </div>
+
+          <!-- Agent Task Distribution Bar -->
+          <div class="analytics-chart-box">
+            <span class="chart-title"
+              >RESIDENT TASK DELEGATION DISTRIBUTION</span
+            >
+            <div
+              class="distribution-bars-container"
+              id="distribution-bars-container"
+            >
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+
+          <!-- Recent Tasks History Table -->
+          <div class="recent-tasks-box">
+            <span class="chart-title">RECENT AGENT DELEGATION LOG</span>
+            <div class="tasks-log-list" id="tasks-log-list"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 4. Executive Reports Generator Modal -->
+    <div class="hud-modal-overlay" id="modal-reports">
+      <div class="hud-modal-box modal-box-md">
+        <div class="modal-header">
+          <span class="modal-title"
+            ><i class="fas fa-file-alt" class="icon-cyan"></i> AUTOMATED
+            EXECUTIVE REPORTS GENERATOR</span
+          >
+          <button class="modal-close-btn" data-close="modal-reports">✕</button>
+        </div>
+        <div class="modal-body">
+          <div class="reports-selector-row">
+            <button class="report-type-btn active" data-type="system">
+              <i class="fas fa-server"></i> System Audit
+            </button>
+            <button class="report-type-btn" data-type="security">
+              <i class="fas fa-shield-alt"></i> Threat Intelligence
+            </button>
+            <button class="report-type-btn" data-type="agent">
+              <i class="fas fa-users"></i> Agent Performance
+            </button>
+          </div>
+
+          <div class="report-preview-box">
+            <pre class="report-preview-text" id="report-preview-content">
+Select a report type above and click Generate Report.</pre
+            >
+          </div>
+
+          <div class="flex-end-gap">
+            <button class="modal-submit-btn w-160" id="btn-generate-report">
+              <i class="fas fa-bolt"></i> Generate Report
+            </button>
+            <button class="modal-pill-btn" id="btn-copy-report">
+              <i class="fas fa-copy"></i> Copy Markdown
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 5. Hire Agent Modal -->
+    <div class="hud-modal-overlay" id="modal-hire-agent">
+      <div class="hud-modal-box">
+        <div class="modal-header">
+          <span class="modal-title"
+            ><i class="fas fa-user-plus" class="icon-green"></i> HIRE NEW AGENT
+            TOWN RESIDENT</span
+          >
+          <button class="modal-close-btn" data-close="modal-hire-agent">
+            ✕
+          </button>
+        </div>
+        <div class="modal-body">
+          <div class="form-group">
+            <label>Agent Name:</label>
+            <input
+              type="text"
+              id="hire-agent-name"
+              class="modal-input"
+              placeholder="e.g. Eve"
+            />
+          </div>
+          <div class="form-group">
+            <label>Specialized Role:</label>
+            <input
+              type="text"
+              id="hire-agent-role"
+              class="modal-input"
+              placeholder="e.g. Cybersecurity & Zero-Trust Analyst"
+            />
+          </div>
+          <div class="form-group">
+            <label>Shirt Color:</label>
+            <input
+              type="color"
+              id="hire-agent-shirt"
+              value="#06b6d4"
+              class="modal-input h-36-p2"
+            />
+          </div>
+          <div class="form-group">
+            <label>Hair Color:</label>
+            <input
+              type="color"
+              id="hire-agent-hair"
+              value="#1e293b"
+              class="modal-input h-36-p2"
+            />
+          </div>
+          <button class="modal-submit-btn" id="btn-confirm-hire">
+            DEPLOY AGENT TO OFFICE
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 6. System Task Manager & Auto-Healer Modal -->
+    <div class="hud-modal-overlay" id="modal-processes">
+      <div class="hud-modal-box modal-box-sm">
+        <div class="modal-header">
+          <span class="modal-title"
+            ><i class="fas fa-microchip" class="icon-cyan"></i> PROCESS MANAGER
+            & AUTO-HEALER</span
+          >
+          <button class="modal-close-btn" data-close="modal-processes">
+            ✕
+          </button>
+        </div>
+        <div class="modal-body">
+          <div class="modal-subhead-row">
+            <span class="modal-intro">Active high-resource processes:</span>
+            <button class="reload-pill-btn" id="btn-refresh-procs">
+              <i class="fas fa-sync-alt"></i> Refresh
+            </button>
+          </div>
+          <div class="processes-list scrollable-col" id="processes-table-body">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 7. Memory Modal -->
+    <div class="hud-modal-overlay" id="modal-memory">
+      <div class="hud-modal-box">
+        <div class="modal-header">
+          <span class="modal-title"
+            ><i class="fas fa-brain" class="icon-cyan"></i> MEMORY CIRCUIT -
+            LIVING CONTEXT</span
+          >
+          <button class="modal-close-btn" data-close="modal-memory">✕</button>
+        </div>
+        <div class="modal-body">
+          <p class="modal-intro">
+            Stored context parameters that Jarvis remembers across
+            conversations:
+          </p>
+          <div class="memory-list" id="memory-items-list"></div>
+          <div class="add-memory-row">
+            <input
+              type="text"
+              id="new-mem-key"
+              class="modal-input w-38p"
+              placeholder="Key (e.g. Project Goal)"
+            />
+            <input
+              type="text"
+              id="new-mem-val"
+              class="modal-input w-48p"
+              placeholder="Value (e.g. Autonomous AI)"
+            />
+            <button class="modal-pill-btn" id="btn-add-memory">+ Add</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 8. Skills Modal -->
+    <div class="hud-modal-overlay" id="modal-skills">
+      <div class="hud-modal-box">
+        <div class="modal-header">
+          <span class="modal-title"
+            ><i class="fas fa-cogs" class="icon-orange"></i> SKILLS CIRCUIT -
+            TOOL MATRIX</span
+          >
+          <button class="modal-close-btn" data-close="modal-skills">✕</button>
+        </div>
+        <div class="modal-body">
+          <p class="modal-intro">
+            Registered executable system, media, phone & smart home tools:
+          </p>
+          <div class="skills-matrix" id="skills-matrix-list"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 9. Soul Modal -->
+    <div class="hud-modal-overlay" id="modal-soul">
+      <div class="hud-modal-box">
+        <div class="modal-header">
+          <span class="modal-title"
+            ><i class="fas fa-fire" class="icon-green"></i> SOUL CIRCUIT -
+            COGNITION & PERSONALITY</span
+          >
+          <button class="modal-close-btn" data-close="modal-soul">✕</button>
+        </div>
+        <div class="modal-body">
+          <div class="form-group">
+            <label>Persona Archetype:</label>
+            <select id="soul-personality-select" class="modal-input">
+              <option value="Professional & Futuristic with Warmth">
+                Professional & Futuristic with Warmth (Recommended)
+              </option>
+              <option value="Casual & Friendly Jarvis">
+                Casual & Friendly Jarvis
+              </option>
+              <option value="Witty & Sarcastic Iron Man AI">
+                Witty & Sarcastic Iron Man AI
+              </option>
+              <option value="Strict Technical Dev Assistant">
+                Strict Technical Dev Assistant
+              </option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label
+              >Creativity / Temperature (<span id="temp-val-label">0.7</span
+              >):</label
+            >
+            <input
+              type="range"
+              id="soul-temp-slider"
+              min="0.1"
+              max="1.0"
+              step="0.1"
+              value="0.7"
+              class="modal-range"
+            />
+          </div>
+          <div class="form-group">
+            <label>Language Preference:</label>
+            <input
+              type="text"
+              id="soul-lang-pref"
+              class="modal-input"
+              value="Bilingual: Roman Urdu, Urdu & English"
+            />
+          </div>
+          <button class="modal-submit-btn" id="btn-save-soul">
+            APPLY SOUL CONFIGURATION
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 10. Setting Modal -->
+    <div class="hud-modal-overlay" id="modal-settings">
+      <div class="hud-modal-box">
+        <div class="modal-header">
+          <span class="modal-title"
+            ><i class="fas fa-sliders-h" class="icon-silver"></i> SETTINGS
+            CIRCUIT - PREFERENCES</span
+          >
+          <button class="modal-close-btn" data-close="modal-settings">✕</button>
+        </div>
+        <div class="modal-body">
+          <div class="form-group">
+            <label
+              >Speech Output Speed (<span id="rate-val-label">1.05x</span
+              >):</label
+            >
+            <input
+              type="range"
+              id="setting-speech-rate"
+              min="0.7"
+              max="1.5"
+              step="0.05"
+              value="1.05"
+              class="modal-range"
+            />
+          </div>
+          <div class="form-group">
+            <label
+              >Speech Pitch (<span id="pitch-val-label">0.95</span>):</label
+            >
+            <input
+              type="range"
+              id="setting-speech-pitch"
+              min="0.7"
+              max="1.3"
+              step="0.05"
+              value="0.95"
+              class="modal-range"
+            />
+          </div>
+          <div class="form-group">
+            <label>ADB Polling Frequency:</label>
+            <select id="setting-adb-poll" class="modal-input">
+              <option value="5">Every 5 Seconds (High)</option>
+              <option value="10" selected>Every 10 Seconds (Balanced)</option>
+              <option value="30">Every 30 Seconds (Low Power)</option>
+            </select>
+          </div>
+          <button class="modal-submit-btn" id="btn-save-settings">
+            UPDATE SYSTEM CONFIG
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/static/js/dashboard.js"></script>
+  </body>
+</html>

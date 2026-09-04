@@ -1,0 +1,1713 @@
+// =========================================================
+// RETRO PIXEL-ART AGENT TOWN MODULE (agent_town.js)
+// EXACT 2.5D CO-WORKING HEADQUARTERS SIMULATION
+// =========================================================
+
+import { playSciFiSound } from './state.js';
+import { sendCommand } from './websocket.js';
+
+let canvas, ctx;
+let animationFrameId = null;
+let activeAgentKey = "ALICE";
+let simTime = 0;
+
+// Enhanced Agent Entities with personality, mood, and behavior systems
+const AGENTS = {
+  ALICE: {
+    name: "Alice",
+    role: "Executive AI & Strategy",
+    room: "executive",
+    x: 195,
+    y: 252,
+    hairColor: "#854d0e",
+    shirtColor: "#1e3a8a",
+    skinColor: "#fde0c8",
+    // Enhanced properties
+    personality: { focus: 0.8, sociability: 0.6, intensity: 0.7 },
+    mood: "focused", // focused, energetic, thoughtful, tired
+    expertise: ["strategic planning", "ai orchestration", "resource management", "cross-team coordination"],
+    backstory: "Graduated top of her class from MIT AI Lab. Previously led strategy at three Fortune 500 tech companies before joining Jarvis AI.",
+    // Animation timers
+    stateTimer: 0,
+    currentState: "typing",
+    states: ["typing", "reading", "thinking", "reviewing", "idle", "collaborating"],
+    speechPool: [
+      "Reviewing company memory & strategy.",
+      "Analyzing quarterly performance metrics.",
+      "Coordinating with department heads.",
+      "Planning next phase development roadmap.",
+      "Evaluating risk assessment reports.",
+      "Optimizing resource allocation strategies.",
+      "Preparing executive briefing for board meeting.",
+      "Mentoring junior agents on strategic thinking."
+    ],
+    lastInteraction: 0
+  },
+  BOB: {
+    name: "Bob",
+    role: "Linux Dev & Server Hub",
+    room: "bullpen",
+    x: 110,
+    y: 70,
+    hairColor: "#334155",
+    shirtColor: "#ea580c",
+    skinColor: "#fcd34d",
+    // Enhanced properties
+    personality: { focus: 0.9, sociability: 0.4, intensity: 0.6 },
+    mood: "focused",
+    expertise: ["linux kernel", "devops automation", "server optimization", "bash scripting", "network protocols"],
+    backstory: "Self-taught Linux guru who compiled his first kernel at 14. Known for debugging impossible issues in record time.",
+    // Animation timers
+    stateTimer: 0,
+    currentState: "typing",
+    states: ["typing", "debugging", "monitoring", "scripting", "idle", "collaborating"],
+    speechPool: [
+      "Compiling system diagnostics...",
+      "Updating server security patches.",
+      "Optimizing database query performance.",
+      "Setting up new development environment.",
+      "Monitoring network traffic patterns.",
+      "Troubleshooting deployment pipeline issues.",
+      "Fine-tuning kernel parameters for performance.",
+      "Automating server provisioning with Ansible."
+    ],
+    lastInteraction: 0
+  },
+  CAROL: {
+    name: "Carol",
+    role: "Mobile ADB & Hardware",
+    room: "bullpen",
+    x: 235,
+    y: 70,
+    hairColor: "#b91c1c",
+    shirtColor: "#dc2626",
+    skinColor: "#fde0c8",
+    // Enhanced properties
+    personality: { focus: 0.7, sociability: 0.8, intensity: 0.5 },
+    mood: "energetic",
+    expertise: ["mobile development", "android", "hardware integration", "usb debugging", "iot prototyping"],
+    backstory: "Former hardware hacker turned mobile specialist. Built her first robot at age 12.",
+    // Animation timers
+    stateTimer: 0,
+    currentState: "sleeping",
+    states: ["sleeping", "testing", "debugging", "charging", "idle", "collaborating"],
+    speechPool: [
+      "Standby on Android ADB USB bridge.",
+      "Testing latest mobile build deployment.",
+      "Debugging hardware sensor integration.",
+      "Optimizing battery consumption profiles.",
+      "Setting up cross-device synchronization.",
+      "Reviewing crash log analytics reports.",
+      "Calibrating new IoT sensor array.",
+      "Documenting hardware compatibility matrix."
+    ],
+    lastInteraction: 0,
+    // Special property for sleeping agent
+    isSleeping: true
+  },
+  DAVE: {
+    name: "Dave",
+    role: "Cyber Threat & Intel",
+    room: "lab",
+    x: 520,
+    y: 260,
+    hairColor: "#1e293b",
+    shirtColor: "#7c3aed",
+    skinColor: "#fcd34d",
+    // Enhanced properties
+    personality: { focus: 0.85, sociability: 0.3, intensity: 0.9 },
+    mood: "vigilant",
+    expertise: ["threat hunting", "malware analysis", "network forensics", "zero-day research", "dark web monitoring"],
+    backstory: "Ex-military intelligence officer turned cybersecurity specialist. Spent 5 years in cyber warfare unit before private sector.",
+    // Animation timers
+    stateTimer: 0,
+    currentState: "monitoring",
+    states: ["monitoring", "analyzing", "investigating", "reporting", "idle", "collaborating"],
+    speechPool: [
+      "Scanning global intelligence feeds.",
+      "Analyzing potential security threats.",
+      "Investigating suspicious network anomalies.",
+      "Updating threat signature database.",
+      "Coordinating with security operations team.",
+      "Generating incident response playbooks.",
+      "Analyzing new malware sample in sandbox.",
+      "Tracking threat actor movement across dark web forums."
+    ],
+    lastInteraction: 0
+  },
+};
+
+export function initAgentTown() {
+  canvas = document.getElementById("town-pixel-canvas");
+  if (!canvas) return;
+  ctx = canvas.getContext("2d");
+
+  // Logical resolution for crisp retro pixel art
+  canvas.width = 700;
+  canvas.height = 380;
+  ctx.imageSmoothingEnabled = false;
+
+  setupTopPillsInteraction();
+  setupKeyboardInteraction();
+
+  if (animationFrameId) cancelAnimationFrame(animationFrameId);
+  renderLoop();
+}
+
+// =========================================================
+// AGENT BEHAVIOR & INTERACTION SYSTEMS
+// =========================================================
+
+function updateAgentBehaviors() {
+  for (const [key, agent] of Object.entries(AGENTS)) {
+    // Update state timers
+    agent.stateTimer += 0.035;
+
+    // State transition logic
+    if (agent.stateTimer > getStateDuration(agent)) {
+      transitionToNextState(agent);
+      agent.stateTimer = 0;
+    }
+
+    // Mood fluctuations (slow changes)
+    updateAgentMood(agent);
+
+    // Update speech based on state and mood
+    updateAgentSpeech(agent);
+  }
+
+  // Update ambient dialogue system
+  updateAmbientDialogue();
+}
+
+function getStateDuration(agent) {
+  // Base duration modified by personality and mood
+  const baseDuration = 5.0; // seconds
+  const focusFactor = 1.0 - (agent.personality.focus * 0.5); // More focused = longer states
+  const intensityFactor = 0.5 + (agent.personality.intensity * 0.5); // More intense = more variation
+
+  return baseDuration * focusFactor * (0.5 + Math.random() * intensityFactor);
+}
+
+function transitionToNextState(agent) {
+  const currentIndex = agent.states.indexOf(agent.currentState);
+  const nextIndex = (currentIndex + 1 + Math.floor(Math.random() * 2)) % agent.states.length;
+  agent.currentState = agent.states[nextIndex];
+
+  // Update legacy state property for compatibility
+  agent.state = agent.currentState;
+
+  // Trigger special behaviors for certain states
+  handleSpecialState(agent);
+}
+
+function handleSpecialState(agent) {
+  switch (agent.currentState) {
+    case "typing":
+      // Typing animation already handled in drawPixelHuman
+      break;
+    case "reading":
+      agent.speech = getRandomSpeechFromPool(agent, "reading");
+      break;
+    case "thinking":
+      // Add thinking pose/animation
+      break;
+    case "reviewing":
+      agent.speech = getRandomSpeechFromPool(agent, "reviewing");
+      break;
+    case "idle":
+      // Add idle behaviors like looking around, stretching
+      break;
+    case "debugging":
+      agent.speech = getRandomSpeechFromPool(agent, "debugging");
+      break;
+    case "monitoring":
+      agent.speech = getRandomSpeechFromPool(agent, "monitoring");
+      break;
+    case "analyzing":
+      agent.speech = getRandomSpeechFromPool(agent, "analyzing");
+      break;
+    case "investigating":
+      agent.speech = getRandomSpeechFromPool(agent, "investigating");
+      break;
+    case "reporting":
+      agent.speech = getRandomSpeechFromPool(agent, "reporting");
+      break;
+    case "scripting":
+      agent.speech = getRandomSpeechFromPool(agent, "scripting");
+      break;
+    case "testing":
+      agent.speech = getRandomSpeechFromPool(agent, "testing");
+      break;
+    case "charging":
+      agent.speech = getRandomSpeechFromPool(agent, "charging");
+      break;
+  }
+}
+
+function updateAgentMood(agent) {
+  // Slow mood drift over time
+  if (Math.random() < 0.001) { // 0.1% chance per frame to consider mood change
+    const moods = ["focused", "energetic", "thoughtful", "tired", "vigilant", "playful"];
+    const currentIndex = moods.indexOf(agent.mood);
+    let newIndex = currentIndex;
+
+    // Tend to stay in same mood but allow gradual shifts
+    if (Math.random() < 0.3) {
+      const shift = Math.random() < 0.5 ? -1 : 1;
+      newIndex = (currentIndex + shift + moods.length) % moods.length;
+    }
+
+    agent.mood = moods[newIndex];
+  }
+}
+
+function updateAgentSpeech(agent) {
+  // Update speech periodically based on state
+  if (Math.random() < 0.02) { // 2% chance per frame to update speech
+    agent.speech = getRandomSpeechFromPool(agent, agent.currentState);
+  }
+}
+
+function getRandomSpeechFromPool(agent, state) {
+  // Filter speech pool by state-relevant topics (simplified)
+  const relevantSpeeches = agent.speechPool.filter(speech =>
+    speech.toLowerCase().includes(state) ||
+    state === "typing" ||
+    state === "idle"
+  );
+
+  // If no specific matches, use general pool
+  const pool = relevantSpeeches.length > 0 ? relevantSpeeches : agent.speechPool;
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
+function updateAgentInteractions() {
+  // Simple proximity-based interaction system
+  const agentKeys = Object.keys(AGENTS);
+
+  for (let i = 0; i < agentKeys.length; i++) {
+    for (let j = i + 1; j < agentKeys.length; j++) {
+      const agent1 = AGENTS[agentKeys[i]];
+      const agent2 = AGENTS[agentKeys[j]];
+
+      // Calculate distance between agents
+      const dx = agent1.x - agent2.x;
+      const dy = agent1.y - agent2.y;
+      const distance = Math.sqrt(dx * dx + dy * dy);
+
+      // If agents are close together, increase interaction likelihood
+      if (distance < 80 && Math.random() < 0.005) { // 0.5% chance per frame when close
+        triggerAgentInteraction(agent1, agent2);
+      }
+    }
+  }
+}
+
+function triggerAgentInteraction(agent1, agent2) {
+  // Enhanced interaction system with richer social dynamics
+  const now = Date.now();
+  agent1.lastInteraction = now;
+  agent2.lastInteraction = now;
+
+  // Track conversation history
+  const convKey1 = `${agent1.name}-${agent2.name}`;
+  const convKey2 = `${agent2.name}-${agent1.name}`;
+
+  if (!DIALOGUE_STATE.agentConversations[convKey1]) {
+    DIALOGUE_STATE.agentConversations[convKey1] = {
+      count: 0,
+      lastTime: now,
+      topics: []
+    };
+  }
+
+  const conversation = DIALOGUE_STATE.agentConversations[convKey1];
+  conversation.count++;
+  conversation.lastTime = now;
+
+  // Determine interaction type based on personalities and context
+  const interactionType = getInteractionType(agent1, agent2);
+
+  // Apply interaction effects
+  applyInteractionEffects(agent1, agent2, interactionType);
+
+  // Occasionally change speech to reflect interaction
+  if (Math.random() < 0.4) {
+    const interactionSpeech = getInteractionSpeech(agent1, agent2, interactionType);
+    if (interactionSpeech) {
+      agent1.speech = interactionSpeech;
+      // 50% chance both agents respond
+      if (Math.random() < 0.5) {
+        agent2.speech = getInteractionSpeech(agent2, agent1, interactionType);
+      }
+    }
+  }
+
+  // Occasionally trigger a collaborative state based on sociability
+  const collabChance = 0.05 + ((agent1.personality.sociability + agent2.personality.sociability) * 0.1);
+  if (Math.random() < collabChance) {
+    // Both agents enter collaborative state briefly
+    agent1.currentState = "collaborating";
+    agent1.state = "collaborating";
+    agent2.currentState = "collaborating";
+    agent2.state = "collaborating";
+
+    // Set collaborative speech
+    agent1.speech = getCollaborativeSpeech(agent1, agent2);
+    agent2.speech = getCollaborativeSpeech(agent2, agent1);
+  }
+}
+
+// Determine type of interaction based on agent personalities
+function getInteractionType(agent1, agent2) {
+  // High sociability agents are more likely to socialize
+  const soc1 = agent1.personality.sociability;
+  const soc2 = agent2.personality.sociability;
+
+  if (soc1 > 0.7 && soc2 > 0.7) {
+    return Math.random() < 0.6 ? "social" : "task";
+  } else if (soc1 < 0.3 || soc2 < 0.3) {
+    return Math.random() < 0.7 ? "task" : "brief";
+  } else {
+    const rand = Math.random();
+    if (rand < 0.4) return "task";
+    if (rand < 0.7) return "brief";
+    return "social";
+  }
+}
+
+// Apply effects of interaction on agents
+function applyInteractionEffects(agent1, agent2, interactionType) {
+  switch (interactionType) {
+    case "social":
+      // Social interaction boosts mood slightly
+      if (agent1.mood === "tired" && Math.random() < 0.3) agent1.mood = "thoughtful";
+      if (agent2.mood === "tired" && Math.random() < 0.3) agent2.mood = "thoughtful";
+      break;
+
+    case "task":
+      // Task interaction increases focus temporarily
+      agent1.mood = "focused";
+      agent2.mood = "focused";
+      break;
+
+    case "brief":
+      // Brief acknowledgement, minimal effect
+      break;
+  }
+}
+
+// Get speech appropriate for interaction type
+function getInteractionSpeech(agent, otherAgent, interactionType) {
+  const name = otherAgent.name;
+
+  switch (interactionType) {
+    case "social":
+      const socialLines = [
+        `Hey ${name}, how's your day going?`,
+        `Just wanted to check in with you, ${name}.`,
+        `Liked your approach on that last thing, ${name}.`,
+        `Hey ${name}, want to grab virtual coffee later?`,
+        ${name}'s been doing great work lately.`
+      ];
+      return socialLines[Math.floor(Math.random() * socialLines.length)];
+
+    case "task":
+      const taskLines = [
+        `${name}, can you take a look at this when you get a chance?`,
+        `Coordinating with ${name} on the deployment timeline.`,
+        `Need ${name}'s expertise on this issue.`,
+        `Following up with ${name} about the integration.`,
+        `Syncing with ${name} on the API changes.`
+      ];
+      return taskLines[Math.floor(Math.random() * taskLines.length)];
+
+    case "brief":
+      const briefLines = [
+        `Hey ${name}.`,
+        `${name}.`,
+        `Quick question for ${name}...`,
+        `${name}, got a sec?`,
+        `Checking in with ${name}.`
+      ];
+      return briefLines[Math.floor(Math.random() * briefLines.length)];
+
+    default:
+      return null;
+  }
+}
+
+// Get speech for collaborative state
+function getCollaborativeSpeech(agent, otherAgent) {
+  const collabLines = [
+    `Working with ${otherAgent.name} on this.`,
+    `Combining insights with ${otherAgent.name}.`,
+    `${otherAgent.name} and I are tackling this together.`,
+    `Collaborating with ${otherAgent.name} - great synergy!`,
+    `Pairing up with ${otherAgent.name} on this task.`
+  ];
+  return collabLines[Math.floor(Math.random() * collabLines.length)];
+}
+
+// Enhanced updateAgentInteractions with more sophisticated proximity detection
+function updateAgentInteractions() {
+  const agentKeys = Object.keys(AGENTS);
+  const interactionDistance = 100; // Increased interaction radius
+
+  for (let i = 0; i < agentKeys.length; i++) {
+    for (let j = i + 1; j < agentKeys.length; j++) {
+      const agent1 = AGENTS[agentKeys[i]];
+      const agent2 = AGENTS[agentKeys[j]];
+
+      // Calculate distance between agents
+      const dx = agent1.x - agent2.x;
+      const dy = agent1.y - agent2.y;
+      const distance = Math.sqrt(dx * dx + dy * dy);
+
+      // Interaction likelihood based on distance and time since last interaction
+      const timeSinceLast = Date.now() - Math.max(agent1.lastInteraction, agent2.lastInteraction);
+      const baseChance = 0.003; // Base 0.3% chance per frame
+      const distanceFactor = Math.max(0, 1 - (distance / interactionDistance));
+      const timeFactor = Math.min(1, timeSinceLast / 30000); // Increases chance up to 30s
+
+      const interactionChance = baseChance * distanceFactor * (1 + timeFactor);
+
+      // If agents are within interaction range, check for interaction
+      if (distance < interactionDistance && Math.random() < interactionChance) {
+        triggerAgentInteraction(agent1, agent2);
+      }
+
+      // Visual acknowledgement - agents look at each other when nearby
+      if (distance < 60) {
+        // Store looking-at info for visual effect (handled in getAgentExpression)
+        agent1.lookingAt = agent2.name;
+        agent2.lookingAt = agent1.name;
+      } else {
+        delete agent1.lookingAt;
+        delete agent2.lookingAt;
+      }
+    }
+  }
+}
+
+function setupTopPillsInteraction() {
+  document.querySelectorAll(".pixel-face-card").forEach((card) => {
+    card.addEventListener("click", () => {
+      const agentKey = card.getAttribute("data-agent");
+      if (agentKey && AGENTS[agentKey]) {
+        activeAgentKey = agentKey;
+        document.querySelectorAll(".pixel-face-card").forEach((c) => c.classList.remove("active"));
+        card.classList.add("active");
+        playSciFiSound("activate");
+        triggerTownSpeech(agentKey, AGENTS[agentKey].speech);
+      }
+    });
+  });
+
+  document.querySelectorAll(".pixel-tab").forEach((tab) => {
+    tab.addEventListener("click", () => {
+      document.querySelectorAll(".pixel-tab").forEach((t) => t.classList.remove("active"));
+      tab.classList.add("active");
+      playSciFiSound("response");
+    });
+  });
+
+  document.getElementById("pixel-btn-share")?.addEventListener("click", () => {
+    navigator.clipboard.writeText(window.location.href);
+    triggerTownSpeech(activeAgentKey, "Office link copied to clipboard!");
+  });
+
+  document.getElementById("pixel-btn-tasks")?.addEventListener("click", () => {
+    triggerTownSpeech(activeAgentKey, "Reviewing active system task list.");
+  });
+
+  document.getElementById("pixel-btn-hire")?.addEventListener("click", () => {
+    const modal = document.getElementById("modal-hire-agent");
+    if (modal) modal.style.display = "flex";
+  });
+
+  document.getElementById("pixel-btn-refresh")?.addEventListener("click", () => {
+    simTime = 0;
+    playSciFiSound("activate");
+    triggerTownSpeech("ALICE", "Office simulation synchronized.");
+  });
+
+  document.getElementById("pixel-chat-toggle")?.addEventListener("click", () => {
+    const commModal = document.getElementById("modal-comm-hub");
+    if (commModal) commModal.style.display = "flex";
+  });
+}
+
+function setupKeyboardInteraction() {
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "e" || e.key === "E") {
+      // Don't trigger if user is typing in an input
+      const tag = document.activeElement ? document.activeElement.tagName.toLowerCase() : "";
+      if (tag === "input" || tag === "textarea") return;
+
+      interactWithActiveAgent();
+    }
+  });
+
+  if (canvas) {
+    canvas.addEventListener("click", (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const clickX = ((e.clientX - rect.left) / rect.width) * canvas.width;
+      const clickY = ((e.clientY - rect.top) / rect.height) * canvas.height;
+
+      // Check which agent was clicked
+      for (const [key, ag] of Object.entries(AGENTS)) {
+        const dist = Math.hypot(clickX - ag.x, clickY - ag.y);
+        if (dist < 40) {
+          activeAgentKey = key;
+          document.querySelectorAll(".pixel-face-card").forEach((c) => {
+            if (c.getAttribute("data-agent") === key) c.classList.add("active");
+            else c.classList.remove("active");
+          });
+          interactWithActiveAgent();
+          return;
+        }
+      }
+      // If clicked near central workstation
+      if (Math.hypot(clickX - 350, clickY - 260) < 60) {
+        interactWithActiveAgent();
+      }
+    });
+  }
+}
+
+function interactWithActiveAgent() {
+  playSciFiSound("activate");
+  const agent = AGENTS[activeAgentKey] || AGENTS.ALICE;
+  const greetings = [
+    `Ready for command, sir. What task should I execute?`,
+    `Autonomous thread online. All systems nominal.`,
+    `Awaiting next system instruction.`,
+  ];
+  const greeting = greetings[Math.floor(Math.random() * greetings.length)];
+  triggerTownSpeech(activeAgentKey, greeting);
+}
+
+// =========================================================
+// RENDER LOOP (PROCEDURAL RETRO PIXEL-ART OFFICE)
+// =========================================================
+function renderLoop() {
+  simTime += 0.035;
+  if (ctx) {
+    // Update agent behaviors and states
+    updateAgentBehaviors();
+    updateAgentInteractions();
+
+    drawOfficeFloor();
+    drawFurniture();
+    drawCharacters();
+    drawInteractiveHUD();
+  }
+  animationFrameId = requestAnimationFrame(renderLoop);
+}
+
+function drawOfficeFloor() {
+  const w = canvas.width;
+  const h = canvas.height;
+
+  // Deep Slate/Navy Carpet Base
+  ctx.fillStyle = "#1e2638";
+  ctx.fillRect(0, 0, w, h);
+
+  // Subtle Floor Seam Grid
+  ctx.strokeStyle = "#253147";
+  ctx.lineWidth = 1;
+  const tileSize = 28;
+  for (let x = 0; x < w; x += tileSize) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, h);
+    ctx.stroke();
+  }
+  for (let y = 0; y < h; y += tileSize) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(w, y);
+    ctx.stroke();
+  }
+
+  // Structural Walls Separating Rooms
+  // Horizontal dividing wall
+  drawPixelWall(15, 140, 670, 16);
+  // Vertical dividing wall (lower rooms)
+  drawPixelWall(375, 140, 16, 225);
+
+  // Wooden Doors with Glass Viewport
+  // Door 1 (into Executive suite)
+  drawPixelDoor(250, 140, 28, 16);
+  // Door 2 (into Lab)
+  drawPixelDoor(510, 140, 28, 16);
+}
+
+function drawPixelWall(x, y, w, h) {
+  // Shadow
+  ctx.fillStyle = "#0c111a";
+  ctx.fillRect(x + 2, y + 2, w, h);
+  // Main Wall Body
+  ctx.fillStyle = "#2c394f";
+  ctx.fillRect(x, y, w, h);
+  // Highlight top rim
+  ctx.fillStyle = "#4a5d7c";
+  ctx.fillRect(x, y, w, 3);
+  // Wall Brick Details
+  ctx.fillStyle = "#222c3d";
+  for (let bx = x + 8; bx < x + w - 8; bx += 24) {
+    ctx.fillRect(bx, y + 4, 12, h - 6);
+  }
+}
+
+function drawPixelDoor(x, y, w, h) {
+  // Wood frame
+  ctx.fillStyle = "#b45309";
+  ctx.fillRect(x, y, w, h);
+  // Glass observation viewport
+  ctx.fillStyle = "#38bdf8";
+  ctx.fillRect(x + 5, y + 3, w - 10, h - 6);
+  // Doorknob
+  ctx.fillStyle = "#fde047";
+  ctx.fillRect(x + w - 4, y + h / 2 - 1, 3, 3);
+}
+
+
+function drawComputerDesk(x, y, w, h, screenColor, isTyping) {
+  // Desk surface
+  ctx.fillStyle = "#334155";
+  ctx.fillRect(x, y, w, h);
+  ctx.fillStyle = "#475569";
+  ctx.fillRect(x + 2, y + 2, w - 4, h - 4);
+
+  // Dual LCD Monitors
+  const monW = 26;
+  const monH = 16;
+  // Left Monitor
+  ctx.fillStyle = "#0f172a";
+  ctx.fillRect(x + 8, y + 6, monW, monH);
+  ctx.fillStyle = screenColor;
+  ctx.fillRect(x + 10, y + 8, monW - 4, monH - 4);
+  // Code scan lines
+  ctx.fillStyle = "#0369a1";
+  ctx.fillRect(x + 12, y + 10, 16, 2);
+  ctx.fillRect(x + 12, y + 14, 12, 2);
+
+  // Right Monitor
+  ctx.fillStyle = "#0f172a";
+  ctx.fillRect(x + 38, y + 6, monW, monH);
+  ctx.fillStyle = screenColor;
+  ctx.fillRect(x + 40, y + 8, monW - 4, monH - 4);
+  ctx.fillStyle = "#0369a1";
+  ctx.fillRect(x + 42, y + 11, 14, 2);
+
+  // Keyboard
+  ctx.fillStyle = "#1e293b";
+  ctx.fillRect(x + 20, y + 26, 28, 8);
+  ctx.fillStyle = "#475569";
+  ctx.fillRect(x + 22, y + 27, 24, 6);
+
+  // Mouse & Paper
+  ctx.fillStyle = "#64748b";
+  ctx.fillRect(x + 52, y + 28, 5, 6);
+  ctx.fillStyle = "#f8fafc";
+  ctx.fillRect(x + 65, y + 15, 14, 18);
+}
+
+function drawCentralStation(x, y) {
+  // Triple Monitor Curved Desk
+  ctx.fillStyle = "#1e293b";
+  ctx.fillRect(x, y, 75, 45);
+  ctx.fillStyle = "#334155";
+  ctx.fillRect(x + 2, y + 2, 71, 41);
+
+  // Center screen
+  ctx.fillStyle = "#0284c7";
+  ctx.fillRect(x + 20, y + 5, 35, 18);
+  ctx.fillStyle = "#38bdf8";
+  ctx.fillRect(x + 22, y + 7, 31, 14);
+
+  // Left screen
+  ctx.fillStyle = "#0369a1";
+  ctx.fillRect(x + 6, y + 8, 12, 16);
+
+  // Keyboard
+  ctx.fillStyle = "#0f172a";
+  ctx.fillRect(x + 25, y + 26, 25, 7);
+
+  // Chair
+  drawOfficeChair(x + 36, y + 50, "#1e293b");
+}
+
+function drawOfficeChair(x, y, color) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(x, y, 11, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#475569";
+  ctx.beginPath();
+  ctx.arc(x, y, 7, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawPixelSofa(x, y, w, h) {
+  ctx.fillStyle = "#0f172a";
+  ctx.fillRect(x, y, w, h);
+  ctx.fillStyle = "#1e293b";
+  ctx.fillRect(x + 4, y + 4, w - 8, h - 8);
+  // Cushions
+  ctx.fillStyle = "#334155";
+  ctx.fillRect(x + 8, y + 8, w - 16, h / 2 - 8);
+  ctx.fillRect(x + 8, y + h / 2 + 2, w - 16, h / 2 - 10);
+}
+
+function drawWaterCooler(x, y) {
+  // White Base
+  ctx.fillStyle = "#e2e8f0";
+  ctx.fillRect(x, y + 16, 18, 22);
+  ctx.fillStyle = "#94a3b8";
+  ctx.fillRect(x + 2, y + 18, 14, 18);
+
+  // Dispenser taps
+  ctx.fillStyle = "#3b82f6";
+  ctx.fillRect(x + 4, y + 26, 3, 4);
+  ctx.fillStyle = "#ef4444";
+  ctx.fillRect(x + 11, y + 26, 3, 4);
+
+  // Blue Water Jug
+  ctx.fillStyle = "#0284c7";
+  ctx.fillRect(x + 2, y, 14, 16);
+  ctx.fillStyle = "#38bdf8";
+  ctx.fillRect(x + 4, y + 2, 10, 12);
+}
+
+function drawPrinterTable(x, y, w, h) {
+  ctx.fillStyle = "#334155";
+  ctx.fillRect(x, y, w, h);
+  // Printer unit
+  ctx.fillStyle = "#e2e8f0";
+  ctx.fillRect(x + 6, y + 4, w - 12, h - 10);
+  ctx.fillStyle = "#0f172a";
+  ctx.fillRect(x + 12, y + 10, w - 24, 4);
+}
+
+function drawCorkboard(x, y, w, h) {
+  ctx.fillStyle = "#78350f";
+  ctx.fillRect(x, y, w, h);
+  ctx.fillStyle = "#d97706";
+  ctx.fillRect(x + 2, y + 2, w - 4, h - 4);
+  // Sticky Notes
+  ctx.fillStyle = "#fde047";
+  ctx.fillRect(x + 5, y + 5, 8, 8);
+  ctx.fillStyle = "#f43f5e";
+  ctx.fillRect(x + 16, y + 6, 7, 7);
+  ctx.fillStyle = "#00f0ff";
+  ctx.fillRect(x + 10, y + 15, 8, 6);
+}
+
+function drawPottedPlant(x, y) {
+  // Pot
+  ctx.fillStyle = "#78350f";
+  ctx.fillRect(x + 4, y + 12, 12, 10);
+  // Lush green leaves
+  ctx.fillStyle = "#15803d";
+  ctx.beginPath();
+  ctx.arc(x + 10, y + 6, 9, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#22c55e";
+  ctx.beginPath();
+  ctx.arc(x + 8, y + 4, 6, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawBookshelf(x, y, w, h) {
+  ctx.fillStyle = "#451a03";
+  ctx.fillRect(x, y, w, h);
+  ctx.fillStyle = "#78350f";
+  ctx.fillRect(x + 2, y + 2, w - 4, h - 4);
+  // Book rows
+  const colors = ["#ef4444", "#3b82f6", "#10b981", "#f59e0b", "#8b5cf6", "#ec4899", "#06b6d4"];
+  for (let bx = x + 6; bx < x + w - 10; bx += 8) {
+    ctx.fillStyle = colors[(bx * 3) % colors.length];
+    ctx.fillRect(bx, y + 6, 6, 12);
+    ctx.fillStyle = colors[(bx * 7) % colors.length];
+    ctx.fillRect(bx, y + 20, 6, 9);
+  }
+}
+
+function drawToolRack(x, y, w, h) {
+  ctx.fillStyle = "#1e293b";
+  ctx.fillRect(x, y, w, h);
+  ctx.fillStyle = "#334155";
+  ctx.fillRect(x + 2, y + 2, w - 4, h - 4);
+  // Toolboxes
+  ctx.fillStyle = "#ef4444";
+  ctx.fillRect(x + 6, y + 6, 22, 12);
+  ctx.fillStyle = "#3b82f6";
+  ctx.fillRect(x + 32, y + 6, 18, 12);
+  ctx.fillStyle = "#f59e0b";
+  ctx.fillRect(x + 14, y + 22, 26, 14);
+}
+
+function drawLabWorkbench(x, y, w, h) {
+  ctx.fillStyle = "#475569";
+  ctx.fillRect(x, y, w, h);
+  ctx.fillStyle = "#64748b";
+  ctx.fillRect(x + 2, y + 2, w - 4, h - 4);
+  // Oscilloscope screen
+  ctx.fillStyle = "#0f172a";
+  ctx.fillRect(x + 8, y + 6, 24, 16);
+  ctx.fillStyle = "#22c55e";
+  ctx.fillRect(x + 10, y + 8, 20, 12);
+  // Sine wave on screen
+  ctx.fillStyle = "#86efac";
+  ctx.fillRect(x + 12, y + 14, 16, 2);
+}
+
+function drawRollingToolCart(x, y, w, h) {
+  ctx.fillStyle = "#0284c7";
+  ctx.fillRect(x, y, w, h);
+  ctx.fillStyle = "#38bdf8";
+  ctx.fillRect(x + 3, y + 3, w - 6, h - 6);
+
+  // Black Scissors/Cutters emblem on front
+  ctx.fillStyle = "#0f172a";
+  const cx = x + w / 2;
+  const cy = y + h / 2;
+  ctx.fillRect(cx - 6, cy - 6, 4, 4);
+  ctx.fillRect(cx + 2, cy - 6, 4, 4);
+  ctx.fillRect(cx - 2, cy - 2, 4, 10);
+  ctx.fillRect(cx - 6, cy + 4, 12, 3);
+}
+
+function drawBubblingVat(cx, cy, r) {
+  // Vat metal rim
+  ctx.fillStyle = "#0f172a";
+  ctx.beginPath();
+  ctx.arc(cx, cy, r + 4, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "#334155";
+  ctx.beginPath();
+  ctx.arc(cx, cy, r + 1, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Toxic Green Glowing Liquid
+  ctx.fillStyle = "#15803d";
+  ctx.beginPath();
+  ctx.arc(cx, cy, r - 2, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "#22c55e";
+  ctx.beginPath();
+  ctx.arc(cx, cy, r - 5, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Animated bubbling particles
+  const b1 = Math.sin(simTime * 4) * 5;
+  const b2 = Math.cos(simTime * 3) * 6;
+  ctx.fillStyle = "#86efac";
+  ctx.beginPath();
+  ctx.arc(cx + b1, cy + b2, 3, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(cx - b2, cy - b1, 2.5, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawTechDroid(x, y) {
+  // Little cyber droid in lab corner
+  ctx.fillStyle = "#0284c7";
+  ctx.fillRect(x, y, 16, 20);
+  ctx.fillStyle = "#38bdf8";
+  ctx.fillRect(x + 2, y + 4, 12, 6);
+  ctx.fillStyle = "#f43f5e";
+  ctx.fillRect(x + 6, y + 6, 4, 2);
+}
+
+// =========================================================
+// CHARACTERS & ANIMATED SPRITES
+// =========================================================
+function drawCharacters() {
+  // 1. Bob (Developer Bullpen)
+  drawPixelHuman(AGENTS.BOB, false);
+
+  // 2. Carol (Bullpen with animated Zzz bubble)
+  drawPixelHuman(AGENTS.CAROL, true);
+
+  // 3. Alice (Executive Office)
+  drawPixelHuman(AGENTS.ALICE, false);
+
+  // 4. Dave (Lab)
+  drawPixelHuman(AGENTS.DAVE, false);
+}
+
+function drawPixelHuman(agent, showZzz) {
+  const x = agent.x;
+  const y = agent.y;
+
+  // Determine expression based on state and mood
+  const expression = getAgentExpression(agent);
+  const pose = getAgentPose(agent);
+
+  // Head with potential movement
+  const headX = x + expression.headOffsetX;
+  const headY = y + expression.headOffsetY - 16;
+
+  // Head
+  ctx.fillStyle = agent.skinColor;
+  ctx.fillRect(headX - 5, headY, 10, 9);
+
+  // Hair with style variations
+  drawAgentHair(headX - 6, headY - 4, 12, 6, agent.hairColor, agent);
+
+  // Eyes with enhanced expression
+  drawAgentEyes(headX - 3 + expression.eyeOffset, headY - 3, agent);
+
+  // Torso / Shirt with pose adjustment and clothing details
+  const torsoY = y + pose.torsoOffset - 7;
+  ctx.fillStyle = agent.shirtColor;
+  ctx.fillRect(x - 6, torsoY, 12, 11);
+  drawAgentClothingDetails(x - 6, torsoY, 12, 11, agent);
+
+  // Enhanced hands animation based on state with gestures
+  const handAnimation = getHandAnimation(agent);
+  drawAgentHands(x - 8, y + 2 + handAnimation.left, x + 5, y + 2 - handAnimation.right, agent);
+
+  // Agent Name Tag below desk with enhanced info on hover/interaction
+  ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+  ctx.fillRect(x - 14, y + 14, 28, 11);
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.15)";
+  ctx.strokeRect(x - 14, y + 14, 28, 11);
+  ctx.fillStyle = "#e2e8f0";
+  ctx.font = "8px monospace";
+  ctx.textAlign = "center";
+  ctx.fillText(agent.name, x, y + 22);
+
+  // Show expertise indicator when agent is active/interacted with
+  if (agent === AGENTS[activeAgentKey] || agent.lastInteraction > Date.now() - 10000) {
+    ctx.fillStyle = "#00f0ff";
+    ctx.font = "6px monospace";
+    ctx.fillText(agent.expertise[0], x, y + 30);
+  }
+
+  // Animated Zzz Sleep Bubble (only for sleeping agents)
+  if (showZzz && agent.currentState === "sleeping") {
+    const bubbleY = y - 32 + Math.sin(simTime * 3) * 3;
+    ctx.fillStyle = "rgba(255, 255, 255, 0.95)";
+    ctx.beginPath();
+    ctx.arc(x, bubbleY, 11, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#818cf8";
+    ctx.stroke();
+
+    ctx.fillStyle = "#4f46e5";
+    ctx.font = "bold 10px monospace";
+    ctx.textAlign = "center";
+    ctx.fillText("Zzz", x, bubbleY + 3);
+  }
+
+  // Mood indicator (small colored dot)
+  drawMoodIndicator(agent, x, y);
+
+  // Backstory hint on special interaction
+  if (agent === AGENTS[activeAgentKey] && Math.random() < 0.1) {
+    // Occasionally show backstory hint in speech when actively viewing
+    if (agent.backstory && Math.random() < 0.3) {
+      // Don't override current speech, but occasionally augment it
+      const backstoryHint = getBackstoryHint(agent);
+      if (backstoryHint && Math.random() < 0.2) { // 20% chance to show hint
+        agent.speech = backstoryHint;
+      }
+    }
+  }
+}
+
+// Enhanced helper functions for detailed visuals
+function drawAgentHair(x, y, width, height, color, agent) {
+  ctx.fillStyle = color;
+  ctx.fillRect(x, y, width, height);
+
+  // Add hair style details based on agent personality
+  if (agent.name === "ALICE") {
+    // Alice's professional, neat hair
+    ctx.fillStyle = "#5b370a"; // Darker shade for depth
+    ctx.fillRect(x + 2, y + 1, 2, 2);
+    ctx.fillRect(x + 8, y + 1, 2, 2);
+  } else if (agent.name === "BOB") {
+    // Bob's messy, practical hair
+    ctx.fillStyle = "#232d38"; // Darker strands
+    ctx.fillRect(x + 1, y + 2, 1, 1);
+    ctx.fillRect(x + 4, y + 1, 1, 1);
+    ctx.fillRect(x + 7, y + 3, 1, 1);
+    ctx.fillRect(x + 10, y + 2, 1, 1);
+  } else if (agent.name === "CAROL") {
+    // Carol's vibrant, energetic hair
+    ctx.fillStyle = "#8c0e0f"; // Darker red for depth
+    ctx.fillRect(x + 3, y + 1, 2, 2);
+    ctx.fillRect(x + 7, y + 2, 1, 1);
+  } else if (agent.name === "DAVE") {
+    // Dave's sharp, intense hair
+    ctx.fillStyle = "#0f172a"; // Very dark
+    ctx.fillRect(x + 2, y, 2, 2);
+    ctx.fillRect(x + 8, y + 1, 2, 2);
+  }
+}
+
+function drawAgentEyes(x, y, agent) {
+  // Base eyes
+  ctx.fillStyle = "#0f172a";
+  ctx.fillRect(x, y, 2, 2);
+  ctx.fillRect(x + 3, y, 2, 2);
+
+  // Eye expressions based on mood and state
+  if (agent.mood === "energetic" || agent.currentState === "collaborating") {
+    // Bright, engaged eyes
+    ctx.fillStyle = "#ffff00";
+    ctx.fillRect(x + 1, y + 1, 1, 1);
+    ctx.fillRect(x + 4, y + 1, 1, 1);
+  } else if (agent.mood === "thoughtful" || agent.currentState === "thinking") {
+    // Focused, intense gaze
+    ctx.fillStyle = "#00ffff";
+    ctx.fillRect(x, y, 1, 1);
+    ctx.fillRect(x + 3, y, 1, 1);
+  } else if (agent.mood === "tired") {
+    // Half-lidded, tired eyes
+    ctx.fillStyle = "#0f172a";
+    ctx.fillRect(x, y + 1, 2, 1);
+    ctx.fillRect(x + 3, y + 1, 2, 1);
+  } else if (agent.mood === "vigilant" || agent.currentState === "monitoring") {
+    // Alert, scanning eyes
+    const scanOffset = Math.sin(simTime * 5) * 0.5;
+    ctx.fillStyle = "#ff00ff";
+    ctx.fillRect(x + scanOffset, y + scanOffset, 1, 1);
+    ctx.fillRect(x + 3 - scanOffset, y + scanOffset, 1, 1);
+  } else if (agent.mood === "playful") {
+    // Playful, sparkling eyes
+    const sparkle = Math.sin(simTime * 8) > 0;
+    ctx.fillStyle = sparkle ? "#ffffff" : "#0f172a";
+    ctx.fillRect(x + 1, y + 1, 1, 1);
+    ctx.fillRect(x + 4, y + 1, 1, 1);
+  }
+}
+
+function drawAgentClothingDetails(x, y, width, height, agent) {
+  // Clothing details based on role and personality
+  if (agent.name === "ALICE") {
+    // Executive style - subtle pattern
+    ctx.fillStyle = "#152a5a"; // Darker blue for stripes
+    ctx.fillRect(x + 2, y + 2, 2, 2);
+    ctx.fillRect(x + 8, y + 6, 2, 2);
+  } else if (agent.name === "BOB") {
+    // Dev style - geeky t-shirt detail
+    ctx.fillStyle = "#ffffff"; // White for logo
+    ctx.fillRect(x + 4, y + 3, 4, 2);
+    ctx.fillStyle = "#ff0000"; // Red for logo accent
+    ctx.fillRect(x + 5, y + 4, 2, 1);
+  } else if (agent.name === "CAROL") {
+    // Mobile tech - utility vest detail
+    ctx.fillStyle = "#b91c1c"; // Darker red for pockets
+    ctx.fillRect(x + 2, y + 2, 3, 3);
+    ctx.fillRect(x + 7, y + 2, 3, 3);
+  } else if (agent.name === "DAVE") {
+    // Security tactical - gear detail
+    ctx.fillStyle = "#000000"; // Black for tactical gear
+    ctx.fillRect(x + 2, y + 2, 2, 2);
+    ctx.fillRect(x + 8, y + 2, 2, 2);
+    ctx.fillStyle = "#ff0000"; // Red for alert indicator
+    ctx.fillRect(x + 5, y, 2, 2);
+  }
+}
+
+function drawAgentHands(leftX, leftY, rightX, rightY, agent) {
+  // Left hand
+  ctx.fillStyle = agent.skinColor;
+  ctx.fillRect(leftX, leftY, 3, 3);
+
+  // Right hand
+  ctx.fillRect(rightX, rightY, 3, 3);
+
+  // Hand gestures based on state
+  if (agent.currentState === "typing") {
+    // Typing motion - already handled in getHandAnimation
+  } else if (agent.currentState === "thinking") {
+    // Chin rest gesture (left hand)
+    ctx.fillRect(leftX - 1, leftY - 2, 2, 2);
+  } else if (agent.currentState === "collaborating") {
+    // Open palm gesture (right hand)
+    ctx.fillStyle = agent.skinColor;
+    ctx.fillRect(rightX - 1, rightY - 1, 5, 5);
+  } else if (agent.currentState === "debugging" || agent.currentState === "analyzing") {
+    // Pointing gesture
+    ctx.fillStyle = "#00f0ff"; // cyan for "laser pointer"
+    ctx.fillRect(rightX + 3, rightY - 1, 1, 2);
+  }
+}
+
+// Enhanced getAgentPose with more varied poses
+function getAgentPose(agent) {
+  // Pose adjustments based on state
+  const poses = {
+    typing: { torsoOffset: 0, lean: 0 },
+    reading: { torsoOffset: -2, lean: -0.5 },
+    thinking: { torsoOffset: 0, lean: -0.3 },
+    reviewing: { torsoOffset: 0, lean: 0.2 },
+    debugging: { torsoOffset: 1, lean: 0.4 },
+    monitoring: { torsoOffset: 0, lean: 0.0 },
+    analyzing: { torsoOffset: -1, lean: -0.2 },
+    investigating: { torsoOffset: 0, lean: -0.1 },
+    reporting: { torsoOffset: -2, lean: -0.3 },
+    collaborating: { torsoOffset: Math.sin(simTime * 2) * 1, lean: Math.sin(simTime * 3) * 0.5 },
+    idle: { torsoOffset: Math.sin(simTime * 1.5) * 0.5, lean: Math.sin(simTime * 1) * 0.3 },
+    sleeping: { torsoOffset: 2, lean: 0 }
+  };
+
+  return poses[agent.currentState] || poses.typing;
+}
+
+// Enhanced getHandAnimation with more gestures
+function getHandAnimation(agent) {
+  // Different hand animations based on state
+  const animations = {
+    typing: {
+      left: Math.sin(simTime * 8) * 1.5,
+      right: Math.sin(simTime * 8) * 1.5
+    },
+    reading: {
+      left: Math.sin(simTime * 2) * 0.5,
+      right: Math.sin(simTime * 2) * 0.5
+    },
+    thinking: {
+      left: Math.sin(simTime * 3) * 1,
+      right: Math.sin(simTime * 3) * 1
+    },
+    reviewing: {
+      left: Math.sin(simTime * 4) * 0.5,
+      right: Math.sin(simTime * 4) * 0.5
+    },
+    debugging: {
+      left: Math.sin(simTime * 5) * 1,
+      right: Math.sin(simTime * 5) * 1
+    },
+    monitoring: {
+      left: Math.sin(simTime * 3) * 0.5,
+      right: Math.sin(simTime * 3) * 0.5
+    },
+    analyzing: {
+      left: Math.sin(simTime * 4) * 0.5,
+      right: Math.sin(simTime * 4) * 0.5
+    },
+    investigating: {
+      left: Math.sin(simTime * 3) * 0.5,
+      right: Math.sin(simTime * 3) * 0.5
+    },
+    reporting: {
+      left: Math.sin(simTime * 2) * 0.5,
+      right: Math.sin(simTime * 2) * 0.5
+    },
+    collaborating: {
+      left: Math.sin(simTime * 3) * 1,
+      right: Math.sin(simTime * 3) * 1
+    },
+    idle: {
+      left: Math.sin(simTime * 1) * 0.5,
+      right: Math.sin(simTime * 1) * 0.5
+    },
+    sleeping: {
+      left: 0,
+      right: 0
+    }
+  };
+
+  return animations[agent.currentState] || animations.typing;
+}
+
+// Helper function to get backstory hints
+function getBackstoryHint(agent) {
+  if (!agent.backstory) return null;
+
+  const hints = [
+    `Fun fact: ${agent.backstory.split('.')[0]}.`,
+    `Did you know? ${agent.backstory.split('.')[0]} ${agent.expertise[0]} enthusiast.`,
+    `Background: ${agent.expertise.join(' & ')};
+    `Specialty: ${agent.expertise[Math.floor(Math.random() * agent.expertise.length)]};
+  ];
+
+  return hints[Math.floor(Math.random() * hints.length)];
+}
+
+// Helper functions for enhanced visuals
+function getAgentExpression(agent) {
+  // Base expressions
+  const expressions = {
+    focused: { headOffsetX: 0, headOffsetY: 0, eyeOffset: 0 },
+    energetic: { headOffsetX: Math.sin(simTime * 2) * 1, headOffsetY: -1, eyeOffset: Math.sin(simTime * 3) * 0.5 },
+    thoughtful: { headOffsetX: -1, headOffsetY: 0, eyeOffset: -0.5 },
+    tired: { headOffsetX: 0, headOffsetY: 1, eyeOffset: 0.5 },
+    vigilant: { headOffsetX: Math.sin(simTime * 1.5) * 0.5, headOffsetY: -0.5, eyeOffset: Math.sin(simTime * 2) * 0.3 },
+    playful: { headOffsetX: Math.sin(simTime * 2.5) * 1, headOffsetY: Math.sin(simTime * 1.5) * 0.5, eyeOffset: Math.sin(simTime * 4) * 0.5 }
+  };
+
+  // State-based modifications
+  const stateMods = {
+    typing: { eyeOffset: 0 },
+    reading: { headOffsetY: -1 },
+    thinking: { headOffsetX: -1, eyeOffset: -1 },
+    reviewing: { headOffsetX: 1 },
+    debugging: { eyeOffset: Math.sin(simTime * 4) * 0.5 },
+    monitoring: { headOffsetY: -0.5 },
+    analyzing: { headOffsetX: 0.5, eyeOffset: 0.5 },
+    investigating: { headOffsetX: -0.5, eyeOffset: -0.5 },
+    reporting: { headOffsetY: -1 },
+    collaborating: { headOffsetX: Math.sin(simTime * 3) * 1, eyeOffset: Math.sin(simTime * 2) * 0.5 },
+    idle: { headOffsetX: Math.sin(simTime * 0.5) * 0.5, headOffsetY: Math.sin(simTime * 0.3) * 0.5 }
+  };
+
+  // Visual acknowledgement - look at nearby agents
+  let lookOffsetX = 0;
+  let lookOffsetY = 0;
+  if (agent.lookingAt) {
+    const targetAgent = Object.values(AGENTS).find(a => a.name === agent.lookingAt);
+    if (targetAgent) {
+      const dx = targetAgent.x - agent.x;
+      const dy = targetAgent.y - agent.y;
+      const distance = Math.sqrt(dx * dx + dy * dy);
+      if (distance > 0) { // Avoid division by zero
+        // Normalize and scale the look direction
+        const lookStrength = Math.min(1, 50 / distance); // Stronger when closer
+        lookOffsetX = (dx / distance) * lookStrength * 2;
+        lookOffsetY = (dy / distance) * lookStrength * 2;
+      }
+    }
+  }
+
+  const baseExpr = expressions[agent.mood] || expressions.focused;
+  const stateMod = stateMods[agent.currentState] || {};
+
+  return {
+    headOffsetX: baseExpr.headOffsetX + (stateMod.headOffsetX || 0) + lookOffsetX,
+    headOffsetY: baseExpr.headOffsetY + (stateMod.headOffsetY || 0) + lookOffsetY,
+    eyeOffset: baseExpr.eyeOffset + (stateMod.eyeOffset || 0)
+  };
+}
+
+function drawMoodIndicator(agent, x, y) {
+  // Small colored dot indicating mood
+  const moodColors = {
+    focused: "#00f0ff",
+    energetic: "#00ff88",
+    thoughtful: "#ffaa00",
+    tired: "#888888",
+    vigilant: "#ff0088",
+    playful: "#ff00ff"
+  };
+
+  const color = moodColors[agent.mood] || "#ffffff";
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(x + 12, y - 20, 2, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+// =========================================================
+// AGENT-SPECIFIC ENVIRONMENTAL DETAILS
+// =========================================================
+
+function drawAgentDeskDetails(agent, deskX, deskY, deskW, deskH) {
+  // Add personalized desk items based on agent role and personality
+  if (agent.name === "ALICE") {
+    // Executive desk: strategic documents, coffee mug, family photo
+    ctx.fillStyle = "#fde047"; // Gold pen
+    ctx.fillRect(deskX + 5, deskY + 8, 2, 4);
+    ctx.fillStyle = "#1e3a8a"; // Blue folder
+    ctx.fillRect(deskX + deskW - 8, deskY + 5, 5, 6);
+    ctx.fillStyle = "#854d0e"; // Coffee mug
+    ctx.fillRect(deskX + 8, deskY + 15, 4, 4);
+    ctx.fillStyle = "#ef4444"; // Red accent
+    ctx.fillRect(deskX + 14, deskY + 16, 2, 2);
+  } else if (agent.name === "BOB") {
+    // Dev desk: terminal window, energy drink, rubber duck
+    ctx.fillStyle = "#00f0ff"; // Terminal glow
+    ctx.fillRect(deskX + 5, deskY + 8, 8, 4);
+    ctx.fillStyle = "#22c55e"; // Energy drink
+    ctx.fillRect(deskX + deskW - 6, deskY + 8, 3, 6);
+    ctx.fillStyle = "#fbbf24"; // Rubber duck
+    ctx.fillRect(deskX + 12, deskY + 12, 3, 3);
+    ctx.fillStyle = "#ef4444"; // Duck beak
+    ctx.fillRect(deskX + 14, deskY + 13, 1, 1);
+  } else if (agent.name === "CAROL") {
+    // Mobile desk: phone, charging cable, multimeter
+    ctx.fillStyle = "#dc2626"; // Phone
+    ctx.fillRect(deskX + 5, deskY + 8, 4, 6);
+    ctx.fillStyle = "#00f0ff"; // Charging cable
+    ctx.fillRect(deskX + 10, deskY + 10, 6, 1);
+    ctx.fillStyle = "#fde047"; // Multimeter
+    ctx.fillRect(deskX + deskW - 8, deskY + 10, 6, 4);
+  } else if (agent.name === "DAVE") {
+    // Security desk: threat map, encrypted drive, badge
+    ctx.fillStyle = "#7c3aed"; // Threat map
+    ctx.fillRect(deskX + 5, deskY + 8, 6, 5);
+    ctx.fillStyle = "#000000"; // Encrypted drive
+    ctx.fillRect(deskX + deskW - 6, deskY + 8, 4, 3);
+    ctx.fillStyle = "#ff0000"; // Red alert light
+    ctx.fillRect(deskX + 12, deskY + 5, 2, 2);
+  }
+}
+
+// Enhance furniture drawing to include agent-specific details
+function drawFurniture() {
+  // ==========================================
+  // 1. UPPER DEV BULLPEN
+  // ==========================================
+  // Wall Air Conditioner
+  drawPixelRect(35, 18, 55, 18, "#64748b", "#94a3b8");
+  ctx.fillStyle = "#334155";
+  for (let i = 23; i < 34; i += 4) ctx.fillRect(40, i, 45, 2);
+
+  // Wall Bookshelves
+  drawBookshelf(480, 18, 110, 32);
+
+  // Desk Row 1 (Bob's Station)
+  drawComputerDesk(60, 50, 110, 45, "#00f0ff", true);
+  drawAgentDeskDetails(AGENTS.BOB, 60, 50, 110, 45);
+
+  // Desk Row 2 (Carol's Station with sleep bubble)
+  drawComputerDesk(190, 50, 110, 45, "#38bdf8", false);
+  drawAgentDeskDetails(AGENTS.CAROL, 190, 50, 110, 45);
+
+  // Desk Row 3 (Generic)
+  drawComputerDesk(320, 50, 95, 45, "#60a5fa", false);
+
+  // Swivel Chairs behind desks
+  drawOfficeChair(105, 98, "#1e293b");
+  drawOfficeChair(235, 98, "#1e293b");
+  drawOfficeChair(355, 98, "#1e293b");
+
+  // ==========================================
+  // 2. BOTTOM-LEFT EXECUTIVE SUITE (Alice)
+  // ==========================================
+  // Plush Sofa
+  drawPixelSofa(35, 205, 60, 68);
+
+  // Water Cooler Dispenser
+  drawWaterCooler(220, 175);
+
+  // Coffee table with scanner/printer
+  drawPrinterTable(45, 295, 45, 34);
+
+  // Corkboard with sticky notes
+  drawCorkboard(290, 168, 38, 25);
+
+  // Executive Corner Desk
+  drawComputerDesk(160, 230, 95, 48, "#00f0ff", true);
+  drawAgentDeskDetails(AGENTS.ALICE, 160, 230, 95, 48);
+  drawOfficeChair(195, 280, "#1e293b");
+
+  // Potted Ficus Plants
+  drawPottedPlant(35, 335);
+  drawPottedPlant(280, 290);
+  drawPottedPlant(340, 165);
+
+  // ==========================================
+  // 3. CENTRAL WORKSTATION (Press E Station)
+  // ==========================================
+  drawCentralStation(320, 260);
+
+  // ==========================================
+  // 4. BOTTOM-RIGHT TECH LAB / WORKSHOP
+  // ==========================================
+  // Metal Tool Storage Rack on wall
+  drawToolRack(420, 175, 75, 42);
+
+  // High Lab Workbenches
+  drawLabWorkbench(430, 250, 85, 38);
+
+  // Rolling Medical/Science Tool Cart with Scissors Icon
+  drawRollingToolCart(395, 310, 48, 52);
+
+  // Green Bubbling Toxic Vat / Cauldron
+  drawBubblingVat(580, 315, 22);
+
+  // Tech Drone Droid
+  drawTechDroid(605, 220);
+
+  // Dave's Lab Desk Details
+  drawAgentDeskDetails(AGENTS.DAVE, 430, 250, 85, 38);
+}
+
+// =========================================================
+// INTERACTIVE HUD: BOUNCING YELLOW ARROW & "PRESS E"
+// =========================================================
+function drawInteractiveHUD() {
+  // Arrow pointing at Central Developer Station
+  const arrowX = 356;
+  const arrowY = 275 + Math.sin(simTime * 5) * 4;
+
+  // Pixel Yellow Down Arrow
+  ctx.fillStyle = "#eab308";
+  ctx.beginPath();
+  ctx.moveTo(arrowX, arrowY + 8);
+  ctx.lineTo(arrowX - 6, arrowY);
+  ctx.lineTo(arrowX + 6, arrowY);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillRect(arrowX - 2, arrowY - 6, 4, 6);
+
+  // Retro "Press E" Text with dark outline
+  ctx.font = "bold 11px monospace";
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#090d16";
+  ctx.fillText("Press E", arrowX + 13, arrowY + 4);
+  ctx.fillStyle = "#facc15";
+  ctx.fillText("Press E", arrowX + 12, arrowY + 3);
+}
+
+function drawPixelRect(x, y, w, h, bg, border) {
+  ctx.fillStyle = bg;
+  ctx.fillRect(x, y, w, h);
+  if (border) {
+    ctx.strokeStyle = border;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x, y, w, h);
+  }
+}
+
+// =========================================================
+// ENHANCED SPEECH & DIALOGUE SYSTEM
+// =========================================================
+
+// Enhanced speech system with contextual responses and dialogue tracking
+const DIALOGUE_STATE = {
+  lastGlobalUpdate: 0,
+  recentTopics: [],
+  agentConversations: {} // Track conversations between agents
+};
+
+// Contextual speech pools for different situations
+const SITUATIONAL_SPEECH = {
+  morning: [
+    "Good morning, team. Systems check complete.",
+    "Starting the day with a fresh pot of coffee.",
+    "Overnight reports are ready for review.",
+    "Let's see what we missed while offline.",
+    "Boot sequence finished. All systems nominal."
+  ],
+  afternoon: [
+    "Afternoon sync in progress.",
+    "Post-lunch code review session starting.",
+    "Checking afternoon performance metrics.",
+    "Energy levels stable. Ready for deep work.",
+    "Midday systems check complete."
+  ],
+  evening: [
+    "Wrapping up for the day.",
+    "Evening backup procedures initiated.",
+    "Finalizing today's work logs.",
+    "Preparing shutdown sequence.",
+    "Day complete. Standing by for overnight monitoring."
+  ],
+  alert: [
+    "Alert status: Investigating anomaly.",
+    "Security protocol engaged. Monitoring closely.",
+    "Potential threat detected. Running diagnostics.",
+    "Alert level elevated. Initiating countermeasures.",
+    "Situation under control. Continuing surveillance."
+  ],
+  collaborative: [
+    "Let's combine our expertise on this.",
+    "Your perspective would be valuable here.",
+    "Sharing insights from my analysis.",
+    "Coordinating approach with the team.",
+    "Pooling resources for better results."
+  ],
+  grateful: [
+    "Thanks for the help on that.",
+    "Appreciate your assistance earlier.",
+    "Your input made a real difference.",
+    "Grateful for the teamwork today.",
+    "Couldn't have done it without you."
+  ]
+};
+
+// Time-based speech context
+function getTimeOfDayContext() {
+  const hour = new Date().getHours();
+  if (hour >= 6 && hour < 12) return "morning";
+  if (hour >= 12 && hour < 18) return "afternoon";
+  if (hour >= 18 && hour < 22) return "evening";
+  return "night";
+}
+
+// Enhanced triggerTownSpeech with contextual awareness
+export function triggerTownSpeech(agentKey, text, context = null) {
+  const overlay = document.getElementById("speech-bubbles-overlay");
+  if (!overlay || !canvas) return;
+
+  const key = agentKey ? agentKey.toUpperCase() : "ALICE";
+  const agent = AGENTS[key] || AGENTS.ALICE;
+
+  // Add contextual flavor if no specific text provided
+  if (!text || text.trim() === "") {
+    text = getContextualSpeech(agent, context);
+  }
+
+  // Calculate position in viewport
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = rect.width / canvas.width;
+  const scaleY = rect.height / canvas.height;
+  const posX = agent.x * scaleX;
+  const posY = (agent.y - 25) * scaleY;
+
+  const bubble = document.createElement("div");
+  bubble.className = "agent-speech-bubble pixel-speech-bubble";
+  bubble.style.left = `${posX}px`;
+  bubble.style.top = `${posY}px`;
+  bubble.innerHTML = `<strong>${agent.name}:</strong> "${text}"`;
+
+  // Add subtle animation class
+  bubble.style.animation = "floatUp 0.5s ease-out";
+
+  overlay.appendChild(bubble);
+
+  // Clean up after duration
+  setTimeout(() => {
+    if (bubble.parentNode) bubble.parentNode.removeChild(bubble);
+  }, 4500);
+}
+
+// Get contextual speech based on agent, time, and situation
+function getContextualSpeech(agent, context) {
+  // Time-based speech
+  const timeContext = getTimeOfDayContext();
+  if (Math.random() < 0.3 && SITUATIONAL_SPEECH[timeContext]) {
+    const timeSpeech = SITUATIONAL_SPEECH[timeContext][Math.floor(Math.random() * SITUATIONAL_SPEECH[timeContext].length)];
+    if (Math.random() < 0.5) return timeSpeech;
+  }
+
+  // Context-based speech
+  if (context && SITUATIONAL_SPEECH[context]) {
+    return SITUATIONAL_SPEECH[context][Math.floor(Math.random() * SITUATIONAL_SPEECH[context].length)];
+  }
+
+  // Fallback to agent's speech pool
+  return getRandomSpeechFromPool(agent, agent.currentState);
+}
+
+// Enhanced updateAgentSpeech with more sophisticated patterns
+function updateAgentSpeech(agent) {
+  // Update speech periodically based on state and context
+  if (Math.random() < 0.015) { // Slightly reduced frequency for more natural feel
+    // Occasionally use time/contextual speech
+    if (Math.random() < 0.4) {
+      agent.speech = getContextualSpeech(agent, null);
+    } else {
+      // Use state-specific speech
+      agent.speech = getRandomSpeechFromPool(agent, agent.currentState);
+    }
+
+    // Track topic to avoid immediate repetition
+    trackRecentTopic(agent.speech);
+  }
+}
+
+// Track recent topics to reduce repetition
+function trackRecentTopic(topic) {
+  DIALOGUE_STATE.recentTopics.push(topic);
+  // Keep only recent topics
+  if (DIALOGUE_STATE.recentTopics.length > 10) {
+    DIALOGUE_STATE.recentTopics.shift();
+  }
+}
+
+// Check if topic was recently used
+function wasTopicRecentlyUsed(topic) {
+  return DIALOGUE_STATE.recentTopics.includes(topic);
+}
+
+// Enhanced getRandomSpeechFromPool with repetition avoidance
+function getRandomSpeechFromPool(agent, state) {
+  // Filter speech pool by state-relevant topics
+  const relevantSpeeches = agent.speechPool.filter(speech =>
+    !wasTopicRecentlyUsed(speech) && (
+      speech.toLowerCase().includes(state) ||
+      state === "typing" ||
+      state === "idle" ||
+      Math.random() < 0.3 // 30% chance to include any speech for variety
+    )
+  );
+
+  // If no specific matches or all used recently, use general pool with freshness check
+  let pool = relevantSpeeches.length > 0 ? relevantSpeeches : agent.speechPool;
+
+  // Filter out recently used topics from pool
+  pool = pool.filter(speech => !wasTopicRecentlyUsed(speech));
+
+  // If everything was recently used, reset tracking and use full pool
+  if (pool.length === 0) {
+    DIALOGUE_STATE.recentTopics = [];
+    pool = agent.speechPool;
+  }
+
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
+// Enhanced triggerTeamCollaborationWorkflow with dialogue
+export function triggerTeamCollaborationWorkflow(goal) {
+  playSciFiSound("activate");
+
+  // Initiate collaboration with contextual dialogue
+  triggerTownSpeech("ALICE", `Initiating collaboration: "${goal.substring(0, 30)}..."`, "collaborative");
+
+  setTimeout(() => {
+    triggerTownSpeech("BOB", "Breaking down technical requirements...", "collaborative");
+  }, 1000);
+
+  setTimeout(() => {
+    triggerTownSpeech("CAROL", "Checking mobile compatibility aspects...", "collaborative");
+  }, 2000);
+
+  setTimeout(() => {
+    triggerTownSpeech("DAVE", "Assessing security implications...", "collaborative");
+  }, 3000);
+
+  setTimeout(() => {
+    triggerTownSpeech("ALICE", "Team synchronized. Proceeding with execution.", "collaborative");
+  }, 4000);
+}
+
+// Periodic ambient dialogue system
+function updateAmbientDialogue() {
+  // Global ambient dialogue updates
+  if (Date.now() - DIALOGUE_STATE.lastGlobalUpdate > 15000) { // Every 15 seconds
+    DIALOGUE_STATE.lastGlobalUpdate = Date.now();
+
+    // Randomly select an agent for ambient commentary
+    const agentKeys = Object.keys(AGENTS);
+    const randomAgentKey = agentKeys[Math.floor(Math.random() * agentKeys.length)];
+    const agent = AGENTS[randomAgentKey];
+
+    // 30% chance for ambient dialogue
+    if (Math.random() < 0.3) {
+      const timeContext = getTimeOfDayContext();
+      const ambientSpeech = getContextualSpeech(agent, timeContext);
+      triggerTownSpeech(randomAgentKey, ambientSpeech, "ambient");
+    }
+  }
+}
+
+// Add ambient dialogue call to render loop
+// This will be added to the updateAgentBehaviors function later
+
+export function updateTownBadges(subAgents) {
+  const countTag = document.getElementById("resident-count-tag");
+  if (countTag && subAgents) {
+    const len = Object.keys(subAgents).length || 4;
+    countTag.textContent = `${len}/7 seat`;
+  }
+}
+
+export function setTownCameraTarget() {
+  // Compatibility wrapper
+}

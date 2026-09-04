@@ -1,0 +1,190 @@
+// =========================================================
+// WEBSOCKET MODULE (websocket.js)
+// =========================================================
+
+import { state, clientId, playSciFiSound } from "./state.js";
+import {
+  appendChatMessage,
+  startStreamMessage,
+  appendStreamToken,
+  finishStreamMessage,
+  updateAgentState,
+  updateEmotionIndicator,
+  updateCodeInspector,
+} from "./chat_terminal.js";
+
+let ws = null;
+
+export function getWebSocket() {
+  return ws;
+}
+
+export function connectWS(callbacks = {}) {
+  const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+  ws = new WebSocket(`${protocol}//${window.location.host}/ws/${clientId}`);
+
+  ws.onopen = () => {
+    appendChatMessage(
+      "SYSTEM",
+      "Neural link synchronized. Autonomous OS Online with Modular Component Engine.",
+      "msg-system",
+    );
+  };
+
+  ws.onmessage = (e) => {
+    try {
+      const data = JSON.parse(e.data);
+      handleServerMessage(data, callbacks);
+    } catch (err) {
+      console.error("WS Parse error", err);
+    }
+  };
+
+  ws.onclose = () => {
+    appendChatMessage(
+      "SYSTEM",
+      "Neural link disconnected. Re-syncing in 3s...",
+      "msg-system",
+    );
+    setTimeout(() => connectWS(callbacks), 3000);
+  };
+}
+
+export function handleServerMessage(data, callbacks = {}) {
+  const statCpu = document.getElementById("stat-cpu");
+  const statRam = document.getElementById("stat-ram");
+  const statAdb = document.getElementById("stat-adb");
+  const chatTyping = document.getElementById("chat-typing");
+
+  if (data.type === "init" || data.type === "agent_status") {
+    const agent = data.agent || (data.status && data.status.agent);
+    const subAgents =
+      data.sub_agents || (data.status && data.status.sub_agents);
+    const execution =
+      data.latest_execution || (data.status && data.status.latest_execution);
+
+    if (data.circuits) {
+      state.circuitsData = data.circuits;
+      if (callbacks.onCircuitsUpdated)
+        callbacks.onCircuitsUpdated(data.circuits);
+    }
+
+    if (agent) {
+      updateAgentState(agent.status);
+      if (agent.metrics) {
+        if (statCpu)
+          statCpu.textContent = `${Math.round(agent.metrics.cpu_usage || 0)}%`;
+        if (statRam)
+          statRam.textContent = `${Math.round(agent.metrics.ram_usage || 0)}%`;
+        if (statAdb) {
+          const connected = agent.metrics.phone_connected;
+          statAdb.textContent = connected ? "ONLINE" : "OFFLINE";
+          statAdb.style.color = connected
+            ? "var(--neon-green)"
+            : "var(--neon-silver)";
+        }
+      }
+    }
+
+    if (execution) {
+      updateCodeInspector(execution);
+    }
+
+    if (subAgents && callbacks.onSubAgentsUpdated) {
+      callbacks.onSubAgentsUpdated(subAgents);
+    }
+  } else if (data.type === "stream_start") {
+    startStreamMessage(data.agent || "CORE");
+  } else if (data.type === "stream_token") {
+    appendStreamToken(data.delta);
+  } else if (data.type === "command_response") {
+    if (chatTyping) chatTyping.style.display = "none";
+    playSciFiSound("response");
+    finishStreamMessage(data.response);
+
+    if (data.emotion) {
+      updateEmotionIndicator(data.emotion);
+    }
+
+    if (callbacks.onSpeakVoice) {
+      callbacks.onSpeakVoice(data.response);
+    }
+
+    if (data.execution) {
+      updateCodeInspector(data.execution);
+    }
+
+    const targetAgent = data.agent || "ALICE";
+    if (callbacks.onTownSpeech) {
+      callbacks.onTownSpeech(
+        targetAgent,
+        data.response.substring(0, 55) +
+          (data.response.length > 55 ? "..." : ""),
+      );
+    }
+  } else if (data.type === "circuits_updated") {
+    state.circuitsData = data.circuits;
+    if (callbacks.onCircuitsUpdated) callbacks.onCircuitsUpdated(data.circuits);
+  } else if (data.type === "whiteboard_draw" && callbacks.onWhiteboardDraw) {
+    callbacks.onWhiteboardDraw(data);
+  }
+}
+
+export function sendCommand(text, callbacks = {}) {
+  if (!text || !text.trim() || !ws || ws.readyState !== WebSocket.OPEN) return;
+  const cmd = text.trim();
+
+  playSciFiSound("activate");
+  appendChatMessage("USER", cmd, "msg-user");
+  const chatTyping = document.getElementById("chat-typing");
+  if (chatTyping) chatTyping.style.display = "flex";
+
+  ws.send(JSON.stringify({ type: "command", command: cmd }));
+  const commandInputBox = document.getElementById("command-input");
+  if (commandInputBox) commandInputBox.value = "";
+  updateAgentState("THINKING");
+
+  // Predictive Agent Town routing
+  const lower = cmd.toLowerCase();
+  if (callbacks.onTownSpeech) {
+    if (
+      lower.includes("phone") ||
+      lower.includes("unlock") ||
+      lower.includes("whatsapp") ||
+      lower.includes("sms")
+    ) {
+      callbacks.onTownSpeech("CAROL", "Accessing Android ADB Bridge...");
+    } else if (
+      lower.includes("system") ||
+      lower.includes("run") ||
+      lower.includes("media") ||
+      lower.includes("process") ||
+      lower.includes("screen")
+    ) {
+      callbacks.onTownSpeech("BOB", "Executing Linux OS kernel instruction...");
+    } else if (
+      lower.includes("weather") ||
+      lower.includes("cyber") ||
+      lower.includes("threat") ||
+      lower.includes("iss")
+    ) {
+      callbacks.onTownSpeech("DAVE", "Scanning global intelligence radar...");
+    } else if (lower.includes("collaborate") || lower.includes("team")) {
+      if (callbacks.onTeamCollaboration) callbacks.onTeamCollaboration(cmd);
+    } else {
+      callbacks.onTownSpeech("ALICE", "Processing natural language intent...");
+    }
+  }
+}
+
+export function syncCircuits(category, data) {
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    ws.send(
+      JSON.stringify({
+        type: "sync_circuits",
+        category: category,
+        data: data,
+      }),
+    );
+  }
+}
