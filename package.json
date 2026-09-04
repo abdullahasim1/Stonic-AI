@@ -1,0 +1,38 @@
+{
+  "name": "jarvis-ai-command-center",
+  "version": "2.0.0",
+  "description": "Jarvis AI Autonomous Command Center & Multi-Agent Neural OS",
+  "main": "electron/main.js",
+  "scripts": {
+    "start": "electron .",
+    "pack": "electron-builder --dir",
+    "dist": "electron-builder"
+  },
+  "keywords": [
+    "jarvis",
+    "ai",
+    "command-center",
+    "agent-town",
+    "desktop-app"
+  ],
+  "author": "Abdullah Asim",
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "^33.4.11"
+  },
+  "build": {
+    "appId": "com.jarvis.ai.commandcenter",
+    "productName": "Jarvis AI Command Center",
+    "directories": {
+      "output": "dist"
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Utility",
+      "icon": "ui/static/assets/icon.png"
+    }
+  }
+}

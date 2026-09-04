@@ -3,6 +3,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 from contextlib import asynccontextmanager
+from typing import Optional, List, Dict, Any
 import asyncio
 import json
 import time
@@ -57,8 +58,13 @@ app.mount("/static", StaticFiles(directory="ui/static"), name="static")
 templates = Jinja2Templates(directory="ui/templates")
 
 @app.get("/", response_class=HTMLResponse)
+@app.get("/dashboard", response_class=HTMLResponse)
 async def dashboard(request: Request):
     return templates.TemplateResponse(request, "dashboard.html", {"request": request})
+
+@app.get("/api/health")
+async def health_check():
+    return JSONResponse(content={"status": "healthy", "core": "online", "version": "2.0.0"})
 
 @app.get("/favicon.ico", include_in_schema=False)
 async def favicon():

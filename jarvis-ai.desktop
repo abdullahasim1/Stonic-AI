@@ -1,0 +1,22 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Jarvis AI
+GenericName=AI Command Center
+Comment=Autonomous Multi-Agent Command Center & Neural OS
+Exec="/home/abdullahasim/Jarvis AI/run_desktop.sh"
+Path=/home/abdullahasim/Jarvis AI
+Icon=/home/abdullahasim/Jarvis AI/ui/static/assets/icon.png
+Terminal=false
+Categories=Utility;Development;
+StartupWMClass=jarvis-ai-command-center
+Keywords=Jarvis;AI;Command;Agent;Town;
+Actions=OpenDashboard;OpenBrowser;
+
+[Desktop Action OpenDashboard]
+Name=Open Command Center
+Exec="/home/abdullahasim/Jarvis AI/run_desktop.sh"
+
+[Desktop Action OpenBrowser]
+Name=Open in Web Browser
+Exec=xdg-open http://127.0.0.1:8000/dashboard

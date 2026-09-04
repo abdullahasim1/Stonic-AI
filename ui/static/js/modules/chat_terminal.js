@@ -70,7 +70,12 @@ let lastSender = null;
 let lastMessageTime = 0;
 const GROUP_TIME_THRESHOLD = 60000; // 1 minute
 
-export function appendChatMessage(sender, message, cssClass = "", agent = null) {
+export function appendChatMessage(
+  sender,
+  message,
+  cssClass = "",
+  agent = null,
+) {
   if (!terminalStream) return;
 
   const now = new Date();
@@ -83,13 +88,23 @@ export function appendChatMessage(sender, message, cssClass = "", agent = null) 
   const senderUpper = (sender || "JARVIS").toUpperCase();
   const isUser = senderUpper === "USER";
   const isSystem = senderUpper === "SYSTEM";
-  const resolvedAgent = agent || (AGENT_THEMES[senderUpper] ? senderUpper : (isUser || isSystem ? null : "ALICE"));
+  const resolvedAgent =
+    agent ||
+    (AGENT_THEMES[senderUpper]
+      ? senderUpper
+      : isUser || isSystem
+        ? null
+        : "ALICE");
   const groupingSender = resolvedAgent ? `AGENT_${resolvedAgent}` : sender;
 
   // Check if we can group with the previous message
   const isSameSender = groupingSender === lastSender;
   const timeDiff = now.getTime() - lastMessageTime;
-  const shouldGroup = isSameSender && timeDiff < GROUP_TIME_THRESHOLD && !cssClass.includes("msg-system") && !cssClass.includes("streaming-bubble");
+  const shouldGroup =
+    isSameSender &&
+    timeDiff < GROUP_TIME_THRESHOLD &&
+    !cssClass.includes("msg-system") &&
+    !cssClass.includes("streaming-bubble");
 
   let targetGroup = null;
 
@@ -276,7 +291,7 @@ export function updateEmotionIndicator(emo) {
       "theme-emotion-curious",
       "theme-emotion-stressed",
       "theme-emotion-excited",
-      "theme-emotion-calm"
+      "theme-emotion-calm",
     );
     // Add current emotion theme
     appBody.classList.add(emotionClass);

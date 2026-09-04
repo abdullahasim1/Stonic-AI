@@ -238,7 +238,13 @@ export function sendCommand(text, callbacks = {}) {
   const chatTyping = document.getElementById("chat-typing");
   if (chatTyping) chatTyping.style.display = "flex";
 
-  ws.send(JSON.stringify({ type: "command", command: cmd, target_agent: routedAgent }));
+  ws.send(
+    JSON.stringify({
+      type: "command",
+      command: cmd,
+      target_agent: routedAgent,
+    }),
+  );
   updateAgentState("THINKING");
 
   if (routedAgent === "CAROL") {
