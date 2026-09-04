@@ -366,9 +366,20 @@ export function appendChatMessage(
     icon = theme.icon;
     avatarStyle = `style="border-color: ${theme.color}; color: ${theme.color}; box-shadow: 0 0 8px ${theme.color}33;"`;
     cardClass = `chat-msg msg-jarvis ${theme.badgeClass} ${cssClass}`;
+
+    let emotionPill = "";
+    if (resolvedAgent === "STONIC" || theme.name.includes("STONIC")) {
+      const emo = state.currentEmotion || { emotion: "Calm", color: "#06b6d4", icon: "fa-feather" };
+      const emoColor = emo.color || "#06b6d4";
+      const emoIcon = emo.icon || "fa-feather";
+      const emoName = emo.emotion || "Calm";
+      emotionPill = `<span class="stonic-emotion-tag" style="font-size: 0.68rem; color: ${emoColor}; border: 1px solid ${emoColor}60; background: ${emoColor}15; padding: 1px 7px; border-radius: 10px; margin-left: 6px; font-weight: 600; display: inline-flex; align-items: center; gap: 4px;"><i class="fas ${emoIcon}"></i> ${emoName}</span>`;
+    }
+
     headerHtml = `
       <span style="color: ${theme.color}; font-weight: 700;">${theme.name}</span>
       <span class="agent-role-pill" style="font-size: 0.7rem; color: ${theme.color}; border: 1px solid ${theme.color}40; background: ${theme.color}18; padding: 1px 6px; border-radius: 4px; margin-left: 6px;">${theme.role}</span>
+      ${emotionPill}
       <span class="msg-time" style="margin-left: auto;">${timeStr}</span>
     `;
   }
@@ -408,6 +419,19 @@ export function startStreamMessage(agent = "STONIC") {
     second: "2-digit",
   });
 
+  let emotionPill = "";
+  if (theme.name.includes("STONIC")) {
+    const emo = state.currentEmotion || {
+      emotion: "Calm",
+      color: "#06b6d4",
+      icon: "fa-feather",
+    };
+    const emoColor = emo.color || "#06b6d4";
+    const emoIcon = emo.icon || "fa-feather";
+    const emoName = emo.emotion || "Calm";
+    emotionPill = `<span class="stonic-emotion-tag" id="stream-emotion-pill" style="font-size: 0.68rem; color: ${emoColor}; border: 1px solid ${emoColor}60; background: ${emoColor}15; padding: 1px 7px; border-radius: 10px; margin-left: 6px; font-weight: 600; display: inline-flex; align-items: center; gap: 4px;"><i class="fas ${emoIcon}"></i> ${emoName}</span>`;
+  }
+
   const msgCard = document.createElement("div");
   msgCard.className = `chat-msg msg-jarvis streaming-bubble ${theme.badgeClass}`;
   msgCard.dataset.senderKey = `AGENT_${theme.name}`;
@@ -420,6 +444,7 @@ export function startStreamMessage(agent = "STONIC") {
       <div class="msg-header">
         <span style="color: ${theme.color}; font-weight: 700;">${theme.name}</span>
         <span class="agent-role-pill" style="font-size: 0.7rem; color: ${theme.color}; border: 1px solid ${theme.color}40; background: ${theme.color}18; padding: 1px 6px; border-radius: 4px; margin-left: 6px;">${theme.role}</span>
+        ${emotionPill}
         <span class="msg-time" style="margin-left: auto;">${timeStr}</span>
       </div>
       <div class="msg-text stream-text"></div>
@@ -501,22 +526,48 @@ export function updateAgentState(status) {
 }
 
 export function updateEmotionIndicator(emo) {
+  if (!emo) return;
   state.currentEmotion = emo;
-  if (voiceEmotionText) voiceEmotionText.textContent = emo.emotion;
-  if (voiceEmotionBadge) {
-    voiceEmotionBadge.style.color = emo.color;
-    voiceEmotionBadge.style.borderColor = emo.color;
-    const dot = voiceEmotionBadge.querySelector(".emotion-dot");
+
+  const emoText =
+    document.getElementById("voice-emotion-text") || voiceEmotionText;
+  const emoBadge =
+    document.getElementById("voice-emotion-badge") || voiceEmotionBadge;
+
+  const emoColor = emo.color || "#06b6d4";
+  const emoIcon = emo.icon || "fa-feather";
+  const emoName = emo.emotion || "Calm";
+
+  if (emoText) emoText.textContent = emoName;
+  if (emoBadge) {
+    emoBadge.style.color = emoColor;
+    emoBadge.style.borderColor = `${emoColor}80`;
+    emoBadge.style.boxShadow = `0 0 10px ${emoColor}33`;
+    const dot = emoBadge.querySelector(".emotion-dot");
     if (dot) {
-      dot.style.background = emo.color;
-      dot.style.boxShadow = `0 0 6px ${emo.color}`;
+      dot.style.background = emoColor;
+      dot.style.boxShadow = `0 0 8px ${emoColor}`;
     }
+  }
+
+  // Update active streaming message emotion pill if present
+  const streamPill = document.getElementById("stream-emotion-pill");
+  if (streamPill && emoName) {
+    streamPill.style.color = emoColor;
+    streamPill.style.borderColor = `${emoColor}60`;
+    streamPill.style.background = `${emoColor}15`;
+    streamPill.innerHTML = `<i class="fas ${emoIcon}"></i> ${emoName}`;
+  }
+
+  // Synchronize 3D particle core visualizer
+  if (window._updateCoreEmotion) {
+    window._updateCoreEmotion(emoName);
   }
 
   // Update Body Theme based on Emotion
   const appBody = document.getElementById("app-body");
-  if (appBody) {
-    const emotionClass = `theme-emotion-${emo.emotion.toLowerCase()}`;
+  if (appBody && emoName) {
+    const emotionClass = `theme-emotion-${emoName.toLowerCase()}`;
     // Remove previous emotion themes
     appBody.classList.remove(
       "theme-emotion-urgent",
@@ -525,6 +576,9 @@ export function updateEmotionIndicator(emo) {
       "theme-emotion-stressed",
       "theme-emotion-excited",
       "theme-emotion-calm",
+      "theme-emotion-empathetic",
+      "theme-emotion-happy",
+      "theme-emotion-playful",
     );
     // Add current emotion theme
     appBody.classList.add(emotionClass);

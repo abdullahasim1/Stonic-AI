@@ -162,6 +162,8 @@ export function handleServerMessage(data, callbacks = {}) {
     startStreamMessage(streamAgent);
   } else if (data.type === "stream_token") {
     appendStreamToken(data.delta);
+  } else if (data.type === "emotion" && data.emotion) {
+    updateEmotionIndicator(data.emotion);
   } else if (data.type === "command_response") {
     const chatTypingVoice = document.getElementById("chat-typing");
     const chatTypingAgents = document.getElementById("chat-typing-agents");
@@ -194,7 +196,7 @@ export function handleServerMessage(data, callbacks = {}) {
     }
 
     if (callbacks.onSpeakVoice) {
-      callbacks.onSpeakVoice(data.response, targetAgent);
+      callbacks.onSpeakVoice(data.response, targetAgent, null, data.emotion);
     }
 
     if (data.execution) {

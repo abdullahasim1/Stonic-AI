@@ -350,8 +350,9 @@ async def api_run_code(payload: dict = Body(...)):
 async def api_synthesize_speech(payload: dict = Body(...)):
     """Synthesize human-grade neural speech via Edge-TTS, ElevenLabs, or OpenAI."""
     text = payload.get("text", "")
-    voice = payload.get("voice") or payload.get("voice_key") or payload.get("agent") or "alice"
-    result = await TTSEngine.synthesize(text, voice)
+    voice = payload.get("voice") or payload.get("voice_key") or payload.get("agent") or "stonic"
+    emotion = payload.get("emotion") or "calm"
+    result = await TTSEngine.synthesize(text, voice, emotion=emotion)
     return result
 
 @app.post("/api/chat/stream")

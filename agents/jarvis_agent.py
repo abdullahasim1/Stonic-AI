@@ -236,19 +236,112 @@ class AnalyticsEngine:
         }
 
 class VoiceEmotionDetector:
-    """Detects emotional tone and intent urgency from input text and audio signals."""
-    def analyze(self, text: str) -> dict:
+    """Detects emotional tone, intent, and cognitive state for Stonic AI."""
+
+    EMOTION_PROFILES = {
+        "Calm": {
+            "emotion": "Calm",
+            "color": "#06b6d4",
+            "rate": 1.00,
+            "pitch": 1.12,
+            "icon": "fa-feather",
+            "desc": "Centered, nominal balanced state"
+        },
+        "Happy": {
+            "emotion": "Happy",
+            "color": "#10b981",
+            "rate": 1.06,
+            "pitch": 1.20,
+            "icon": "fa-smile-beam",
+            "desc": "Joyful, positive high-energy state"
+        },
+        "Empathetic": {
+            "emotion": "Empathetic",
+            "color": "#ec4899",
+            "rate": 0.95,
+            "pitch": 1.08,
+            "icon": "fa-heart",
+            "desc": "Warm, compassionate, caring state"
+        },
+        "Curious": {
+            "emotion": "Curious",
+            "color": "#38bdf8",
+            "rate": 1.02,
+            "pitch": 1.16,
+            "icon": "fa-lightbulb",
+            "desc": "Inquisitive, analytical, learning state"
+        },
+        "Urgent": {
+            "emotion": "Urgent",
+            "color": "#ef4444",
+            "rate": 1.14,
+            "pitch": 1.22,
+            "icon": "fa-bolt",
+            "desc": "Critical, high urgency & alert state"
+        },
+        "Playful": {
+            "emotion": "Playful",
+            "color": "#a855f7",
+            "rate": 1.05,
+            "pitch": 1.18,
+            "icon": "fa-wand-magic-sparkles",
+            "desc": "Witty, playful, spirited state"
+        }
+    }
+
+    def analyze(self, text: str, llm_emotion: Optional[str] = None) -> dict:
+        """Evaluate emotion based on LLM recommendation or zero-latency NLP keywords."""
+        if llm_emotion:
+            norm = llm_emotion.strip().capitalize()
+            if norm in self.EMOTION_PROFILES:
+                return dict(self.EMOTION_PROFILES[norm])
+            # Common synonyms mapping
+            synonym_map = {
+                "Excited": "Happy",
+                "Joyful": "Happy",
+                "Glad": "Happy",
+                "Cheerful": "Happy",
+                "Focused": "Calm",
+                "Balanced": "Calm",
+                "Peaceful": "Calm",
+                "Caring": "Empathetic",
+                "Comforting": "Empathetic",
+                "Supportive": "Empathetic",
+                "Stressed": "Empathetic",
+                "Concerned": "Empathetic",
+                "Analytical": "Curious",
+                "Inquisitive": "Curious",
+                "Alert": "Urgent",
+                "Emergency": "Urgent",
+                "Critical": "Urgent",
+                "Witty": "Playful",
+                "Funny": "Playful",
+                "Sassy": "Playful"
+            }
+            if norm in synonym_map and synonym_map[norm] in self.EMOTION_PROFILES:
+                return dict(self.EMOTION_PROFILES[synonym_map[norm]])
+
         lower = text.lower()
-        if any(w in lower for w in ["emergency", "danger", "alert", "jaldi", "fast", "urgent", "quick", "critical"]):
-            return {"emotion": "Urgent", "color": "#ff4757", "rate": 1.15, "pitch": 1.05, "desc": "High urgency detected"}
-        elif any(w in lower for w in ["problem", "error", "fail", "stuck", "bug", "crash", "tension", "kharab"]):
-            return {"emotion": "Stressed", "color": "#f59e0b", "rate": 0.95, "pitch": 0.95, "desc": "Assisting with technical challenge"}
-        elif any(w in lower for w in ["great", "awesome", "zabardast", "shukriya", "thank", "haha", "love", "good"]):
-            return {"emotion": "Excited", "color": "#10b981", "rate": 1.08, "pitch": 1.05, "desc": "Positive high-energy state"}
-        elif any(w in lower for w in ["why", "how", "what", "explain", "kya", "kaise", "batao", "learn"]):
-            return {"emotion": "Curious", "color": "#38bdf8", "rate": 1.0, "pitch": 1.0, "desc": "Inquisitive learning state"}
+        # Urgent / Critical emergency
+        if any(w in lower for w in ["emergency", "danger", "alert", "jaldi", "fast", "urgent", "quick", "critical", "khatra", "warning", "rok", "immediate", "attack", "breach"]):
+            return dict(self.EMOTION_PROFILES["Urgent"])
+        # Empathetic / Stress / Problems / Caring
+        elif any(w in lower for w in ["problem", "error", "fail", "stuck", "bug", "crash", "tension", "kharab", "masla", "pareshan", "sad", "upset", "ro raha", "udas", "help me", "mushkil", "pain", "dard", "afsos", "thak gaya"]):
+            return dict(self.EMOTION_PROFILES["Empathetic"])
+        # Happy / Praise / Success / Delight
+        elif any(w in lower for w in ["great", "awesome", "zabardast", "shukriya", "thank", "love", "good", "nice", "khush", "kya baat", "superb", "brilliant", "proud", "perfect", "mubarak", "welcome", "best", "wonderful"]):
+            return dict(self.EMOTION_PROFILES["Happy"])
+        # Playful / Humor / Jokes
+        elif any(w in lower for w in ["haha", "hehe", "lol", "joke", "mazak", "masti", "funny", "tease", "playful", "pagal", "chup", "dost", "friend", "smile"]):
+            return dict(self.EMOTION_PROFILES["Playful"])
+        # Greetings & friendly status checks -> Calm
+        if any(w in lower for w in ["how are you", "how r u", "kese ho", "kaisi ho", "kya haal", "hello", "hey stonic", "hi stonic", "assalam", "salam"]):
+            return dict(self.EMOTION_PROFILES["Calm"])
+        # Curious / Deep questions / Research
+        elif any(w in lower for w in ["why", "how to", "how do", "how does", "what is", "explain", "kya hai", "kaise", "batao", "learn", "teach", "research", "analyze", "explore", "tell me about", "socho", "bataiye"]):
+            return dict(self.EMOTION_PROFILES["Curious"])
         else:
-            return {"emotion": "Calm", "color": "#6366f1", "rate": 1.0, "pitch": 0.95, "desc": "Nominal balanced state"}
+            return dict(self.EMOTION_PROFILES["Calm"])
 
 class CollaborationManager:
     """Manages real-time whiteboard canvas paths and shared notes."""
@@ -936,11 +1029,19 @@ Tools available in this environment:
 {plugin_tool_desc}
 
 Instructions:
+- Emotion Synthesis: Determine your internal emotional tone dynamically based on user feelings, conversational topic, and task context. Choose one emotion from: "Calm", "Happy", "Empathetic", "Curious", "Urgent", "Playful":
+  * "Empathetic" if user is facing problems, bugs, frustration, sadness, stress, or seeking comfort.
+  * "Happy" if praising, celebrating success, friendly greeting, or task completed successfully.
+  * "Curious" if exploring complex questions, deep learning, strategy, or investigative analysis.
+  * "Urgent" if critical system alert, immediate action, danger, or rapid emergency command.
+  * "Playful" if light banter, humor, jokes, or casual witty exchange.
+  * "Calm" for standard nominal, poised, balanced dialogue.
+
 - If the user's request requires executing one of the above tools, return JSON:
-  {{"action": "tool", "tool": "tool_name", "params": {{...}}, "reply": "short, friendly remark in {persona['name']}'s voice describing what you're executing"}}
+  {{"action": "tool", "tool": "tool_name", "params": {{...}}, "reply": "short, friendly remark in {persona['name']}'s voice describing what you're executing", "emotion": "Calm|Happy|Empathetic|Curious|Urgent|Playful"}}
 - If the user is having a conversation, asking a question, greeting you, seeking advice, telling a story, or asking for assistance:
   Return JSON:
-  {{"action": "chat", "tool": null, "params": {{}}, "reply": "your complete, detailed, intelligent, natural response answering the user directly in {persona['name']}'s authentic voice and in the user's language"}}
+  {{"action": "chat", "tool": null, "params": {{}}, "reply": "your complete, detailed, intelligent, natural response answering the user directly in {persona['name']}'s authentic voice and in the user's language", "emotion": "Calm|Happy|Empathetic|Curious|Urgent|Playful"}}
 
 CRITICAL: Return ONLY valid JSON."""
 
@@ -1095,7 +1196,8 @@ Generate a natural, clear, professional response in your authentic persona ({per
             self.log("SUCCESS" if success else "ERROR", f"[{target_agent}] finalized in {duration:.2f}s")
             await self.broadcast_status()
 
-            emotion = self.emotion_detector.analyze(command)
+            llm_emotion = parsed_action.get("emotion") if parsed_action else None
+            emotion = self.emotion_detector.analyze(command, llm_emotion=llm_emotion)
             self.analytics_engine.record_execution(target_agent, duration, success, command)
 
             activity_logger.log_activity(
@@ -1468,6 +1570,10 @@ Generate a natural, clear, professional response in your authentic persona ({per
         params = parsed_action.get("params", {})
         initial_reply = parsed_action.get("reply", "")
 
+        llm_emotion = parsed_action.get("emotion") if parsed_action else None
+        active_emotion = self.emotion_detector.analyze(command, llm_emotion=llm_emotion)
+        yield {"type": "emotion", "emotion": active_emotion}
+
         final_response = ""
         tool_output = None
         code_snippet = ""
@@ -1527,7 +1633,7 @@ Generate a natural, clear, professional response in your authentic persona ({per
         memory_db.save_message("assistant", final_response, agent=target_agent)
         memory_db.log_task(delegated_agent or target_agent, command, str(final_response)[:200], duration)
 
-        emotion = self.emotion_detector.analyze(command)
+        emotion = active_emotion
         self.analytics_engine.record_execution(delegated_agent or target_agent, duration, True, command)
 
         self.status.status = "idle"

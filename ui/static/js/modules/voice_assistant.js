@@ -7,10 +7,64 @@ import {
   updateAgentState,
   showLiveVoiceTranscription,
   appendChatMessage,
+  updateEmotionIndicator,
 } from "./chat_terminal.js";
 
-let coreScene, coreCamera, coreRenderer, coreParticles;
+let coreScene, coreCamera, coreRenderer, coreParticles, coreNebulaMesh;
 let recognition = null;
+let currentEmotionKey = "CALM";
+let particleRandomWeights = null;
+
+export const EMOTION_PALETTES = {
+  CALM: {
+    primary: new THREE.Color(0x06b6d4),
+    secondary: new THREE.Color(0x0284c7),
+    highlight: new THREE.Color(0xe0f2fe),
+    nebula: new THREE.Color(0x083344),
+    speed: 1.0,
+    ringColor: "#06b6d4",
+  },
+  HAPPY: {
+    primary: new THREE.Color(0x10b981),
+    secondary: new THREE.Color(0xf59e0b),
+    highlight: new THREE.Color(0xfef08a),
+    nebula: new THREE.Color(0x064e3b),
+    speed: 1.25,
+    ringColor: "#10b981",
+  },
+  EMPATHETIC: {
+    primary: new THREE.Color(0xec4899),
+    secondary: new THREE.Color(0xf43f5e),
+    highlight: new THREE.Color(0xfce7f3),
+    nebula: new THREE.Color(0x4c0519),
+    speed: 0.85,
+    ringColor: "#ec4899",
+  },
+  CURIOUS: {
+    primary: new THREE.Color(0x38bdf8),
+    secondary: new THREE.Color(0x6366f1),
+    highlight: new THREE.Color(0xccfbf1),
+    nebula: new THREE.Color(0x0c2d48),
+    speed: 1.15,
+    ringColor: "#38bdf8",
+  },
+  URGENT: {
+    primary: new THREE.Color(0xef4444),
+    secondary: new THREE.Color(0xf97316),
+    highlight: new THREE.Color(0xffedd5),
+    nebula: new THREE.Color(0x450a0a),
+    speed: 1.75,
+    ringColor: "#ef4444",
+  },
+  PLAYFUL: {
+    primary: new THREE.Color(0xd946ef),
+    secondary: new THREE.Color(0xa855f7),
+    highlight: new THREE.Color(0xfae8ff),
+    nebula: new THREE.Color(0x3b0764),
+    speed: 1.3,
+    ringColor: "#d946ef",
+  },
+};
 
 // =========================================================
 // 1. EXACT 45-DEGREE SCI-FI CIRCUIT TRACES & CHAMBER POLYGON
@@ -238,9 +292,7 @@ export function initCoreVisualizer() {
   const geometry = new THREE.BufferGeometry();
   const positions = new Float32Array(particleCount * 3);
   const colors = new Float32Array(particleCount * 3);
-  const cWhite = new THREE.Color(0xf8fafc);
-  const cRed = new THREE.Color(0xd9233f);
-  const cSilver = new THREE.Color(0x94a3b8);
+  particleRandomWeights = new Float32Array(particleCount);
 
   for (let i = 0; i < particleCount; i++) {
     const u = Math.random();
@@ -258,11 +310,10 @@ export function initCoreVisualizer() {
     positions[i * 3 + 1] = y;
     positions[i * 3 + 2] = z;
 
-    const rnd = Math.random();
-    const color = rnd > 0.65 ? cWhite : rnd > 0.3 ? cSilver : cRed;
-    colors[i * 3] = color.r;
-    colors[i * 3 + 1] = color.g;
-    colors[i * 3 + 2] = color.b;
+    particleRandomWeights[i] = Math.random();
+    colors[i * 3] = 0.02;
+    colors[i * 3 + 1] = 0.71;
+    colors[i * 3 + 2] = 0.83;
   }
 
   geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
@@ -279,19 +330,62 @@ export function initCoreVisualizer() {
   coreParticles = new THREE.Points(geometry, material);
   coreScene.add(coreParticles);
 
-  // Warm crimson ambient nebula core
+  // Dynamic ambient nebula core
   const innerGeom = new THREE.SphereGeometry(22, 24, 24);
   const innerMat = new THREE.MeshBasicMaterial({
-    color: 0x4a0a14,
+    color: 0x083344,
     transparent: true,
-    opacity: 0.45,
+    opacity: 0.5,
     blending: THREE.AdditiveBlending,
   });
-  const innerCore = new THREE.Mesh(innerGeom, innerMat);
-  coreScene.add(innerCore);
+  coreNebulaMesh = new THREE.Mesh(innerGeom, innerMat);
+  coreScene.add(coreNebulaMesh);
 
+  updateCoreEmotion("Calm", true);
   animateCore();
 }
+
+export function updateCoreEmotion(emotionName, immediate = false) {
+  if (!emotionName) return;
+  const key = (
+    typeof emotionName === "string"
+      ? emotionName
+      : emotionName.emotion || "CALM"
+  ).toUpperCase();
+  const palette = EMOTION_PALETTES[key] || EMOTION_PALETTES["CALM"];
+  currentEmotionKey = key;
+
+  // Update holographic arc rings if present
+  const arcRings = document.querySelectorAll(".arc-ring");
+  arcRings.forEach((ring) => {
+    ring.style.borderColor = palette.ringColor;
+  });
+
+  if (!coreParticles) return;
+  const colorAttr = coreParticles.geometry.attributes.color;
+  if (!colorAttr) return;
+
+  if (immediate && particleRandomWeights) {
+    const colors = colorAttr.array;
+    for (let i = 0; i < particleRandomWeights.length; i++) {
+      const rnd = particleRandomWeights[i];
+      const targetC =
+        rnd > 0.65
+          ? palette.highlight
+          : rnd > 0.3
+            ? palette.secondary
+            : palette.primary;
+      colors[i * 3] = targetC.r;
+      colors[i * 3 + 1] = targetC.g;
+      colors[i * 3 + 2] = targetC.b;
+    }
+    colorAttr.needsUpdate = true;
+    if (coreNebulaMesh) {
+      coreNebulaMesh.material.color.copy(palette.nebula);
+    }
+  }
+}
+window._updateCoreEmotion = updateCoreEmotion;
 
 let audioContext = null;
 let audioAnalyser = null;
@@ -326,6 +420,42 @@ function animateCore() {
   requestAnimationFrame(animateCore);
   if (!coreParticles || !coreRenderer || !coreScene || !coreCamera) return;
 
+  const palette = EMOTION_PALETTES[currentEmotionKey] || EMOTION_PALETTES["CALM"];
+
+  // Real-time smooth particle color morphing toward active emotion palette
+  if (coreParticles && particleRandomWeights) {
+    const colorAttr = coreParticles.geometry.attributes.color;
+    if (colorAttr) {
+      const colors = colorAttr.array;
+      let needsUpdate = false;
+      const lerpRate = 0.05;
+      for (let i = 0; i < particleRandomWeights.length; i++) {
+        const rnd = particleRandomWeights[i];
+        const targetC =
+          rnd > 0.65
+            ? palette.highlight
+            : rnd > 0.3
+              ? palette.secondary
+              : palette.primary;
+        const idx = i * 3;
+        const dr = targetC.r - colors[idx];
+        const dg = targetC.g - colors[idx + 1];
+        const db = targetC.b - colors[idx + 2];
+        if (Math.abs(dr) > 0.003 || Math.abs(dg) > 0.003 || Math.abs(db) > 0.003) {
+          colors[idx] += dr * lerpRate;
+          colors[idx + 1] += dg * lerpRate;
+          colors[idx + 2] += db * lerpRate;
+          needsUpdate = true;
+        }
+      }
+      if (needsUpdate) colorAttr.needsUpdate = true;
+    }
+  }
+
+  if (coreNebulaMesh) {
+    coreNebulaMesh.material.color.lerp(palette.nebula, 0.05);
+  }
+
   // Real voice frequency amplitude
   let voicePulse = 0;
   if (audioAnalyser && audioDataArray) {
@@ -340,13 +470,14 @@ function animateCore() {
   const pulseScale = 1.0 + voicePulse * 0.75;
   coreParticles.scale.set(pulseScale, pulseScale, pulseScale);
 
+  const speedMult = palette.speed || 1.0;
   if (state.currentAgentState === "THINKING") {
-    coreParticles.rotation.y += 0.04 + voicePulse * 0.05;
-    coreParticles.rotation.x += 0.02;
+    coreParticles.rotation.y += (0.04 + voicePulse * 0.05) * speedMult;
+    coreParticles.rotation.x += 0.02 * speedMult;
   } else if (state.currentAgentState === "EXECUTING") {
-    coreParticles.rotation.y += 0.02 + voicePulse * 0.04;
+    coreParticles.rotation.y += (0.02 + voicePulse * 0.04) * speedMult;
   } else {
-    coreParticles.rotation.y += 0.005 + voicePulse * 0.02;
+    coreParticles.rotation.y += (0.005 + voicePulse * 0.02) * speedMult;
   }
 
   coreRenderer.render(coreScene, coreCamera);
@@ -520,7 +651,12 @@ function updateVoiceButtonUI(listening) {
 // =========================================================
 // 4. NEURAL TEXT-TO-SPEECH
 // =========================================================
-export async function speakVoice(text, agent = "STONIC", onEnd = null) {
+export async function speakVoice(
+  text,
+  agent = "STONIC",
+  onEnd = null,
+  emotion = null,
+) {
   if (!text) {
     if (onEnd) onEnd();
     return;
@@ -528,6 +664,14 @@ export async function speakVoice(text, agent = "STONIC", onEnd = null) {
   stopAnyActiveSpeech();
 
   const agentKey = (agent || "STONIC").toUpperCase();
+  const emoKey =
+    typeof emotion === "string"
+      ? emotion
+      : emotion?.emotion || state.currentEmotion?.emotion || "Calm";
+
+  if (agentKey === "STONIC") {
+    updateCoreEmotion(emoKey);
+  }
 
   // Try Neural TTS API endpoint
   try {
@@ -538,6 +682,7 @@ export async function speakVoice(text, agent = "STONIC", onEnd = null) {
         text: text,
         voice: agentKey.toLowerCase(),
         agent: agentKey,
+        emotion: emoKey,
       }),
     });
 
@@ -553,7 +698,7 @@ export async function speakVoice(text, agent = "STONIC", onEnd = null) {
           audio.onerror = () => onEnd();
         }
         audio.play().catch(() => {
-          fallbackBrowserTTS(text, agentKey, null, onEnd);
+          fallbackBrowserTTS(text, agentKey, null, onEnd, emoKey);
         });
         return;
       } else if (data.speech_params) {
@@ -562,13 +707,14 @@ export async function speakVoice(text, agent = "STONIC", onEnd = null) {
           agentKey,
           data.speech_params,
           onEnd,
+          emoKey,
         );
         return;
       }
     }
   } catch (e) {}
 
-  fallbackBrowserTTS(text, agentKey, null, onEnd);
+  fallbackBrowserTTS(text, agentKey, null, onEnd, emoKey);
 }
 
 function fallbackBrowserTTS(
@@ -576,6 +722,7 @@ function fallbackBrowserTTS(
   agent = "STONIC",
   params = null,
   onEnd = null,
+  emotion = null,
 ) {
   if (!window.speechSynthesis) {
     if (onEnd) onEnd();
@@ -596,9 +743,32 @@ function fallbackBrowserTTS(
 
   // Persona pitch and rate defaults
   if (agentKey === "STONIC") {
-    // Elegant, natural female AI voice
-    utterance.pitch = 1.15;
-    utterance.rate = 1.04;
+    // Dynamic emotion modulation for Stonic
+    const normEmo = (
+      emotion ||
+      state.currentEmotion?.emotion ||
+      "Calm"
+    ).toUpperCase();
+    if (normEmo === "HAPPY") {
+      utterance.pitch = 1.2;
+      utterance.rate = 1.06;
+    } else if (normEmo === "EMPATHETIC") {
+      utterance.pitch = 1.08;
+      utterance.rate = 0.95;
+    } else if (normEmo === "CURIOUS") {
+      utterance.pitch = 1.16;
+      utterance.rate = 1.02;
+    } else if (normEmo === "URGENT") {
+      utterance.pitch = 1.22;
+      utterance.rate = 1.14;
+    } else if (normEmo === "PLAYFUL") {
+      utterance.pitch = 1.18;
+      utterance.rate = 1.05;
+    } else {
+      // CALM
+      utterance.pitch = 1.12;
+      utterance.rate = 1.0;
+    }
   } else if (agentKey === "BOB") {
     utterance.pitch = 0.94;
     utterance.rate = 1.1;
@@ -699,6 +869,17 @@ export function startAiWithGreeting(customGreeting = null) {
     customGreeting ||
     "Hello sir! Stonic is online and listening. How can I assist you today?";
 
+  const initialEmotion = {
+    emotion: "Happy",
+    color: "#10b981",
+    rate: 1.06,
+    pitch: 1.2,
+    icon: "fa-smile-beam",
+    desc: "Positive high-energy state",
+  };
+  updateCoreEmotion("Happy");
+  updateEmotionIndicator(initialEmotion);
+
   // Append greeting message into Stonic's clean terminal stream
   appendChatMessage("STONIC AI", greeting, "msg-jarvis", "STONIC");
 
@@ -709,21 +890,30 @@ export function startAiWithGreeting(customGreeting = null) {
   const startAiBtn = document.getElementById("start-ai-btn");
   if (startAiBtn) {
     startAiBtn.classList.add("recording");
-    startAiBtn.style.borderColor = "#00e5ff";
-    startAiBtn.style.color = "#00e5ff";
+    startAiBtn.style.borderColor = "#10b981";
+    startAiBtn.style.color = "#10b981";
   }
 
-  // Stonic speaks first in her girl voice!
-  speakVoice(greeting, "STONIC", () => {
-    // When she finishes speaking, activate microphone so user can speak back
-    updateAgentState("LISTENING");
-    playSciFiSound("activate");
-    showLiveVoiceTranscription("Listening to you, sir...", false);
+  // Stonic speaks first in her girl voice with Happy emotion!
+  speakVoice(
+    greeting,
+    "STONIC",
+    () => {
+      // When she finishes speaking, activate microphone so user can speak back
+      updateAgentState("LISTENING");
+      playSciFiSound("activate");
+      showLiveVoiceTranscription("Listening to you, sir...", false);
 
-    if (recognition) {
-      try {
-        recognition.start();
-      } catch (e) {
+      if (recognition) {
+        try {
+          recognition.start();
+        } catch (e) {
+          console.warn("Speech recognition start warning:", e);
+        }
+      }
+    },
+    initialEmotion,
+  );
         console.warn("Speech recognition start warning:", e);
       }
     }

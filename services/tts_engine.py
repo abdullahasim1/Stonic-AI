@@ -84,14 +84,26 @@ class TTSEngine:
         }
     }
 
+    EMOTION_PROSODY = {
+        "calm": {"edge_rate": "+0%", "edge_pitch": "+0Hz", "pitch": 1.12, "rate": 1.00},
+        "happy": {"edge_rate": "+6%", "edge_pitch": "+10Hz", "pitch": 1.20, "rate": 1.06},
+        "empathetic": {"edge_rate": "-5%", "edge_pitch": "-5Hz", "pitch": 1.08, "rate": 0.95},
+        "curious": {"edge_rate": "+2%", "edge_pitch": "+6Hz", "pitch": 1.16, "rate": 1.02},
+        "urgent": {"edge_rate": "+15%", "edge_pitch": "+14Hz", "pitch": 1.22, "rate": 1.14},
+        "playful": {"edge_rate": "+5%", "edge_pitch": "+8Hz", "pitch": 1.18, "rate": 1.05}
+    }
+
     @classmethod
-    async def synthesize(cls, text: str, voice_key: str = "jarvis") -> Dict[str, Any]:
-        """Synthesizes speech using available neural TTS providers."""
+    async def synthesize(cls, text: str, voice_key: str = "stonic", emotion: str = "calm") -> Dict[str, Any]:
+        """Synthesizes speech using available neural TTS providers with emotion prosody."""
         text = text.strip()
         if not text:
             return {"success": False, "error": "Empty text"}
 
-        preset = cls.VOICE_PRESETS.get(voice_key.lower(), cls.VOICE_PRESETS["jarvis"])
+        voice_lower = voice_key.lower()
+        preset = cls.VOICE_PRESETS.get(voice_lower, cls.VOICE_PRESETS["stonic"])
+        emo_key = (emotion or "calm").lower()
+        prosody = cls.EMOTION_PROSODY.get(emo_key, cls.EMOTION_PROSODY["calm"])
 
         # Detect Urdu characters
         is_urdu = any('\u0600' <= char <= '\u06FF' for char in text)
@@ -109,7 +121,8 @@ class TTSEngine:
                     "success": True,
                     "provider": "elevenlabs",
                     "audio_base64": audio_base64,
-                    "mime_type": "audio/mpeg"
+                    "mime_type": "audio/mpeg",
+                    "emotion": emotion
                 }
 
         # 2. Try OpenAI TTS if configured
@@ -120,14 +133,20 @@ class TTSEngine:
                     "success": True,
                     "provider": "openai",
                     "audio_base64": audio_base64,
-                    "mime_type": "audio/mpeg"
+                    "mime_type": "audio/mpeg",
+                    "emotion": emotion
                 }
 
-        # 3. Try Edge-TTS via python library if available
+        # 3. Try Edge-TTS via python library if available with dynamic pitch & rate prosody
         try:
             import edge_tts
             edge_voice = preset["edge"]
-            communicate = edge_tts.Communicate(text, edge_voice)
+            communicate = edge_tts.Communicate(
+                text,
+                edge_voice,
+                rate=prosody["edge_rate"],
+                pitch=prosody["edge_pitch"]
+            )
             buffer = io.BytesIO()
             async for chunk in communicate.stream():
                 if chunk["type"] == "audio":
@@ -138,12 +157,15 @@ class TTSEngine:
                     "success": True,
                     "provider": "edge-tts",
                     "audio_base64": base64.b64encode(audio_bytes).decode('utf-8'),
-                    "mime_type": "audio/mpeg"
+                    "mime_type": "audio/mpeg",
+                    "emotion": emotion
                 }
         except Exception:
             pass
 
         # 4. Fallback to Browser Neural SpeechSynthesis
+        pitch = prosody["pitch"] if voice_lower == "stonic" else preset["pitch"]
+        rate = prosody["rate"] if voice_lower == "stonic" else preset["rate"]
         return {
             "success": True,
             "provider": "browser",
@@ -152,13 +174,14 @@ class TTSEngine:
                 "text": text,
                 "agent": voice_key.upper(),
                 "lang": preset["browser_lang"],
-                "pitch": preset["pitch"],
-                "rate": preset["rate"],
+                "pitch": pitch,
+                "rate": rate,
+                "emotion": emotion,
                 "preferred_voices": preset.get("preferred_voices", [
-                    "Google UK English Male",
-                    "Microsoft Christopher Online (Natural)",
-                    "Microsoft Guy Online (Natural)",
-                    "Google اردو"
+                    "Google US English Female",
+                    "Microsoft Jenny Online (Natural)",
+                    "Samantha",
+                    "Victoria"
                 ])
             }
         }

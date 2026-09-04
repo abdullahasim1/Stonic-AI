@@ -177,6 +177,45 @@ body.theme-emotion-calm {
     --emotion-glow: var(--neon-cyan-glow);
 }
 
+body.theme-emotion-happy {
+    --bg-base: #051a0f;
+    --bg-card: rgba(5, 40, 15, 0.95);
+    --bg-card-hover: rgba(8, 60, 22, 0.98);
+    --border-card: rgba(16, 185, 129, 0.4);
+    --neon-cyan: #10b981;
+    --neon-cyan-glow: rgba(16, 185, 129, 0.6);
+    --text-primary: #f0fff0;
+    --text-secondary: #aaffaa;
+    --emotion-color: #10b981;
+    --emotion-glow: rgba(16, 185, 129, 0.8);
+}
+
+body.theme-emotion-empathetic {
+    --bg-base: #180512;
+    --bg-card: rgba(40, 8, 28, 0.95);
+    --bg-card-hover: rgba(60, 12, 42, 0.98);
+    --border-card: rgba(236, 72, 153, 0.4);
+    --neon-cyan: #ec4899;
+    --neon-cyan-glow: rgba(236, 72, 153, 0.6);
+    --text-primary: #fff0f7;
+    --text-secondary: #ffaae0;
+    --emotion-color: #ec4899;
+    --emotion-glow: rgba(236, 72, 153, 0.8);
+}
+
+body.theme-emotion-playful {
+    --bg-base: #14051a;
+    --bg-card: rgba(35, 8, 45, 0.95);
+    --bg-card-hover: rgba(50, 12, 65, 0.98);
+    --border-card: rgba(217, 70, 239, 0.4);
+    --neon-cyan: #d946ef;
+    --neon-cyan-glow: rgba(217, 70, 239, 0.6);
+    --text-primary: #fdf0ff;
+    --text-secondary: #f0aaff;
+    --emotion-color: #d946ef;
+    --emotion-glow: rgba(217, 70, 239, 0.8);
+}
+
 * {
     margin: 0;
     padding: 0;
@@ -1204,6 +1243,54 @@ body.stonic-body {
     height: 6px;
     border-radius: 50%;
     background: #64748b;
+}
+
+.chamber-top-capsules {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    z-index: 6;
+    margin-bottom: 2px;
+}
+
+.chamber-emotion-badge {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(15, 23, 42, 0.85);
+    border: 1px solid rgba(6, 182, 212, 0.4);
+    border-radius: 12px;
+    padding: 3px 9px;
+    font-family: var(--font-mono, monospace);
+    font-size: 8.5px;
+    letter-spacing: 1px;
+    color: #06b6d4;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    box-shadow: 0 0 10px rgba(6, 182, 212, 0.2);
+}
+
+.chamber-emotion-badge .emotion-dot {
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #06b6d4;
+    box-shadow: 0 0 8px #06b6d4;
+    animation: emotionPulse 2s infinite ease-in-out;
+}
+
+@keyframes emotionPulse {
+    0%, 100% { transform: scale(1); opacity: 0.85; }
+    50% { transform: scale(1.35); opacity: 1; }
+}
+
+.stonic-emotion-tag {
+    transition: all 0.3s ease;
+}
+
+.stonic-emotion-tag i {
+    font-size: 0.65rem;
 }
 
 .core-canvas-wrap {
