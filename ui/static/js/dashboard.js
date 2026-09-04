@@ -25,6 +25,7 @@ import {
   initSpeechRecognition,
   toggleVoiceInput,
   speakVoice,
+  startAiWithGreeting,
 } from "./modules/voice_assistant.js?v=5.0";
 import {
   setupCircuitModals,
@@ -252,7 +253,9 @@ function initAgentBadgeClicks() {
         if (tabAgentsBtn) tabAgentsBtn.click();
 
         // Select the specific agent chip
-        const chip = document.querySelector(`.agent-chip[data-agent="${agent}"]`);
+        const chip = document.querySelector(
+          `.agent-chip[data-agent="${agent}"]`,
+        );
         if (chip) chip.click();
 
         const agentInput = document.getElementById("command-input-box-agents");
@@ -619,7 +622,7 @@ function init() {
 
   startAiBtn?.addEventListener("click", () => {
     state.activeConsoleTab = "voice";
-    toggleVoiceInput();
+    startAiWithGreeting();
   });
   voiceInputToggle?.addEventListener("click", () => {
     state.activeConsoleTab = "voice";
@@ -787,7 +790,9 @@ function setupAgentMissionDrawerHandlers(onSendCommand) {
     // Automatically activate Agents Tab and select the specific agent
     const tabAgentsBtn = document.getElementById("tab-btn-agents");
     if (tabAgentsBtn) tabAgentsBtn.click();
-    const chip = document.querySelector(`.agent-chip[data-agent="${agentName}"]`);
+    const chip = document.querySelector(
+      `.agent-chip[data-agent="${agentName}"]`,
+    );
     if (chip) chip.click();
 
     showToast(`Mission dispatched to ${agentName}`, "success");

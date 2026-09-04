@@ -6,6 +6,7 @@ import { state, playSciFiSound, stopAnyActiveSpeech } from "./state.js";
 import {
   updateAgentState,
   showLiveVoiceTranscription,
+  appendChatMessage,
 } from "./chat_terminal.js";
 
 let coreScene, coreCamera, coreRenderer, coreParticles;
@@ -519,11 +520,14 @@ function updateVoiceButtonUI(listening) {
 // =========================================================
 // 4. NEURAL TEXT-TO-SPEECH
 // =========================================================
-export async function speakVoice(text, agent = "ALICE") {
-  if (!text) return;
+export async function speakVoice(text, agent = "STONIC", onEnd = null) {
+  if (!text) {
+    if (onEnd) onEnd();
+    return;
+  }
   stopAnyActiveSpeech();
 
-  const agentKey = (agent || "ALICE").toUpperCase();
+  const agentKey = (agent || "STONIC").toUpperCase();
 
   // Try Neural TTS API endpoint
   try {
@@ -544,8 +548,12 @@ export async function speakVoice(text, agent = "ALICE") {
         const audio = new Audio(audioUrl);
         state.activeNeuralAudio = audio;
         getAudioAnalyser(audio);
+        if (onEnd) {
+          audio.onended = () => onEnd();
+          audio.onerror = () => onEnd();
+        }
         audio.play().catch(() => {
-          fallbackBrowserTTS(text, agentKey);
+          fallbackBrowserTTS(text, agentKey, null, onEnd);
         });
         return;
       } else if (data.speech_params) {
@@ -553,17 +561,21 @@ export async function speakVoice(text, agent = "ALICE") {
           data.speech_params.text,
           agentKey,
           data.speech_params,
+          onEnd,
         );
         return;
       }
     }
   } catch (e) {}
 
-  fallbackBrowserTTS(text, agentKey);
+  fallbackBrowserTTS(text, agentKey, null, onEnd);
 }
 
-function fallbackBrowserTTS(text, agent = "STONIC", params = null) {
-  if (!window.speechSynthesis) return;
+function fallbackBrowserTTS(text, agent = "STONIC", params = null, onEnd = null) {
+  if (!window.speechSynthesis) {
+    if (onEnd) onEnd();
+    return;
+  }
   const clean = text.replace(/[*#`_]/g, "");
   const utterance = new SpeechSynthesisUtterance(clean);
 
@@ -572,9 +584,15 @@ function fallbackBrowserTTS(text, agent = "STONIC", params = null) {
     ? window.speechSynthesis.getVoices()
     : [];
 
+  if (onEnd) {
+    utterance.onend = () => onEnd();
+    utterance.onerror = () => onEnd();
+  }
+
   // Persona pitch and rate defaults
-  if (agentKey === "STONIC" || agentKey === "JARVIS") {
-    utterance.pitch = 0.96;
+  if (agentKey === "STONIC") {
+    // Elegant, natural female AI voice
+    utterance.pitch = 1.15;
     utterance.rate = 1.04;
   } else if (agentKey === "BOB") {
     utterance.pitch = 0.94;
@@ -596,15 +614,19 @@ function fallbackBrowserTTS(text, agent = "STONIC", params = null) {
 
   if (voices && voices.length > 0) {
     let matchedVoice = null;
-    if (agentKey === "STONIC" || agentKey === "JARVIS") {
+    if (agentKey === "STONIC") {
       matchedVoice = voices.find(
         (v) =>
-          v.name.includes("Daniel") ||
-          v.name.includes("Oliver") ||
-          v.name.includes("Arthur") ||
-          v.name.includes("George") ||
-          (v.lang.includes("en-GB") && v.name.includes("Male")) ||
-          (v.lang.includes("en-US") && v.name.includes("Male")),
+          v.name.includes("Samantha") ||
+          v.name.includes("Victoria") ||
+          v.name.includes("Jenny") ||
+          v.name.includes("Aria") ||
+          v.name.includes("Zira") ||
+          v.name.includes("Sonia") ||
+          v.name.includes("Google UK English Female") ||
+          v.name.includes("Google US English Female") ||
+          (v.name.includes("Female") &&
+            (v.lang.includes("en-US") || v.lang.includes("en-GB"))),
       );
     } else if (agentKey === "ALICE") {
       matchedVoice = voices.find(
@@ -643,4 +665,62 @@ function fallbackBrowserTTS(text, agent = "STONIC", params = null) {
   }
 
   window.speechSynthesis.speak(utterance);
+}
+
+export function startAiWithGreeting(customGreeting = null) {
+  stopAnyActiveSpeech();
+
+  // If already listening, stop listening (toggle off)
+  if (state.isListening) {
+    if (recognition) {
+      try {
+        recognition.stop();
+      } catch (e) {}
+    }
+    state.isListening = false;
+    updateVoiceButtonUI(false);
+    updateAgentState("STANDBY");
+    showLiveVoiceTranscription("", true);
+    return;
+  }
+
+  // Ensure Voice / Stonic Core tab is active
+  const tabVoiceBtn = document.getElementById("tab-btn-voice");
+  if (tabVoiceBtn && !tabVoiceBtn.classList.contains("active")) {
+    tabVoiceBtn.click();
+  }
+
+  const greeting =
+    customGreeting ||
+    "Hello sir! Stonic is online and listening. How can I assist you today?";
+
+  // Append greeting message into Stonic's clean terminal stream
+  appendChatMessage("STONIC AI", greeting, "msg-jarvis", "STONIC");
+
+  // Show voice waveform feedback
+  showLiveVoiceTranscription("Stonic speaking...", false);
+  updateAgentState("EXECUTING");
+
+  const startAiBtn = document.getElementById("start-ai-btn");
+  if (startAiBtn) {
+    startAiBtn.classList.add("recording");
+    startAiBtn.style.borderColor = "#00e5ff";
+    startAiBtn.style.color = "#00e5ff";
+  }
+
+  // Stonic speaks first in her girl voice!
+  speakVoice(greeting, "STONIC", () => {
+    // When she finishes speaking, activate microphone so user can speak back
+    updateAgentState("LISTENING");
+    playSciFiSound("activate");
+    showLiveVoiceTranscription("Listening to you, sir...", false);
+
+    if (recognition) {
+      try {
+        recognition.start();
+      } catch (e) {
+        console.warn("Speech recognition start warning:", e);
+      }
+    }
+  });
 }

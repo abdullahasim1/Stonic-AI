@@ -10,6 +10,15 @@ class TTSEngine:
     """Multi-Provider Neural Text-to-Speech Engine."""
 
     VOICE_PRESETS = {
+        "stonic": {
+            "edge": "en-US-JennyNeural",  # Crisp, intelligent, natural female AI
+            "elevenlabs_id": "21m00Tcm4TlvDq8ikWAM",  # Rachel (clear, intelligent female)
+            "openai_voice": "nova",  # Warm, bright female
+            "browser_lang": "en-US",
+            "pitch": 1.12,
+            "rate": 1.05,
+            "preferred_voices": ["Google US English Female", "Microsoft Jenny Online (Natural)", "Samantha", "Victoria", "en-US"]
+        },
         "jarvis": {
             "edge": "en-US-ChristopherNeural",
             "elevenlabs_id": "pNInz6obpgDQGcFmaJgB", # Adam (deep, authoritative)

@@ -30,11 +30,7 @@ export function connectWS(callbacks = {}) {
   ws = new WebSocket(`${protocol}//${window.location.host}/ws/${clientId}`);
 
   ws.onopen = () => {
-    appendChatMessage(
-      "SYSTEM",
-      "Neural link synchronized. Autonomous OS Online with Modular Component Engine.",
-      "msg-system",
-    );
+    // Keep console stream clean and uncluttered upon connection
 
     // Flush any commands queued while disconnected
     if (messageQueue.length > 0) {
@@ -45,7 +41,7 @@ export function connectWS(callbacks = {}) {
       );
       while (messageQueue.length > 0) {
         const item = messageQueue.shift();
-        sendCommand(item.command, item.callbacks);
+        sendCommand(item.command, item.callbacks, item.explicitTarget);
       }
     }
   };
