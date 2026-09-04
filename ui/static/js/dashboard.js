@@ -133,62 +133,28 @@ function dismissToast(toast) {
 }
 
 function initLiveClock() {
-  let clockEl = document.getElementById("live-clock");
-  if (!clockEl) {
-    const titlebar = document.querySelector(
-      ".titlebar, .jarvis-titlebar, header",
-    );
-    if (titlebar) {
-      clockEl = document.createElement("span");
-      clockEl.id = "live-clock";
-      clockEl.style.cssText =
-        "margin-left:auto;font-family:monospace;font-size:14px;opacity:0.8;padding:0 15px;";
-      titlebar.appendChild(clockEl);
-    }
-  }
+  const clockEl = document.getElementById("live-clock");
+  if (!clockEl) return;
 
   function updateClock() {
-    if (clockEl) {
-      const now = new Date();
-      clockEl.textContent = now.toLocaleTimeString("en-US", { hour12: false });
-    }
+    const now = new Date();
+    clockEl.textContent = now.toLocaleTimeString("en-US", { hour12: false });
   }
   updateClock();
   setInterval(updateClock, 1000);
 }
 
 function initThemeToggle() {
-  let themeBtn = document.getElementById("theme-toggle-btn");
-  if (!themeBtn) {
-    const titlebar = document.querySelector(
-      ".titlebar, .jarvis-titlebar, header",
-    );
-    if (titlebar) {
-      themeBtn = document.createElement("button");
-      themeBtn.id = "theme-toggle-btn";
-      themeBtn.innerHTML = "🎨";
-      themeBtn.title = "Toggle Theme";
-      themeBtn.style.cssText =
-        "background:none;border:none;color:inherit;font-size:18px;cursor:pointer;padding:5px 10px;border-radius:4px;transition:background 0.2s;";
-      const existingClock = document.getElementById("live-clock");
-      if (existingClock) {
-        existingClock.parentNode.insertBefore(
-          themeBtn,
-          existingClock.nextSibling,
-        );
-      } else {
-        titlebar.appendChild(themeBtn);
-      }
-    }
-  }
-
   const savedTheme = localStorage.getItem("jarvis-theme");
   if (savedTheme && THEMES.includes(savedTheme)) {
     document.body.classList.remove(...THEMES);
     document.body.classList.add(savedTheme);
   }
 
-  themeBtn?.addEventListener("click", () => {
+  const themeBtn = document.getElementById("theme-toggle-btn") || document.getElementById("theme-toggle");
+  if (!themeBtn) return;
+
+  themeBtn.addEventListener("click", () => {
     const currentTheme =
       THEMES.find((t) => document.body.classList.contains(t)) || THEMES[0];
     const currentIndex = THEMES.indexOf(currentTheme);
@@ -203,19 +169,8 @@ function initThemeToggle() {
 }
 
 function initOnlineStatus() {
-  let statusBadge = document.getElementById("connection-status");
-  if (!statusBadge) {
-    const titlebar = document.querySelector(
-      ".titlebar, .jarvis-titlebar, header",
-    );
-    if (titlebar) {
-      statusBadge = document.createElement("span");
-      statusBadge.id = "connection-status";
-      statusBadge.style.cssText =
-        "display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:12px;font-size:12px;font-weight:600;margin-left:10px;";
-      titlebar.insertBefore(statusBadge, titlebar.firstChild);
-    }
-  }
+  const statusBadge = document.getElementById("connection-status");
+  if (!statusBadge) return;
 
   function updateStatus(online) {
     if (statusBadge) {
