@@ -1256,11 +1256,11 @@ function drawAmbientLightingAndWeather() {
 
   if (hour >= 20 || hour < 6) {
     isNight = true;
-    overlayColor = "rgba(4, 9, 26, 0.42)";
+    overlayColor = "rgba(4, 9, 26, 0.45)"; // Deep sci-fi nocturnal mood
   } else if (hour >= 17) {
-    overlayColor = "rgba(45, 15, 30, 0.18)"; // Sunset violet warmth
+    overlayColor = "rgba(45, 15, 30, 0.20)"; // Sunset violet warmth
   } else if (hour < 11) {
-    overlayColor = "rgba(255, 210, 120, 0.07)"; // Morning golden daylight
+    overlayColor = "rgba(255, 210, 120, 0.08)"; // Golden morning radiance
   }
 
   if (overlayColor) {
@@ -1268,13 +1268,14 @@ function drawAmbientLightingAndWeather() {
     ctx.fillStyle = overlayColor;
     ctx.fillRect(0, 0, w, h);
 
-    // If night, draw glowing warm light pools under computer screens and lamps
+    // If night, draw glowing warm light pools under computer screens, desk lamps, and War Room table
     if (isNight) {
+      // 1. Dual Monitor Radiance Pools
       const monitorGlows = [
-        { x: 140, y: 80, r: 42, color: "rgba(0, 243, 255, 0.22)" },
-        { x: 450, y: 80, r: 46, color: "rgba(99, 102, 241, 0.22)" },
-        { x: 200, y: 220, r: 42, color: "rgba(16, 185, 129, 0.22)" },
-        { x: 520, y: 220, r: 46, color: "rgba(245, 158, 11, 0.22)" },
+        { x: 140, y: 80, r: 42, color: "rgba(0, 243, 255, 0.24)" },
+        { x: 450, y: 80, r: 46, color: "rgba(99, 102, 241, 0.24)" },
+        { x: 200, y: 220, r: 42, color: "rgba(16, 185, 129, 0.24)" },
+        { x: 520, y: 220, r: 46, color: "rgba(245, 158, 11, 0.24)" },
       ];
 
       monitorGlows.forEach((g) => {
@@ -1286,9 +1287,204 @@ function drawAmbientLightingAndWeather() {
         ctx.arc(g.x, g.y, g.r, 0, Math.PI * 2);
         ctx.fill();
       });
+
+      // 2. Warm Amber Desk Lamp Cones (Bob, Carol, Alice, Dave)
+      const deskLamps = [
+        { x: 75, y: 65, color: "rgba(251, 191, 36, 0.28)", r: 48 }, // Bob
+        { x: 205, y: 65, color: "rgba(251, 191, 36, 0.28)", r: 48 }, // Carol
+        { x: 175, y: 245, color: "rgba(251, 191, 36, 0.30)", r: 54 }, // Alice
+        { x: 450, y: 265, color: "rgba(251, 191, 36, 0.28)", r: 48 }, // Dave
+      ];
+      deskLamps.forEach((lamp) => {
+        const rad = ctx.createRadialGradient(
+          lamp.x,
+          lamp.y,
+          3,
+          lamp.x,
+          lamp.y,
+          lamp.r,
+        );
+        rad.addColorStop(0, lamp.color);
+        rad.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = rad;
+        ctx.beginPath();
+        ctx.arc(lamp.x, lamp.y, lamp.r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // 3. Central War Room Holographic Ambient Aura
+      const matrixGlow = ctx.createRadialGradient(361, 283, 6, 361, 283, 70);
+      matrixGlow.addColorStop(0, "rgba(0, 240, 255, 0.32)");
+      matrixGlow.addColorStop(0.5, "rgba(0, 240, 255, 0.12)");
+      matrixGlow.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = matrixGlow;
+      ctx.beginPath();
+      ctx.arc(361, 283, 70, 0, Math.PI * 2);
+      ctx.fill();
     }
     ctx.restore();
   }
+}
+
+function drawObservationWindows() {
+  const hour = new Date().getHours();
+  const isNight = hour >= 20 || hour < 6;
+  const isSunset = hour >= 17 && hour < 20;
+
+  // 3 Panoramic High Observation Windows along the upper office wall
+  const windows = [
+    { x: 125, y: 2, w: 90, h: 32 },
+    { x: 250, y: 2, w: 90, h: 32 },
+    { x: 375, y: 2, w: 90, h: 32 },
+  ];
+
+  windows.forEach((win, idx) => {
+    ctx.save();
+    // Window outer frame / sill
+    ctx.fillStyle = "#090d16";
+    ctx.fillRect(win.x - 2, win.y - 2, win.w + 4, win.h + 4);
+    ctx.fillStyle = "#1e293b";
+    ctx.fillRect(win.x, win.y, win.w, win.h);
+
+    // Sky clipping
+    ctx.beginPath();
+    ctx.rect(win.x + 2, win.y + 2, win.w - 4, win.h - 4);
+    ctx.clip();
+
+    if (isNight) {
+      // Dark Cosmos Night Sky
+      const skyGrad = ctx.createLinearGradient(
+        win.x,
+        win.y,
+        win.x,
+        win.y + win.h,
+      );
+      skyGrad.addColorStop(0, "#030712");
+      skyGrad.addColorStop(1, "#0f172a");
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(win.x, win.y, win.w, win.h);
+
+      // Twinkling stars
+      const starSeeds = [
+        { dx: 15, dy: 8, speed: 2.1, phase: 0 },
+        { dx: 35, dy: 14, speed: 3.2, phase: 1.2 },
+        { dx: 55, dy: 6, speed: 1.8, phase: 2.5 },
+        { dx: 75, dy: 18, speed: 2.7, phase: 3.8 },
+        { dx: 25, dy: 22, speed: 3.5, phase: 0.7 },
+        { dx: 68, dy: 11, speed: 2.3, phase: 4.1 },
+      ];
+      starSeeds.forEach((s) => {
+        const alpha = 0.35 + 0.65 * Math.sin(simTime * s.speed + s.phase + idx);
+        ctx.fillStyle = `rgba(255, 255, 255, ${Math.max(0.1, alpha)})`;
+        ctx.fillRect(win.x + s.dx, win.y + s.dy, 2, 2);
+      });
+
+      // Crescent Moon in middle window
+      if (idx === 1) {
+        const moonX = win.x + 65;
+        const moonY = win.y + 11;
+        ctx.fillStyle = "#fef08a";
+        ctx.beginPath();
+        ctx.arc(moonX, moonY, 6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#060d1d";
+        ctx.beginPath();
+        ctx.arc(moonX + 2.5, moonY - 1, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Distant Cyberpunk Skyscrapers
+      ctx.fillStyle = "#090d16";
+      ctx.fillRect(win.x + 8, win.y + win.h - 14, 18, 14);
+      ctx.fillRect(win.x + 32, win.y + win.h - 20, 22, 20);
+      ctx.fillRect(win.x + 60, win.y + win.h - 12, 24, 12);
+      // Skyline illuminated pixel lights
+      ctx.fillStyle = "#00f0ff";
+      ctx.fillRect(win.x + 12, win.y + win.h - 8, 2, 2);
+      ctx.fillRect(win.x + 40, win.y + win.h - 14, 2, 2);
+      ctx.fillStyle = "#f59e0b";
+      ctx.fillRect(win.x + 46, win.y + win.h - 10, 2, 2);
+      ctx.fillRect(win.x + 70, win.y + win.h - 6, 2, 2);
+    } else if (isSunset) {
+      // Golden Hour / Cyberpunk Sunset
+      const sunsetGrad = ctx.createLinearGradient(
+        win.x,
+        win.y,
+        win.x,
+        win.y + win.h,
+      );
+      sunsetGrad.addColorStop(0, "#831843"); // deep magenta
+      sunsetGrad.addColorStop(0.5, "#f43f5e"); // rose
+      sunsetGrad.addColorStop(1, "#fbbf24"); // amber glow
+      ctx.fillStyle = sunsetGrad;
+      ctx.fillRect(win.x, win.y, win.w, win.h);
+
+      // Low setting sun
+      if (idx === 1) {
+        ctx.fillStyle = "rgba(254, 240, 138, 0.9)";
+        ctx.beginPath();
+        ctx.arc(win.x + 45, win.y + 22, 10, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Skyline silhouette
+      ctx.fillStyle = "#1e1b4b";
+      ctx.fillRect(win.x + 10, win.y + win.h - 12, 20, 12);
+      ctx.fillRect(win.x + 36, win.y + win.h - 18, 26, 18);
+      ctx.fillRect(win.x + 68, win.y + win.h - 10, 16, 10);
+    } else {
+      // Crisp Bright Blue Daytime Sky
+      const dayGrad = ctx.createLinearGradient(
+        win.x,
+        win.y,
+        win.x,
+        win.y + win.h,
+      );
+      dayGrad.addColorStop(0, "#0284c7");
+      dayGrad.addColorStop(1, "#7dd3fc");
+      ctx.fillStyle = dayGrad;
+      ctx.fillRect(win.x, win.y, win.w, win.h);
+
+      // Pixel sun
+      if (idx === 2) {
+        ctx.fillStyle = "#fde047";
+        ctx.beginPath();
+        ctx.arc(win.x + 65, win.y + 10, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Drifting fluffy pixel clouds
+      const cloudOffset = ((simTime * 5 + idx * 40) % (win.w + 30)) - 20;
+      ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
+      ctx.fillRect(win.x + cloudOffset, win.y + 8, 16, 5);
+      ctx.fillRect(win.x + cloudOffset + 3, win.y + 5, 10, 4);
+
+      // Crisp Modern Skyscrapers
+      ctx.fillStyle = "#334155";
+      ctx.fillRect(win.x + 6, win.y + win.h - 12, 18, 12);
+      ctx.fillRect(win.x + 30, win.y + win.h - 18, 22, 18);
+      ctx.fillRect(win.x + 58, win.y + win.h - 10, 26, 10);
+      ctx.fillStyle = "#bae6fd";
+      ctx.fillRect(win.x + 34, win.y + win.h - 14, 2, 2);
+      ctx.fillRect(win.x + 42, win.y + win.h - 10, 2, 2);
+    }
+
+    // Glass glare diagonal sheen
+    ctx.fillStyle = "rgba(255, 255, 255, 0.08)";
+    ctx.beginPath();
+    ctx.moveTo(win.x + 4, win.y + win.h - 2);
+    ctx.lineTo(win.x + 24, win.y + 2);
+    ctx.lineTo(win.x + 36, win.y + 2);
+    ctx.lineTo(win.x + 16, win.y + win.h - 2);
+    ctx.fill();
+
+    // Window Mullion Frame Bars (Crossbars)
+    ctx.fillStyle = "#0f172a";
+    ctx.fillRect(win.x + win.w / 2 - 1, win.y, 2, win.h);
+    ctx.fillRect(win.x, win.y + win.h / 2 - 1, win.w, 2);
+
+    ctx.restore();
+  });
 }
 
 function drawOfficeFloor() {
@@ -1315,6 +1511,9 @@ function drawOfficeFloor() {
     ctx.lineTo(w, y);
     ctx.stroke();
   }
+
+  // Draw High Observation Windows (Scenic Day / Sunset / Night Skyline)
+  drawObservationWindows();
 
   // Structural Walls Separating Rooms
   // Horizontal dividing wall
@@ -1400,28 +1599,110 @@ function drawComputerDesk(x, y, w, h, screenColor, isTyping) {
 }
 
 function drawCentralStation(x, y) {
-  // Triple Monitor Curved Desk
-  ctx.fillStyle = "#1e293b";
-  ctx.fillRect(x, y, 75, 45);
-  ctx.fillStyle = "#334155";
-  ctx.fillRect(x + 2, y + 2, 71, 41);
+  // ==========================================
+  // FUTURISTIC WAR ROOM / CENTRAL SYNC MATRIX
+  // ==========================================
+  const tableW = 82;
+  const tableH = 46;
+  const centerX = x + tableW / 2;
+  const centerY = y + tableH / 2;
 
-  // Center screen
+  // 1. Table floor shadow
+  ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
+  ctx.beginPath();
+  ctx.ellipse(
+    centerX + 2,
+    centerY + 3,
+    tableW / 2 + 2,
+    tableH / 2 + 2,
+    0,
+    0,
+    Math.PI * 2,
+  );
+  ctx.fill();
+
+  // 2. Outer Neon Cyan Glowing Ring / Bezel
+  ctx.strokeStyle = "#00f0ff";
+  ctx.lineWidth = 2;
+  ctx.fillStyle = "#0a1120";
+  ctx.beginPath();
+  ctx.ellipse(centerX, centerY, tableW / 2, tableH / 2, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // 3. Dark Polarized Glass Tabletop Inset
+  ctx.fillStyle = "#162032";
+  ctx.beginPath();
+  ctx.ellipse(
+    centerX,
+    centerY,
+    tableW / 2 - 4,
+    tableH / 2 - 3,
+    0,
+    0,
+    Math.PI * 2,
+  );
+  ctx.fill();
+
+  // 4. Holographic Target Grid & Coordinate Circles
+  ctx.strokeStyle = "rgba(0, 240, 255, 0.28)";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(x + 14, centerY);
+  ctx.lineTo(x + tableW - 14, centerY);
+  ctx.moveTo(centerX, y + 6);
+  ctx.lineTo(centerX, y + tableH - 6);
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(centerX, centerY, 15, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // 5. Center Holographic Projector Pedestal
   ctx.fillStyle = "#0284c7";
-  ctx.fillRect(x + 20, y + 5, 35, 18);
+  ctx.beginPath();
+  ctx.arc(centerX, centerY, 7, 0, Math.PI * 2);
+  ctx.fill();
   ctx.fillStyle = "#38bdf8";
-  ctx.fillRect(x + 22, y + 7, 31, 14);
+  ctx.beginPath();
+  ctx.arc(centerX, centerY, 3, 0, Math.PI * 2);
+  ctx.fill();
 
-  // Left screen
-  ctx.fillStyle = "#0369a1";
-  ctx.fillRect(x + 6, y + 8, 12, 16);
+  // 6. Floating 3D Holographic Core Matrix Orb
+  const orbY = centerY - 10 + Math.sin(simTime * 3) * 3;
+  const orbGrad = ctx.createRadialGradient(centerX, orbY, 1, centerX, orbY, 7);
+  orbGrad.addColorStop(0, "#ffffff");
+  orbGrad.addColorStop(0.35, "#00f0ff");
+  orbGrad.addColorStop(1, "rgba(0, 240, 255, 0)");
+  ctx.fillStyle = orbGrad;
+  ctx.beginPath();
+  ctx.arc(centerX, orbY, 7, 0, Math.PI * 2);
+  ctx.fill();
 
-  // Keyboard
-  ctx.fillStyle = "#0f172a";
-  ctx.fillRect(x + 25, y + 26, 25, 7);
+  // 7. Dynamic Orbital Rings around Floating Orb
+  ctx.strokeStyle = "rgba(0, 240, 255, 0.75)";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.ellipse(
+    centerX,
+    orbY,
+    11,
+    4 + Math.sin(simTime * 2.5) * 2,
+    simTime * 1.5,
+    0,
+    Math.PI * 2,
+  );
+  ctx.stroke();
 
-  // Chair
-  drawOfficeChair(x + 36, y + 50, "#1e293b");
+  // 8. Four Executive Swivel Chairs Positioned at the 4 Head Positions
+  // North Chair (Alice)
+  drawOfficeChair(centerX, y - 6, "#1e293b");
+  // West Chair (Bob)
+  drawOfficeChair(x - 6, centerY, "#1e293b");
+  // East Chair (Carol)
+  drawOfficeChair(x + tableW + 6, centerY, "#1e293b");
+  // South Chair (Dave)
+  drawOfficeChair(centerX, y + tableH + 6, "#1e293b");
 }
 
 function drawOfficeChair(x, y, color) {
@@ -2538,48 +2819,117 @@ function getRandomSpeechFromPool(agent, state) {
   return pool[Math.floor(Math.random() * pool.length)];
 }
 
-// Enhanced triggerTeamCollaborationWorkflow with dialogue
+// Enhanced triggerTeamCollaborationWorkflow with physical movement to War Room chairs and dialogue
 export function triggerTeamCollaborationWorkflow(goal) {
-  playSciFiSound("activate");
+  playSciFiSound("chime");
 
-  // Initiate collaboration with contextual dialogue
+  // Conference seats around the central War Room Matrix table (table center: 361, 283)
+  const CONF_SEATS = {
+    ALICE: { x: 361, y: 240 }, // North chair
+    BOB: { x: 305, y: 283 }, // West chair
+    CAROL: { x: 417, y: 283 }, // East chair
+    DAVE: { x: 361, y: 326 }, // South chair
+  };
+
+  const meetingDuration = 12500; // 12.5 seconds meeting sync
+  const now = Date.now();
+
+  // Physically navigate all agents to their conference seats
+  Object.keys(CONF_SEATS).forEach((agentKey) => {
+    const agent = AGENTS[agentKey];
+    if (!agent) return;
+
+    agent.isSleeping = false;
+    agent.currentState = "working";
+    agent.status = "collaborating";
+
+    const seat = CONF_SEATS[agentKey];
+    const waypoints = getPathTo(agent.x, agent.y, seat.x, seat.y);
+    const nextWp = waypoints.shift();
+    if (nextWp) {
+      agent.targetX = nextWp.x;
+      agent.targetY = nextWp.y;
+    }
+    agent.waypointQueue = waypoints;
+    agent.isWalking = true;
+    agent.walkSpeed = 1.35; // Brisk walk to conference
+
+    // Hold at conference chair
+    agent.poiWaitTimer = now + meetingDuration;
+    agent.currentEmote = "⚡";
+    agent.emoteTimer = now + 3500;
+  });
+
+  // Staggered interactive war room sync sequence
   triggerTownSpeech(
     "ALICE",
-    `Initiating collaboration: "${goal.substring(0, 30)}..."`,
+    `War Room active: "${(goal || "Cluster Sync").substring(0, 32)}..."`,
     "collaborative",
   );
 
   setTimeout(() => {
+    if (AGENTS.BOB) {
+      AGENTS.BOB.currentEmote = "💻";
+      AGENTS.BOB.emoteTimer = Date.now() + 3000;
+    }
+    playSciFiSound("keystroke");
     triggerTownSpeech(
       "BOB",
-      "Breaking down technical requirements...",
+      "Linux kernel and architecture ready. All sub-processes staged.",
       "collaborative",
     );
-  }, 1000);
+  }, 2200);
 
   setTimeout(() => {
+    if (AGENTS.CAROL) {
+      AGENTS.CAROL.currentEmote = "☕";
+      AGENTS.CAROL.emoteTimer = Date.now() + 3000;
+    }
+    playSciFiSound("espresso");
     triggerTownSpeech(
       "CAROL",
-      "Checking mobile compatibility aspects...",
+      "Mobile bridge synchronized. Device telemetry streaming nominal.",
       "collaborative",
     );
-  }, 2000);
+  }, 4600);
 
   setTimeout(() => {
+    if (AGENTS.DAVE) {
+      AGENTS.DAVE.currentEmote = "🛡️";
+      AGENTS.DAVE.emoteTimer = Date.now() + 3000;
+    }
+    playSciFiSound("sentry_alert");
     triggerTownSpeech(
       "DAVE",
-      "Assessing security implications...",
+      "Perimeter locked. Zero intrusion threats detected. Cleared to execute.",
       "collaborative",
     );
-  }, 3000);
+  }, 7000);
 
   setTimeout(() => {
+    if (AGENTS.ALICE) {
+      AGENTS.ALICE.currentEmote = "💡";
+      AGENTS.ALICE.emoteTimer = Date.now() + 3500;
+    }
+    playSciFiSound("warp_sprint");
     triggerTownSpeech(
       "ALICE",
-      "Team synchronized. Proceeding with execution.",
+      "All nodes synchronized! Commencing mission execution.",
       "collaborative",
     );
-  }, 4000);
+  }, 9500);
+
+  // Conclusion: celebration and release back to workstations
+  setTimeout(() => {
+    Object.keys(CONF_SEATS).forEach((agentKey) => {
+      const agent = AGENTS[agentKey];
+      if (agent) {
+        agent.status = "idle";
+        agent.currentEmote = "✨";
+        agent.emoteTimer = Date.now() + 3000;
+      }
+    });
+  }, meetingDuration);
 }
 
 // Periodic ambient dialogue system

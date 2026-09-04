@@ -44,11 +44,25 @@ class ConnectionManager:
 manager = ConnectionManager()
 agent: JarvisAgent = JarvisAgent(websocket_manager=manager)
 
+async def sentry_worker():
+    """Autonomous proactive sentry running in the background."""
+    await asyncio.sleep(12)
+    while True:
+        try:
+            alert = await agent.check_proactive_sentry()
+            if alert:
+                await manager.broadcast(alert)
+        except Exception:
+            pass
+        await asyncio.sleep(45)
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     await agent.start()
-    print("🚀 Stonic/Jarvis Living Core Online!")
+    sentry_task = asyncio.create_task(sentry_worker())
+    print("🚀 Stonic/Jarvis Living Core & Proactive Sentry Online!")
     yield
+    sentry_task.cancel()
     await agent.stop()
     print("🛑 Living Core Offline.")
 
@@ -65,6 +79,12 @@ async def dashboard(request: Request):
 @app.get("/api/health")
 async def health_check():
     return JSONResponse(content={"status": "healthy", "core": "online", "version": "2.0.0"})
+
+@app.get("/api/briefing")
+async def api_morning_briefing():
+    """Retrieve an executive strategic briefing from Alice."""
+    briefing = agent.generate_morning_briefing()
+    return JSONResponse(content=briefing)
 
 @app.get("/favicon.ico", include_in_schema=False)
 async def favicon():
@@ -322,7 +342,7 @@ async def api_run_code(payload: dict = Body(...)):
 async def api_synthesize_speech(payload: dict = Body(...)):
     """Synthesize human-grade neural speech via Edge-TTS, ElevenLabs, or OpenAI."""
     text = payload.get("text", "")
-    voice = payload.get("voice", "jarvis")
+    voice = payload.get("voice") or payload.get("voice_key") or payload.get("agent") or "alice"
     result = await TTSEngine.synthesize(text, voice)
     return result
 

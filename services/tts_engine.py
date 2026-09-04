@@ -16,7 +16,44 @@ class TTSEngine:
             "openai_voice": "onyx",
             "browser_lang": "en-US",
             "pitch": 0.92,
-            "rate": 1.05
+            "rate": 1.05,
+            "preferred_voices": ["Google UK English Male", "Microsoft Christopher Online (Natural)"]
+        },
+        "alice": {
+            "edge": "en-GB-SoniaNeural",
+            "elevenlabs_id": "21m00Tcm4TlvDq8ikWAM", # Rachel (executive, authoritative)
+            "openai_voice": "nova",
+            "browser_lang": "en-GB",
+            "pitch": 1.04,
+            "rate": 1.02,
+            "preferred_voices": ["Google UK English Female", "Microsoft Sonia Online (Natural)", "en-GB"]
+        },
+        "bob": {
+            "edge": "en-US-GuyNeural",
+            "elevenlabs_id": "pNInz6obpgDQGcFmaJgB", # Adam (gritty tech hacker)
+            "openai_voice": "onyx",
+            "browser_lang": "en-US",
+            "pitch": 0.94,
+            "rate": 1.10,
+            "preferred_voices": ["Google US English Male", "Microsoft Guy Online (Natural)", "en-US"]
+        },
+        "carol": {
+            "edge": "en-US-AriaNeural",
+            "elevenlabs_id": "EXAVITQu4vr4xnSDxMaL", # Bella (energetic mobile engineer)
+            "openai_voice": "shimmer",
+            "browser_lang": "en-US",
+            "pitch": 1.16,
+            "rate": 1.06,
+            "preferred_voices": ["Google US English Female", "Microsoft Aria Online (Natural)", "en-US"]
+        },
+        "dave": {
+            "edge": "en-US-EricNeural",
+            "elevenlabs_id": "ErXwobaYiN019PkySvjV", # Antoni (deep military tactical)
+            "openai_voice": "echo",
+            "browser_lang": "en-US",
+            "pitch": 0.82,
+            "rate": 0.94,
+            "preferred_voices": ["Google UK English Male", "Microsoft Eric Online (Natural)", "en-GB"]
         },
         "urdu": {
             "edge": "ur-PK-AsadNeural",
@@ -24,7 +61,8 @@ class TTSEngine:
             "openai_voice": "echo",
             "browser_lang": "ur-PK",
             "pitch": 1.0,
-            "rate": 1.0
+            "rate": 1.0,
+            "preferred_voices": ["Google اردو", "Urdu"]
         },
         "female": {
             "edge": "en-US-JennyNeural",
@@ -32,7 +70,8 @@ class TTSEngine:
             "openai_voice": "nova",
             "browser_lang": "en-US",
             "pitch": 1.05,
-            "rate": 1.0
+            "rate": 1.0,
+            "preferred_voices": ["Google US English Female", "Microsoft Jenny Online (Natural)"]
         }
     }
 
@@ -102,15 +141,16 @@ class TTSEngine:
             "audio_base64": None,
             "speech_params": {
                 "text": text,
+                "agent": voice_key.upper(),
                 "lang": preset["browser_lang"],
                 "pitch": preset["pitch"],
                 "rate": preset["rate"],
-                "preferred_voices": [
+                "preferred_voices": preset.get("preferred_voices", [
                     "Google UK English Male",
                     "Microsoft Christopher Online (Natural)",
                     "Microsoft Guy Online (Natural)",
                     "Google اردو"
-                ]
+                ])
             }
         }
 

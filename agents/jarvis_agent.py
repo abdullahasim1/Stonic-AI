@@ -96,13 +96,17 @@ def detect_target_agent(command: str, explicit_target: Optional[str] = None) -> 
     if any(w in cmd_lower for w in ["phone", "mobile", "whatsapp", "sms", "adb", "android", "battery", "wireless adb"]):
         return "CAROL"
 
-    # Bob: Linux, System, Bash, Shell, CPU, RAM, Process, Kill, Files, Screen, Media
-    if any(w in cmd_lower for w in ["bash", "shell", "cpu", "ram", "file", "process", "kill", "system", "linux", "disk", "memory", "top process", "terminal", "screen", "screenshot", "media"]):
+    # Bob: Linux, System, Bash, Shell, CPU, RAM, Process, Kill, Files, Screen, Media, Coding, Optimize
+    if any(w in cmd_lower for w in ["bash", "shell", "cpu", "ram", "file", "process", "kill", "system", "linux", "disk", "memory", "top process", "terminal", "screen", "screenshot", "media", "coding", "code", "clean memory", "optimize"]):
         return "BOB"
 
     # Dave: Threat, Security, Cyber, Weather, Satellite, Radar, News, Intel
     if any(w in cmd_lower for w in ["weather", "threat", "news", "satellite", "radar", "search", "security", "firewall", "intel", "crypto", "hack"]):
         return "DAVE"
+
+    # Alice: Strategy, Briefing, Team Meeting, Collaboration, Orchestration, General
+    if any(w in cmd_lower for w in ["briefing", "meeting", "collaborate", "team work", "plan", "strategy"]):
+        return "ALICE"
 
     # Default to Alice for general conversation, memory, strategy, planning
     return "ALICE"
@@ -328,7 +332,8 @@ class JarvisAgent:
         # Import all system & adb tools
         from tools.system_tools import (
             run_shell_command, open_application, list_directory, get_system_info,
-            capture_screen, control_media, organize_directory, list_top_processes, terminate_process
+            capture_screen, control_media, organize_directory, list_top_processes, terminate_process,
+            start_coding_workspace, optimize_system_memory
         )
         from tools.adb_tools import (
             check_connection, unlock_phone, send_whatsapp_message, get_screen_size,
@@ -345,7 +350,9 @@ class JarvisAgent:
             'control_media': control_media,
             'organize_directory': organize_directory,
             'list_top_processes': list_top_processes,
-            'terminate_process': terminate_process
+            'terminate_process': terminate_process,
+            'start_coding_workspace': start_coding_workspace,
+            'optimize_system_memory': optimize_system_memory
         }
 
         self.adb_tools = {
@@ -1210,6 +1217,19 @@ Generate a natural, clear, professional response in your authentic persona ({per
                 code = f"import psutil\n# Terminate process {target}"
                 return result, code
 
+            elif tool_name == "start_coding_workspace":
+                path = params.get("path", ".")
+                res = self.system_tools['start_coding_workspace'](path)
+                result = res.get("output", "Developer workspace initialized.")
+                code = f"from tools.system_tools import start_coding_workspace\nres = start_coding_workspace('{path}')"
+                return result, code
+
+            elif tool_name == "optimize_system_memory":
+                res = self.system_tools['optimize_system_memory']()
+                result = res.get("output", "Memory buffers flushed.")
+                code = "from tools.system_tools import optimize_system_memory\nres = optimize_system_memory()"
+                return result, code
+
             elif tool_name == "connect_wireless":
                 ip = params.get("ip", "")
                 if ip:
@@ -1430,9 +1450,22 @@ Generate a natural, clear, professional response in your authentic persona ({per
         """Fallback pattern matching when Gemini JSON is unavailable."""
         cmd_lower = command.lower().strip()
 
+        # Strategic morning briefing
+        if any(w in cmd_lower for w in ["briefing", "morning briefing", "daily briefing", "status briefing"]):
+            briefing = self.generate_morning_briefing()
+            return {"action": "chat", "tool": None, "params": {}, "reply": briefing["message"]}
+
+        # Developer Macro: Start Coding / Workspace
+        if any(w in cmd_lower for w in ["start coding", "coding mode", "open workspace", "dev mode", "code mode"]):
+            return {"action": "tool", "tool": "start_coding_workspace", "params": {}, "reply": "Initializing development workspace and checking repository state..."}
+
+        # Developer Macro: Clean Memory / Deep System Flush
+        if any(w in cmd_lower for w in ["clean memory", "optimize memory", "optimize system", "free ram", "flush memory", "clear memory"]):
+            return {"action": "tool", "tool": "optimize_system_memory", "params": {}, "reply": "Executing deep memory optimization and system buffer purge..."}
+
         # Multi-agent collaboration
-        if any(w in cmd_lower for w in ["collaborate", "team work", "team task", "audit system and notify", "multi agent"]):
-            return {"action": "tool", "tool": "collaborative_workflow", "params": {"goal": command}, "reply": "Orchestrating multi-agent collaboration..."}
+        if any(w in cmd_lower for w in ["collaborate", "team work", "team task", "audit system and notify", "multi agent", "team meeting", "gather team"]):
+            return {"action": "tool", "tool": "collaborative_workflow", "params": {"goal": command}, "reply": "Orchestrating multi-agent collaboration in the war room..."}
 
         # Screen awareness & vision
         if any(w in cmd_lower for w in ["screen", "screenshot", "dekho screen", "capture screen", "look at my screen"]):
@@ -1655,3 +1688,63 @@ Generate a natural, clear, professional response in your authentic persona ({per
     @property
     def uptime(self) -> float:
         return time.time() - self.status.uptime
+
+    def generate_morning_briefing(self) -> Dict[str, Any]:
+        """Generate an executive morning strategic briefing from Alice."""
+        ram = psutil.virtual_memory().percent
+        cpu = psutil.cpu_percent()
+        uptime_sec = int(time.time() - self.status.uptime)
+        uptime_str = f"{uptime_sec // 3600}h {(uptime_sec % 3600) // 60}m"
+        hour = time.localtime().tm_hour
+        greeting = "Good morning" if 4 <= hour < 12 else ("Good afternoon" if 12 <= hour < 18 else "Good evening")
+
+        briefing_text = (
+            f"{greeting}, sir! Alice reporting. All autonomous neural systems are synchronized and nominal. "
+            f"Current system load is stable with RAM at {ram}% and CPU at {cpu}%. System uptime is {uptime_str}. "
+            f"Resident nodes are on active duty: Bob is guarding the Linux kernel, Carol has the mobile bridge locked, "
+            f"and Dave has cleared all cyber perimeter radars. What is our primary strategic directive today?"
+        )
+
+        return {
+            "agent": "ALICE",
+            "title": "Executive Strategic Briefing",
+            "message": briefing_text,
+            "metrics": {"ram": ram, "cpu": cpu, "uptime": uptime_str},
+            "timestamp": time.time()
+        }
+
+    async def check_proactive_sentry(self) -> Optional[Dict[str, Any]]:
+        """Periodic sentry sweep checking for runaway memory or rogue processes."""
+        now = time.time()
+        if hasattr(self, "_last_proactive_alert_time") and (now - self._last_proactive_alert_time < 90):
+            return None
+
+        ram_pct = psutil.virtual_memory().percent
+        if ram_pct >= 85:
+            self._last_proactive_alert_time = now
+            return {
+                "type": "proactive_alert",
+                "agent": "BOB",
+                "level": "warning",
+                "title": "Proactive Memory Sentry",
+                "message": f"Bob here with a proactive Linux memory alert! Total system RAM usage is at {ram_pct}%. Say 'clean memory' or click Optimize to reclaim inactive page cache."
+            }
+
+        try:
+            for proc in psutil.process_iter(['name', 'cpu_percent']):
+                cpu = proc.info.get('cpu_percent') or 0
+                if cpu > 65:
+                    pname = proc.info.get('name') or 'unknown'
+                    if pname.lower() not in ['python', 'python3', 'node', 'electron']:
+                        self._last_proactive_alert_time = now
+                        return {
+                            "type": "proactive_alert",
+                            "agent": "BOB",
+                            "level": "warning",
+                            "title": "High CPU Process Sentry",
+                            "message": f"Bob reporting: Process '{pname}' is drawing {cpu}% CPU. Type 'kill {pname}' if this is unauthorized."
+                        }
+        except Exception:
+            pass
+
+        return None

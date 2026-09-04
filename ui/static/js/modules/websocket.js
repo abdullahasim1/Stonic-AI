@@ -147,7 +147,7 @@ export function handleServerMessage(data, callbacks = {}) {
     }
 
     if (callbacks.onSpeakVoice) {
-      callbacks.onSpeakVoice(data.response);
+      callbacks.onSpeakVoice(data.response, targetAgent);
     }
 
     if (data.execution) {
@@ -160,6 +160,20 @@ export function handleServerMessage(data, callbacks = {}) {
         targetAgent,
         data.response.substring(0, 55) +
           (data.response.length > 55 ? "..." : ""),
+      );
+    }
+  } else if (data.type === "proactive_alert") {
+    playSciFiSound("sentry_alert");
+    appendChatMessage(
+      data.agent || "BOB",
+      `🛡️ **[PROACTIVE SENTRY ALERT]**\n${data.message}`,
+      "msg-jarvis",
+      data.agent || "BOB",
+    );
+    if (callbacks.onTownSpeech) {
+      callbacks.onTownSpeech(
+        data.agent || "BOB",
+        data.message.substring(0, 55) + "...",
       );
     }
   } else if (data.type === "circuits_updated") {

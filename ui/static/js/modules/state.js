@@ -113,6 +113,52 @@ export function playSciFiSound(type = "activate") {
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
       osc.start(now);
       osc.stop(now + 0.3);
+    } else if (type === "keystroke") {
+      // Bob's mechanical keyboard click
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(1600, now);
+      osc.frequency.exponentialRampToValueAtTime(320, now + 0.035);
+      gain.gain.setValueAtTime(0.025, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
+      osc.start(now);
+      osc.stop(now + 0.04);
+    } else if (type === "espresso") {
+      // Carol's espresso machine steam hiss
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(950, now);
+      osc.frequency.linearRampToValueAtTime(1400, now + 0.25);
+      osc.frequency.linearRampToValueAtTime(750, now + 0.5);
+      gain.gain.setValueAtTime(0.03, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
+      osc.start(now);
+      osc.stop(now + 0.5);
+    } else if (type === "chime") {
+      // Alice's executive briefing chime
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(587.33, now); // D5
+      osc.frequency.exponentialRampToValueAtTime(880, now + 0.15); // A5
+      gain.gain.setValueAtTime(0.07, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+      osc.start(now);
+      osc.stop(now + 0.4);
+    } else if (type === "sentry_alert") {
+      // Dave's tactical threat alarm
+      osc.type = "square";
+      osc.frequency.setValueAtTime(740, now);
+      osc.frequency.setValueAtTime(920, now + 0.1);
+      gain.gain.setValueAtTime(0.05, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+      osc.start(now);
+      osc.stop(now + 0.28);
+    } else if (type === "warp_sprint") {
+      // Task sprint energetic sweep
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(280, now);
+      osc.frequency.exponentialRampToValueAtTime(1350, now + 0.18);
+      gain.gain.setValueAtTime(0.055, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+      osc.start(now);
+      osc.stop(now + 0.22);
     }
   } catch (e) {
     // Audio policy
