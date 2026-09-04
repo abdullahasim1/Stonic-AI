@@ -16,23 +16,70 @@ const execDurationTag = document.getElementById("exec-duration-tag");
 const execFilenameEl = document.getElementById("exec-filename");
 const execStatusBadge = document.getElementById("exec-status-badge");
 
+// Track last sender and timestamp for message grouping
+let lastSender = null;
+let lastMessageTime = 0;
+const GROUP_TIME_THRESHOLD = 60000; // 1 minute
+
 export function appendChatMessage(sender, message, cssClass = "") {
   if (!terminalStream) return;
-  const msgCard = document.createElement("div");
-  msgCard.className = `chat-msg ${cssClass}`;
 
-  const icon =
-    sender === "USER"
-      ? "fa-user"
-      : sender === "JARVIS"
-        ? "fa-brain"
-        : "fa-terminal";
   const now = new Date();
   const timeStr = now.toLocaleTimeString([], {
     hour: "2-digit",
     minute: "2-digit",
     second: "2-digit",
   });
+
+  // Check if we can group with the previous message
+  const isSameSender = sender === lastSender;
+  const timeDiff = now.getTime() - lastMessageTime;
+  const shouldGroup = isSameSender && timeDiff < GROUP_TIME_THRESHOLD && !cssClass.includes("msg-system") && !cssClass.includes("streaming-bubble");
+
+  let targetGroup = null;
+
+  if (shouldGroup) {
+    // Append to the last matching group element
+    const existingGroups = terminalStream.querySelectorAll(".chat-msg");
+    for (let i = existingGroups.length - 1; i >= 0; i--) {
+      const group = existingGroups[i];
+      if (group.classList.contains(`msg-${sender.toLowerCase()}`)) {
+        // Verify it's the same sender element
+        const headerSpan = group.querySelector(".msg-header span:first-child");
+        if (headerSpan && headerSpan.textContent === sender) {
+          targetGroup = group;
+          break;
+        }
+      }
+    }
+  }
+
+  if (shouldGroup && targetGroup) {
+    // Append message to existing group
+    const body = targetGroup.querySelector(".msg-body");
+    const newTextDiv = document.createElement("div");
+    newTextDiv.className = "msg-text-grouped";
+    newTextDiv.innerHTML = escapeAndFormatHtml(message);
+    body.appendChild(newTextDiv);
+    terminalStream.scrollTop = terminalStream.scrollHeight;
+    lastSender = sender;
+    lastMessageTime = now.getTime();
+    return;
+  }
+
+  // Create new message card
+  const msgCard = document.createElement("div");
+  msgCard.className = `chat-msg ${cssClass}`;
+
+  let icon;
+  if (sender === "USER") {
+    icon = "fa-user";
+  } else if (sender === "JARVIS") {
+    icon = "fa-brain";
+  } else {
+    // System messages: Use a subtle generic icon without the harsh fa-terminal
+    icon = "fa-cog";
+  }
 
   msgCard.innerHTML = `
     <div class="msg-avatar"><i class="fas ${icon}"></i></div>
@@ -50,6 +97,9 @@ export function appendChatMessage(sender, message, cssClass = "") {
   while (terminalStream.childNodes.length > 60) {
     terminalStream.removeChild(terminalStream.firstChild);
   }
+
+  lastSender = sender;
+  lastMessageTime = now.getTime();
 }
 
 export function startStreamMessage(agent = "CORE") {
@@ -133,6 +183,23 @@ export function updateEmotionIndicator(emo) {
       dot.style.background = emo.color;
       dot.style.boxShadow = `0 0 6px ${emo.color}`;
     }
+  }
+
+  // Update Body Theme based on Emotion
+  const appBody = document.getElementById("app-body");
+  if (appBody) {
+    const emotionClass = `theme-emotion-${emo.emotion.toLowerCase()}`;
+    // Remove previous emotion themes
+    appBody.classList.remove(
+      "theme-emotion-urgent",
+      "theme-emotion-focus",
+      "theme-emotion-curious",
+      "theme-emotion-stressed",
+      "theme-emotion-excited",
+      "theme-emotion-calm"
+    );
+    // Add current emotion theme
+    appBody.classList.add(emotionClass);
   }
 }
 

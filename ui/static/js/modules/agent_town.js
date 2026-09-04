@@ -147,10 +147,10 @@ export function initAgentTown() {
   canvas.height = 380;
   ctx.imageSmoothingEnabled = false;
 
+  // --- Agent Interaction Enhancements ---
   setupTopPillsInteraction();
   setupKeyboardInteraction();
-
-  if (animationFrameId) cancelAnimationFrame(animationFrameId);
+  initAgentHoverTooltip(); // New: Hover tooltip support
   renderLoop();
 }
 
@@ -486,6 +486,128 @@ function updateAgentInteractions() {
       } else {
         delete agent1.lookingAt;
         delete agent2.lookingAt;
+      }
+    }
+  }
+}
+
+// --- Hover Interaction: Dynamic Task Tooltip for Agents ---
+let hoveredAgentKey = null;
+
+export function initAgentHoverTooltip() {
+  const canvasEl = document.getElementById("town-pixel-canvas");
+  const tooltip = document.getElementById("agent-hover-tooltip");
+  if (!canvasEl || !tooltip) return;
+
+  // Map agent keys to their screen positions using the AGENTS object
+  const updateTooltip = (agentKey, event) => {
+    const agent = AGENTS[agentKey];
+    if (!agent) {
+      tooltip.style.display = "none";
+      hoveredAgentKey = null;
+      return;
+    }
+    const rect = canvasEl.getBoundingClientRect();
+    const scaleX = canvasEl.width / rect.width;
+    const scaleY = canvasEl.height / rect.height;
+    const pixelX = event.clientX - rect.left;
+    const pixelY = event.clientY - rect.top;
+
+    // Check distance to the agent's sprite center
+    const dist = Math.hypot(pixelX * scaleX - agent.x, pixelY * scaleY - agent.y);
+
+    if (dist < 25) { // Hover threshold
+      hoveredAgentKey = agentKey;
+      const status = sub_agent_statuses[agentKey] || "Idle";
+      const task = agent.current_task || agent.speech || status;
+      tooltip.style.left = `${event.clientX + 12}px`;
+      tooltip.style.top = `${event.clientY + 12}px`;
+      tooltip.style.display = "block";
+      tooltip.innerHTML = `
+        <strong>${agent.name}</strong><br>
+        <small>${agent.role}</small><br>
+        <span class="status-${status.toLowerCase()}">${status}</span><br>
+        <small>${task}</small>
+      `;
+    } else {
+      if (hoveredAgentKey === agentKey) {
+        tooltip.style.display = "none";
+        hoveredAgentKey = null;
+      }
+    }
+  };
+
+  canvasEl.addEventListener("mousemove", (event) => {
+    const rect = canvasEl.getBoundingClientRect();
+    let found = false;
+    for (const key of Object.keys(AGENTS)) {
+      const agent = AGENTS[key];
+      const scaleX = canvasEl.width / rect.width;
+      const scaleY = canvasEl.height / rect.height;
+      const pixelX = event.clientX - rect.left;
+      const pixelY = event.clientY - rect.top;
+      const dist = Math.hypot(pixelX * scaleX - agent.x, pixelY * scaleY - agent.y);
+      if (dist < 25) {
+        found = true;
+        updateTooltip(key, event);
+        break;
+      }
+    }
+    if (!found) {
+      tooltip.style.display = "none";
+      hoveredAgentKey = null;
+    }
+  });
+
+  canvasEl.addEventListener("mouseleave", () => {
+    tooltip.style.display = "none";
+    hoveredAgentKey = null;
+  });
+}
+
+// Store real-time agent statuses from the backend
+let sub_agent_statuses = {};
+
+export function updateAgentRealTimeStatus(subAgents) {
+  if (!subAgents) return;
+  for (const [key, data] of Object.entries(subAgents)) {
+    if (AGENTS[key]) {
+      AGENTS[key].status = data.status; // e.g., "executing", "idle"
+      AGENTS[key].current_task = data.current_task || "";
+      AGENTS[key].lastInteraction = Date.now();
+      // If the agent is executing, set a burst timer for visual feedback
+      if (data.status === "executing") {
+        AGENTS[key].burstTimer = Date.now() + 7000; // Pulsate for up to 7 seconds
+      }
+    }
+  }
+  sub_agent_statuses = subAgents;
+}
+
+// --- Active Execution Animation ---
+function drawAgentActivityPulse(agent) {
+  if (agent.burstTimer && Date.now() < agent.burstTimer) {
+    const elapsed = (Date.now() - (agent.burstTimer - 7000)) / 1000;
+    // Pulsing ring around the agent's head
+    const pulseRadius = 8 + Math.sin(elapsed * 6) * 4;
+    const pulseAlpha = 0.4 + Math.sin(elapsed * 4) * 0.3;
+    ctx.strokeStyle = agent.status === "executing" ? "#00f0ff" : "#f59e0b"; // Cyan for executing, amber for active
+    ctx.lineWidth = 1.5;
+    ctx.globalAlpha = Math.max(0, pulseAlpha);
+    ctx.beginPath();
+    ctx.arc(agent.x, agent.y - 20, pulseRadius, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.globalAlpha = 1.0;
+
+    // Rotating orbit sparkles around executing agent
+    if (agent.status === "executing") {
+      const orbitRadius = 14;
+      for (let i = 0; i < 4; i++) {
+        const angle = (elapsed * 3) + (i * Math.PI / 2);
+        const sparkX = agent.x + Math.cos(angle) * orbitRadius;
+        const sparkY = agent.y - 20 + Math.sin(angle) * orbitRadius;
+        ctx.fillStyle = "#00f0ff";
+        ctx.fillRect(sparkX, sparkY, 1, 1);
       }
     }
   }
@@ -978,6 +1100,9 @@ function drawPixelHuman(agent, showZzz) {
   // Determine expression based on state and mood
   const expression = getAgentExpression(agent);
   const pose = getAgentPose(agent);
+
+  // Draw active execution pulse animation
+  drawAgentActivityPulse(agent);
 
   // Head with potential movement
   const headX = x + expression.headOffsetX;

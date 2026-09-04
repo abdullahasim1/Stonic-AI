@@ -43,6 +43,8 @@ body.theme-professional {
     --border-card: rgba(99, 102, 241, 0.22);
     --neon-cyan: #6366f1;
     --neon-cyan-glow: rgba(99, 102, 241, 0.35);
+    --emotion-color: var(--neon-cyan);
+    --emotion-glow: var(--neon-cyan-glow);
 }
 
 /* 2. Theme: Cyberpunk Cyan (The Iconic High-Tech Glow) */
@@ -53,6 +55,8 @@ body.theme-cyberpunk {
     --border-card: rgba(0, 240, 255, 0.28);
     --neon-cyan: #00f0ff;
     --neon-cyan-glow: rgba(0, 240, 255, 0.45);
+    --emotion-color: var(--neon-cyan);
+    --emotion-glow: var(--neon-cyan-glow);
 }
 
 /* 3. Theme: Executive Light Mode (Modern Office Daylight) */
@@ -73,6 +77,9 @@ body.theme-light {
     --text-primary: #0f172a;
     --text-secondary: #475569;
     --text-muted: #64748b;
+
+    --emotion-color: var(--neon-cyan);
+    --emotion-glow: var(--neon-cyan-glow);
 }
 
 body.theme-light .hud-scanline { opacity: 0.15; }
@@ -94,6 +101,80 @@ body.theme-dark {
     --bg-card: rgba(10, 10, 10, 0.95);
     --border-card: rgba(255, 255, 255, 0.15);
     --neon-cyan: #38bdf8;
+    --emotion-color: var(--neon-cyan);
+    --emotion-glow: rgba(56, 189, 248, 0.45);
+}
+
+/* Dynamic Emotion Themes (Neural Flow) */
+body.theme-emotion-urgent {
+    --bg-base: #1a0505; /* Darker red background */
+    --bg-card: rgba(40, 5, 5, 0.95);
+    --bg-card-hover: rgba(60, 8, 8, 0.98);
+    --border-card: rgba(255, 71, 87, 0.4); /* Crimson Red */
+    --neon-cyan: #ff4757;
+    --neon-cyan-glow: rgba(255, 71, 87, 0.6);
+    --text-primary: #fff0f0;
+    --text-secondary: #ffaaaa;
+    --emotion-color: #ff4757;
+    --emotion-glow: rgba(255, 71, 87, 0.8);
+}
+
+body.theme-emotion-focus {
+    --bg-base: #051a0f; /* Darker green background */
+    --bg-card: rgba(5, 40, 15, 0.95);
+    --bg-card-hover: rgba(8, 60, 22, 0.98);
+    --border-card: rgba(16, 185, 129, 0.4); /* Emerald Green */
+    --neon-cyan: #10b981;
+    --neon-cyan-glow: rgba(16, 185, 129, 0.6);
+    --text-primary: #f0fff0;
+    --text-secondary: #aaffaa;
+    --emotion-color: #10b981;
+    --emotion-glow: rgba(16, 185, 129, 0.8);
+}
+
+body.theme-emotion-curious {
+    --bg-base: #0a0b1a; /* Darker blue background */
+    --bg-card: rgba(15, 18, 40, 0.95);
+    --bg-card-hover: rgba(22, 28, 60, 0.98);
+    --border-card: rgba(56, 189, 248, 0.4); /* Sky Blue */
+    --neon-cyan: #38bdf8;
+    --neon-cyan-glow: rgba(56, 189, 248, 0.6);
+    --text-primary: #f0f8ff;
+    --text-secondary: #aae0ff;
+    --emotion-color: #38bdf8;
+    --emotion-glow: rgba(56, 189, 248, 0.8);
+}
+
+body.theme-emotion-stressed {
+    --bg-base: #1a1005; /* Darker orange-brown background */
+    --bg-card: rgba(40, 25, 5, 0.95);
+    --bg-card-hover: rgba(60, 38, 8, 0.98);
+    --border-card: rgba(245, 158, 11, 0.4); /* Amber Orange */
+    --neon-cyan: #f59e0b;
+    --neon-cyan-glow: rgba(245, 158, 11, 0.6);
+    --text-primary: #fffbf0;
+    --text-secondary: #ffe8aa;
+    --emotion-color: #f59e0b;
+    --emotion-glow: rgba(245, 158, 11, 0.8);
+}
+
+body.theme-emotion-excited {
+    --bg-base: #0f051a; /* Darker purple background */
+    --bg-card: rgba(25, 5, 40, 0.95);
+    --bg-card-hover: rgba(38, 8, 60, 0.98);
+    --border-card: rgba(139, 92, 246, 0.4); /* Amethyst Purple */
+    --neon-cyan: #8b5cf6;
+    --neon-cyan-glow: rgba(139, 92, 246, 0.6);
+    --text-primary: #fff0ff;
+    --text-secondary: #e0aaff;
+    --emotion-color: #8b5cf6;
+    --emotion-glow: rgba(139, 92, 246, 0.8);
+}
+
+body.theme-emotion-calm {
+    /* Reverts to base theme colors as calm is default state */
+    --emotion-color: var(--neon-cyan);
+    --emotion-glow: var(--neon-cyan-glow);
 }
 
 * {
@@ -1428,6 +1509,48 @@ body.stonic-body {
     z-index: 30;
 }
 
+.agent-hover-tooltip {
+    position: fixed;
+    background: rgba(0, 0, 0, 0.85);
+    border: 1px solid var(--border-card-highlight);
+    border-radius: var(--inner-radius);
+    padding: 8px 12px;
+    color: var(--text-primary);
+    font-family: var(--font-body);
+    font-size: 11px;
+    line-height: 1.4;
+    pointer-events: none;
+    z-index: 1000;
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.4);
+    max-width: 180px;
+}
+
+.agent-hover-tooltip strong {
+    color: var(--neon-cyan);
+    font-size: 12px;
+    display: block;
+    margin-bottom: 2px;
+}
+
+.agent-hover-tooltip small {
+    color: var(--text-secondary);
+    display: block;
+    margin-top: 2px;
+}
+
+.agent-hover-tooltip .status-executing {
+    color: var(--neon-green);
+    font-weight: 600;
+}
+
+.agent-hover-tooltip .status-idle {
+    color: var(--neon-silver);
+}
+
+.agent-hover-tooltip .status-thinking {
+    color: var(--neon-orange);
+}
+
 .agent-speech-bubble {
     position: absolute;
     background: rgba(13, 19, 31, 0.95);
@@ -1782,6 +1905,18 @@ body.stonic-body {
 .msg-jarvis .msg-text {
     background: rgba(139, 92, 246, 0.08);
     border-left: 3px solid var(--neon-purple);
+}
+
+/* Grouped message styling */
+.msg-text-grouped {
+    margin-top: 4px;
+    padding-top: 4px;
+    border-top: 1px dashed rgba(255, 255, 255, 0.05);
+}
+
+/* Subtle icon treatment for system messages */
+.msg-system .msg-avatar i {
+    color: var(--neon-silver);
 }
 
 .chat-typing-indicator {

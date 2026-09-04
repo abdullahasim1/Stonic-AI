@@ -12,6 +12,7 @@ import {
   updateEmotionIndicator,
   updateCodeInspector,
 } from "./chat_terminal.js";
+import { updateAgentRealTimeStatus } from "./agent_town.js";
 
 let ws = null;
 const messageQueue = [];
@@ -106,6 +107,8 @@ export function handleServerMessage(data, callbacks = {}) {
 
     if (subAgents && callbacks.onSubAgentsUpdated) {
       callbacks.onSubAgentsUpdated(subAgents);
+      // NEW: Update Agent Town with real-time statuses
+      updateAgentRealTimeStatus(subAgents);
     }
   } else if (data.type === "stream_start") {
     startStreamMessage(data.agent || "CORE");
