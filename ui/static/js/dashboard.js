@@ -151,7 +151,9 @@ function initThemeToggle() {
     document.body.classList.add(savedTheme);
   }
 
-  const themeBtn = document.getElementById("theme-toggle-btn") || document.getElementById("theme-toggle");
+  const themeBtn =
+    document.getElementById("theme-toggle-btn") ||
+    document.getElementById("theme-toggle");
   if (!themeBtn) return;
 
   themeBtn.addEventListener("click", () => {
