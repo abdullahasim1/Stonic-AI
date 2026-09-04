@@ -30,7 +30,8 @@ Whether controlling your connected Android phone over wireless ADB, diagnosing r
 ## ✨ Key Features
 
 ### 1. 🏢 2D Living "Agent Town" Simulation
-- **Autonomous Navigation & Pathfinding**: Agents walk around the office using procedural A*-like waypoint navigation (`getPathTo`), moving between desks, doorways, and breakroom spots without clipping.
+
+- **Autonomous Navigation & Pathfinding**: Agents walk around the office using procedural A\*-like waypoint navigation (`getPathTo`), moving between desks, doorways, and breakroom spots without clipping.
 - **Realistic Kinematics**: Sinusoidal leg swings, body bobbing, arm stride cycles, and directional eye pupil tracking.
 - **Interactive Points of Interest (POIs)**:
   - ☕ **Espresso Bar**: Steaming coffee mug puffs with status LEDs.
@@ -46,18 +47,20 @@ Whether controlling your connected Android phone over wireless ADB, diagnosing r
 ---
 
 ### 2. 🎭 Dynamic Named Agent Personas
+
 Mention any agent by name (`Bob`, `Carol`, `Dave`, `Alice`, `@bob`, `@carol`, etc.) to route commands directly to that specialist with custom character voices, styles, and neon chat cards:
 
-| Agent | Specialty | Color & Badge | Icon | Authentic Tone & Focus |
-|:---:|:---:|:---:|:---:|:---|
-| **ALICE** | **Executive Strategy & AI Lead** | `#38bdf8` Royal Cyan | `fa-chess-queen` | Central orchestrator, high-level architecture, persistent memory synthesis, multi-agent teamwork. |
-| **BOB** | **Linux Dev & OS Healer** | `#f97316` Neon Orange | `fa-terminal` | Terminal hacker, bash automation, top processes, memory killer, daemon healer, diagnostics. |
-| **CAROL** | **Mobile ADB & Hardware Specialist** | `#ef4444` Coral Red | `fa-mobile-alt` | High-energy Android engineer, ADB bridge, WhatsApp automation, screen wake/unlock, battery telemetry. |
-| **DAVE** | **Cyber Threat & Global Intel Analyst** | `#a855f7` Cyber Purple | `fa-shield-alt` | Tactical military-grade intel officer, cyber threat radar, satellite tracking (ISS), live internet search. |
+|   Agent   |                Specialty                |     Color & Badge      |       Icon       | Authentic Tone & Focus                                                                                     |
+| :-------: | :-------------------------------------: | :--------------------: | :--------------: | :--------------------------------------------------------------------------------------------------------- |
+| **ALICE** |    **Executive Strategy & AI Lead**     |  `#38bdf8` Royal Cyan  | `fa-chess-queen` | Central orchestrator, high-level architecture, persistent memory synthesis, multi-agent teamwork.          |
+|  **BOB**  |        **Linux Dev & OS Healer**        | `#f97316` Neon Orange  |  `fa-terminal`   | Terminal hacker, bash automation, top processes, memory killer, daemon healer, diagnostics.                |
+| **CAROL** |  **Mobile ADB & Hardware Specialist**   |  `#ef4444` Coral Red   | `fa-mobile-alt`  | High-energy Android engineer, ADB bridge, WhatsApp automation, screen wake/unlock, battery telemetry.      |
+| **DAVE**  | **Cyber Threat & Global Intel Analyst** | `#a855f7` Cyber Purple | `fa-shield-alt`  | Tactical military-grade intel officer, cyber threat radar, satellite tracking (ISS), live internet search. |
 
 ---
 
 ### 3. 🖥️ Standalone Native Desktop Application
+
 - **Zero-Friction Launch**: Runs as a true desktop application (powered by Electron) with no browser address bar or tabs.
 - **Managed Backend Lifecycle**: Electron automatically checks, spawns, and cleans up the Python FastAPI server process (`server.py`).
 - **Ubuntu Desktop & App Menu Shortcuts**: Registered directly in `~/Desktop/Jarvis AI.desktop` and `~/.local/share/applications/`.
@@ -68,6 +71,7 @@ Mention any agent by name (`Bob`, `Carol`, `Dave`, `Alice`, `@bob`, `@carol`, et
 ---
 
 ### 4. 🎛️ Tactical Sci-Fi HUD & Telemetry
+
 - **Telemetry Gauges**: Real-time circular liquid gauges tracking CPU load, RAM usage, active Agent Town nodes, and ADB connectivity.
 - **Spotlight Command Palette (`Ctrl + K`)**: Instant keyboard search and quick action trigger across all tools, agents, and system controls.
 - **Adaptive Emotion Theme ("Neural Flow")**: The interface ambiance (glow borders, scanlines, accents) dynamically shifts colors based on AI sentiment:
@@ -81,6 +85,7 @@ Mention any agent by name (`Bob`, `Carol`, `Dave`, `Alice`, `@bob`, `@carol`, et
 ---
 
 ### 5. 📱 Android ADB Bridge & Linux Control
+
 - **Android Phone Automation**:
   - `check phone`: Battery level, Wi-Fi status, charging state, device model.
   - `unlock phone`: Wakes screen and performs automated swipe unlock.
@@ -138,6 +143,7 @@ Jarvis AI/
 ## 🚀 Quick Start Guide
 
 ### 1. Prerequisites
+
 - **Operating System**: Linux (Ubuntu 20.04+ recommended)
 - **Python**: 3.10 or higher
 - **Node.js**: v18 or higher (Node.js v24 recommended)
@@ -149,12 +155,14 @@ Jarvis AI/
 ### 2. Installation & Setup
 
 1. **Clone the repository**:
+
    ```bash
    git clone https://github.com/abdullahasim1/Jarvis-AI.git
    cd "Jarvis AI"
    ```
 
 2. **Set up Python Virtual Environment**:
+
    ```bash
    python3 -m venv venv
    source venv/bin/activate
@@ -162,12 +170,14 @@ Jarvis AI/
    ```
 
 3. **Install Desktop Dependencies**:
+
    ```bash
    npm install
    ```
 
 4. **Configure Environment Variables**:
    Create a `.env` file in the root directory:
+
    ```env
    # LLM API Keys (At least one required for full reasoning)
    GEMINI_API_KEY=your_gemini_api_key_here
@@ -185,21 +195,26 @@ Jarvis AI/
 ### Option A: As a Standalone Desktop App (Recommended)
 
 Run the desktop launcher:
+
 ```bash
 ./run_desktop.sh
 # or
 npm start
 ```
-*Or simply double-click the **"Jarvis AI"** shortcut on your Ubuntu Desktop!*
+
+_Or simply double-click the **"Jarvis AI"** shortcut on your Ubuntu Desktop!_
 
 ### Option B: In Headless / Web Browser Mode
 
 Start only the Python backend:
+
 ```bash
 source venv/bin/activate
 python server.py
 ```
+
 Then open your browser and navigate to:
+
 ```
 http://127.0.0.1:8000/
 ```
@@ -233,13 +248,13 @@ You can interact via the **Chat Input**, the **Spotlight Palette (`Ctrl + K`)**,
 
 ## ⌨️ Desktop Shortcuts Cheatsheet
 
-| Shortcut | Action |
-|---|---|
-| **`Ctrl + Alt + J`** | Global Summon / Hide Jarvis Window anywhere on desktop |
-| **`Ctrl + K`** | Open Spotlight Command Palette |
-| **`F11`** | Toggle Fullscreen Command Center mode |
-| **`Ctrl + R`** | Reload Interface |
-| **`Ctrl + Shift + I`** | Toggle Developer DevTools |
+| Shortcut               | Action                                                 |
+| ---------------------- | ------------------------------------------------------ |
+| **`Ctrl + Alt + J`**   | Global Summon / Hide Jarvis Window anywhere on desktop |
+| **`Ctrl + K`**         | Open Spotlight Command Palette                         |
+| **`F11`**              | Toggle Fullscreen Command Center mode                  |
+| **`Ctrl + R`**         | Reload Interface                                       |
+| **`Ctrl + Shift + I`** | Toggle Developer DevTools                              |
 
 ---
 
