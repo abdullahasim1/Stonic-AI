@@ -84,7 +84,8 @@ async def websocket_endpoint(websocket: WebSocket, client_id: str):
 
                 if message.get("type") == "command":
                     command = message.get("command", "")
-                    asyncio.create_task(handle_agent_command(command, websocket))
+                    target_agent = message.get("target_agent")
+                    asyncio.create_task(handle_agent_command(command, websocket, target_agent=target_agent))
 
                 elif message.get("type") == "ping":
                     await manager.send_personal_message({"type": "pong"}, websocket)
@@ -108,9 +109,9 @@ async def websocket_endpoint(websocket: WebSocket, client_id: str):
         manager.disconnect(websocket)
         print(f"Client {client_id} disconnected")
 
-async def handle_agent_command(command: str, websocket: WebSocket):
+async def handle_agent_command(command: str, websocket: WebSocket, target_agent: Optional[str] = None):
     """Process command with real-time token streaming over WebSocket."""
-    async for chunk in agent.stream_command(command):
+    async for chunk in agent.stream_command(command, target_agent=target_agent):
         chunk_type = chunk.get("type")
         if chunk_type == "start":
             await manager.send_personal_message({
