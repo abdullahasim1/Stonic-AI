@@ -19,6 +19,14 @@ const execStatusBadge = document.getElementById("exec-status-badge");
 // Track last sender and timestamp for message grouping
 // Persona definition mapping for chat avatars, badges, and neon accents
 export const AGENT_THEMES = {
+  STONIC: {
+    name: "STONIC AI",
+    title: "Central Neural Core & Voice Intelligence",
+    role: "Core AI",
+    icon: "fa-brain",
+    color: "#00f3ff",
+    badgeClass: "agent-stonic",
+  },
   ALICE: {
     name: "ALICE",
     title: "Executive AI & Strategy Lead",
@@ -53,6 +61,33 @@ export const AGENT_THEMES = {
   },
 };
 
+export const AGENT_QUICK_PROMPTS = {
+  ALICE: [
+    "Executive morning briefing",
+    "Coordinate team sync",
+    "System architecture review",
+    "Active missions summary",
+  ],
+  BOB: [
+    "Check CPU & RAM usage",
+    "Clean system memory",
+    "Start coding workspace",
+    "Check top heavy processes",
+  ],
+  CAROL: [
+    "Check phone battery",
+    "Scan notifications",
+    "Check ADB connection",
+    "Read incoming SMS",
+  ],
+  DAVE: [
+    "Run cyber threat audit",
+    "Check security radar",
+    "Scan network anomalies",
+    "Local weather & satellites",
+  ],
+};
+
 export function getAgentTheme(agent) {
   const key = (agent || "ALICE").toUpperCase();
   if (AGENT_THEMES[key]) return AGENT_THEMES[key];
@@ -70,13 +105,159 @@ let lastSender = null;
 let lastMessageTime = 0;
 const GROUP_TIME_THRESHOLD = 60000; // 1 minute
 
+function getTargetStream(agent = null) {
+  const isAgent =
+    agent &&
+    agent.toUpperCase() !== "STONIC" &&
+    agent.toUpperCase() !== "JARVIS" &&
+    agent.toUpperCase() !== "SYSTEM" &&
+    agent.toUpperCase() !== "USER";
+  if (state.activeConsoleTab === "agents" || isAgent) {
+    const agentsStream = document.getElementById("terminal-stream-agents");
+    if (agentsStream) return agentsStream;
+  }
+  return (
+    document.getElementById("terminal-stream") ||
+    document.getElementById("terminal-stream-voice")
+  );
+}
+
+function getActiveTypingIndicator() {
+  if (state.activeConsoleTab === "agents") {
+    return (
+      document.getElementById("chat-typing-agents") ||
+      document.getElementById("chat-typing")
+    );
+  }
+  return document.getElementById("chat-typing");
+}
+
+export function showLiveVoiceTranscription(text, isFinal = false) {
+  const banner = document.getElementById("live-voice-banner");
+  const transcriptEl = document.getElementById("live-voice-transcript");
+  if (!banner || !transcriptEl) return;
+
+  if (!text || !text.trim()) {
+    banner.style.display = "none";
+    return;
+  }
+
+  banner.style.display = "flex";
+  transcriptEl.textContent = text;
+
+  if (isFinal) {
+    transcriptEl.style.color = "#00f3ff";
+    setTimeout(() => {
+      banner.style.display = "none";
+      transcriptEl.textContent = "Listening...";
+      transcriptEl.style.color = "#ffffff";
+    }, 2000);
+  } else {
+    transcriptEl.style.color = "#ffffff";
+  }
+}
+
+export function initConsoleTabs() {
+  const tabVoiceBtn = document.getElementById("tab-btn-voice");
+  const tabAgentsBtn = document.getElementById("tab-btn-agents");
+  const viewVoice = document.getElementById("view-voice-console");
+  const viewAgents = document.getElementById("view-agents-console");
+  const modeBadge = document.getElementById("console-mode-badge");
+
+  if (!tabVoiceBtn || !tabAgentsBtn) return;
+
+  tabVoiceBtn.addEventListener("click", () => {
+    tabVoiceBtn.classList.add("active");
+    tabAgentsBtn.classList.remove("active");
+    if (viewVoice) viewVoice.style.display = "flex";
+    if (viewAgents) viewAgents.style.display = "none";
+    if (modeBadge) modeBadge.textContent = "STONIC CORE";
+    state.activeConsoleTab = "voice";
+  });
+
+  tabAgentsBtn.addEventListener("click", () => {
+    tabAgentsBtn.classList.add("active");
+    tabVoiceBtn.classList.remove("active");
+    if (viewVoice) viewVoice.style.display = "none";
+    if (viewAgents) viewAgents.style.display = "flex";
+    if (modeBadge) modeBadge.textContent = state.selectedAgent || "ALICE";
+    state.activeConsoleTab = "agents";
+  });
+
+  const cancelBtn = document.getElementById("live-transcript-cancel");
+  if (cancelBtn) {
+    cancelBtn.addEventListener("click", () => {
+      showLiveVoiceTranscription("", true);
+    });
+  }
+}
+
+export function initAgentSwitcher(onSelectPrompt) {
+  const chips = document.querySelectorAll(".agent-chip");
+  const contextTitle = document.getElementById("agent-context-title");
+  const contextSub = document.getElementById("agent-context-sub");
+  const contextDot = document.getElementById("agent-context-dot");
+  const promptContainer = document.getElementById("agent-quick-prompts");
+  const agentInput = document.getElementById("command-input-box-agents");
+  const modeBadge = document.getElementById("console-mode-badge");
+
+  function selectAgent(agentKey) {
+    state.selectedAgent = agentKey;
+    chips.forEach((c) => {
+      if (c.dataset.agent === agentKey) c.classList.add("active");
+      else c.classList.remove("active");
+    });
+
+    const theme = AGENT_THEMES[agentKey] || AGENT_THEMES.ALICE;
+    if (contextTitle)
+      contextTitle.textContent = `Direct Channel: ${theme.name}`;
+    if (contextSub) contextSub.textContent = `// ${theme.title}`;
+    if (contextDot) {
+      contextDot.className = `agent-context-dot dot-${agentKey.toLowerCase()}`;
+    }
+    if (agentInput) {
+      agentInput.placeholder = `Direct message to ${theme.name}...`;
+    }
+    if (state.activeConsoleTab === "agents" && modeBadge) {
+      modeBadge.textContent = agentKey;
+    }
+
+    if (promptContainer) {
+      promptContainer.innerHTML = "";
+      const prompts = AGENT_QUICK_PROMPTS[agentKey] || [];
+      prompts.forEach((promptText) => {
+        const btn = document.createElement("button");
+        btn.className = "quick-prompt-btn";
+        btn.textContent = promptText;
+        btn.addEventListener("click", () => {
+          if (agentInput) agentInput.value = promptText;
+          if (onSelectPrompt) onSelectPrompt(promptText, agentKey);
+        });
+        promptContainer.appendChild(btn);
+      });
+    }
+  }
+
+  chips.forEach((chip) => {
+    chip.addEventListener("click", () => {
+      const agent = chip.dataset.agent;
+      selectAgent(agent);
+    });
+  });
+
+  selectAgent(state.selectedAgent || "ALICE");
+}
+
 export function appendChatMessage(
   sender,
   message,
   cssClass = "",
   agent = null,
 ) {
-  if (!terminalStream) return;
+  const targetStream = getTargetStream(
+    agent || (sender === "STONIC" ? "STONIC" : null),
+  );
+  if (!targetStream) return;
 
   const now = new Date();
   const timeStr = now.toLocaleTimeString([], {
@@ -85,7 +266,7 @@ export function appendChatMessage(
     second: "2-digit",
   });
 
-  const senderUpper = (sender || "JARVIS").toUpperCase();
+  const senderUpper = (sender || "STONIC").toUpperCase();
   const isUser = senderUpper === "USER";
   const isSystem = senderUpper === "SYSTEM";
   const resolvedAgent =
@@ -94,7 +275,9 @@ export function appendChatMessage(
       ? senderUpper
       : isUser || isSystem
         ? null
-        : "ALICE");
+        : state.activeConsoleTab === "agents"
+          ? state.selectedAgent || "ALICE"
+          : "STONIC");
   const groupingSender = resolvedAgent ? `AGENT_${resolvedAgent}` : sender;
 
   // Check if we can group with the previous message
@@ -109,8 +292,7 @@ export function appendChatMessage(
   let targetGroup = null;
 
   if (shouldGroup) {
-    // Append to the last matching group element
-    const existingGroups = terminalStream.querySelectorAll(".chat-msg");
+    const existingGroups = targetStream.querySelectorAll(".chat-msg");
     for (let i = existingGroups.length - 1; i >= 0; i--) {
       const group = existingGroups[i];
       if (group.dataset.senderKey === groupingSender) {
@@ -121,13 +303,12 @@ export function appendChatMessage(
   }
 
   if (shouldGroup && targetGroup) {
-    // Append message to existing group
     const body = targetGroup.querySelector(".msg-body");
     const newTextDiv = document.createElement("div");
     newTextDiv.className = "msg-text-grouped";
     newTextDiv.innerHTML = escapeAndFormatHtml(message);
     body.appendChild(newTextDiv);
-    terminalStream.scrollTop = terminalStream.scrollHeight;
+    targetStream.scrollTop = targetStream.scrollHeight;
     lastSender = groupingSender;
     lastMessageTime = now.getTime();
     return;
@@ -154,7 +335,7 @@ export function appendChatMessage(
     avatarStyle = `style="border-color: ${theme.color}; color: ${theme.color}; box-shadow: 0 0 8px ${theme.color}33;"`;
     cardClass = `chat-msg msg-jarvis ${theme.badgeClass} ${cssClass}`;
     headerHtml = `
-      <span style="color: ${theme.color}; font-weight: 700;">JARVIS [${theme.name}]</span>
+      <span style="color: ${theme.color}; font-weight: 700;">${theme.name}</span>
       <span class="agent-role-pill" style="font-size: 0.7rem; color: ${theme.color}; border: 1px solid ${theme.color}40; background: ${theme.color}18; padding: 1px 6px; border-radius: 4px; margin-left: 6px;">${theme.role}</span>
       <span class="msg-time" style="margin-left: auto;">${timeStr}</span>
     `;
@@ -171,19 +352,22 @@ export function appendChatMessage(
     </div>
   `;
 
-  terminalStream.appendChild(msgCard);
-  terminalStream.scrollTop = terminalStream.scrollHeight;
-  while (terminalStream.childNodes.length > 60) {
-    terminalStream.removeChild(terminalStream.firstChild);
+  targetStream.appendChild(msgCard);
+  targetStream.scrollTop = targetStream.scrollHeight;
+  while (targetStream.childNodes.length > 80) {
+    targetStream.removeChild(targetStream.firstChild);
   }
 
   lastSender = groupingSender;
   lastMessageTime = now.getTime();
 }
 
-export function startStreamMessage(agent = "ALICE") {
-  if (chatTyping) chatTyping.style.display = "none";
-  if (!terminalStream) return;
+export function startStreamMessage(agent = "STONIC") {
+  const activeTyping = getActiveTypingIndicator();
+  if (activeTyping) activeTyping.style.display = "none";
+
+  const targetStream = getTargetStream(agent);
+  if (!targetStream) return;
 
   const theme = getAgentTheme(agent);
   const timeStr = new Date().toLocaleTimeString([], {
@@ -202,41 +386,58 @@ export function startStreamMessage(agent = "ALICE") {
     </div>
     <div class="msg-body">
       <div class="msg-header">
-        <span style="color: ${theme.color}; font-weight: 700;">JARVIS [${theme.name}]</span>
+        <span style="color: ${theme.color}; font-weight: 700;">${theme.name}</span>
         <span class="agent-role-pill" style="font-size: 0.7rem; color: ${theme.color}; border: 1px solid ${theme.color}40; background: ${theme.color}18; padding: 1px 6px; border-radius: 4px; margin-left: 6px;">${theme.role}</span>
         <span class="msg-time" style="margin-left: auto;">${timeStr}</span>
       </div>
       <div class="msg-text stream-text"></div>
     </div>
   `;
-  terminalStream.appendChild(msgCard);
+  targetStream.appendChild(msgCard);
   state.currentStreamingMsgEl = msgCard;
   state.currentStreamingContentEl = msgCard.querySelector(".stream-text");
   state.currentStreamingAgent = theme.name;
-  terminalStream.scrollTop = terminalStream.scrollHeight;
+  state.currentStreamingStream = targetStream;
+  targetStream.scrollTop = targetStream.scrollHeight;
   updateAgentState("EXECUTING");
 }
 
 export function appendStreamToken(delta) {
   if (state.currentStreamingContentEl) {
     state.currentStreamingContentEl.textContent += delta;
-    if (terminalStream) terminalStream.scrollTop = terminalStream.scrollHeight;
+    if (state.currentStreamingStream) {
+      state.currentStreamingStream.scrollTop =
+        state.currentStreamingStream.scrollHeight;
+    }
   }
 }
 
 export function finishStreamMessage(fullResponse, agent = null) {
-  if (chatTyping) chatTyping.style.display = "none";
-  const resolvedAgent = agent || state.currentStreamingAgent || "ALICE";
+  const activeTyping = getActiveTypingIndicator();
+  if (activeTyping) activeTyping.style.display = "none";
+
+  const resolvedAgent =
+    agent ||
+    state.currentStreamingAgent ||
+    (state.activeConsoleTab === "agents"
+      ? state.selectedAgent || "ALICE"
+      : "STONIC");
   if (state.currentStreamingContentEl) {
     state.currentStreamingContentEl.innerHTML =
       escapeAndFormatHtml(fullResponse);
     state.currentStreamingMsgEl?.classList.remove("streaming-bubble");
     state.currentStreamingMsgEl = null;
     state.currentStreamingContentEl = null;
+    state.currentStreamingStream = null;
     lastSender = `AGENT_${resolvedAgent}`;
     lastMessageTime = Date.now();
   } else {
-    appendChatMessage("JARVIS", fullResponse, "msg-jarvis", resolvedAgent);
+    appendChatMessage(
+      resolvedAgent === "STONIC" ? "STONIC AI" : resolvedAgent,
+      fullResponse,
+      "msg-jarvis",
+      resolvedAgent,
+    );
   }
   updateAgentState("STANDBY");
 }

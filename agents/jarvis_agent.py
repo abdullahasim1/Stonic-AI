@@ -36,6 +36,15 @@ AGENT_DB_PATH = os.path.join(DB_DIR, "agent_persistence.db")
 
 # Resident Agent Town Personas & Traits
 AGENT_PERSONAS: Dict[str, Dict[str, Any]] = {
+    "STONIC": {
+        "name": "Stonic AI",
+        "role": "Central Neural Core & Voice Intelligence",
+        "title": "Jarvis Neural Core",
+        "greeting": "Stonic online. All primary subsystems nominal.",
+        "style": "Sophisticated, authoritative, calm, deeply knowledgeable, warm and witty like JARVIS. Concise voice-first responses, addressing the user respectfully as Sir or Boss.",
+        "icon": "fa-brain",
+        "color": "#00f3ff",
+    },
     "ALICE": {
         "name": "Alice",
         "role": "Executive AI & Strategy Lead",
@@ -76,10 +85,18 @@ AGENT_PERSONAS: Dict[str, Dict[str, Any]] = {
 
 def detect_target_agent(command: str, explicit_target: Optional[str] = None) -> str:
     """Detect which resident agent should respond based on explicit name or intent."""
-    if explicit_target and explicit_target.upper() in AGENT_PERSONAS:
-        return explicit_target.upper()
+    if explicit_target:
+        tgt = explicit_target.upper()
+        if tgt in ["STONIC", "JARVIS", "CORE"]:
+            return "STONIC"
+        if tgt in AGENT_PERSONAS:
+            return tgt
 
     cmd_lower = command.lower().strip()
+
+    # 0. Direct Stonic / Jarvis mentions
+    if re.search(r"\b(stonic|jarvis)\b", cmd_lower):
+        return "STONIC"
 
     # 1. Direct name mentions (Highest priority - word boundary & @ mentions)
     if re.search(r"\b(bob|@bob)\b", cmd_lower):
@@ -1037,8 +1054,9 @@ Generate a natural, clear, professional response in your authentic persona ({per
 
             self.status.status = "idle"
             self.status.current_task = ""
-            self.sub_agents[target_agent].status = "idle"
-            self.sub_agents[target_agent].current_task = ""
+            if target_agent in self.sub_agents:
+                self.sub_agents[target_agent].status = "idle"
+                self.sub_agents[target_agent].current_task = ""
             self.status.last_active = time.time()
 
             self.log("SUCCESS" if success else "ERROR", f"[{target_agent}] finalized in {duration:.2f}s")

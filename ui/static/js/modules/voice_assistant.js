@@ -3,7 +3,10 @@
 // =========================================================
 
 import { state, playSciFiSound, stopAnyActiveSpeech } from "./state.js";
-import { updateAgentState } from "./chat_terminal.js";
+import {
+  updateAgentState,
+  showLiveVoiceTranscription,
+} from "./chat_terminal.js";
 
 let coreScene, coreCamera, coreRenderer, coreParticles;
 let recognition = null;
@@ -357,82 +360,94 @@ export function initSpeechRecognition(onCommand) {
 
   recognition = new SpeechRec();
   recognition.continuous = false;
-  recognition.interimResults = false;
+  recognition.interimResults = true;
   recognition.lang = "en-US";
 
   recognition.onstart = () => {
     state.isListening = true;
     updateVoiceButtonUI(true);
     updateAgentState("LISTENING");
+    showLiveVoiceTranscription("Listening...", false);
   };
 
   recognition.onresult = (event) => {
-    const transcript = event.results[0][0].transcript;
-    const lowerTranscript = transcript.toLowerCase().trim();
+    let interimTranscript = "";
+    let finalTranscript = "";
 
-    // --- WAKER WORD DETECTION ---
-    // If system is already active, process normal commands
-    if (state.wakeWordActive) {
-      // Clear any previous wake word timeout
-      if (state.wakeWordTimeout) {
-        clearTimeout(state.wakeWordTimeout);
-        state.wakeWordTimeout = null;
+    for (let i = event.resultIndex; i < event.results.length; ++i) {
+      if (event.results[i].isFinal) {
+        finalTranscript += event.results[i][0].transcript;
+      } else {
+        interimTranscript += event.results[i][0].transcript;
       }
-      // Process as normal command
-      if (onCommand) {
-        onCommand(transcript);
+    }
+
+    const isAgentsTab = state.activeConsoleTab === "agents";
+    const activeInput = isAgentsTab
+      ? document.getElementById("command-input-box-agents")
+      : document.getElementById("command-input-box");
+
+    // Real-time live display as the user speaks into microphone
+    if (interimTranscript) {
+      showLiveVoiceTranscription(interimTranscript, false);
+      if (activeInput) {
+        activeInput.value = interimTranscript;
       }
-      // Reset wake word state after processing
-      state.wakeWordActive = false;
-    } else {
-      // Wake word detection: listen for "Hey Jarvis"
+    }
+
+    // When final speech result is confirmed
+    if (finalTranscript) {
+      const trimmed = finalTranscript.trim();
+      const lowerTranscript = trimmed.toLowerCase();
+
+      // Show final cyan badge briefly
+      showLiveVoiceTranscription(trimmed, true);
+      if (activeInput) {
+        activeInput.value = trimmed;
+      }
+
+      // Check for wake word invocation
       if (
-        lowerTranscript.includes("hey jarvis") ||
-        lowerTranscript.includes("hello jarvis")
+        !state.wakeWordActive &&
+        (lowerTranscript === "hey jarvis" ||
+          lowerTranscript === "hello jarvis" ||
+          lowerTranscript === "hey stonic" ||
+          lowerTranscript === "hello stonic")
       ) {
-        // Activate the system
         state.wakeWordActive = true;
         updateAgentState("LISTENING");
         updateVoiceButtonUI(true);
         playSciFiSound("activate");
+        showLiveVoiceTranscription(
+          "Stonic listening... speak your command",
+          false,
+        );
 
-        // Show visual feedback
-        const startAiBtn = document.getElementById("start-ai-btn");
-        if (startAiBtn) {
-          startAiBtn.classList.add("listening");
-        }
-
-        // Auto-dismiss wake word after 2 seconds if no command
         state.wakeWordTimeout = setTimeout(() => {
           state.wakeWordActive = false;
           updateAgentState("STANDBY");
           updateVoiceButtonUI(false);
-          const startAiBtn2 = document.getElementById("start-ai-btn");
-          if (startAiBtn2) {
-            startAiBtn2.classList.remove("listening");
-          }
+          showLiveVoiceTranscription("", true);
           state.wakeWordTimeout = null;
-        }, 2000);
-
-        // Don't send the wake word text as a command
+        }, 4000);
         return;
       }
 
-      // If wake word not detected and system not active, ignore
-      if (!state.wakeWordActive) {
-        return;
-      }
+      // Resolve destination agent based on tab and command
+      const targetAgent = isAgentsTab
+        ? state.selectedAgent || "ALICE"
+        : "STONIC";
 
-      // Process as normal command (system was activated via wake word)
-      if (onCommand) {
-        onCommand(transcript);
-      }
-      // Reset wake word state after processing
-      state.wakeWordActive = false;
       if (state.wakeWordTimeout) {
         clearTimeout(state.wakeWordTimeout);
         state.wakeWordTimeout = null;
       }
+      state.wakeWordActive = false;
+
+      if (onCommand) {
+        onCommand(trimmed, targetAgent);
+      }
+
       updateAgentState("STANDBY");
       updateVoiceButtonUI(false);
     }
@@ -442,6 +457,7 @@ export function initSpeechRecognition(onCommand) {
     state.isListening = false;
     updateVoiceButtonUI(false);
     updateAgentState("STANDBY");
+    showLiveVoiceTranscription("", true);
   };
 
   recognition.onend = () => {
@@ -460,13 +476,19 @@ export function toggleVoiceInput() {
     recognition.stop();
   } else {
     playSciFiSound("activate");
-    recognition.start();
+    try {
+      recognition.start();
+    } catch (e) {
+      console.warn("Speech recognition already active:", e);
+    }
   }
 }
 
 function updateVoiceButtonUI(listening) {
   const startAiBtn = document.getElementById("start-ai-btn");
   const voiceToggle = document.getElementById("voice-input-toggle");
+  const agentVoiceToggle = document.getElementById("agent-voice-input-btn");
+
   if (startAiBtn) {
     if (listening) {
       startAiBtn.classList.add("recording");
@@ -483,6 +505,13 @@ function updateVoiceButtonUI(listening) {
       voiceToggle.classList.add("recording");
     } else {
       voiceToggle.classList.remove("recording");
+    }
+  }
+  if (agentVoiceToggle) {
+    if (listening) {
+      agentVoiceToggle.classList.add("recording");
+    } else {
+      agentVoiceToggle.classList.remove("recording");
     }
   }
 }
@@ -533,18 +562,21 @@ export async function speakVoice(text, agent = "ALICE") {
   fallbackBrowserTTS(text, agentKey);
 }
 
-function fallbackBrowserTTS(text, agent = "ALICE", params = null) {
+function fallbackBrowserTTS(text, agent = "STONIC", params = null) {
   if (!window.speechSynthesis) return;
   const clean = text.replace(/[*#`_]/g, "");
   const utterance = new SpeechSynthesisUtterance(clean);
 
-  const agentKey = (agent || "ALICE").toUpperCase();
+  const agentKey = (agent || "STONIC").toUpperCase();
   const voices = window.speechSynthesis.getVoices
     ? window.speechSynthesis.getVoices()
     : [];
 
   // Persona pitch and rate defaults
-  if (agentKey === "BOB") {
+  if (agentKey === "STONIC" || agentKey === "JARVIS") {
+    utterance.pitch = 0.96;
+    utterance.rate = 1.04;
+  } else if (agentKey === "BOB") {
     utterance.pitch = 0.94;
     utterance.rate = 1.1;
   } else if (agentKey === "CAROL") {
@@ -564,7 +596,17 @@ function fallbackBrowserTTS(text, agent = "ALICE", params = null) {
 
   if (voices && voices.length > 0) {
     let matchedVoice = null;
-    if (agentKey === "ALICE") {
+    if (agentKey === "STONIC" || agentKey === "JARVIS") {
+      matchedVoice = voices.find(
+        (v) =>
+          v.name.includes("Daniel") ||
+          v.name.includes("Oliver") ||
+          v.name.includes("Arthur") ||
+          v.name.includes("George") ||
+          (v.lang.includes("en-GB") && v.name.includes("Male")) ||
+          (v.lang.includes("en-US") && v.name.includes("Male")),
+      );
+    } else if (agentKey === "ALICE") {
       matchedVoice = voices.find(
         (v) =>
           v.lang.includes("en-GB") ||

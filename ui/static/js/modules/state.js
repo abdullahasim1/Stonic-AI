@@ -28,6 +28,8 @@ export const state = {
   currentStreamingContentEl: null,
   activeNeuralAudio: null,
   sfxEnabled: localStorage.getItem("jarvis_sfx_enabled") !== "false",
+  activeConsoleTab: "voice",
+  selectedAgent: "ALICE",
 };
 
 // --- Web Audio API (Futuristic Sci-Fi Sound FX) ---

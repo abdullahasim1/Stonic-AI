@@ -9,8 +9,11 @@ import {
   stopAnyActiveSpeech,
   toggleSFX,
 } from "./modules/state.js?v=5.0";
-import { initThemeAndAccessibility } from "./modules/theme.js?v=5.0";
-import { appendChatMessage } from "./modules/chat_terminal.js?v=5.0";
+import {
+  appendChatMessage,
+  initConsoleTabs,
+  initAgentSwitcher,
+} from "./modules/chat_terminal.js?v=5.0";
 import {
   connectWS,
   sendCommand,
@@ -219,29 +222,45 @@ function initAgentBadgeClicks() {
   const badges = [
     {
       id: "badge-alice",
+      agent: "ALICE",
       taskPrompt: "alice: start the project planning workflow",
     },
-    { id: "badge-bob", taskPrompt: "bob: run system diagnostics" },
-    { id: "badge-carol", taskPrompt: "carol: generate the weekly report" },
-    { id: "badge-dave", taskPrompt: "dave: check all system logs" },
+    {
+      id: "badge-bob",
+      agent: "BOB",
+      taskPrompt: "bob: run system diagnostics",
+    },
+    {
+      id: "badge-carol",
+      agent: "CAROL",
+      taskPrompt: "carol: generate the weekly report",
+    },
+    {
+      id: "badge-dave",
+      agent: "DAVE",
+      taskPrompt: "dave: check all system logs",
+    },
   ];
 
-  badges.forEach(({ id, taskPrompt }) => {
+  badges.forEach(({ id, agent, taskPrompt }) => {
     const badge = document.getElementById(id);
     if (badge) {
       badge.style.cursor = "pointer";
       badge.addEventListener("click", () => {
-        const commandInputBox =
-          document.getElementById("command-input-box") ||
-          document.getElementById("command-input");
-        if (commandInputBox) {
-          commandInputBox.value = taskPrompt;
-          commandInputBox.focus();
-          showToast(
-            `Agent ${id.replace("badge-", "").toUpperCase()} task loaded`,
-            "info",
-          );
+        // Automatically activate Agents Tab
+        const tabAgentsBtn = document.getElementById("tab-btn-agents");
+        if (tabAgentsBtn) tabAgentsBtn.click();
+
+        // Select the specific agent chip
+        const chip = document.querySelector(`.agent-chip[data-agent="${agent}"]`);
+        if (chip) chip.click();
+
+        const agentInput = document.getElementById("command-input-box-agents");
+        if (agentInput) {
+          agentInput.value = taskPrompt;
+          agentInput.focus();
         }
+        showToast(`Agent ${agent} selected & prompt staged`, "info");
       });
     }
   });
@@ -525,7 +544,9 @@ function init() {
   // 3. Voice Assistant & Exact HUD Mockup
   initCoreVisualizer();
   drawMindCircuits();
-  initSpeechRecognition((cmd) => sendCommand(cmd, callbacks));
+  initSpeechRecognition((cmd, targetAgent) => {
+    sendCommand(cmd, callbacks, targetAgent);
+  });
 
   // 4. 3D Headquarters & Satellite Earth
   initAgentTown();
@@ -563,44 +584,83 @@ function init() {
     .getElementById("btn-open-palette")
     ?.addEventListener("click", openCommandPalette);
 
-  // 8. Command Input & Voice Event Handlers
-  const commandInputBox =
-    document.getElementById("command-input-box") ||
-    document.getElementById("command-input");
-  const sendCommandBtn =
-    document.getElementById("send-command-btn") ||
-    document.getElementById("btn-send-cmd");
+  // 8. Console Dual-Tab System & Dedicated Agent Switcher
+  initConsoleTabs();
+  initAgentSwitcher((prompt, agent) => {
+    sendCommand(prompt, callbacks, agent);
+  });
+
+  // 9. Command Input & Voice Event Handlers (Voice Tab - Stonic Core)
+  const commandInputBox = document.getElementById("command-input-box");
+  const sendCommandBtn = document.getElementById("send-command-btn");
   const startAiBtn = document.getElementById("start-ai-btn");
   const voiceInputToggle = document.getElementById("voice-input-toggle");
 
-  function handleSend() {
+  function handleVoiceSend() {
     if (!commandInputBox) return;
     const text = commandInputBox.value.trim();
     if (text) {
-      sendCommand(text, callbacks);
+      sendCommand(text, callbacks, "STONIC");
       commandInputBox.value = "";
     }
   }
 
   sendCommandBtn?.addEventListener("click", (e) => {
     e.preventDefault();
-    handleSend();
+    handleVoiceSend();
   });
 
   commandInputBox?.addEventListener("keydown", (e) => {
     if (e.key === "Enter") {
       e.preventDefault();
-      handleSend();
+      handleVoiceSend();
     }
   });
 
-  startAiBtn?.addEventListener("click", toggleVoiceInput);
-  voiceInputToggle?.addEventListener("click", toggleVoiceInput);
+  startAiBtn?.addEventListener("click", () => {
+    state.activeConsoleTab = "voice";
+    toggleVoiceInput();
+  });
+  voiceInputToggle?.addEventListener("click", () => {
+    state.activeConsoleTab = "voice";
+    toggleVoiceInput();
+  });
+
+  // 10. Agent Direct Messaging Handlers (Agents Tab)
+  const agentInputBox = document.getElementById("command-input-box-agents");
+  const sendAgentBtn = document.getElementById("send-agent-command-btn");
+  const agentVoiceBtn = document.getElementById("agent-voice-input-btn");
+
+  function handleAgentSend() {
+    if (!agentInputBox) return;
+    const text = agentInputBox.value.trim();
+    if (text) {
+      sendCommand(text, callbacks, state.selectedAgent || "ALICE");
+      agentInputBox.value = "";
+    }
+  }
+
+  sendAgentBtn?.addEventListener("click", (e) => {
+    e.preventDefault();
+    handleAgentSend();
+  });
+
+  agentInputBox?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      handleAgentSend();
+    }
+  });
+
+  agentVoiceBtn?.addEventListener("click", () => {
+    state.activeConsoleTab = "agents";
+    toggleVoiceInput();
+  });
 
   document
     .getElementById("media-play-quick-btn")
     ?.addEventListener("click", () => {
-      sendCommand("play media", callbacks);
+      sendCommand("play media", callbacks, "STONIC");
     });
 
   // Responsive Layout Resizing
@@ -716,15 +776,22 @@ function setupAgentMissionDrawerHandlers(onSendCommand) {
 
   btnDispatch?.addEventListener("click", () => {
     const task = taskInput?.value.trim();
-    const agentName = nameEl?.textContent || "AGENT";
+    const agentName = (nameEl?.textContent || "ALICE").toUpperCase();
     if (!task) {
       showToast("Please enter a mission directive.", "error");
       return;
     }
     closeAgentMissionDrawer();
     playSciFiSound("response");
+
+    // Automatically activate Agents Tab and select the specific agent
+    const tabAgentsBtn = document.getElementById("tab-btn-agents");
+    if (tabAgentsBtn) tabAgentsBtn.click();
+    const chip = document.querySelector(`.agent-chip[data-agent="${agentName}"]`);
+    if (chip) chip.click();
+
     showToast(`Mission dispatched to ${agentName}`, "success");
-    onSendCommand(`${agentName}: ${task}`);
+    onSendCommand(`${agentName}: ${task}`, {}, agentName);
   });
 }
 

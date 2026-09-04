@@ -626,113 +626,215 @@
         </section>
 
         <!-- ================= RIGHT COLUMN: CHAT & COMMAND TERMINAL ================= -->
-        <section class="grid-col col-right">
-
-          <!-- 2. Stonic AI / Jarvis Command Terminal & Real-Time Chat -->
-          <div class="hud-card terminal-card">
-            <div class="card-header">
-              <div class="header-left">
-                <span class="hud-bullet bullet-cyan"></span>
-                <span class="card-title">NEURAL CHAT CONSOLE</span>
+          <!-- Stonic AI / Neural Chat Console with Dual Tab Architecture -->
+          <div class="hud-card terminal-card" id="neural-console-card">
+            <!-- Console Card Header with Tabs -->
+            <div class="card-header console-header">
+              <div class="header-left console-tab-nav">
+                <button
+                  class="console-tab-btn active"
+                  id="tab-btn-voice"
+                  data-tab="voice"
+                  title="Talk and chat with Stonic AI Core"
+                >
+                  <i class="fas fa-microphone-lines"></i>
+                  <span>VOICE & STONIC</span>
+                </button>
+                <button
+                  class="console-tab-btn"
+                  id="tab-btn-agents"
+                  data-tab="agents"
+                  title="Direct messaging with Alice, Bob, Carol, and Dave"
+                >
+                  <i class="fas fa-users-gear"></i>
+                  <span>AGENTS</span>
+                  <span class="tab-agents-count">4</span>
+                </button>
               </div>
               <div class="header-right">
                 <button
                   class="card-btn btn-card-fullscreen"
-                  title="Toggle Fullscreen Terminal"
+                  title="Toggle Fullscreen Console"
                 >
                   <i class="fas fa-expand"></i>
                 </button>
-                <span class="model-badge">AI LIVE</span>
+                <span class="model-badge" id="console-mode-badge">STONIC CORE</span>
                 <span class="cursor-blink">_</span>
               </div>
             </div>
 
-            <!-- Scrollable Terminal Stream with Rich Message Cards -->
-            <div class="terminal-stream" id="terminal-stream">
-              <div class="chat-msg msg-system">
-                <div class="msg-avatar"><i class="fas fa-terminal"></i></div>
-                <div class="msg-body">
-                  <div class="msg-header">
-                    <span>SYSTEM</span> <span class="msg-time">ONLINE</span>
-                  </div>
-                  <div class="msg-text">
-                    Jarvis Enterprise Console online. Say <b>"Hey Jarvis"</b> or
-                    type commands to control PC, collaborate on Whiteboard,
-                    manage processes, or dispatch messages.
+            <!-- ================= TAB 1 VIEW: VOICE & STONIC ================= -->
+            <div class="console-view-container active-view" id="view-voice-console">
+              <!-- Live Voice Speech-to-Text Transcription Banner -->
+              <div class="live-voice-banner" id="live-voice-banner" style="display: none;">
+                <div class="voice-wave-anim">
+                  <span></span><span></span><span></span><span></span><span></span>
+                </div>
+                <div class="live-transcript-content">
+                  <span class="live-transcript-label">LIVE VOICE TRANSCRIPTION</span>
+                  <span class="live-transcript-text" id="live-voice-transcript">Listening...</span>
+                </div>
+                <button class="live-transcript-cancel" id="live-transcript-cancel" title="Cancel Listening">
+                  <i class="fas fa-times"></i>
+                </button>
+              </div>
+
+              <!-- Stonic Core Terminal Stream -->
+              <div class="terminal-stream" id="terminal-stream">
+                <div class="chat-msg msg-system">
+                  <div class="msg-avatar"><i class="fas fa-brain"></i></div>
+                  <div class="msg-body">
+                    <div class="msg-header">
+                      <span>STONIC AI CORE</span> <span class="msg-time">ONLINE</span>
+                    </div>
+                    <div class="msg-text">
+                      Stonic Neural Core online, sir. Voice & text channel active. Speak via microphone or type to issue direct commands.
+                    </div>
                   </div>
                 </div>
               </div>
+
+              <!-- Typing Indicator for Stonic -->
+              <div class="chat-typing-indicator" id="chat-typing" style="display: none;">
+                <span class="typing-dot"></span>
+                <span class="typing-dot"></span>
+                <span class="typing-dot"></span>
+                <span class="typing-text">Stonic is formulating response...</span>
+              </div>
+
+              <!-- Voice / Stonic Input Hub Bar -->
+              <div class="command-input-bar voice-input-bar">
+                <button
+                  class="input-tool-btn mic-action-btn"
+                  id="voice-input-toggle"
+                  title="Click to speak with Stonic"
+                >
+                  <i class="fas fa-microphone"></i>
+                </button>
+                <button
+                  class="input-tool-btn"
+                  id="screen-eye-quick-btn"
+                  title="Vision - Inspect My Screen"
+                >
+                  <i class="fas fa-eye"></i>
+                </button>
+                <button
+                  class="input-tool-btn"
+                  id="media-play-quick-btn"
+                  title="Play/Pause System Media"
+                >
+                  <i class="fas fa-play"></i>
+                </button>
+                <input
+                  type="text"
+                  id="command-input-box"
+                  class="command-input-box"
+                  placeholder="Talk or type to Stonic AI Core..."
+                  autocomplete="off"
+                />
+                <button
+                  class="input-send-btn"
+                  id="send-command-btn"
+                  title="Send to Stonic"
+                >
+                  <i class="fas fa-paper-plane"></i>
+                </button>
+              </div>
             </div>
 
-            <!-- Typing Indicator -->
-            <div class="chat-typing-indicator" id="chat-typing" class="hidden">
-              <span class="typing-dot"></span>
-              <span class="typing-dot"></span>
-              <span class="typing-dot"></span>
-              <span class="typing-text">Jarvis is formulating response...</span>
-            </div>
+            <!-- ================= TAB 2 VIEW: DEDICATED AGENTS ================= -->
+            <div class="console-view-container" id="view-agents-console" style="display: none;">
+              <!-- Agent Switcher Strip (Alice, Bob, Carol, Dave) -->
+              <div class="agent-switcher-strip" id="agent-switcher-strip">
+                <button class="agent-chip active" data-agent="ALICE" title="Strategy, Vision & Coordination">
+                  <span class="agent-chip-avatar avatar-alice"><i class="fas fa-chess-queen"></i></span>
+                  <div class="agent-chip-meta">
+                    <span class="agent-chip-name">ALICE</span>
+                    <span class="agent-chip-role">Strategy Lead</span>
+                  </div>
+                </button>
+                <button class="agent-chip" data-agent="BOB" title="Linux Dev, Shell, Process & Kernel">
+                  <span class="agent-chip-avatar avatar-bob"><i class="fas fa-terminal"></i></span>
+                  <div class="agent-chip-meta">
+                    <span class="agent-chip-name">BOB</span>
+                    <span class="agent-chip-role">Linux & Kernel</span>
+                  </div>
+                </button>
+                <button class="agent-chip" data-agent="CAROL" title="Mobile ADB, Phone & WhatsApp">
+                  <span class="agent-chip-avatar avatar-carol"><i class="fas fa-mobile-alt"></i></span>
+                  <div class="agent-chip-meta">
+                    <span class="agent-chip-name">CAROL</span>
+                    <span class="agent-chip-role">Mobile / ADB</span>
+                  </div>
+                </button>
+                <button class="agent-chip" data-agent="DAVE" title="Cyber Threat, Security & Radar">
+                  <span class="agent-chip-avatar avatar-dave"><i class="fas fa-shield-alt"></i></span>
+                  <div class="agent-chip-meta">
+                    <span class="agent-chip-name">DAVE</span>
+                    <span class="agent-chip-role">Cyber Threat</span>
+                  </div>
+                </button>
+              </div>
 
-            <!-- Input Hub Bar -->
-            <div class="command-input-bar" style="position: relative">
-              <div
-                class="emoji-popup"
-                id="emoji-popup"
-                style="display: none"
-              ></div>
-              <div
-                class="autocomplete-dropdown"
-                id="autocomplete-dropdown"
-                style="display: none"
-              ></div>
-              <button
-                class="input-tool-btn"
-                id="voice-input-toggle"
-                title="Voice Input (Microphone)"
-              >
-                <i class="fas fa-microphone"></i>
-              </button>
-              <button
-                class="input-tool-btn"
-                id="emoji-picker-btn"
-                title="Add Emoji"
-              >
-                <i class="far fa-smile"></i>
-              </button>
-              <button
-                class="input-tool-btn"
-                id="screen-eye-quick-btn"
-                title="Look at My Screen (Vision)"
-              >
-                <i class="fas fa-eye"></i>
-              </button>
-              <button
-                class="input-tool-btn"
-                id="media-play-quick-btn"
-                title="Play/Pause System Media"
-              >
-                <i class="fas fa-play"></i>
-              </button>
-              <button
-                class="input-tool-btn"
-                id="whatsapp-quick-btn"
-                title="Communication Hub"
-              >
-                <i class="fab fa-whatsapp"></i>
-              </button>
-              <input
-                type="text"
-                id="command-input-box"
-                class="command-input-box"
-                placeholder="Ask anything, say 'Hey Jarvis', or enter command..."
-                autocomplete="off"
-              />
-              <button
-                class="input-send-btn"
-                id="send-command-btn"
-                title="Execute"
-              >
-                <i class="fas fa-paper-plane"></i>
-              </button>
+              <!-- Active Agent Context Bar & Quick Action Suggestions -->
+              <div class="agent-context-bar" id="agent-context-bar">
+                <div class="agent-context-info">
+                  <span class="agent-context-dot dot-alice" id="agent-context-dot"></span>
+                  <span class="agent-context-title" id="agent-context-title">Direct Channel: ALICE</span>
+                  <span class="agent-context-sub" id="agent-context-sub">// Executive AI & Strategy Lead</span>
+                </div>
+                <div class="agent-quick-prompts" id="agent-quick-prompts">
+                  <!-- Populated by JS based on selected agent -->
+                </div>
+              </div>
+
+              <!-- Dedicated Agents Terminal Stream -->
+              <div class="terminal-stream" id="terminal-stream-agents">
+                <div class="chat-msg msg-system">
+                  <div class="msg-avatar"><i class="fas fa-users-gear"></i></div>
+                  <div class="msg-body">
+                    <div class="msg-header">
+                      <span>AGENT COMMUNICATIONS HUB</span> <span class="msg-time">READY</span>
+                    </div>
+                    <div class="msg-text">
+                      Direct agent channel established. Select an agent above to ask domain-specific tasks or team collaborative missions.
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Typing Indicator for Agents -->
+              <div class="chat-typing-indicator" id="chat-typing-agents" style="display: none;">
+                <span class="typing-dot"></span>
+                <span class="typing-dot"></span>
+                <span class="typing-dot"></span>
+                <span class="typing-text" id="chat-typing-agent-text">Agent is formulating response...</span>
+              </div>
+
+              <!-- Agent Direct Messaging Input Bar -->
+              <div class="command-input-bar agent-input-bar">
+                <button
+                  class="input-tool-btn"
+                  id="agent-voice-input-btn"
+                  title="Speak directly to selected agent"
+                >
+                  <i class="fas fa-microphone"></i>
+                </button>
+                <input
+                  type="text"
+                  id="command-input-box-agents"
+                  class="command-input-box"
+                  placeholder="Direct message to Alice..."
+                  autocomplete="off"
+                />
+                <button
+                  class="input-send-btn"
+                  id="send-agent-command-btn"
+                  title="Dispatch Message"
+                >
+                  <i class="fas fa-paper-plane"></i>
+                </button>
+              </div>
             </div>
           </div>
         </section>
