@@ -1,0 +1,393 @@
+// ==============================================================================
+// JARVIS AI COMMAND CENTER - ELECTRON DESKTOP RUNNER (electron/main.js)
+// ==============================================================================
+
+const {
+  app,
+  BrowserWindow,
+  Tray,
+  Menu,
+  globalShortcut,
+  shell,
+} = require("electron");
+const path = require("path");
+const { spawn } = require("child_process");
+const http = require("http");
+const fs = require("fs");
+
+const PROJECT_ROOT = path.resolve(__dirname, "..");
+const SERVER_PORT = process.env.PORT || 8000;
+const SERVER_URL = `http://127.0.0.1:${SERVER_PORT}`;
+const HEALTH_URL = `${SERVER_URL}/api/health`;
+
+let mainWindow = null;
+let splashWindow = null;
+let tray = null;
+let pythonProcess = null;
+let isQuitting = false;
+let weStartedServer = false;
+
+// ------------------------------------------------------------------------------
+// Helper: Check if Backend Server is Healthy
+// ------------------------------------------------------------------------------
+function checkServerHealth() {
+  return new Promise((resolve) => {
+    const req = http.get(HEALTH_URL, { timeout: 1500 }, (res) => {
+      if (res.statusCode === 200 || res.statusCode === 404) {
+        resolve(true);
+      } else {
+        resolve(false);
+      }
+    });
+    req.on("error", () => resolve(false));
+    req.on("timeout", () => {
+      req.destroy();
+      resolve(false);
+    });
+  });
+}
+
+// ------------------------------------------------------------------------------
+// Helper: Resolve Python Executable
+// ------------------------------------------------------------------------------
+function getPythonExecutable() {
+  const venvPython = path.join(PROJECT_ROOT, "venv", "bin", "python");
+  if (fs.existsSync(venvPython)) {
+    return venvPython;
+  }
+  const venvPythonWin = path.join(
+    PROJECT_ROOT,
+    "venv",
+    "Scripts",
+    "python.exe",
+  );
+  if (fs.existsSync(venvPythonWin)) {
+    return venvPythonWin;
+  }
+  return process.platform === "win32" ? "python" : "python3";
+}
+
+// ------------------------------------------------------------------------------
+// Start Backend Server
+// ------------------------------------------------------------------------------
+async function ensureBackendServer() {
+  const alreadyRunning = await checkServerHealth();
+  if (alreadyRunning) {
+    console.log(
+      "[Electron] Backend server is already running on " + SERVER_URL,
+    );
+    return true;
+  }
+
+  const pythonBin = getPythonExecutable();
+  console.log(`[Electron] Launching Python backend with: ${pythonBin}`);
+
+  const env = { ...process.env, PYTHONUNBUFFERED: "1" };
+  pythonProcess = spawn(pythonBin, ["server.py"], {
+    cwd: PROJECT_ROOT,
+    env,
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  weStartedServer = true;
+
+  pythonProcess.stdout.on("data", (data) => {
+    const msg = data.toString().trim();
+    if (msg) console.log(`[Backend stdout] ${msg}`);
+  });
+
+  pythonProcess.stderr.on("data", (data) => {
+    const msg = data.toString().trim();
+    if (msg) console.error(`[Backend stderr] ${msg}`);
+  });
+
+  pythonProcess.on("close", (code) => {
+    console.log(`[Electron] Backend process exited with code ${code}`);
+    pythonProcess = null;
+  });
+
+  // Poll until healthy or timeout (30 seconds)
+  const startTime = Date.now();
+  while (Date.now() - startTime < 30000) {
+    await new Promise((r) => setTimeout(r, 400));
+    const isHealthy = await checkServerHealth();
+    if (isHealthy) {
+      console.log("[Electron] Backend server is online and healthy!");
+      return true;
+    }
+  }
+
+  console.error("[Electron] Timed out waiting for backend server to start.");
+  return false;
+}
+
+// ------------------------------------------------------------------------------
+// Create Splash Window
+// ------------------------------------------------------------------------------
+function createSplashWindow() {
+  splashWindow = new BrowserWindow({
+    width: 480,
+    height: 380,
+    frame: false,
+    transparent: true,
+    resizable: false,
+    center: true,
+    alwaysOnTop: true,
+    skipTaskbar: false,
+    icon: path.join(PROJECT_ROOT, "ui/static/assets/icon.png"),
+    webPreferences: {
+      nodeIntegration: false,
+      contextIsolation: true,
+    },
+  });
+
+  splashWindow.loadFile(path.join(__dirname, "splash.html"));
+}
+
+// ------------------------------------------------------------------------------
+// Create Main Window
+// ------------------------------------------------------------------------------
+function createMainWindow() {
+  const iconPath = path.join(PROJECT_ROOT, "ui/static/assets/icon.png");
+
+  mainWindow = new BrowserWindow({
+    width: 1480,
+    height: 940,
+    minWidth: 1024,
+    minHeight: 700,
+    show: false,
+    backgroundColor: "#030712",
+    icon: iconPath,
+    autoHideMenuBar: false,
+    webPreferences: {
+      nodeIntegration: false,
+      contextIsolation: true,
+      spellcheck: false,
+    },
+  });
+
+  // Load Dashboard URL
+  mainWindow.loadURL(`${SERVER_URL}/dashboard`);
+
+  // Show window once ready-to-show
+  mainWindow.once("ready-to-show", () => {
+    if (splashWindow && !splashWindow.isDestroyed()) {
+      splashWindow.close();
+      splashWindow = null;
+    }
+    mainWindow.show();
+    mainWindow.focus();
+  });
+
+  // Intercept close to minimize to tray instead of quitting directly
+  mainWindow.on("close", (e) => {
+    if (!isQuitting) {
+      e.preventDefault();
+      mainWindow.hide();
+    }
+  });
+
+  mainWindow.on("closed", () => {
+    mainWindow = null;
+  });
+
+  // Open external links in default browser
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (!url.startsWith(SERVER_URL)) {
+      shell.openExternal(url);
+      return { action: "deny" };
+    }
+    return { action: "allow" };
+  });
+}
+
+// ------------------------------------------------------------------------------
+// System Tray Setup
+// ------------------------------------------------------------------------------
+function createSystemTray() {
+  const trayIconPath = path.join(
+    PROJECT_ROOT,
+    "ui/static/assets/tray-icon.png",
+  );
+  const fallbackIcon = path.join(PROJECT_ROOT, "ui/static/assets/icon.png");
+  const iconToUse = fs.existsSync(trayIconPath) ? trayIconPath : fallbackIcon;
+
+  tray = new Tray(iconToUse);
+  tray.setToolTip("Jarvis AI Command Center (Online)");
+
+  const contextMenu = Menu.buildFromTemplate([
+    {
+      label: "Show Dashboard",
+      click: () => {
+        if (mainWindow) {
+          mainWindow.show();
+          mainWindow.focus();
+        }
+      },
+    },
+    {
+      label: "Hide Dashboard",
+      click: () => {
+        if (mainWindow) mainWindow.hide();
+      },
+    },
+    { type: "separator" },
+    {
+      label: "Open in Browser",
+      click: () => {
+        shell.openExternal(`${SERVER_URL}/dashboard`);
+      },
+    },
+    {
+      label: "Toggle Fullscreen (F11)",
+      click: () => {
+        if (mainWindow) {
+          mainWindow.setFullScreen(!mainWindow.isFullScreen());
+        }
+      },
+    },
+    { type: "separator" },
+    {
+      label: "Quit Jarvis AI",
+      click: () => {
+        isQuitting = true;
+        app.quit();
+      },
+    },
+  ]);
+
+  tray.setContextMenu(contextMenu);
+
+  tray.on("click", () => {
+    if (mainWindow) {
+      if (mainWindow.isVisible()) {
+        mainWindow.hide();
+      } else {
+        mainWindow.show();
+        mainWindow.focus();
+      }
+    }
+  });
+}
+
+// ------------------------------------------------------------------------------
+// Global App Menu
+// ------------------------------------------------------------------------------
+function setupAppMenu() {
+  const isMac = process.platform === "darwin";
+  const template = [
+    ...(isMac ? [{ role: "appMenu" }] : []),
+    {
+      label: "Command Center",
+      submenu: [
+        {
+          label: "Reload Dashboard",
+          accelerator: "CmdOrCtrl+R",
+          click: () => mainWindow && mainWindow.reload(),
+        },
+        {
+          label: "Toggle Fullscreen",
+          accelerator: "F11",
+          click: () =>
+            mainWindow && mainWindow.setFullScreen(!mainWindow.isFullScreen()),
+        },
+        {
+          label: "Toggle Developer Tools",
+          accelerator: "CmdOrCtrl+Shift+I",
+          click: () => mainWindow && mainWindow.webContents.toggleDevTools(),
+        },
+        { type: "separator" },
+        {
+          label: "Quit Jarvis AI",
+          accelerator: "CmdOrCtrl+Q",
+          click: () => {
+            isQuitting = true;
+            app.quit();
+          },
+        },
+      ],
+    },
+    {
+      label: "View",
+      submenu: [
+        { role: "resetZoom" },
+        { role: "zoomIn" },
+        { role: "zoomOut" },
+        { type: "separator" },
+        { role: "togglefullscreen" },
+      ],
+    },
+  ];
+
+  const menu = Menu.buildFromTemplate(template);
+  Menu.setApplicationMenu(menu);
+}
+
+// ------------------------------------------------------------------------------
+// App Lifecycle
+// ------------------------------------------------------------------------------
+app.whenReady().then(async () => {
+  createSplashWindow();
+  setupAppMenu();
+
+  // Register Global Hotkey: Ctrl+Alt+J to summon Jarvis
+  try {
+    globalShortcut.register("CommandOrControl+Alt+J", () => {
+      if (mainWindow) {
+        if (mainWindow.isVisible() && mainWindow.isFocused()) {
+          mainWindow.hide();
+        } else {
+          mainWindow.show();
+          mainWindow.focus();
+        }
+      }
+    });
+  } catch (err) {
+    console.warn("[Electron] Failed to register global shortcut:", err);
+  }
+
+  // Ensure backend is running
+  const serverReady = await ensureBackendServer();
+  if (!serverReady) {
+    console.error("[Electron] Failed to initialize backend server.");
+  }
+
+  createMainWindow();
+  createSystemTray();
+
+  app.on("activate", () => {
+    if (BrowserWindow.getAllWindows().length === 0) {
+      createMainWindow();
+    } else if (mainWindow) {
+      mainWindow.show();
+    }
+  });
+});
+
+// Clean up background server on quit
+app.on("before-quit", () => {
+  isQuitting = true;
+  globalShortcut.unregisterAll();
+
+  if (weStartedServer && pythonProcess) {
+    console.log("[Electron] Terminating managed backend server...");
+    try {
+      pythonProcess.kill("SIGTERM");
+      setTimeout(() => {
+        if (pythonProcess) {
+          pythonProcess.kill("SIGKILL");
+        }
+      }, 2000);
+    } catch (e) {
+      console.error("[Electron] Error terminating backend:", e);
+    }
+  }
+});
+
+app.on("window-all-closed", () => {
+  if (process.platform !== "darwin") {
+    // Keep running in system tray unless user explicitly selected Quit
+    if (isQuitting) {
+      app.quit();
+    }
+  }
+});

@@ -17,11 +17,65 @@ const execFilenameEl = document.getElementById("exec-filename");
 const execStatusBadge = document.getElementById("exec-status-badge");
 
 // Track last sender and timestamp for message grouping
+// Persona definition mapping for chat avatars, badges, and neon accents
+export const AGENT_THEMES = {
+  ALICE: {
+    name: "ALICE",
+    title: "Executive AI & Strategy Lead",
+    role: "Strategic Lead",
+    icon: "fa-chess-queen",
+    color: "#38bdf8",
+    badgeClass: "agent-alice",
+  },
+  BOB: {
+    name: "BOB",
+    title: "Linux Dev & OS Healer",
+    role: "Linux Dev",
+    icon: "fa-terminal",
+    color: "#f97316",
+    badgeClass: "agent-bob",
+  },
+  CAROL: {
+    name: "CAROL",
+    title: "Mobile ADB & Hardware Specialist",
+    role: "Mobile/ADB",
+    icon: "fa-mobile-alt",
+    color: "#ef4444",
+    badgeClass: "agent-carol",
+  },
+  DAVE: {
+    name: "DAVE",
+    title: "Cyber Threat & Global Intel Analyst",
+    role: "Cyber Intel",
+    icon: "fa-shield-alt",
+    color: "#a855f7",
+    badgeClass: "agent-dave",
+  },
+};
+
+export function getAgentTheme(agent) {
+  const key = (agent || "ALICE").toUpperCase();
+  if (AGENT_THEMES[key]) return AGENT_THEMES[key];
+  return {
+    name: key,
+    title: "Autonomous Agent",
+    role: "Agent",
+    icon: "fa-brain",
+    color: "#00e5ff",
+    badgeClass: "agent-alice",
+  };
+}
+
 let lastSender = null;
 let lastMessageTime = 0;
 const GROUP_TIME_THRESHOLD = 60000; // 1 minute
 
-export function appendChatMessage(sender, message, cssClass = "") {
+export function appendChatMessage(
+  sender,
+  message,
+  cssClass = "",
+  agent = null,
+) {
   if (!terminalStream) return;
 
   const now = new Date();
@@ -31,10 +85,26 @@ export function appendChatMessage(sender, message, cssClass = "") {
     second: "2-digit",
   });
 
+  const senderUpper = (sender || "JARVIS").toUpperCase();
+  const isUser = senderUpper === "USER";
+  const isSystem = senderUpper === "SYSTEM";
+  const resolvedAgent =
+    agent ||
+    (AGENT_THEMES[senderUpper]
+      ? senderUpper
+      : isUser || isSystem
+        ? null
+        : "ALICE");
+  const groupingSender = resolvedAgent ? `AGENT_${resolvedAgent}` : sender;
+
   // Check if we can group with the previous message
-  const isSameSender = sender === lastSender;
+  const isSameSender = groupingSender === lastSender;
   const timeDiff = now.getTime() - lastMessageTime;
-  const shouldGroup = isSameSender && timeDiff < GROUP_TIME_THRESHOLD && !cssClass.includes("msg-system") && !cssClass.includes("streaming-bubble");
+  const shouldGroup =
+    isSameSender &&
+    timeDiff < GROUP_TIME_THRESHOLD &&
+    !cssClass.includes("msg-system") &&
+    !cssClass.includes("streaming-bubble");
 
   let targetGroup = null;
 
@@ -43,13 +113,9 @@ export function appendChatMessage(sender, message, cssClass = "") {
     const existingGroups = terminalStream.querySelectorAll(".chat-msg");
     for (let i = existingGroups.length - 1; i >= 0; i--) {
       const group = existingGroups[i];
-      if (group.classList.contains(`msg-${sender.toLowerCase()}`)) {
-        // Verify it's the same sender element
-        const headerSpan = group.querySelector(".msg-header span:first-child");
-        if (headerSpan && headerSpan.textContent === sender) {
-          targetGroup = group;
-          break;
-        }
+      if (group.dataset.senderKey === groupingSender) {
+        targetGroup = group;
+        break;
       }
     }
   }
@@ -62,31 +128,44 @@ export function appendChatMessage(sender, message, cssClass = "") {
     newTextDiv.innerHTML = escapeAndFormatHtml(message);
     body.appendChild(newTextDiv);
     terminalStream.scrollTop = terminalStream.scrollHeight;
-    lastSender = sender;
+    lastSender = groupingSender;
     lastMessageTime = now.getTime();
     return;
   }
 
   // Create new message card
   const msgCard = document.createElement("div");
-  msgCard.className = `chat-msg ${cssClass}`;
+  msgCard.dataset.senderKey = groupingSender;
 
-  let icon;
-  if (sender === "USER") {
+  let icon = "fa-brain";
+  let avatarStyle = "";
+  let headerHtml = `<span>${sender}</span><span class="msg-time">${timeStr}</span>`;
+  let cardClass = `chat-msg ${cssClass}`;
+
+  if (isUser) {
     icon = "fa-user";
-  } else if (sender === "JARVIS") {
-    icon = "fa-brain";
-  } else {
-    // System messages: Use a subtle generic icon without the harsh fa-terminal
+    headerHtml = `<span>USER</span><span class="msg-time">${timeStr}</span>`;
+  } else if (isSystem) {
     icon = "fa-cog";
+    headerHtml = `<span>SYSTEM</span><span class="msg-time">${timeStr}</span>`;
+  } else {
+    const theme = getAgentTheme(resolvedAgent);
+    icon = theme.icon;
+    avatarStyle = `style="border-color: ${theme.color}; color: ${theme.color}; box-shadow: 0 0 8px ${theme.color}33;"`;
+    cardClass = `chat-msg msg-jarvis ${theme.badgeClass} ${cssClass}`;
+    headerHtml = `
+      <span style="color: ${theme.color}; font-weight: 700;">JARVIS [${theme.name}]</span>
+      <span class="agent-role-pill" style="font-size: 0.7rem; color: ${theme.color}; border: 1px solid ${theme.color}40; background: ${theme.color}18; padding: 1px 6px; border-radius: 4px; margin-left: 6px;">${theme.role}</span>
+      <span class="msg-time" style="margin-left: auto;">${timeStr}</span>
+    `;
   }
 
+  msgCard.className = cardClass;
   msgCard.innerHTML = `
-    <div class="msg-avatar"><i class="fas ${icon}"></i></div>
+    <div class="msg-avatar" ${avatarStyle}><i class="fas ${icon}"></i></div>
     <div class="msg-body">
       <div class="msg-header">
-        <span>${sender}</span>
-        <span class="msg-time">${timeStr}</span>
+        ${headerHtml}
       </div>
       <div class="msg-text">${escapeAndFormatHtml(message)}</div>
     </div>
@@ -98,22 +177,34 @@ export function appendChatMessage(sender, message, cssClass = "") {
     terminalStream.removeChild(terminalStream.firstChild);
   }
 
-  lastSender = sender;
+  lastSender = groupingSender;
   lastMessageTime = now.getTime();
 }
 
-export function startStreamMessage(agent = "CORE") {
+export function startStreamMessage(agent = "ALICE") {
   if (chatTyping) chatTyping.style.display = "none";
   if (!terminalStream) return;
 
+  const theme = getAgentTheme(agent);
+  const timeStr = new Date().toLocaleTimeString([], {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  });
+
   const msgCard = document.createElement("div");
-  msgCard.className = "chat-msg msg-jarvis streaming-bubble";
+  msgCard.className = `chat-msg msg-jarvis streaming-bubble ${theme.badgeClass}`;
+  msgCard.dataset.senderKey = `AGENT_${theme.name}`;
+  msgCard.setAttribute("data-agent", theme.name);
   msgCard.innerHTML = `
-    <div class="msg-avatar"><i class="fas fa-brain"></i></div>
+    <div class="msg-avatar" style="border-color: ${theme.color}; color: ${theme.color}; box-shadow: 0 0 10px ${theme.color}40;">
+      <i class="fas ${theme.icon}"></i>
+    </div>
     <div class="msg-body">
       <div class="msg-header">
-        <span>JARVIS [${agent}]</span>
-        <span class="msg-time">${new Date().toLocaleTimeString()}</span>
+        <span style="color: ${theme.color}; font-weight: 700;">JARVIS [${theme.name}]</span>
+        <span class="agent-role-pill" style="font-size: 0.7rem; color: ${theme.color}; border: 1px solid ${theme.color}40; background: ${theme.color}18; padding: 1px 6px; border-radius: 4px; margin-left: 6px;">${theme.role}</span>
+        <span class="msg-time" style="margin-left: auto;">${timeStr}</span>
       </div>
       <div class="msg-text stream-text"></div>
     </div>
@@ -121,6 +212,7 @@ export function startStreamMessage(agent = "CORE") {
   terminalStream.appendChild(msgCard);
   state.currentStreamingMsgEl = msgCard;
   state.currentStreamingContentEl = msgCard.querySelector(".stream-text");
+  state.currentStreamingAgent = theme.name;
   terminalStream.scrollTop = terminalStream.scrollHeight;
   updateAgentState("EXECUTING");
 }
@@ -132,16 +224,19 @@ export function appendStreamToken(delta) {
   }
 }
 
-export function finishStreamMessage(fullResponse) {
+export function finishStreamMessage(fullResponse, agent = null) {
   if (chatTyping) chatTyping.style.display = "none";
+  const resolvedAgent = agent || state.currentStreamingAgent || "ALICE";
   if (state.currentStreamingContentEl) {
     state.currentStreamingContentEl.innerHTML =
       escapeAndFormatHtml(fullResponse);
     state.currentStreamingMsgEl?.classList.remove("streaming-bubble");
     state.currentStreamingMsgEl = null;
     state.currentStreamingContentEl = null;
+    lastSender = `AGENT_${resolvedAgent}`;
+    lastMessageTime = Date.now();
   } else {
-    appendChatMessage("JARVIS", fullResponse, "msg-jarvis");
+    appendChatMessage("JARVIS", fullResponse, "msg-jarvis", resolvedAgent);
   }
   updateAgentState("STANDBY");
 }
@@ -196,7 +291,7 @@ export function updateEmotionIndicator(emo) {
       "theme-emotion-curious",
       "theme-emotion-stressed",
       "theme-emotion-excited",
-      "theme-emotion-calm"
+      "theme-emotion-calm",
     );
     // Add current emotion theme
     appBody.classList.add(emotionClass);

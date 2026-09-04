@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Initializing Jarvis OS</title>
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+        user-select: none;
+      }
+      body {
+        background: #030712;
+        color: #f8fafc;
+        font-family:
+          -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+          "Helvetica Neue", Arial, sans-serif;
+        height: 100vh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+        border: 1px solid rgba(0, 240, 255, 0.3);
+        border-radius: 12px;
+        box-shadow: 0 0 30px rgba(0, 240, 255, 0.15);
+        position: relative;
+      }
+
+      /* Ambient background grid */
+      body::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background-image:
+          linear-gradient(rgba(0, 240, 255, 0.04) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(0, 240, 255, 0.04) 1px, transparent 1px);
+        background-size: 24px 24px;
+        z-index: 1;
+      }
+
+      .container {
+        position: relative;
+        z-index: 2;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+      }
+
+      .logo-glow {
+        position: relative;
+        width: 110px;
+        height: 110px;
+        margin-bottom: 24px;
+      }
+
+      .logo-img {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        filter: drop-shadow(0 0 15px rgba(0, 240, 255, 0.7));
+        animation: pulse 2.4s ease-in-out infinite alternate;
+      }
+
+      .ring-spinner {
+        position: absolute;
+        top: -8px;
+        left: -8px;
+        right: -8px;
+        bottom: -8px;
+        border: 2px dashed rgba(0, 240, 255, 0.4);
+        border-radius: 50%;
+        animation: rotate 8s linear infinite;
+      }
+
+      h1 {
+        font-size: 1.35rem;
+        font-weight: 800;
+        letter-spacing: 3px;
+        text-transform: uppercase;
+        color: #00f0ff;
+        text-shadow: 0 0 12px rgba(0, 240, 255, 0.6);
+        margin-bottom: 8px;
+      }
+
+      p.status {
+        font-size: 0.8rem;
+        color: #94a3b8;
+        letter-spacing: 1.5px;
+        text-transform: uppercase;
+        font-family: monospace;
+        margin-bottom: 24px;
+      }
+
+      .progress-bar-wrap {
+        width: 260px;
+        height: 4px;
+        background: rgba(255, 255, 255, 0.08);
+        border-radius: 4px;
+        overflow: hidden;
+        position: relative;
+        border: 1px solid rgba(0, 240, 255, 0.2);
+      }
+
+      .progress-bar-fill {
+        position: absolute;
+        top: 0;
+        left: -40%;
+        width: 40%;
+        height: 100%;
+        background: linear-gradient(
+          90deg,
+          transparent,
+          #00f0ff,
+          #8b5cf6,
+          transparent
+        );
+        animation: sweep 1.5s infinite ease-in-out;
+      }
+
+      .nodes-status {
+        margin-top: 14px;
+        font-size: 0.68rem;
+        color: #64748b;
+        font-family: monospace;
+        display: flex;
+        gap: 12px;
+      }
+
+      .nodes-status span {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+      }
+
+      .nodes-status .dot {
+        width: 5px;
+        height: 5px;
+        border-radius: 50%;
+        background: #10b981;
+        box-shadow: 0 0 6px #10b981;
+      }
+
+      @keyframes rotate {
+        from {
+          transform: rotate(0deg);
+        }
+        to {
+          transform: rotate(360deg);
+        }
+      }
+
+      @keyframes pulse {
+        from {
+          transform: scale(0.96);
+          filter: drop-shadow(0 0 10px rgba(0, 240, 255, 0.5));
+        }
+        to {
+          transform: scale(1.04);
+          filter: drop-shadow(0 0 22px rgba(0, 240, 255, 0.9));
+        }
+      }
+
+      @keyframes sweep {
+        0% {
+          left: -40%;
+        }
+        100% {
+          left: 100%;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <div class="logo-glow">
+        <div class="ring-spinner"></div>
+        <img
+          src="../ui/static/assets/icon.png"
+          class="logo-img"
+          alt="Jarvis Core"
+        />
+      </div>
+      <h1>Jarvis AI OS</h1>
+      <p class="status" id="status-text">INITIALIZING NEURAL CORE...</p>
+      <div class="progress-bar-wrap">
+        <div class="progress-bar-fill"></div>
+      </div>
+      <div class="nodes-status">
+        <span><span class="dot"></span> ALICE</span>
+        <span><span class="dot"></span> BOB</span>
+        <span><span class="dot"></span> CAROL</span>
+        <span><span class="dot"></span> DAVE</span>
+      </div>
+    </div>
+
+    <script>
+      const statusMessages = [
+        "INITIALIZING NEURAL CORE...",
+        "SPAWNING RESIDENT AGENT TOWN...",
+        "SYNCHRONIZING TELEMETRY CIRCUITS...",
+        "ESTABLISHING WEBSOCKET PIPELINE...",
+        "READY FOR EXECUTIVE HANDOFF...",
+      ];
+      let idx = 0;
+      setInterval(() => {
+        idx = (idx + 1) % statusMessages.length;
+        document.getElementById("status-text").textContent =
+          statusMessages[idx];
+      }, 900);
+    </script>
+  </body>
+</html>

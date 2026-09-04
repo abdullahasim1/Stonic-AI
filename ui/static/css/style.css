@@ -1963,6 +1963,19 @@ body.stonic-body {
     border-left: 3px solid var(--neon-purple);
 }
 
+/* Agent Persona Custom Badges & Glowing Accents */
+.chat-msg.agent-alice .msg-avatar { background: rgba(56, 189, 248, 0.18); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.4); box-shadow: 0 0 10px rgba(56, 189, 248, 0.25); }
+.chat-msg.agent-alice .msg-text { border-left: 3px solid #38bdf8; background: rgba(56, 189, 248, 0.06); }
+
+.chat-msg.agent-bob .msg-avatar { background: rgba(249, 115, 22, 0.18); color: #f97316; border: 1px solid rgba(249, 115, 22, 0.4); box-shadow: 0 0 10px rgba(249, 115, 22, 0.25); }
+.chat-msg.agent-bob .msg-text { border-left: 3px solid #f97316; background: rgba(249, 115, 22, 0.06); }
+
+.chat-msg.agent-carol .msg-avatar { background: rgba(239, 68, 68, 0.18); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.4); box-shadow: 0 0 10px rgba(239, 68, 68, 0.25); }
+.chat-msg.agent-carol .msg-text { border-left: 3px solid #ef4444; background: rgba(239, 68, 68, 0.06); }
+
+.chat-msg.agent-dave .msg-avatar { background: rgba(168, 85, 247, 0.18); color: #a855f7; border: 1px solid rgba(168, 85, 247, 0.4); box-shadow: 0 0 10px rgba(168, 85, 247, 0.25); }
+.chat-msg.agent-dave .msg-text { border-left: 3px solid #a855f7; background: rgba(168, 85, 247, 0.06); }
+
 /* Grouped message styling */
 .msg-text-grouped {
     margin-top: 4px;

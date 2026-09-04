@@ -133,13 +133,14 @@ export function handleServerMessage(data, callbacks = {}) {
         valNodes.textContent = `${Object.keys(subAgents).length} / 4`;
     }
   } else if (data.type === "stream_start") {
-    startStreamMessage(data.agent || "CORE");
+    startStreamMessage(data.agent || "ALICE");
   } else if (data.type === "stream_token") {
     appendStreamToken(data.delta);
   } else if (data.type === "command_response") {
     if (chatTyping) chatTyping.style.display = "none";
     playSciFiSound("response");
-    finishStreamMessage(data.response);
+    const targetAgent = data.agent || "ALICE";
+    finishStreamMessage(data.response, targetAgent);
 
     if (data.emotion) {
       updateEmotionIndicator(data.emotion);
@@ -153,7 +154,6 @@ export function handleServerMessage(data, callbacks = {}) {
       updateCodeInspector(data.execution);
     }
 
-    const targetAgent = data.agent || "ALICE";
     triggerAgentVictory(targetAgent);
     if (callbacks.onTownSpeech) {
       callbacks.onTownSpeech(
@@ -173,13 +173,58 @@ export function handleServerMessage(data, callbacks = {}) {
 export function sendCommand(text, callbacks = {}) {
   if (!text || !text.trim()) return;
   const cmd = text.trim();
+  const lower = cmd.toLowerCase();
+
+  // 1. Direct Agent name addressing takes highest routing priority!
+  let routedAgent = "ALICE";
+  if (/\b(bob|@bob)\b/i.test(cmd)) {
+    routedAgent = "BOB";
+  } else if (/\b(carol|@carol)\b/i.test(cmd)) {
+    routedAgent = "CAROL";
+  } else if (/\b(dave|@dave)\b/i.test(cmd)) {
+    routedAgent = "DAVE";
+  } else if (/\b(alice|@alice)\b/i.test(cmd)) {
+    routedAgent = "ALICE";
+  } else if (
+    lower.includes("phone") ||
+    lower.includes("unlock") ||
+    lower.includes("whatsapp") ||
+    lower.includes("sms") ||
+    lower.includes("adb") ||
+    lower.includes("android")
+  ) {
+    routedAgent = "CAROL";
+  } else if (
+    lower.includes("system") ||
+    lower.includes("run") ||
+    lower.includes("media") ||
+    lower.includes("process") ||
+    lower.includes("screen") ||
+    lower.includes("linux") ||
+    lower.includes("bash") ||
+    lower.includes("ram") ||
+    lower.includes("cpu")
+  ) {
+    routedAgent = "BOB";
+  } else if (
+    lower.includes("weather") ||
+    lower.includes("cyber") ||
+    lower.includes("threat") ||
+    lower.includes("iss") ||
+    lower.includes("security") ||
+    lower.includes("intel")
+  ) {
+    routedAgent = "DAVE";
+  } else {
+    routedAgent = "ALICE";
+  }
 
   if (!ws || ws.readyState !== WebSocket.OPEN) {
     messageQueue.push({ command: cmd, callbacks });
     appendChatMessage("USER", cmd, "msg-user");
     appendChatMessage(
       "SYSTEM",
-      "⚠️ Neural link reconnecting. Command buffered into queue (will auto-dispatch upon connect).",
+      `⚠️ Neural link reconnecting. Command buffered for [${routedAgent}] (will auto-dispatch upon connect).`,
       "msg-system",
     );
     if (!ws || ws.readyState === WebSocket.CLOSED) {
@@ -193,61 +238,35 @@ export function sendCommand(text, callbacks = {}) {
   const chatTyping = document.getElementById("chat-typing");
   if (chatTyping) chatTyping.style.display = "flex";
 
-  ws.send(JSON.stringify({ type: "command", command: cmd }));
-  const commandInputBox =
-    document.getElementById("command-input-box") ||
-    document.getElementById("command-input");
+  ws.send(
+    JSON.stringify({
+      type: "command",
+      command: cmd,
+      target_agent: routedAgent,
+    }),
+  );
   updateAgentState("THINKING");
 
-  // Predictive Agent Town routing & physical task sprint
-  const lower = cmd.toLowerCase();
-  let routedAgent = "ALICE";
-  if (
-    lower.includes("phone") ||
-    lower.includes("unlock") ||
-    lower.includes("whatsapp") ||
-    lower.includes("sms") ||
-    lower.includes("adb") ||
-    lower.includes("android")
-  ) {
-    routedAgent = "CAROL";
+  if (routedAgent === "CAROL") {
     if (callbacks.onTownSpeech) {
       callbacks.onTownSpeech("CAROL", "Accessing Android ADB Bridge...");
     }
-  } else if (
-    lower.includes("system") ||
-    lower.includes("run") ||
-    lower.includes("media") ||
-    lower.includes("process") ||
-    lower.includes("screen") ||
-    lower.includes("linux") ||
-    lower.includes("bash") ||
-    lower.includes("ram") ||
-    lower.includes("cpu")
-  ) {
-    routedAgent = "BOB";
+  } else if (routedAgent === "BOB") {
     if (callbacks.onTownSpeech) {
-      callbacks.onTownSpeech("BOB", "Executing Linux OS kernel instruction...");
+      callbacks.onTownSpeech("BOB", "Executing Linux OS instruction...");
     }
-  } else if (
-    lower.includes("weather") ||
-    lower.includes("cyber") ||
-    lower.includes("threat") ||
-    lower.includes("iss") ||
-    lower.includes("security") ||
-    lower.includes("intel")
-  ) {
-    routedAgent = "DAVE";
+  } else if (routedAgent === "DAVE") {
     if (callbacks.onTownSpeech) {
       callbacks.onTownSpeech("DAVE", "Scanning global intelligence radar...");
     }
-  } else if (lower.includes("collaborate") || lower.includes("team")) {
-    if (callbacks.onTeamCollaboration) callbacks.onTeamCollaboration(cmd);
   } else {
-    routedAgent = "ALICE";
     if (callbacks.onTownSpeech) {
-      callbacks.onTownSpeech("ALICE", "Processing natural language intent...");
+      callbacks.onTownSpeech("ALICE", "Processing strategic intent...");
     }
+  }
+
+  if (lower.includes("collaborate") || lower.includes("team")) {
+    if (callbacks.onTeamCollaboration) callbacks.onTeamCollaboration(cmd);
   }
 
   // Trigger immediate living agent physical sprint to desk!

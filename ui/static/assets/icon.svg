@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <!-- Background Gradient -->
+    <radialGradient id="bgGrad" cx="50%" cy="50%" r="70%">
+      <stop offset="0%" stop-color="#0b1329"/>
+      <stop offset="60%" stop-color="#050b17"/>
+      <stop offset="100%" stop-color="#020408"/>
+    </radialGradient>
+
+    <!-- Cyan Arc Reactor Glow -->
+    <linearGradient id="cyanGlow" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00f0ff"/>
+      <stop offset="50%" stop-color="#00b4d8"/>
+      <stop offset="100%" stop-color="#0077b6"/>
+    </linearGradient>
+
+    <!-- Core Purple Glow -->
+    <linearGradient id="purpleGlow" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#c084fc"/>
+      <stop offset="50%" stop-color="#8b5cf6"/>
+      <stop offset="100%" stop-color="#6366f1"/>
+    </linearGradient>
+
+    <!-- Filters for Glow -->
+    <filter id="neonBlur" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="8" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+
+    <filter id="outerGlow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="16" result="blur2"/>
+      <feMerge>
+        <feMergeNode in="blur2"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- App Container with Rounded Squircle -->
+  <rect x="16" y="16" width="480" height="480" rx="100" ry="100" fill="url(#bgGrad)" stroke="#00f0ff" stroke-opacity="0.35" stroke-width="6"/>
+
+  <!-- Tactical Hexagonal Grid Background -->
+  <g opacity="0.08" stroke="#00f0ff" stroke-width="1.5" fill="none">
+    <polygon points="256,120 320,157 320,231 256,268 192,231 192,157"/>
+    <polygon points="256,244 320,281 320,355 256,392 192,355 192,281"/>
+    <polygon points="146,182 210,219 210,293 146,330 82,293 82,219"/>
+    <polygon points="366,182 430,219 430,293 366,330 302,293 302,219"/>
+  </g>
+
+  <!-- Outer Orbit Track & Tick Marks -->
+  <circle cx="256" cy="256" r="185" fill="none" stroke="#00f0ff" stroke-width="2" stroke-opacity="0.2" stroke-dasharray="6,8"/>
+  <circle cx="256" cy="256" r="170" fill="none" stroke="#8b5cf6" stroke-width="3" stroke-opacity="0.4" stroke-dasharray="14,14"/>
+
+  <!-- Rotating Arc Reactor Segment Rings -->
+  <circle cx="256" cy="256" r="148" fill="none" stroke="url(#cyanGlow)" stroke-width="7" stroke-dasharray="65 14 30 14 80 14" filter="url(#neonBlur)"/>
+  <circle cx="256" cy="256" r="132" fill="none" stroke="#00f0ff" stroke-width="2" stroke-opacity="0.5"/>
+  <circle cx="256" cy="256" r="115" fill="none" stroke="url(#purpleGlow)" stroke-width="5" stroke-dasharray="45 15 15 15" filter="url(#neonBlur)"/>
+
+  <!-- Concentric Inner Tech Ring -->
+  <circle cx="256" cy="256" r="85" fill="none" stroke="#00f0ff" stroke-width="3" stroke-dasharray="10 6" stroke-opacity="0.8"/>
+
+  <!-- Glowing Arc Reactor Central Core Triangle & Iris -->
+  <polygon points="256,190 315,292 197,292" fill="none" stroke="url(#cyanGlow)" stroke-width="6" filter="url(#outerGlow)"/>
+  <polygon points="256,322 197,220 315,220" fill="none" stroke="url(#purpleGlow)" stroke-width="4" stroke-opacity="0.7"/>
+
+  <!-- Pure White/Cyan High Energy Power Core -->
+  <circle cx="256" cy="256" r="32" fill="#ffffff" filter="url(#outerGlow)" opacity="0.95"/>
+  <circle cx="256" cy="256" r="20" fill="#00f0ff" filter="url(#neonBlur)"/>
+  <circle cx="256" cy="256" r="8" fill="#ffffff"/>
+
+  <!-- Radar Cardinal Indicators -->
+  <line x1="256" y1="56" x2="256" y2="76" stroke="#00f0ff" stroke-width="4" stroke-linecap="round"/>
+  <line x1="256" y1="436" x2="256" y2="456" stroke="#00f0ff" stroke-width="4" stroke-linecap="round"/>
+  <line x1="56" y1="256" x2="76" y2="256" stroke="#00f0ff" stroke-width="4" stroke-linecap="round"/>
+  <line x1="436" y1="256" x2="456" y2="256" stroke="#00f0ff" stroke-width="4" stroke-linecap="round"/>
+
+  <!-- Micro Orbit Nodes -->
+  <circle cx="256" cy="71" r="5" fill="#00f0ff" filter="url(#neonBlur)"/>
+  <circle cx="387" cy="180" r="4" fill="#c084fc"/>
+  <circle cx="387" cy="332" r="4" fill="#00f0ff"/>
+  <circle cx="125" cy="180" r="4" fill="#00f0ff"/>
+  <circle cx="125" cy="332" r="4" fill="#c084fc"/>
+</svg>
+

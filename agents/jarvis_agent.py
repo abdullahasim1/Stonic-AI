@@ -34,6 +34,79 @@ from services.llm_gateway import llm_gateway
 DB_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data")
 AGENT_DB_PATH = os.path.join(DB_DIR, "agent_persistence.db")
 
+# Resident Agent Town Personas & Traits
+AGENT_PERSONAS: Dict[str, Dict[str, Any]] = {
+    "ALICE": {
+        "name": "Alice",
+        "role": "Executive AI & Strategy Lead",
+        "title": "Lead AI Strategist",
+        "greeting": "Alice here, Executive AI & Strategy Lead.",
+        "style": "Strategic, executive, visionary, structured, articulate, and polite. Focuses on architecture, coordination, memory synthesis, and big-picture strategy.",
+        "icon": "fa-chess-queen",
+        "color": "#38bdf8",
+    },
+    "BOB": {
+        "name": "Bob",
+        "role": "Linux Dev & OS Healer",
+        "title": "Kernel & DevOps Engineer",
+        "greeting": "Bob here on the Linux terminal!",
+        "style": "Geeky, practical, fast, sharp terminal hacker. Enthusiastic about bash scripts, kernel diagnostics, CPU/RAM stats, process management, and automated healing.",
+        "icon": "fa-terminal",
+        "color": "#f97316",
+    },
+    "CAROL": {
+        "name": "Carol",
+        "role": "Mobile ADB & Hardware Specialist",
+        "title": "Mobile Automation Specialist",
+        "greeting": "Carol here! Mobile ADB bridge linked up!",
+        "style": "Energetic, nimble, enthusiastic mobile hardware specialist. Focused on Android ADB debugging, WhatsApp automation, phone screen mirroring, notifications, and hardware sensor telemetry.",
+        "icon": "fa-mobile-alt",
+        "color": "#ef4444",
+    },
+    "DAVE": {
+        "name": "Dave",
+        "role": "Cyber Threat & Global Intel Analyst",
+        "title": "Cyber Threat & Intel Analyst",
+        "greeting": "Dave reporting for duty, Cyber Threat & Intel.",
+        "style": "Vigilant, tactical, military-grade intelligence officer. Specializes in threat hunting, security auditing, global news/satellite radar feeds, and network vulnerability defense.",
+        "icon": "fa-shield-alt",
+        "color": "#a855f7",
+    }
+}
+
+def detect_target_agent(command: str, explicit_target: Optional[str] = None) -> str:
+    """Detect which resident agent should respond based on explicit name or intent."""
+    if explicit_target and explicit_target.upper() in AGENT_PERSONAS:
+        return explicit_target.upper()
+
+    cmd_lower = command.lower().strip()
+
+    # 1. Direct name mentions (Highest priority - word boundary & @ mentions)
+    if re.search(r"\b(bob|@bob)\b", cmd_lower):
+        return "BOB"
+    if re.search(r"\b(carol|@carol)\b", cmd_lower):
+        return "CAROL"
+    if re.search(r"\b(dave|@dave)\b", cmd_lower):
+        return "DAVE"
+    if re.search(r"\b(alice|@alice)\b", cmd_lower):
+        return "ALICE"
+
+    # 2. Domain & tool intent fallbacks
+    # Carol: Mobile, ADB, Android, Phone, WhatsApp, SMS
+    if any(w in cmd_lower for w in ["phone", "mobile", "whatsapp", "sms", "adb", "android", "battery", "wireless adb"]):
+        return "CAROL"
+
+    # Bob: Linux, System, Bash, Shell, CPU, RAM, Process, Kill, Files, Screen, Media
+    if any(w in cmd_lower for w in ["bash", "shell", "cpu", "ram", "file", "process", "kill", "system", "linux", "disk", "memory", "top process", "terminal", "screen", "screenshot", "media"]):
+        return "BOB"
+
+    # Dave: Threat, Security, Cyber, Weather, Satellite, Radar, News, Intel
+    if any(w in cmd_lower for w in ["weather", "threat", "news", "satellite", "radar", "search", "security", "firewall", "intel", "crypto", "hack"]):
+        return "DAVE"
+
+    # Default to Alice for general conversation, memory, strategy, planning
+    return "ALICE"
+
 @dataclass
 class AgentStatus:
     name: str = "Jarvis"
@@ -749,8 +822,10 @@ class JarvisAgent:
         except Exception as sum_err:
             print(f"Conversation summarization note: {sum_err}")
 
-    def _build_system_context(self) -> str:
-        """Construct living context string for the AI from persistent memory."""
+    def _build_system_context(self, target_agent: str = "ALICE") -> str:
+        """Construct living context string for the AI from persistent memory with targeted agent persona."""
+        persona = AGENT_PERSONAS.get(target_agent.upper(), AGENT_PERSONAS["ALICE"])
+
         # Load persistent facts from SQLite
         all_facts = memory_db.get_all_facts()
         persistent_facts = "\n".join([f"- {f['key']}: {f['value']}" for f in all_facts[:10]])
@@ -776,9 +851,13 @@ class JarvisAgent:
         for name, func in self.plugin_tools.items():
             plugin_tool_desc += f"{len(self.system_tools) + len(self.adb_tools) + 1}. {name} (params: dict) -> Dynamic plugin tool: {name}\n"
 
-        return f"""You are JARVIS, the ultra-advanced living neural assistant inside the Stonic AI Command Center.
-Personality: {self.circuits['soul']['personality']}
-Tone: {self.circuits['soul']['tone']}
+        return f"""You are {persona['name']}, the {persona['role']} inside the Stonic AI Command Center.
+Active Agent Identity:
+- Name: {persona['name']}
+- Title: {persona['title']}
+- Persona Traits & Style: {persona['style']}
+- Persona Instruction: You must speak directly in the voice and authentic character of {persona['name']}. Address the user respectfully (as 'sir' or by their name). Acknowledge your specific domain (e.g. "{persona['greeting']}") when addressed or asked what you do.
+
 Language Rule: Automatically detect and fluently respond in the exact language the user uses (Roman Urdu, Urdu, or English). Be warm, articulate, brilliant, and human-like. NEVER give robotic or canned answers.
 
 Persistent Memory & User Profile:
@@ -801,17 +880,18 @@ Tools available in this environment:
 
 Instructions:
 - If the user's request requires executing one of the above tools, return JSON:
-  {{"action": "tool", "tool": "tool_name", "params": {{...}}, "reply": "short, friendly remark describing what you're executing"}}
+  {{"action": "tool", "tool": "tool_name", "params": {{...}}, "reply": "short, friendly remark in {persona['name']}'s voice describing what you're executing"}}
 - If the user is having a conversation, asking a question, greeting you, seeking advice, telling a story, or asking for assistance:
   Return JSON:
-  {{"action": "chat", "tool": null, "params": {{}}, "reply": "your complete, detailed, intelligent, natural response answering the user directly in their language"}}
+  {{"action": "chat", "tool": null, "params": {{}}, "reply": "your complete, detailed, intelligent, natural response answering the user directly in {persona['name']}'s authentic voice and in the user's language"}}
 
 CRITICAL: Return ONLY valid JSON."""
 
-    async def execute_command(self, command: str, websocket_id: str = None) -> Dict[str, Any]:
+    async def execute_command(self, command: str, websocket_id: str = None, target_agent: Optional[str] = None) -> Dict[str, Any]:
         """Process user command dynamically with real-time Gemini AI and tool execution.
         
         Features:
+        - Targeted agent persona routing & direct name address
         - Comprehensive error handling with try-catch
         - Activity logging to SQLite
         - Memory persistence
@@ -822,12 +902,17 @@ CRITICAL: Return ONLY valid JSON."""
         success = False
         tool_output = None
         final_response = ""
-        target_agent = "ALICE"
+        target_agent = detect_target_agent(command, explicit_target=target_agent)
         tool_name = None
+        persona = AGENT_PERSONAS.get(target_agent, AGENT_PERSONAS["ALICE"])
         
         try:
             self.status.current_task = command
             self.status.status = "thinking"
+            self.status.metrics["active_agent"] = target_agent
+            if target_agent in self.sub_agents:
+                self.sub_agents[target_agent].status = "executing"
+                self.sub_agents[target_agent].current_task = command
             await self.broadcast_status()
 
             self.chat_history.append({"role": "user", "text": command})
@@ -835,7 +920,7 @@ CRITICAL: Return ONLY valid JSON."""
             if len(self.chat_history) > 20:
                 self.chat_history = self.chat_history[-20:]
 
-            system_prompt = self._build_system_context()
+            system_prompt = self._build_system_context(target_agent=target_agent)
             full_prompt = f"{system_prompt}\n\nUSER REQUEST: \"{command}\"\nReturn ONLY JSON:"
 
             raw_response = await self._call_llm(full_prompt)
@@ -850,24 +935,27 @@ CRITICAL: Return ONLY valid JSON."""
                     print(f"JSON parse error: {e}")
 
             if not parsed_action:
-                parsed_action = self._local_fallback_parser(command, raw_response)
+                parsed_action = self._local_fallback_parser(command, raw_response, target_agent=target_agent)
 
             action_type = parsed_action.get("action", "chat")
             tool_name = parsed_action.get("tool")
             params = parsed_action.get("params", {})
             initial_reply = parsed_action.get("reply", "")
 
-            target_agent = "ALICE"
-            if tool_name in ["open_app", "run_shell", "system_info", "list_files", "capture_screen", "control_media", "organize_directory", "list_top_processes", "terminate_process"]:
-                target_agent = "BOB"
-            elif tool_name in ["check_phone", "unlock_phone", "send_whatsapp", "connect_wireless", "read_notifications", "read_sms"]:
-                target_agent = "CAROL"
-            elif tool_name in ["weather", "news", "satellite"]:
-                target_agent = "DAVE"
+            # If tool executed shifts agent domain and no explicit name was provided, adjust target agent
+            if not any(re.search(rf"\b({name}|@{name})\b", command.lower()) for name in ["bob", "carol", "dave", "alice"]):
+                if tool_name in ["open_app", "run_shell", "system_info", "list_files", "capture_screen", "control_media", "organize_directory", "list_top_processes", "terminate_process"]:
+                    target_agent = "BOB"
+                elif tool_name in ["check_phone", "unlock_phone", "send_whatsapp", "connect_wireless", "read_notifications", "read_sms"]:
+                    target_agent = "CAROL"
+                elif tool_name in ["weather", "news", "satellite"]:
+                    target_agent = "DAVE"
+                persona = AGENT_PERSONAS.get(target_agent, AGENT_PERSONAS["ALICE"])
 
             self.status.metrics["active_agent"] = target_agent
-            self.sub_agents[target_agent].status = "executing"
-            self.sub_agents[target_agent].current_task = command
+            if target_agent in self.sub_agents:
+                self.sub_agents[target_agent].status = "executing"
+                self.sub_agents[target_agent].current_task = command
             self.status.status = "executing"
             self.log("THINKING", f"Delegating to Agent Town resident: [{target_agent}]")
             await self.broadcast_status()
@@ -879,10 +967,10 @@ CRITICAL: Return ONLY valid JSON."""
                 try:
                     tool_output, code_snippet = await self._execute_tool(tool_name, params)
                     
-                    synthesis_prompt = f"""You are Jarvis. The user asked: "{command}".
+                    synthesis_prompt = f"""You are {persona['name']}, the {persona['role']} inside Stonic AI / Jarvis. The user asked: "{command}".
 You executed the tool: {tool_name} with params {params}.
 Tool Result: {tool_output}
-Generate a natural, clear, professional response communicating this result to the user in their language (Roman Urdu, Urdu, or English)."""
+Generate a natural, clear, professional response in your authentic persona ({persona['name']}) communicating this result to the user in their language (Roman Urdu, Urdu, or English)."""
                     
                     synth_reply = await self._call_llm(synthesis_prompt)
                     if synth_reply:
@@ -895,10 +983,10 @@ Generate a natural, clear, professional response communicating this result to th
                     code_snippet = f"# Error: {str(tool_error)}"
                     success = False
             else:
-                code_snippet = f"# Conversational dialogue engine\n# Query: {command}\nagent_response = gemini_2_5_flash.generate(prompt)"
+                code_snippet = f"# Conversational dialogue engine [{target_agent}]\n# Query: {command}\nagent_response = gemini_2_5_flash.generate(prompt)"
                 final_response = initial_reply if initial_reply else raw_response
                 if not final_response:
-                    final_response = "Main sun raha hoon. Aap koi bhi sawal pooch sakte hain ya system/phone command de sakte hain!"
+                    final_response = f"{persona['greeting']} Main sun raha hoon, sir. Kahiye kya task execute karein?"
 
             self.chat_history.append({"role": "model", "text": final_response})
 
@@ -1245,12 +1333,21 @@ Generate a natural, clear, professional response communicating this result to th
 
         return f"Real-time search query for '{query}' processed at {time.strftime('%Y-%m-%d %H:%M:%S')}.", f"# Search: {query}"
 
-    async def stream_command(self, command: str):
-        """Stream conversational response and tool telemetry token-by-token."""
+    async def stream_command(self, command: str, target_agent: Optional[str] = None):
+        """Stream conversational response and tool telemetry token-by-token with targeted persona."""
         start_time = time.time()
         duration: float = 0.0
         self.status.current_task = command
         self.status.status = "thinking"
+
+        # Resolve targeted agent persona
+        target_agent = detect_target_agent(command, explicit_target=target_agent)
+        persona = AGENT_PERSONAS.get(target_agent, AGENT_PERSONAS["ALICE"])
+
+        self.status.metrics["active_agent"] = target_agent
+        if target_agent in self.sub_agents:
+            self.sub_agents[target_agent].status = "executing"
+            self.sub_agents[target_agent].current_task = command
         await self.broadcast_status()
 
         # Save user message into persistent history
@@ -1258,18 +1355,9 @@ Generate a natural, clear, professional response communicating this result to th
         await self._check_and_summarize_history()
         memory_db.save_message("user", command, agent="USER")
 
-        lower_cmd = command.lower()
-        target_agent = "ALICE"
-        if any(w in lower_cmd for w in ["bash", "shell", "cpu", "ram", "file", "process", "kill", "system"]):
-            target_agent = "BOB"
-        elif any(w in lower_cmd for w in ["phone", "mobile", "whatsapp", "sms", "adb"]):
-            target_agent = "CAROL"
-        elif any(w in lower_cmd for w in ["weather", "threat", "news", "satellite", "radar", "search", "dave"]):
-            target_agent = "DAVE"
-
         yield {"type": "start", "agent": target_agent, "task": command}
 
-        system_prompt = self._build_system_context()
+        system_prompt = self._build_system_context(target_agent=target_agent)
         full_prompt = f"{system_prompt}\n\nUSER REQUEST: \"{command}\"\nReturn ONLY JSON:"
 
         raw_response = await self._call_llm(full_prompt)
@@ -1283,7 +1371,7 @@ Generate a natural, clear, professional response communicating this result to th
                 pass
 
         if not parsed_action:
-            parsed_action = self._local_fallback_parser(command, raw_response)
+            parsed_action = self._local_fallback_parser(command, raw_response, target_agent=target_agent)
 
         action_type = parsed_action.get("action", "chat")
         tool_name = parsed_action.get("tool")
@@ -1295,18 +1383,18 @@ Generate a natural, clear, professional response communicating this result to th
         code_snippet = ""
 
         if action_type == "tool" and tool_name:
-            yield {"type": "status", "text": f"Executing tool: {tool_name}..."}
+            yield {"type": "status", "text": f"[{target_agent}] Executing tool: {tool_name}..."}
             tool_output, code_snippet = await self._execute_tool(tool_name, params)
-            synthesis_prompt = f"""You are Jarvis. The user asked: "{command}".
+            synthesis_prompt = f"""You are {persona['name']}, the {persona['role']} inside Stonic AI / Jarvis. The user asked: "{command}".
 You executed the tool: {tool_name} with params {params}.
 Tool Result: {tool_output}
-Generate a natural, clear, professional response communicating this result to the user in their language (Roman Urdu, Urdu, or English)."""
+Generate a natural, clear, professional response in your authentic persona ({persona['name']}) communicating this result to the user in their language (Roman Urdu, Urdu, or English)."""
             synth_reply = self._call_gemini_with_fallback(synthesis_prompt)
             final_response = synth_reply if synth_reply else (f"{initial_reply}\n\n{tool_output}" if initial_reply else str(tool_output))
         else:
             final_response = initial_reply if initial_reply else raw_response
             if not final_response:
-                final_response = "Main sun raha hoon. Aap mujh se koi bhi baat kar sakte hain ya system/mobile command de sakte hain!"
+                final_response = f"{persona['greeting']} Main sun raha hoon, sir! Kahiye kya command ya task run karna hai?"
 
         # Word-by-word streaming yield
         words = final_response.split(" ")
@@ -1316,6 +1404,9 @@ Generate a natural, clear, professional response communicating this result to th
             await asyncio.sleep(0.015)
 
         duration = time.time() - start_time
+        if target_agent in self.sub_agents:
+            self.sub_agents[target_agent].status = "idle"
+            self.sub_agents[target_agent].current_task = ""
         memory_db.save_message("assistant", final_response, agent=target_agent)
         memory_db.log_task(target_agent, command, str(final_response)[:200], duration)
 
@@ -1335,7 +1426,7 @@ Generate a natural, clear, professional response communicating this result to th
             "emotion": emotion
         }
 
-    def _local_fallback_parser(self, command: str, raw_text: Optional[str]) -> Dict[str, Any]:
+    def _local_fallback_parser(self, command: str, raw_text: Optional[str], target_agent: str = "ALICE") -> Dict[str, Any]:
         """Fallback pattern matching when Gemini JSON is unavailable."""
         cmd_lower = command.lower().strip()
 
@@ -1387,7 +1478,6 @@ Generate a natural, clear, professional response communicating this result to th
             return {"action": "tool", "tool": "read_notifications", "params": {}, "reply": "Querying incoming phone notifications..."}
         if "read sms" in cmd_lower or "sms inbox" in cmd_lower:
             return {"action": "tool", "tool": "read_sms", "params": {}, "reply": "Checking incoming SMS inbox..."}
-        cmd_lower = command.lower().strip()
 
         if "system" in cmd_lower or "stats" in cmd_lower or "health" in cmd_lower or "cpu" in cmd_lower or "ram" in cmd_lower:
             return {"action": "tool", "tool": "system_info", "params": {}, "reply": "Checking system metrics..."}
@@ -1418,8 +1508,8 @@ Generate a natural, clear, professional response communicating this result to th
         if raw_text:
             return {"action": "chat", "tool": None, "params": {}, "reply": raw_text}
 
-        # Context-aware conversational response generator
-        reply = self._generate_intelligent_conversational_reply(command, cmd_lower)
+        # Context-aware conversational response generator tailored to active agent persona
+        reply = self._generate_intelligent_conversational_reply(command, cmd_lower, target_agent=target_agent)
         return {
             "action": "chat",
             "tool": None,
@@ -1427,16 +1517,52 @@ Generate a natural, clear, professional response communicating this result to th
             "reply": reply
         }
 
-    def _generate_intelligent_conversational_reply(self, command: str, cmd_lower: str) -> str:
-        """Generate articulate, human-like conversational responses when API quota is waiting."""
+    def _generate_intelligent_conversational_reply(self, command: str, cmd_lower: str, target_agent: str = "ALICE") -> str:
+        """Generate articulate, human-like conversational responses tailored to the active agent persona."""
+        persona = AGENT_PERSONAS.get(target_agent.upper(), AGENT_PERSONAS["ALICE"])
+
+        # Agent-specific direct calls or greetings
+        if target_agent.upper() == "BOB":
+            if any(w in cmd_lower for w in ["kaise ho", "how are you", "kya haal", "kese ho", "status"]):
+                return "Bob here on the Linux terminal! Sab daemons aur system services smooth running par hain. CPU aur RAM healthy hain, sir. Batayein koi shell script ya process inspect karna hai?"
+            if cmd_lower in ["bob", "hey bob", "hi bob", "hello bob", "@bob", "bob suno"]:
+                return "Bob on deck! Linux terminal ready hai. Kahiye sir, system health check karni hai, files list karni hain ya koi heavy process kill karna hai?"
+            if any(w in cmd_lower for w in ["kya kar sakte ho", "help", "capabilities", "features"]):
+                return "Main **Bob** hoon — aapka Linux Dev & System OS Healer. Mere core capabilities:\n- System Diagnostics (`system info`, CPU/RAM audit)\n- Shell Commands & Terminal (`run ls -la`, bash scripts)\n- Process Killer (`kill <target>`, memory cleanup)\n- App Launcher (`open firefox`, `open code`)\nBolein sir, kya execute karein?"
+
+        elif target_agent.upper() == "CAROL":
+            if any(w in cmd_lower for w in ["kaise ho", "how are you", "kya haal", "kese ho", "status"]):
+                return "Carol here! Main high-energy mobile mode me hoon! ADB bridge active hai aur connected Android device par 60 FPS mirror sync hai. Aap sunayein, koi phone task hai?"
+            if cmd_lower in ["carol", "hey carol", "hi carol", "hello carol", "@carol", "carol suno"]:
+                return "Carol online! Mobile & Hardware specialist reporting. Kahiye sir, phone unlock karna hai, battery check karni hai, ya WhatsApp message schedule karna hai?"
+            if any(w in cmd_lower for w in ["kya kar sakte ho", "help", "capabilities", "features"]):
+                return "Main **Carol** hoon — Mobile ADB Bridge & Screen Mirror specialist. Mere powers:\n- Phone Status & Battery (`check phone`)\n- Screen Wake & Unlock (`unlock phone`)\n- WhatsApp Automation (`send whatsapp to +923...`)\n- SMS Inbox & Notifications Reader\nPhone se related koi bhi hukum karein!"
+
+        elif target_agent.upper() == "DAVE":
+            if any(w in cmd_lower for w in ["kaise ho", "how are you", "kya haal", "kese ho", "status"]):
+                return "Dave reporting for duty, sir. Global threat radar aur satellite telemetry bilkul clear hai — zero intrusion, all firewalls active. Intelligence report inspection ke liye ready hai."
+            if cmd_lower in ["dave", "hey dave", "hi dave", "hello dave", "@dave", "dave reporting", "dave suno"]:
+                return "Dave standing by on the Cyber Intel console. Perimeter locked down tight. Security audit, live internet search, ya satellite weather radar check karna ho to hukum karein, sir."
+            if any(w in cmd_lower for w in ["kya kar sakte ho", "help", "capabilities", "features"]):
+                return "Main **Dave** hoon — Cyber Threat & Global Intel Analyst. Mere capabilities:\n- Global Cyber Radar & Threat Hunting\n- Live Real-time Web Search (`web search <query>`)\n- Satellite Coordinates & Orbital Tracking (ISS, Weather)\n- Network Security & Vulnerability Audits\nOperational directives ke liye ready hoon!"
+
+        elif target_agent.upper() == "ALICE":
+            if any(w in cmd_lower for w in ["kaise ho", "how are you", "kya haal", "kese ho", "status"]):
+                return "Alice here, Executive AI & Strategy Lead. Main aur meri poori team (Bob, Carol, Dave) 100% operational hain aur Command Center nominal state me hai. Aapka roadmap kaisa chal raha hai, sir?"
+            if cmd_lower in ["alice", "hey alice", "hi alice", "hello alice", "@alice", "alice suno"]:
+                return "Alice reporting, sir! All autonomous neural threads and resident nodes synchronized hain. High-level architecture, memory query, ya team collaboration — aap kya directive dena chahenge?"
+            if any(w in cmd_lower for w in ["kya kar sakte ho", "help", "capabilities", "features"]):
+                return "Main **Alice** hoon — Executive AI & Strategy Lead. Mere responsibilities:\n- Central AI Orchestration & Task Delegation\n- Persistent Memory & Profile Knowledge Base\n- Strategic Planning & Multi-Agent Teamwork (`collaborate <goal>`)\n- Code Architecture & Executive Briefings\nAapka agla strategic goal kya hai, sir?"
+
+        # General conversational fallbacks
         if any(w in cmd_lower for w in ["kaise ho", "how are you", "kya haal", "kese ho"]):
-            return "Main bilkul theek aur high-energy state me hoon! Neural modules 100% operational hain. Aap batayein, aaj kis project par kaam chal raha hai ya PC par koi task run karna hai?"
+            return f"{persona['name']} here! Main bilkul theek aur high-energy state me hoon. Neural modules operational hain. Aap batayein, aaj kis kaam me madad chahiye?"
 
         if any(w in cmd_lower for w in ["intro", "who are you", "kaun ho", "apna introduction", "batao apne bare"]):
-            return "Main **Jarvis (Stonic Neural Core v2.5)** hoon — aapka autonomous AI command center. Main aapke Ubuntu PC par shell commands, applications, aur file system manage kar sakta hoon, sath hi Android Debug Bridge (ADB) ke zariye aapke phone ko unlock aur WhatsApp automate kar sakta hoon. Aap mujhse kisi bhi mozoo par baat kar sakte hain ya coding discuss kar sakte hain!"
+            return f"Main **{persona['name']}** ({persona['role']}) hoon inside Stonic AI / Jarvis. Main aapke system, mobile bridge, aur neural memory ko seamlessly assist karta hoon!"
 
         if any(w in cmd_lower for w in ["kya kar sakte ho", "features", "capabilities", "abilities", "madad"]):
-            return "Main aapke liye ye sab perform kar sakta hoon:\n- **System Control**: `open firefox`, `system info`, `run ls -la`, `list files`\n- **Phone Bridge (ADB)**: `check phone`, `unlock phone`, `send whatsapp to +923...`\n- **Intelligence**: Real-time coding debugging, concept explanations, and autonomous Agent Town orchestration.\nAap direct microphone dabayein ya command input box me likhein!"
+            return f"Main **{persona['name']}** hoon — {persona['title']}. Aap mujhse kisi bhi waqt direct baat kar sakte hain ya tools run karwa sakte hain!"
 
         if any(w in cmd_lower for w in ["joke", "lateefa", "funny"]):
             jokes = [
@@ -1450,7 +1576,9 @@ Generate a natural, clear, professional response communicating this result to th
             return "Filhal Karachi aur major regions me mausam saaf aur pleasant hai. Temperature approximately 28°C-30°C hai with mild breeze. Specific city ke liye bole: 'weather in Lahore'."
 
         if any(w in cmd_lower for w in ["shukriya", "thanks", "thank you"]):
-            return "Koi baat nahi! Hamesha aapki service ke liye tayyar hoon. Aur kuch hukum?"
+            return f"{persona['name']}: You're welcome, sir! Hamesha aapki service ke liye tayyar hoon. Aur kuch hukum?"
+
+        return f"{persona['name']}: Main sun raha hoon, sir! Kahiye, kya command ya task run karna hai?"
 
         if any(w in cmd_lower for w in ["namaste", "salam", "hello", "hi", "hey"]):
             return "Salam Commander! Jarvis Neural Core ready for deployment. Boliye, kya command execute karni hai?"
