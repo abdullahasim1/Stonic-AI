@@ -3,48 +3,93 @@
 // MODULAR COMPONENT ORCHESTRATOR
 // =========================================================
 
-import { state, playSciFiSound, stopAnyActiveSpeech } from './modules/state.js';
-import { initThemeAndAccessibility } from './modules/theme.js';
-import { appendChatMessage } from './modules/chat_terminal.js';
-import { connectWS, sendCommand, syncCircuits } from './modules/websocket.js';
+import {
+  state,
+  playSciFiSound,
+  stopAnyActiveSpeech,
+  toggleSFX,
+} from "./modules/state.js?v=5.0";
+import { initThemeAndAccessibility } from "./modules/theme.js?v=5.0";
+import { appendChatMessage } from "./modules/chat_terminal.js?v=5.0";
+import {
+  connectWS,
+  sendCommand,
+  syncCircuits,
+} from "./modules/websocket.js?v=5.0";
 import {
   drawMindCircuits,
   initCoreVisualizer,
   initSpeechRecognition,
   toggleVoiceInput,
-  speakVoice
-} from './modules/voice_assistant.js';
+  speakVoice,
+} from "./modules/voice_assistant.js?v=5.0";
 import {
   setupCircuitModals,
   renderMemoryItems,
-  renderSkillsMatrix
-} from './modules/circuit_modals.js';
-import { initGlobe } from './modules/globe.js';
+  renderSkillsMatrix,
+} from "./modules/circuit_modals.js?v=5.0";
+import { initGlobe } from "./modules/globe.js?v=5.0";
 import {
   initAgentTown,
   triggerTownSpeech,
   updateTownBadges,
-  triggerTeamCollaborationWorkflow
-} from './modules/agent_town.js';
-import { initWhiteboard } from './modules/whiteboard.js';
-import { initCodeRunner } from './modules/code_runner.js';
-import { initCommunicationHub } from './modules/communication.js';
-import { initMediaLink } from './modules/media_link.js';
+  triggerTeamCollaborationWorkflow,
+  openAgentMissionDrawer,
+  closeAgentMissionDrawer,
+} from "./modules/agent_town.js?v=5.0";
+import { initWhiteboard } from "./modules/whiteboard.js?v=5.0";
+import { initCodeRunner } from "./modules/code_runner.js?v=5.0";
+import { initCommunicationHub } from "./modules/communication.js?v=5.0";
+import { initMediaLink } from "./modules/media_link.js?v=5.0";
 import {
   initAnalyticsDashboard,
-  initReportsGenerator
-} from './modules/analytics_reports.js';
-import { setupProcessManager } from './modules/process_manager.js';
+  initReportsGenerator,
+} from "./modules/analytics_reports.js?v=5.0";
+import { setupProcessManager } from "./modules/process_manager.js?v=5.0";
+import {
+  initCommandPalette,
+  openCommandPalette,
+} from "./modules/command_palette.js?v=5.0";
 
 const COMMAND_SUGGESTIONS = [
-  "system info", "check phone", "unlock phone", "open firefox",
-  "open code", "list files", "run ", "send whatsapp to ",
-  "take screenshot", "play music", "pause music",
-  "organize downloads", "check processes", "show tasks"
+  "system info",
+  "check phone",
+  "unlock phone",
+  "open firefox",
+  "open code",
+  "list files",
+  "run ",
+  "send whatsapp to ",
+  "take screenshot",
+  "play music",
+  "pause music",
+  "organize downloads",
+  "check processes",
+  "show tasks",
 ];
 
-const THEMES = ['theme-professional', 'theme-cyberpunk', 'theme-light', 'theme-dark'];
-const EMOJIS = ['😊', '😂', '❤️', '👍', '🎵', '🎮', '📱', '💻', '☕', '🔥', '✨', '📁', '📸', '💬'];
+const THEMES = [
+  "theme-professional",
+  "theme-cyberpunk",
+  "theme-light",
+  "theme-dark",
+];
+const EMOJIS = [
+  "😊",
+  "😂",
+  "❤️",
+  "👍",
+  "🎵",
+  "🎮",
+  "📱",
+  "💻",
+  "☕",
+  "🔥",
+  "✨",
+  "📁",
+  "📸",
+  "💬",
+];
 
 let commandHistory = [];
 let historyIndex = -1;
@@ -52,27 +97,28 @@ let wsConnected = false;
 let heartbeatInterval = null;
 let statusBadgeInterval = null;
 
-function showToast(message, type = 'info') {
-  let container = document.getElementById('toast-container');
+function showToast(message, type = "info") {
+  let container = document.getElementById("toast-container");
   if (!container) {
-    container = document.createElement('div');
-    container.id = 'toast-container';
-    container.style.cssText = 'position:fixed;top:20px;right:20px;z-index:9999;display:flex;flex-direction:column;gap:10px;';
+    container = document.createElement("div");
+    container.id = "toast-container";
+    container.style.cssText =
+      "position:fixed;top:20px;right:20px;z-index:9999;display:flex;flex-direction:column;gap:10px;";
     document.body.appendChild(container);
   }
 
-  const toast = document.createElement('div');
+  const toast = document.createElement("div");
   const bgColors = {
-    success: '#10b981',
-    error: '#ef4444',
-    info: '#3b82f6',
-    warning: '#f59e0b'
+    success: "#10b981",
+    error: "#ef4444",
+    info: "#3b82f6",
+    warning: "#f59e0b",
   };
   toast.style.cssText = `background:${bgColors[type] || bgColors.info};color:#fff;padding:12px 20px;border-radius:8px;box-shadow:0 4px 12px rgba(0,0,0,0.3);font-family:system-ui,sans-serif;font-size:14px;min-width:250px;max-width:350px;animation:slideInRight 0.3s ease-out;cursor:pointer;transition:opacity 0.3s,transform 0.3s;`;
   toast.textContent = message;
-  toast.title = 'Click to dismiss';
+  toast.title = "Click to dismiss";
 
-  toast.addEventListener('click', () => dismissToast(toast));
+  toast.addEventListener("click", () => dismissToast(toast));
   container.appendChild(toast);
 
   setTimeout(() => dismissToast(toast), 4000);
@@ -80,20 +126,23 @@ function showToast(message, type = 'info') {
 
 function dismissToast(toast) {
   if (toast && toast.parentNode) {
-    toast.style.opacity = '0';
-    toast.style.transform = 'translateX(100%)';
+    toast.style.opacity = "0";
+    toast.style.transform = "translateX(100%)";
     setTimeout(() => toast.parentNode?.removeChild(toast), 300);
   }
 }
 
 function initLiveClock() {
-  let clockEl = document.getElementById('live-clock');
+  let clockEl = document.getElementById("live-clock");
   if (!clockEl) {
-    const titlebar = document.querySelector('.titlebar, .jarvis-titlebar, header');
+    const titlebar = document.querySelector(
+      ".titlebar, .jarvis-titlebar, header",
+    );
     if (titlebar) {
-      clockEl = document.createElement('span');
-      clockEl.id = 'live-clock';
-      clockEl.style.cssText = 'margin-left:auto;font-family:monospace;font-size:14px;opacity:0.8;padding:0 15px;';
+      clockEl = document.createElement("span");
+      clockEl.id = "live-clock";
+      clockEl.style.cssText =
+        "margin-left:auto;font-family:monospace;font-size:14px;opacity:0.8;padding:0 15px;";
       titlebar.appendChild(clockEl);
     }
   }
@@ -101,7 +150,7 @@ function initLiveClock() {
   function updateClock() {
     if (clockEl) {
       const now = new Date();
-      clockEl.textContent = now.toLocaleTimeString('en-US', { hour12: false });
+      clockEl.textContent = now.toLocaleTimeString("en-US", { hour12: false });
     }
   }
   updateClock();
@@ -109,51 +158,61 @@ function initLiveClock() {
 }
 
 function initThemeToggle() {
-  let themeBtn = document.getElementById('theme-toggle-btn');
+  let themeBtn = document.getElementById("theme-toggle-btn");
   if (!themeBtn) {
-    const titlebar = document.querySelector('.titlebar, .jarvis-titlebar, header');
+    const titlebar = document.querySelector(
+      ".titlebar, .jarvis-titlebar, header",
+    );
     if (titlebar) {
-      themeBtn = document.createElement('button');
-      themeBtn.id = 'theme-toggle-btn';
-      themeBtn.innerHTML = '🎨';
-      themeBtn.title = 'Toggle Theme';
-      themeBtn.style.cssText = 'background:none;border:none;color:inherit;font-size:18px;cursor:pointer;padding:5px 10px;border-radius:4px;transition:background 0.2s;';
-      const existingClock = document.getElementById('live-clock');
+      themeBtn = document.createElement("button");
+      themeBtn.id = "theme-toggle-btn";
+      themeBtn.innerHTML = "🎨";
+      themeBtn.title = "Toggle Theme";
+      themeBtn.style.cssText =
+        "background:none;border:none;color:inherit;font-size:18px;cursor:pointer;padding:5px 10px;border-radius:4px;transition:background 0.2s;";
+      const existingClock = document.getElementById("live-clock");
       if (existingClock) {
-        existingClock.parentNode.insertBefore(themeBtn, existingClock.nextSibling);
+        existingClock.parentNode.insertBefore(
+          themeBtn,
+          existingClock.nextSibling,
+        );
       } else {
         titlebar.appendChild(themeBtn);
       }
     }
   }
 
-  const savedTheme = localStorage.getItem('jarvis-theme');
+  const savedTheme = localStorage.getItem("jarvis-theme");
   if (savedTheme && THEMES.includes(savedTheme)) {
     document.body.classList.remove(...THEMES);
     document.body.classList.add(savedTheme);
   }
 
-  themeBtn?.addEventListener('click', () => {
-    const currentTheme = THEMES.find(t => document.body.classList.contains(t)) || THEMES[0];
+  themeBtn?.addEventListener("click", () => {
+    const currentTheme =
+      THEMES.find((t) => document.body.classList.contains(t)) || THEMES[0];
     const currentIndex = THEMES.indexOf(currentTheme);
     const nextIndex = (currentIndex + 1) % THEMES.length;
     const nextTheme = THEMES[nextIndex];
 
     document.body.classList.remove(...THEMES);
     document.body.classList.add(nextTheme);
-    localStorage.setItem('jarvis-theme', nextTheme);
-    showToast(`Theme: ${nextTheme.replace('theme-', '')}`, 'info');
+    localStorage.setItem("jarvis-theme", nextTheme);
+    showToast(`Theme: ${nextTheme.replace("theme-", "")}`, "info");
   });
 }
 
 function initOnlineStatus() {
-  let statusBadge = document.getElementById('connection-status');
+  let statusBadge = document.getElementById("connection-status");
   if (!statusBadge) {
-    const titlebar = document.querySelector('.titlebar, .jarvis-titlebar, header');
+    const titlebar = document.querySelector(
+      ".titlebar, .jarvis-titlebar, header",
+    );
     if (titlebar) {
-      statusBadge = document.createElement('span');
-      statusBadge.id = 'connection-status';
-      statusBadge.style.cssText = 'display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:12px;font-size:12px;font-weight:600;margin-left:10px;';
+      statusBadge = document.createElement("span");
+      statusBadge.id = "connection-status";
+      statusBadge.style.cssText =
+        "display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:12px;font-size:12px;font-weight:600;margin-left:10px;";
       titlebar.insertBefore(statusBadge, titlebar.firstChild);
     }
   }
@@ -162,13 +221,13 @@ function initOnlineStatus() {
     if (statusBadge) {
       wsConnected = online;
       if (online) {
-        statusBadge.innerHTML = '● ONLINE';
-        statusBadge.style.background = 'rgba(16, 185, 129, 0.2)';
-        statusBadge.style.color = '#10b981';
+        statusBadge.innerHTML = "● ONLINE";
+        statusBadge.style.background = "rgba(16, 185, 129, 0.2)";
+        statusBadge.style.color = "#10b981";
       } else {
-        statusBadge.innerHTML = '● OFFLINE';
-        statusBadge.style.background = 'rgba(239, 68, 68, 0.2)';
-        statusBadge.style.color = '#ef4444';
+        statusBadge.innerHTML = "● OFFLINE";
+        statusBadge.style.background = "rgba(239, 68, 68, 0.2)";
+        statusBadge.style.color = "#ef4444";
       }
     }
   }
@@ -176,9 +235,9 @@ function initOnlineStatus() {
   window.wsConnectionChange = (connected) => {
     updateStatus(connected);
     if (connected) {
-      showToast('Connected to server', 'success');
+      showToast("Connected to server", "success");
     } else {
-      showToast('Connection lost', 'error');
+      showToast("Connection lost", "error");
     }
   };
 
@@ -187,7 +246,7 @@ function initOnlineStatus() {
   heartbeatInterval = setInterval(() => {
     if (window.ws && window.ws.readyState === WebSocket.OPEN) {
       try {
-        window.ws.send(JSON.stringify({ type: 'ping' }));
+        window.ws.send(JSON.stringify({ type: "ping" }));
       } catch (e) {
         updateStatus(false);
       }
@@ -201,22 +260,30 @@ function initOnlineStatus() {
 
 function initAgentBadgeClicks() {
   const badges = [
-    { id: 'badge-alice', taskPrompt: 'alice: start the project planning workflow' },
-    { id: 'badge-bob', taskPrompt: 'bob: run system diagnostics' },
-    { id: 'badge-carol', taskPrompt: 'carol: generate the weekly report' },
-    { id: 'badge-dave', taskPrompt: 'dave: check all system logs' }
+    {
+      id: "badge-alice",
+      taskPrompt: "alice: start the project planning workflow",
+    },
+    { id: "badge-bob", taskPrompt: "bob: run system diagnostics" },
+    { id: "badge-carol", taskPrompt: "carol: generate the weekly report" },
+    { id: "badge-dave", taskPrompt: "dave: check all system logs" },
   ];
 
   badges.forEach(({ id, taskPrompt }) => {
     const badge = document.getElementById(id);
     if (badge) {
-      badge.style.cursor = 'pointer';
-      badge.addEventListener('click', () => {
-        const commandInputBox = (document.getElementById('command-input-box') || document.getElementById('command-input'));
+      badge.style.cursor = "pointer";
+      badge.addEventListener("click", () => {
+        const commandInputBox =
+          document.getElementById("command-input-box") ||
+          document.getElementById("command-input");
         if (commandInputBox) {
           commandInputBox.value = taskPrompt;
           commandInputBox.focus();
-          showToast(`Agent ${id.replace('badge-', '').toUpperCase()} task loaded`, 'info');
+          showToast(
+            `Agent ${id.replace("badge-", "").toUpperCase()} task loaded`,
+            "info",
+          );
         }
       });
     }
@@ -224,15 +291,18 @@ function initAgentBadgeClicks() {
 }
 
 function initCommandAutocomplete() {
-  const commandInputBox = (document.getElementById('command-input-box') || document.getElementById('command-input'));
+  const commandInputBox =
+    document.getElementById("command-input-box") ||
+    document.getElementById("command-input");
   if (!commandInputBox) return;
 
-  let dropdown = document.getElementById('autocomplete-dropdown');
+  let dropdown = document.getElementById("autocomplete-dropdown");
   if (!dropdown) {
-    dropdown = document.createElement('div');
-    dropdown.id = 'autocomplete-dropdown';
-    dropdown.style.cssText = 'position:absolute;bottom:100%;left:0;right:0;background:#1e293b;border:1px solid #334155;border-radius:8px;max-height:200px;overflow-y:auto;display:none;z-index:1000;box-shadow:0 4px 12px rgba(0,0,0,0.4);';
-    commandInputBox.parentElement.style.position = 'relative';
+    dropdown = document.createElement("div");
+    dropdown.id = "autocomplete-dropdown";
+    dropdown.style.cssText =
+      "position:absolute;bottom:100%;left:0;right:0;background:#1e293b;border:1px solid #334155;border-radius:8px;max-height:200px;overflow-y:auto;display:none;z-index:1000;box-shadow:0 4px 12px rgba(0,0,0,0.4);";
+    commandInputBox.parentElement.style.position = "relative";
     commandInputBox.parentElement.appendChild(dropdown);
   }
 
@@ -240,140 +310,170 @@ function initCommandAutocomplete() {
 
   function showSuggestions(text) {
     if (text.length < 2) {
-      dropdown.style.display = 'none';
+      dropdown.style.display = "none";
       return;
     }
 
-    const matches = COMMAND_SUGGESTIONS.filter(cmd =>
-      cmd.toLowerCase().startsWith(text.toLowerCase())
+    const matches = COMMAND_SUGGESTIONS.filter((cmd) =>
+      cmd.toLowerCase().startsWith(text.toLowerCase()),
     );
 
     if (matches.length === 0) {
-      dropdown.style.display = 'none';
+      dropdown.style.display = "none";
       return;
     }
 
-    dropdown.innerHTML = matches.map((cmd, i) =>
-      `<div class="autocomplete-item" data-index="${i}" style="padding:10px 15px;cursor:pointer;font-family:system-ui,sans-serif;font-size:14px;color:#e2e8f0;${i === selectedIndex ? 'background:#3b82f6;' : ''}">${cmd}</div>`
-    ).join('');
+    dropdown.innerHTML = matches
+      .map(
+        (cmd, i) =>
+          `<div class="autocomplete-item" data-index="${i}" style="padding:10px 15px;cursor:pointer;font-family:system-ui,sans-serif;font-size:14px;color:#e2e8f0;${i === selectedIndex ? "background:#3b82f6;" : ""}">${cmd}</div>`,
+      )
+      .join("");
 
-    dropdown.querySelectorAll('.autocomplete-item').forEach(item => {
-      item.addEventListener('click', () => {
+    dropdown.querySelectorAll(".autocomplete-item").forEach((item) => {
+      item.addEventListener("click", () => {
         commandInputBox.value = item.textContent;
-        dropdown.style.display = 'none';
+        dropdown.style.display = "none";
         commandInputBox.focus();
       });
-      item.addEventListener('mouseenter', () => {
-        dropdown.querySelectorAll('.autocomplete-item').forEach((el, idx) => {
-          el.style.background = idx === parseInt(item.dataset.index) ? '#3b82f6' : '';
+      item.addEventListener("mouseenter", () => {
+        dropdown.querySelectorAll(".autocomplete-item").forEach((el, idx) => {
+          el.style.background =
+            idx === parseInt(item.dataset.index) ? "#3b82f6" : "";
         });
       });
     });
 
-    dropdown.style.display = 'block';
+    dropdown.style.display = "block";
   }
 
-  commandInputBox.addEventListener('input', (e) => {
+  commandInputBox.addEventListener("input", (e) => {
     showSuggestions(e.target.value);
     selectedIndex = -1;
   });
 
-  commandInputBox.addEventListener('keydown', (e) => {
-    const items = dropdown.querySelectorAll('.autocomplete-item');
-    if (dropdown.style.display === 'block' && items.length > 0) {
-      if (e.key === 'ArrowDown') {
+  commandInputBox.addEventListener("keydown", (e) => {
+    const items = dropdown.querySelectorAll(".autocomplete-item");
+    if (dropdown.style.display === "block" && items.length > 0) {
+      if (e.key === "ArrowDown") {
         e.preventDefault();
         selectedIndex = Math.min(selectedIndex + 1, items.length - 1);
-        items.forEach((el, i) => el.style.background = i === selectedIndex ? '#3b82f6' : '');
-      } else if (e.key === 'ArrowUp') {
+        items.forEach(
+          (el, i) =>
+            (el.style.background = i === selectedIndex ? "#3b82f6" : ""),
+        );
+      } else if (e.key === "ArrowUp") {
         e.preventDefault();
         selectedIndex = Math.max(selectedIndex - 1, 0);
-        items.forEach((el, i) => el.style.background = i === selectedIndex ? '#3b82f6' : '');
-      } else if (e.key === 'Enter' && selectedIndex >= 0) {
+        items.forEach(
+          (el, i) =>
+            (el.style.background = i === selectedIndex ? "#3b82f6" : ""),
+        );
+      } else if (e.key === "Enter" && selectedIndex >= 0) {
         e.preventDefault();
         commandInputBox.value = items[selectedIndex].textContent;
-        dropdown.style.display = 'none';
-      } else if (e.key === 'Enter') {
-        dropdown.style.display = 'none';
-      } else if (e.key === 'Escape') {
-        dropdown.style.display = 'none';
+        dropdown.style.display = "none";
+      } else if (e.key === "Enter") {
+        dropdown.style.display = "none";
+      } else if (e.key === "Escape") {
+        dropdown.style.display = "none";
       }
     }
   });
 
-  commandInputBox.addEventListener('blur', () => {
-    setTimeout(() => { dropdown.style.display = 'none'; }, 200);
+  commandInputBox.addEventListener("blur", () => {
+    setTimeout(() => {
+      dropdown.style.display = "none";
+    }, 200);
   });
 }
 
 function initEmojiPicker() {
-  const commandInputBox = (document.getElementById('command-input-box') || document.getElementById('command-input'));
+  const commandInputBox =
+    document.getElementById("command-input-box") ||
+    document.getElementById("command-input");
   if (!commandInputBox) return;
 
-  let emojiBtn = document.getElementById('emoji-picker-btn');
+  let emojiBtn = document.getElementById("emoji-picker-btn");
   if (!emojiBtn) {
-    const inputWrapper = document.querySelector('.input-wrapper, .command-input-wrapper, #command-input')?.parentElement;
+    const inputWrapper = document.querySelector(
+      ".input-wrapper, .command-input-wrapper, #command-input",
+    )?.parentElement;
     if (inputWrapper) {
-      emojiBtn = document.createElement('button');
-      emojiBtn.id = 'emoji-picker-btn';
-      emojiBtn.innerHTML = '😀';
-      emojiBtn.title = 'Insert Emoji';
-      emojiBtn.type = 'button';
-      emojiBtn.style.cssText = 'background:none;border:none;font-size:18px;cursor:pointer;padding:5px;';
+      emojiBtn = document.createElement("button");
+      emojiBtn.id = "emoji-picker-btn";
+      emojiBtn.innerHTML = "😀";
+      emojiBtn.title = "Insert Emoji";
+      emojiBtn.type = "button";
+      emojiBtn.style.cssText =
+        "background:none;border:none;font-size:18px;cursor:pointer;padding:5px;";
       inputWrapper.appendChild(emojiBtn);
     }
   }
 
-  let emojiPopup = document.getElementById('emoji-popup');
+  let emojiPopup = document.getElementById("emoji-popup");
 
   function showEmojiPopup() {
     if (!emojiPopup) {
-      emojiPopup = document.createElement('div');
-      emojiPopup.id = 'emoji-popup';
-      emojiPopup.style.cssText = 'position:absolute;bottom:100%;left:0;background:#1e293b;border:1px solid #334155;border-radius:8px;padding:10px;display:grid;grid-template-columns:repeat(7,1fr);gap:5px;z-index:1001;box-shadow:0 4px 12px rgba(0,0,0,0.4);';
-      emojiPopup.innerHTML = EMOJIS.map(emoji =>
-        `<button class="emoji-item" style="background:none;border:none;font-size:20px;cursor:pointer;padding:5px;border-radius:4px;" title="${emoji}">${emoji}</button>`
-      ).join('');
-      emojiBtn.parentElement.style.position = 'relative';
+      emojiPopup = document.createElement("div");
+      emojiPopup.id = "emoji-popup";
+      emojiPopup.style.cssText =
+        "position:absolute;bottom:100%;left:0;background:#1e293b;border:1px solid #334155;border-radius:8px;padding:10px;display:grid;grid-template-columns:repeat(7,1fr);gap:5px;z-index:1001;box-shadow:0 4px 12px rgba(0,0,0,0.4);";
+      emojiPopup.innerHTML = EMOJIS.map(
+        (emoji) =>
+          `<button class="emoji-item" style="background:none;border:none;font-size:20px;cursor:pointer;padding:5px;border-radius:4px;" title="${emoji}">${emoji}</button>`,
+      ).join("");
+      emojiBtn.parentElement.style.position = "relative";
       emojiBtn.parentElement.appendChild(emojiPopup);
 
-      emojiPopup.querySelectorAll('.emoji-item').forEach(btn => {
-        btn.addEventListener('click', () => {
+      emojiPopup.querySelectorAll(".emoji-item").forEach((btn) => {
+        btn.addEventListener("click", () => {
           const emoji = btn.textContent;
           const start = commandInputBox.selectionStart;
           const end = commandInputBox.selectionEnd;
-          commandInputBox.value = commandInputBox.value.slice(0, start) + emoji + commandInputBox.value.slice(end);
-          commandInputBox.selectionStart = commandInputBox.selectionEnd = start + emoji.length;
+          commandInputBox.value =
+            commandInputBox.value.slice(0, start) +
+            emoji +
+            commandInputBox.value.slice(end);
+          commandInputBox.selectionStart = commandInputBox.selectionEnd =
+            start + emoji.length;
           commandInputBox.focus();
-          emojiPopup.style.display = 'none';
+          emojiPopup.style.display = "none";
         });
       });
     }
-    emojiPopup.style.display = emojiPopup.style.display === 'none' ? 'grid' : 'none';
+    emojiPopup.style.display =
+      emojiPopup.style.display === "none" ? "grid" : "none";
   }
 
-  emojiBtn?.addEventListener('click', (e) => {
+  emojiBtn?.addEventListener("click", (e) => {
     e.preventDefault();
     showEmojiPopup();
   });
 
-  document.addEventListener('click', (e) => {
-    if (emojiPopup && !emojiBtn.contains(e.target) && !emojiPopup.contains(e.target)) {
-      emojiPopup.style.display = 'none';
+  document.addEventListener("click", (e) => {
+    if (
+      emojiPopup &&
+      !emojiBtn.contains(e.target) &&
+      !emojiPopup.contains(e.target)
+    ) {
+      emojiPopup.style.display = "none";
     }
   });
 }
 
 function initKeyboardShortcuts() {
-  const commandInputBox = (document.getElementById('command-input-box') || document.getElementById('command-input'));
+  const commandInputBox =
+    document.getElementById("command-input-box") ||
+    document.getElementById("command-input");
 
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && commandInputBox) {
-      commandInputBox.value = '';
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && commandInputBox) {
+      commandInputBox.value = "";
       commandInputBox.blur();
     }
 
-    if (e.ctrlKey && e.key === 'k') {
+    if (e.ctrlKey && e.key === "k") {
       e.preventDefault();
       if (commandInputBox) {
         commandInputBox.focus();
@@ -383,8 +483,8 @@ function initKeyboardShortcuts() {
   });
 
   if (commandInputBox) {
-    commandInputBox.addEventListener('keydown', (e) => {
-      if (e.key === 'ArrowUp' && !e.shiftKey && !e.ctrlKey) {
+    commandInputBox.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowUp" && !e.shiftKey && !e.ctrlKey) {
         e.preventDefault();
         if (commandHistory.length > 0) {
           if (historyIndex === -1) {
@@ -392,26 +492,27 @@ function initKeyboardShortcuts() {
           } else if (historyIndex > 0) {
             historyIndex--;
           }
-          commandInputBox.value = commandHistory[historyIndex] || '';
-          commandInputBox.selectionStart = commandInputBox.selectionEnd = commandInputBox.value.length;
+          commandInputBox.value = commandHistory[historyIndex] || "";
+          commandInputBox.selectionStart = commandInputBox.selectionEnd =
+            commandInputBox.value.length;
         }
       }
 
-      if (e.key === 'ArrowDown' && !e.shiftKey && !e.ctrlKey) {
+      if (e.key === "ArrowDown" && !e.shiftKey && !e.ctrlKey) {
         e.preventDefault();
         if (historyIndex !== -1 && historyIndex < commandHistory.length - 1) {
           historyIndex++;
-          commandInputBox.value = commandHistory[historyIndex] || '';
+          commandInputBox.value = commandHistory[historyIndex] || "";
         } else {
           historyIndex = commandHistory.length;
-          commandInputBox.value = '';
+          commandInputBox.value = "";
         }
       }
     });
 
     const originalKeydown = commandInputBox.onkeydown;
-    commandInputBox.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') {
+    commandInputBox.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
         const cmd = commandInputBox.value.trim();
         if (cmd && !commandHistory.includes(cmd)) {
           commandHistory.push(cmd);
@@ -424,9 +525,9 @@ function initKeyboardShortcuts() {
 }
 
 function addStyles() {
-  if (document.getElementById('dashboard-ui-styles')) return;
-  const style = document.createElement('style');
-  style.id = 'dashboard-ui-styles';
+  if (document.getElementById("dashboard-ui-styles")) return;
+  const style = document.createElement("style");
+  style.id = "dashboard-ui-styles";
   style.textContent = `
     @keyframes slideInRight {
       from { opacity: 0; transform: translateX(100%); }
@@ -441,7 +542,9 @@ function addStyles() {
 }
 
 function init() {
-  console.log("Jarvis OS Command Center v4.0: Initializing Modular Architecture...");
+  console.log(
+    "Jarvis OS Command Center v4.0: Initializing Modular Architecture...",
+  );
 
   addStyles();
 
@@ -492,9 +595,24 @@ function init() {
   initEmojiPicker();
   initKeyboardShortcuts();
 
+  // Next-Gen Sci-Fi Systems (v5.0)
+  initCommandPalette(sendCommand);
+  initTelemetryGauges();
+  setupFullscreenPanels();
+  setupSFXToggle();
+  setupAgentMissionDrawerHandlers(sendCommand);
+
+  document
+    .getElementById("btn-open-palette")
+    ?.addEventListener("click", openCommandPalette);
+
   // 8. Command Input & Voice Event Handlers
-  const commandInputBox = document.getElementById("command-input-box") || document.getElementById("command-input");
-  const sendCommandBtn = document.getElementById("send-command-btn") || document.getElementById("btn-send-cmd");
+  const commandInputBox =
+    document.getElementById("command-input-box") ||
+    document.getElementById("command-input");
+  const sendCommandBtn =
+    document.getElementById("send-command-btn") ||
+    document.getElementById("btn-send-cmd");
   const startAiBtn = document.getElementById("start-ai-btn");
   const voiceInputToggle = document.getElementById("voice-input-toggle");
 
@@ -522,9 +640,11 @@ function init() {
   startAiBtn?.addEventListener("click", toggleVoiceInput);
   voiceInputToggle?.addEventListener("click", toggleVoiceInput);
 
-  document.getElementById("media-play-quick-btn")?.addEventListener("click", () => {
-    sendCommand("play media", callbacks);
-  });
+  document
+    .getElementById("media-play-quick-btn")
+    ?.addEventListener("click", () => {
+      sendCommand("play media", callbacks);
+    });
 
   // Responsive Layout Resizing
   window.addEventListener("resize", () => {
@@ -533,6 +653,122 @@ function init() {
 
   // Initial draw safety delay to ensure DOM dimensions are ready
   setTimeout(drawMindCircuits, 500);
+}
+
+function initTelemetryGauges() {
+  const updateGauges = async () => {
+    try {
+      const res = await fetch("/api/status");
+      const data = await res.json();
+      if (!data || !data.agent) return;
+
+      const metrics = data.agent.metrics || {};
+      const cpu = Math.round(metrics.cpu_usage || 24);
+      const ram = Math.round(metrics.ram_usage || 48);
+      const activeNodes =
+        metrics.active_nodes ||
+        (data.sub_agents ? Object.keys(data.sub_agents).length : 4);
+
+      const cpuOffset = 251.2 * (1 - Math.min(100, Math.max(0, cpu)) / 100);
+      const svgCpu = document.getElementById("svg-cpu-fill");
+      const valCpu = document.getElementById("telemetry-cpu-val");
+      if (svgCpu) svgCpu.style.strokeDashoffset = cpuOffset;
+      if (valCpu) valCpu.textContent = `${cpu}%`;
+
+      const ramOffset = 251.2 * (1 - Math.min(100, Math.max(0, ram)) / 100);
+      const svgRam = document.getElementById("svg-ram-fill");
+      const valRam = document.getElementById("telemetry-ram-val");
+      const subRam = document.getElementById("telemetry-ram-sub");
+      if (svgRam) svgRam.style.strokeDashoffset = ramOffset;
+      if (valRam) valRam.textContent = `${ram}%`;
+      if (subRam) subRam.textContent = `${ram}% Utilized // Nominal`;
+
+      const svgNodes = document.getElementById("svg-nodes-fill");
+      const valNodes = document.getElementById("telemetry-nodes-val");
+      if (svgNodes) svgNodes.style.strokeDashoffset = 0;
+      if (valNodes) valNodes.textContent = `${activeNodes} / 4`;
+
+      const valLatency = document.getElementById("telemetry-latency-val");
+      const svgLatency = document.getElementById("svg-latency-fill");
+      const lat = Math.floor(Math.random() * 6) + 8;
+      if (valLatency) valLatency.textContent = `${lat} ms`;
+      if (svgLatency)
+        svgLatency.style.strokeDashoffset = 251.2 * (1 - lat / 100);
+    } catch (e) {}
+  };
+
+  updateGauges();
+  setInterval(updateGauges, 4000);
+}
+
+function setupFullscreenPanels() {
+  document.querySelectorAll(".btn-card-fullscreen").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const card = btn.closest(".hud-card");
+      if (!card) return;
+
+      const isFs = card.classList.toggle("card-fullscreen");
+      const icon = btn.querySelector("i");
+      if (icon) {
+        icon.className = isFs ? "fas fa-compress" : "fas fa-expand";
+      }
+      playSciFiSound(isFs ? "activate" : "response");
+    });
+  });
+
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      document.querySelectorAll(".hud-card.card-fullscreen").forEach((card) => {
+        card.classList.remove("card-fullscreen");
+        const btn = card.querySelector(".btn-card-fullscreen i");
+        if (btn) btn.className = "fas fa-expand";
+      });
+    }
+  });
+}
+
+function setupSFXToggle() {
+  const btn = document.getElementById("btn-sfx-toggle");
+  if (!btn) return;
+
+  const updateBtn = () => {
+    btn.innerHTML = state.sfxEnabled
+      ? '<i class="fas fa-volume-up"></i> SFX'
+      : '<i class="fas fa-volume-mute"></i> MUTE';
+    btn.style.opacity = state.sfxEnabled ? "1" : "0.5";
+  };
+
+  updateBtn();
+
+  btn.addEventListener("click", () => {
+    const enabled = toggleSFX();
+    updateBtn();
+    if (enabled) playSciFiSound("activate");
+    showToast(enabled ? "Sci-Fi Sound FX Enabled" : "Audio Muted", "info");
+  });
+}
+
+function setupAgentMissionDrawerHandlers(onSendCommand) {
+  const btnClose = document.getElementById("btn-close-mission-drawer");
+  const btnDispatch = document.getElementById("btn-dispatch-mission");
+  const taskInput = document.getElementById("drawer-task-input");
+  const nameEl = document.getElementById("drawer-agent-name");
+
+  btnClose?.addEventListener("click", closeAgentMissionDrawer);
+
+  btnDispatch?.addEventListener("click", () => {
+    const task = taskInput?.value.trim();
+    const agentName = nameEl?.textContent || "AGENT";
+    if (!task) {
+      showToast("Please enter a mission directive.", "error");
+      return;
+    }
+    closeAgentMissionDrawer();
+    playSciFiSound("response");
+    showToast(`Mission dispatched to ${agentName}`, "success");
+    onSendCommand(`${agentName}: ${task}`);
+  });
 }
 
 window.addEventListener("DOMContentLoaded", init);

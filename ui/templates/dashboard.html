@@ -77,6 +77,21 @@
             >
               <i class="fas fa-microchip"></i> Tasks
             </button>
+            <button
+              class="titlebar-btn btn-palette-trigger"
+              id="btn-open-palette"
+              title="Spotlight Command Palette (Ctrl+K)"
+            >
+              <i class="fas fa-search"></i> Palette
+              <kbd class="titlebar-kbd">Ctrl+K</kbd>
+            </button>
+            <button
+              class="titlebar-btn"
+              id="btn-sfx-toggle"
+              title="Toggle Sci-Fi SFX Audio"
+            >
+              <i class="fas fa-volume-up"></i> SFX
+            </button>
           </div>
         </div>
 
@@ -146,8 +161,12 @@
 
         <div class="titlebar-right">
           <div class="live-clock" id="live-clock">00:00:00</div>
-          <button class="theme-toggle-btn" id="theme-toggle" title="Toggle Theme">
-              <i class="fas fa-adjust"></i>
+          <button
+            class="theme-toggle-btn"
+            id="theme-toggle"
+            title="Toggle Theme"
+          >
+            <i class="fas fa-adjust"></i>
           </button>
           <div
             class="wake-word-pill"
@@ -165,6 +184,118 @@
         </div>
       </header>
 
+      <!-- Holographic Sci-Fi Telemetry Gauges Strip -->
+      <section class="holographic-telemetry-strip" id="telemetry-strip">
+        <div class="telemetry-gauge-card" id="gauge-card-cpu">
+          <div class="gauge-circle-wrap">
+            <svg class="radial-svg" viewBox="0 0 100 100">
+              <circle class="radial-bg" cx="50" cy="50" r="40"></circle>
+              <circle
+                class="radial-fill stroke-cyan"
+                id="svg-cpu-fill"
+                cx="50"
+                cy="50"
+                r="40"
+                style="stroke-dashoffset: 180"
+              ></circle>
+            </svg>
+            <div class="radial-center-text">
+              <span class="radial-val" id="telemetry-cpu-val">28%</span>
+            </div>
+          </div>
+          <div class="gauge-meta">
+            <div class="gauge-label">
+              <i class="fas fa-microchip" style="color: #00f3ff"></i> CPU LOAD
+            </div>
+            <div class="gauge-sub" id="telemetry-cpu-sub">
+              Intel Core i7 // Active
+            </div>
+          </div>
+        </div>
+
+        <div class="telemetry-gauge-card" id="gauge-card-ram">
+          <div class="gauge-circle-wrap">
+            <svg class="radial-svg" viewBox="0 0 100 100">
+              <circle class="radial-bg" cx="50" cy="50" r="40"></circle>
+              <circle
+                class="radial-fill stroke-indigo"
+                id="svg-ram-fill"
+                cx="50"
+                cy="50"
+                r="40"
+                style="stroke-dashoffset: 120"
+              ></circle>
+            </svg>
+            <div class="radial-center-text">
+              <span class="radial-val" id="telemetry-ram-val">4.2 GB</span>
+            </div>
+          </div>
+          <div class="gauge-meta">
+            <div class="gauge-label">
+              <i class="fas fa-memory" style="color: #6366f1"></i> RAM ALLOC
+            </div>
+            <div class="gauge-sub" id="telemetry-ram-sub">
+              52% Utilized // Stable
+            </div>
+          </div>
+        </div>
+
+        <div class="telemetry-gauge-card" id="gauge-card-nodes">
+          <div class="gauge-circle-wrap">
+            <svg class="radial-svg" viewBox="0 0 100 100">
+              <circle class="radial-bg" cx="50" cy="50" r="40"></circle>
+              <circle
+                class="radial-fill stroke-emerald"
+                id="svg-nodes-fill"
+                cx="50"
+                cy="50"
+                r="40"
+                style="stroke-dashoffset: 0"
+              ></circle>
+            </svg>
+            <div class="radial-center-text">
+              <span class="radial-val" id="telemetry-nodes-val">4 / 4</span>
+            </div>
+          </div>
+          <div class="gauge-meta">
+            <div class="gauge-label">
+              <i class="fas fa-network-wired" style="color: #10b981"></i>
+              RESIDENTS
+            </div>
+            <div class="gauge-sub" id="telemetry-nodes-sub">
+              Alice, Bob, Carol, Dave
+            </div>
+          </div>
+        </div>
+
+        <div class="telemetry-gauge-card" id="gauge-card-latency">
+          <div class="gauge-circle-wrap">
+            <svg class="radial-svg" viewBox="0 0 100 100">
+              <circle class="radial-bg" cx="50" cy="50" r="40"></circle>
+              <circle
+                class="radial-fill stroke-pink"
+                id="svg-latency-fill"
+                cx="50"
+                cy="50"
+                r="40"
+                style="stroke-dashoffset: 210"
+              ></circle>
+            </svg>
+            <div class="radial-center-text">
+              <span class="radial-val" id="telemetry-latency-val">8 ms</span>
+            </div>
+          </div>
+          <div class="gauge-meta">
+            <div class="gauge-label">
+              <i class="fas fa-satellite" style="color: #ec4899"></i> WS SYNC
+            </div>
+            <div class="gauge-sub" id="telemetry-latency-sub">
+              Quantum Protocol // Online
+            </div>
+          </div>
+        </div>
+      </section>
+
       <!-- 3-Column Command Center Grid -->
       <main class="command-grid">
         <!-- ================= LEFT COLUMN ================= -->
@@ -177,6 +308,12 @@
                 <span class="card-title">MEDIA & DEVICE MIRROR</span>
               </div>
               <div class="header-right media-mode-selector">
+                <button
+                  class="card-btn btn-card-fullscreen"
+                  title="Toggle Fullscreen Panel"
+                >
+                  <i class="fas fa-expand"></i>
+                </button>
                 <button
                   class="mode-btn active"
                   id="btn-media-radar"
@@ -352,6 +489,12 @@
                 </div>
               </div>
               <div class="header-right">
+                <button
+                  class="card-btn btn-card-fullscreen"
+                  title="Toggle Fullscreen World Monitor"
+                >
+                  <i class="fas fa-expand"></i>
+                </button>
                 <div class="view-mode-toggle">
                   <button class="mode-btn active" id="btn-mode-3d">3D</button>
                   <button
@@ -509,8 +652,11 @@
                   ></span>
                 </div>
 
-                <!-- 3D Particle Cloud Canvas -->
-                <div class="core-canvas-wrap">
+                <!-- 3D Particle Cloud Canvas with Holographic Arc Rings -->
+                <div class="core-canvas-wrap arc-reactor-core-wrap">
+                  <div class="arc-ring arc-ring-outer"></div>
+                  <div class="arc-ring arc-ring-middle"></div>
+                  <div class="arc-ring arc-ring-inner"></div>
                   <canvas
                     id="core-canvas"
                     class="core-canvas"
@@ -593,6 +739,12 @@
               <!-- Right Action Icon Buttons -->
               <div class="pixel-topbar-actions">
                 <button
+                  class="pixel-icon-btn btn-card-fullscreen"
+                  title="Toggle Fullscreen Agent Town"
+                >
+                  <i class="fas fa-expand"></i>
+                </button>
+                <button
                   class="pixel-icon-btn"
                   id="pixel-btn-share"
                   title="Share Office State"
@@ -664,22 +816,42 @@
               </div>
 
               <div class="resident-badges">
-                <div class="res-badge active" id="badge-alice" onclick="selectAgentBadge('ALICE')" style="cursor:pointer;">
+                <div
+                  class="res-badge active"
+                  id="badge-alice"
+                  onclick="selectAgentBadge('ALICE')"
+                  style="cursor: pointer"
+                >
                   <span class="res-avatar alice">A</span>
                   <span class="res-name">Alice</span>
                   <span class="res-dot"></span>
                 </div>
-                <div class="res-badge" id="badge-bob" onclick="selectAgentBadge('BOB')" style="cursor:pointer;">
+                <div
+                  class="res-badge"
+                  id="badge-bob"
+                  onclick="selectAgentBadge('BOB')"
+                  style="cursor: pointer"
+                >
                   <span class="res-avatar bob">B</span>
                   <span class="res-name">Bob</span>
                   <span class="res-dot"></span>
                 </div>
-                <div class="res-badge" id="badge-carol" onclick="selectAgentBadge('CAROL')" style="cursor:pointer;">
+                <div
+                  class="res-badge"
+                  id="badge-carol"
+                  onclick="selectAgentBadge('CAROL')"
+                  style="cursor: pointer"
+                >
                   <span class="res-avatar carol">C</span>
                   <span class="res-name">Carol</span>
                   <span class="res-dot"></span>
                 </div>
-                <div class="res-badge" id="badge-dave" onclick="selectAgentBadge('DAVE')" style="cursor:pointer;">
+                <div
+                  class="res-badge"
+                  id="badge-dave"
+                  onclick="selectAgentBadge('DAVE')"
+                  style="cursor: pointer"
+                >
                   <span class="res-avatar dave">D</span>
                   <span class="res-name">Dave</span>
                   <span class="res-dot"></span>
@@ -719,6 +891,12 @@
                 </button>
               </div>
               <div class="header-right">
+                <button
+                  class="card-btn btn-card-fullscreen"
+                  title="Toggle Fullscreen Code Inspector"
+                >
+                  <i class="fas fa-expand"></i>
+                </button>
                 <span class="exec-time-pill" id="exec-duration-tag">0.00s</span>
               </div>
             </div>
@@ -767,6 +945,12 @@ print(f"System CPU: {psutil.cpu_percent()}% | RAM: {psutil.virtual_memory().perc
                 <span class="card-title">NEURAL CHAT CONSOLE</span>
               </div>
               <div class="header-right">
+                <button
+                  class="card-btn btn-card-fullscreen"
+                  title="Toggle Fullscreen Terminal"
+                >
+                  <i class="fas fa-expand"></i>
+                </button>
                 <span class="model-badge">AI LIVE</span>
                 <span class="cursor-blink">_</span>
               </div>
@@ -798,9 +982,17 @@ print(f"System CPU: {psutil.cpu_percent()}% | RAM: {psutil.virtual_memory().perc
             </div>
 
             <!-- Input Hub Bar -->
-            <div class="command-input-bar" style="position:relative;">
-              <div class="emoji-popup" id="emoji-popup" style="display:none;"></div>
-              <div class="autocomplete-dropdown" id="autocomplete-dropdown" style="display:none;"></div>
+            <div class="command-input-bar" style="position: relative">
+              <div
+                class="emoji-popup"
+                id="emoji-popup"
+                style="display: none"
+              ></div>
+              <div
+                class="autocomplete-dropdown"
+                id="autocomplete-dropdown"
+                style="display: none"
+              ></div>
               <button
                 class="input-tool-btn"
                 id="voice-input-toggle"
@@ -808,8 +1000,12 @@ print(f"System CPU: {psutil.cpu_percent()}% | RAM: {psutil.virtual_memory().perc
               >
                 <i class="fas fa-microphone"></i>
               </button>
-              <button class="input-tool-btn" id="emoji-picker-btn" title="Add Emoji">
-                  <i class="far fa-smile"></i>
+              <button
+                class="input-tool-btn"
+                id="emoji-picker-btn"
+                title="Add Emoji"
+              >
+                <i class="far fa-smile"></i>
               </button>
               <button
                 class="input-tool-btn"
@@ -1381,6 +1577,69 @@ Select a report type above and click Generate Report.</pre
       </div>
     </div>
 
-    <script type="module" src="/static/js/dashboard.js"></script>
+    <!-- 11. Spotlight Command Palette (Ctrl+K) -->
+    <div id="command-palette-modal" class="command-palette-overlay hidden">
+      <div class="command-palette-card">
+        <div class="palette-input-wrap">
+          <i class="fas fa-search palette-search-icon"></i>
+          <input
+            type="text"
+            id="command-palette-input"
+            placeholder="Type a tool, command, agent, or prompt..."
+            autocomplete="off"
+          />
+          <span class="palette-esc-hint">ESC</span>
+        </div>
+        <div id="command-palette-results" class="palette-results-list"></div>
+        <div class="palette-footer">
+          <span><kbd>↑</kbd> <kbd>↓</kbd> Navigate</span>
+          <span><kbd>↵</kbd> Execute</span>
+          <span><kbd>ESC</kbd> Close</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 12. Agent Mission Drawer -->
+    <aside id="agent-mission-drawer" class="agent-mission-drawer hidden">
+      <div class="drawer-header">
+        <div class="drawer-header-info">
+          <div class="drawer-avatar" id="drawer-agent-avatar">🤖</div>
+          <div>
+            <div class="drawer-name" id="drawer-agent-name">ALICE</div>
+            <div class="drawer-role" id="drawer-agent-role">Orchestrator</div>
+          </div>
+        </div>
+        <button
+          class="drawer-close-btn"
+          id="btn-close-mission-drawer"
+          title="Close Drawer"
+        >
+          ✕
+        </button>
+      </div>
+      <div class="drawer-body">
+        <div class="drawer-section-label">STATUS & TELEMETRY</div>
+        <div class="drawer-status-box">
+          <span id="drawer-agent-status" class="status-badge badge-idle"
+            >IDLE</span
+          >
+          <span class="drawer-sync-text">Neural Link: Online</span>
+        </div>
+        <div class="drawer-section-label">RECOMMENDED MISSIONS</div>
+        <div id="drawer-mission-presets" class="drawer-presets-grid"></div>
+        <div class="drawer-section-label">DIRECT MISSION DIRECTIVE</div>
+        <textarea
+          id="drawer-task-input"
+          class="drawer-textarea"
+          rows="3"
+          placeholder="Assign mission directive..."
+        ></textarea>
+        <button id="btn-dispatch-mission" class="btn-dispatch-mission">
+          <i class="fas fa-paper-plane"></i> DISPATCH MISSION DIRECTIVE
+        </button>
+      </div>
+    </aside>
+
+    <script type="module" src="/static/js/dashboard.js?v=5.0"></script>
   </body>
 </html>

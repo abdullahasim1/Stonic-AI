@@ -12,7 +12,11 @@ import {
   updateEmotionIndicator,
   updateCodeInspector,
 } from "./chat_terminal.js";
-import { updateAgentRealTimeStatus } from "./agent_town.js";
+import {
+  updateAgentRealTimeStatus,
+  triggerAgentTaskSprint,
+  triggerAgentVictory,
+} from "./agent_town.js?v=5.0";
 
 let ws = null;
 const messageQueue = [];
@@ -87,10 +91,25 @@ export function handleServerMessage(data, callbacks = {}) {
     if (agent) {
       updateAgentState(agent.status);
       if (agent.metrics) {
-        if (statCpu)
-          statCpu.textContent = `${Math.round(agent.metrics.cpu_usage || 0)}%`;
-        if (statRam)
-          statRam.textContent = `${Math.round(agent.metrics.ram_usage || 0)}%`;
+        const cpu = Math.round(agent.metrics.cpu_usage || 0);
+        const ram = Math.round(agent.metrics.ram_usage || 0);
+        if (statCpu) statCpu.textContent = `${cpu}%`;
+        if (statRam) statRam.textContent = `${ram}%`;
+
+        const svgCpu = document.getElementById("svg-cpu-fill");
+        const valCpu = document.getElementById("telemetry-cpu-val");
+        if (svgCpu)
+          svgCpu.style.strokeDashoffset =
+            251.2 * (1 - Math.min(100, Math.max(0, cpu)) / 100);
+        if (valCpu) valCpu.textContent = `${cpu}%`;
+
+        const svgRam = document.getElementById("svg-ram-fill");
+        const valRam = document.getElementById("telemetry-ram-val");
+        if (svgRam)
+          svgRam.style.strokeDashoffset =
+            251.2 * (1 - Math.min(100, Math.max(0, ram)) / 100);
+        if (valRam) valRam.textContent = `${ram}%`;
+
         if (statAdb) {
           const connected = agent.metrics.phone_connected;
           statAdb.textContent = connected ? "ONLINE" : "OFFLINE";
@@ -109,6 +128,9 @@ export function handleServerMessage(data, callbacks = {}) {
       callbacks.onSubAgentsUpdated(subAgents);
       // NEW: Update Agent Town with real-time statuses
       updateAgentRealTimeStatus(subAgents);
+      const valNodes = document.getElementById("telemetry-nodes-val");
+      if (valNodes)
+        valNodes.textContent = `${Object.keys(subAgents).length} / 4`;
     }
   } else if (data.type === "stream_start") {
     startStreamMessage(data.agent || "CORE");
@@ -132,6 +154,7 @@ export function handleServerMessage(data, callbacks = {}) {
     }
 
     const targetAgent = data.agent || "ALICE";
+    triggerAgentVictory(targetAgent);
     if (callbacks.onTownSpeech) {
       callbacks.onTownSpeech(
         targetAgent,
@@ -174,40 +197,61 @@ export function sendCommand(text, callbacks = {}) {
   const commandInputBox =
     document.getElementById("command-input-box") ||
     document.getElementById("command-input");
-  if (commandInputBox) commandInputBox.value = "";
   updateAgentState("THINKING");
 
-  // Predictive Agent Town routing
+  // Predictive Agent Town routing & physical task sprint
   const lower = cmd.toLowerCase();
-  if (callbacks.onTownSpeech) {
-    if (
-      lower.includes("phone") ||
-      lower.includes("unlock") ||
-      lower.includes("whatsapp") ||
-      lower.includes("sms")
-    ) {
+  let routedAgent = "ALICE";
+  if (
+    lower.includes("phone") ||
+    lower.includes("unlock") ||
+    lower.includes("whatsapp") ||
+    lower.includes("sms") ||
+    lower.includes("adb") ||
+    lower.includes("android")
+  ) {
+    routedAgent = "CAROL";
+    if (callbacks.onTownSpeech) {
       callbacks.onTownSpeech("CAROL", "Accessing Android ADB Bridge...");
-    } else if (
-      lower.includes("system") ||
-      lower.includes("run") ||
-      lower.includes("media") ||
-      lower.includes("process") ||
-      lower.includes("screen")
-    ) {
+    }
+  } else if (
+    lower.includes("system") ||
+    lower.includes("run") ||
+    lower.includes("media") ||
+    lower.includes("process") ||
+    lower.includes("screen") ||
+    lower.includes("linux") ||
+    lower.includes("bash") ||
+    lower.includes("ram") ||
+    lower.includes("cpu")
+  ) {
+    routedAgent = "BOB";
+    if (callbacks.onTownSpeech) {
       callbacks.onTownSpeech("BOB", "Executing Linux OS kernel instruction...");
-    } else if (
-      lower.includes("weather") ||
-      lower.includes("cyber") ||
-      lower.includes("threat") ||
-      lower.includes("iss")
-    ) {
+    }
+  } else if (
+    lower.includes("weather") ||
+    lower.includes("cyber") ||
+    lower.includes("threat") ||
+    lower.includes("iss") ||
+    lower.includes("security") ||
+    lower.includes("intel")
+  ) {
+    routedAgent = "DAVE";
+    if (callbacks.onTownSpeech) {
       callbacks.onTownSpeech("DAVE", "Scanning global intelligence radar...");
-    } else if (lower.includes("collaborate") || lower.includes("team")) {
-      if (callbacks.onTeamCollaboration) callbacks.onTeamCollaboration(cmd);
-    } else {
+    }
+  } else if (lower.includes("collaborate") || lower.includes("team")) {
+    if (callbacks.onTeamCollaboration) callbacks.onTeamCollaboration(cmd);
+  } else {
+    routedAgent = "ALICE";
+    if (callbacks.onTownSpeech) {
       callbacks.onTownSpeech("ALICE", "Processing natural language intent...");
     }
   }
+
+  // Trigger immediate living agent physical sprint to desk!
+  triggerAgentTaskSprint(routedAgent, cmd);
 }
 
 export function syncCircuits(category, data) {
