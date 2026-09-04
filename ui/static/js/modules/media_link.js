@@ -259,19 +259,74 @@ function setupPhoneMirrorInteraction(onSendCommand) {
   const viewport = document.getElementById("phone-mirror-viewport");
   if (!viewport) return;
 
-  viewport.addEventListener("click", async (e) => {
-    const rect = viewport.getBoundingClientRect();
-    const x_pct = ((e.clientX - rect.left) / rect.width).toFixed(2);
-    const y_pct = ((e.clientY - rect.top) / rect.height).toFixed(2);
+  let isPointerDown = false;
+  let startX = 0;
+  let startY = 0;
+  let startTime = 0;
 
-    playSciFiSound("activate");
-    try {
-      await fetch("/api/phone/touch", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ x_pct, y_pct }),
-      });
-    } catch (e) {}
+  viewport.addEventListener("mousedown", (e) => {
+    // Ignore clicks on buttons/icons
+    if (e.target.closest(".phone-app-icon") || e.target.closest(".phone-nav-btn")) return;
+    isPointerDown = true;
+    startX = e.clientX;
+    startY = e.clientY;
+    startTime = Date.now();
+  });
+
+  viewport.addEventListener("mouseup", async (e) => {
+    if (!isPointerDown) return;
+    isPointerDown = false;
+
+    // Ignore clicks on buttons/icons
+    if (e.target.closest(".phone-app-icon") || e.target.closest(".phone-nav-btn")) return;
+
+    const rect = viewport.getBoundingClientRect();
+    const endX = e.clientX;
+    const endY = e.clientY;
+    const duration = Math.min(800, Math.max(150, Date.now() - startTime));
+    const dist = Math.hypot(endX - startX, endY - startY);
+
+    if (dist > 15) {
+      // Swipe gesture
+      const x1_pct = Math.max(0, Math.min(1, (startX - rect.left) / rect.width)).toFixed(2);
+      const y1_pct = Math.max(0, Math.min(1, (startY - rect.top) / rect.height)).toFixed(2);
+      const x2_pct = Math.max(0, Math.min(1, (endX - rect.left) / rect.width)).toFixed(2);
+      const y2_pct = Math.max(0, Math.min(1, (endY - rect.top) / rect.height)).toFixed(2);
+
+      showSwipeFeedback(viewport, startX - rect.left, startY - rect.top, endX - rect.left, endY - rect.top);
+      playSciFiSound("activate");
+
+      try {
+        await fetch("/api/phone/swipe", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            x1_pct: parseFloat(x1_pct),
+            y1_pct: parseFloat(y1_pct),
+            x2_pct: parseFloat(x2_pct),
+            y2_pct: parseFloat(y2_pct),
+            duration
+          }),
+        });
+        setTimeout(pollPhoneFrame, 350);
+      } catch (err) {}
+    } else {
+      // Tap gesture
+      const x_pct = Math.max(0, Math.min(1, (endX - rect.left) / rect.width)).toFixed(2);
+      const y_pct = Math.max(0, Math.min(1, (endY - rect.top) / rect.height)).toFixed(2);
+
+      showTouchFeedback(viewport, endX - rect.left, endY - rect.top);
+      playSciFiSound("activate");
+
+      try {
+        await fetch("/api/phone/touch", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ x_pct: parseFloat(x_pct), y_pct: parseFloat(y_pct) }),
+        });
+        setTimeout(pollPhoneFrame, 300);
+      } catch (err) {}
+    }
   });
 
   document.querySelectorAll(".phone-app-icon").forEach((icon) => {
@@ -287,15 +342,40 @@ function setupPhoneMirrorInteraction(onSendCommand) {
   document.getElementById("phone-btn-back")?.addEventListener("click", (e) => {
     e.stopPropagation();
     if (onSendCommand) onSendCommand("run adb shell input keyevent 4");
+    setTimeout(pollPhoneFrame, 300);
   });
   document.getElementById("phone-btn-home")?.addEventListener("click", (e) => {
     e.stopPropagation();
     if (onSendCommand) onSendCommand("run adb shell input keyevent 3");
+    setTimeout(pollPhoneFrame, 300);
   });
   document.getElementById("phone-btn-tasks")?.addEventListener("click", (e) => {
     e.stopPropagation();
     if (onSendCommand) onSendCommand("run adb shell input keyevent 187");
+    setTimeout(pollPhoneFrame, 300);
   });
+}
+
+function showTouchFeedback(parent, x, y) {
+  const ripple = document.createElement("div");
+  ripple.className = "phone-touch-ripple";
+  ripple.style.left = `${x}px`;
+  ripple.style.top = `${y}px`;
+  parent.appendChild(ripple);
+  setTimeout(() => ripple.remove(), 600);
+}
+
+function showSwipeFeedback(parent, x1, y1, x2, y2) {
+  const line = document.createElement("div");
+  line.className = "phone-swipe-trail";
+  const length = Math.hypot(x2 - x1, y2 - y1);
+  const angle = (Math.atan2(y2 - y1, x2 - x1) * 180) / Math.PI;
+  line.style.width = `${length}px`;
+  line.style.left = `${x1}px`;
+  line.style.top = `${y1}px`;
+  line.style.transform = `rotate(${angle}deg)`;
+  parent.appendChild(line);
+  setTimeout(() => line.remove(), 600);
 }
 
 async function captureScreenVision() {

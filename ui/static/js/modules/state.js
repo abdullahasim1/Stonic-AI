@@ -27,6 +27,7 @@ export const state = {
   currentStreamingMsgEl: null,
   currentStreamingContentEl: null,
   activeNeuralAudio: null,
+  sfxEnabled: localStorage.getItem("jarvis_sfx_enabled") !== "false",
 };
 
 // --- Web Audio API (Futuristic Sci-Fi Sound FX) ---
@@ -39,7 +40,14 @@ export function getAudioContext() {
   return audioCtx;
 }
 
+export function toggleSFX() {
+  state.sfxEnabled = !state.sfxEnabled;
+  localStorage.setItem("jarvis_sfx_enabled", state.sfxEnabled ? "true" : "false");
+  return state.sfxEnabled;
+}
+
 export function playSciFiSound(type = "activate") {
+  if (!state.sfxEnabled) return;
   try {
     const ctx = getAudioContext();
     if (!ctx) return;

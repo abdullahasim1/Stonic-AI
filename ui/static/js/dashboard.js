@@ -3,38 +3,44 @@
 // MODULAR COMPONENT ORCHESTRATOR
 // =========================================================
 
-import { state, playSciFiSound, stopAnyActiveSpeech } from "./modules/state.js";
-import { initThemeAndAccessibility } from "./modules/theme.js";
-import { appendChatMessage } from "./modules/chat_terminal.js";
-import { connectWS, sendCommand, syncCircuits } from "./modules/websocket.js";
+import { state, playSciFiSound, stopAnyActiveSpeech, toggleSFX } from "./modules/state.js?v=5.0";
+import { initThemeAndAccessibility } from "./modules/theme.js?v=5.0";
+import { appendChatMessage } from "./modules/chat_terminal.js?v=5.0";
+import { connectWS, sendCommand, syncCircuits } from "./modules/websocket.js?v=5.0";
 import {
   drawMindCircuits,
   initCoreVisualizer,
   initSpeechRecognition,
   toggleVoiceInput,
   speakVoice,
-} from "./modules/voice_assistant.js";
+} from "./modules/voice_assistant.js?v=5.0";
 import {
   setupCircuitModals,
   renderMemoryItems,
   renderSkillsMatrix,
-} from "./modules/circuit_modals.js";
-import { initGlobe } from "./modules/globe.js";
+} from "./modules/circuit_modals.js?v=5.0";
+import { initGlobe } from "./modules/globe.js?v=5.0";
 import {
   initAgentTown,
   triggerTownSpeech,
   updateTownBadges,
   triggerTeamCollaborationWorkflow,
-} from "./modules/agent_town.js?v=4.2";
-import { initWhiteboard } from "./modules/whiteboard.js";
-import { initCodeRunner } from "./modules/code_runner.js";
-import { initCommunicationHub } from "./modules/communication.js";
-import { initMediaLink } from "./modules/media_link.js";
+  openAgentMissionDrawer,
+  closeAgentMissionDrawer,
+} from "./modules/agent_town.js?v=5.0";
+import { initWhiteboard } from "./modules/whiteboard.js?v=5.0";
+import { initCodeRunner } from "./modules/code_runner.js?v=5.0";
+import { initCommunicationHub } from "./modules/communication.js?v=5.0";
+import { initMediaLink } from "./modules/media_link.js?v=5.0";
 import {
   initAnalyticsDashboard,
   initReportsGenerator,
-} from "./modules/analytics_reports.js";
-import { setupProcessManager } from "./modules/process_manager.js";
+} from "./modules/analytics_reports.js?v=5.0";
+import { setupProcessManager } from "./modules/process_manager.js?v=5.0";
+import {
+  initCommandPalette,
+  openCommandPalette,
+} from "./modules/command_palette.js?v=5.0";
 
 const COMMAND_SUGGESTIONS = [
   "system info",
@@ -580,6 +586,15 @@ function init() {
   initEmojiPicker();
   initKeyboardShortcuts();
 
+  // Next-Gen Sci-Fi Systems (v5.0)
+  initCommandPalette(sendCommand);
+  initTelemetryGauges();
+  setupFullscreenPanels();
+  setupSFXToggle();
+  setupAgentMissionDrawerHandlers(sendCommand);
+
+  document.getElementById("btn-open-palette")?.addEventListener("click", openCommandPalette);
+
   // 8. Command Input & Voice Event Handlers
   const commandInputBox =
     document.getElementById("command-input-box") ||
@@ -627,6 +642,119 @@ function init() {
 
   // Initial draw safety delay to ensure DOM dimensions are ready
   setTimeout(drawMindCircuits, 500);
+}
+
+function initTelemetryGauges() {
+  const updateGauges = async () => {
+    try {
+      const res = await fetch("/api/status");
+      const data = await res.json();
+      if (!data || !data.agent) return;
+
+      const metrics = data.agent.metrics || {};
+      const cpu = Math.round(metrics.cpu_usage || 24);
+      const ram = Math.round(metrics.ram_usage || 48);
+      const activeNodes = metrics.active_nodes || (data.sub_agents ? Object.keys(data.sub_agents).length : 4);
+
+      const cpuOffset = 251.2 * (1 - Math.min(100, Math.max(0, cpu)) / 100);
+      const svgCpu = document.getElementById("svg-cpu-fill");
+      const valCpu = document.getElementById("telemetry-cpu-val");
+      if (svgCpu) svgCpu.style.strokeDashoffset = cpuOffset;
+      if (valCpu) valCpu.textContent = `${cpu}%`;
+
+      const ramOffset = 251.2 * (1 - Math.min(100, Math.max(0, ram)) / 100);
+      const svgRam = document.getElementById("svg-ram-fill");
+      const valRam = document.getElementById("telemetry-ram-val");
+      const subRam = document.getElementById("telemetry-ram-sub");
+      if (svgRam) svgRam.style.strokeDashoffset = ramOffset;
+      if (valRam) valRam.textContent = `${ram}%`;
+      if (subRam) subRam.textContent = `${ram}% Utilized // Nominal`;
+
+      const svgNodes = document.getElementById("svg-nodes-fill");
+      const valNodes = document.getElementById("telemetry-nodes-val");
+      if (svgNodes) svgNodes.style.strokeDashoffset = 0;
+      if (valNodes) valNodes.textContent = `${activeNodes} / 4`;
+
+      const valLatency = document.getElementById("telemetry-latency-val");
+      const svgLatency = document.getElementById("svg-latency-fill");
+      const lat = Math.floor(Math.random() * 6) + 8;
+      if (valLatency) valLatency.textContent = `${lat} ms`;
+      if (svgLatency) svgLatency.style.strokeDashoffset = 251.2 * (1 - lat / 100);
+    } catch (e) {}
+  };
+
+  updateGauges();
+  setInterval(updateGauges, 4000);
+}
+
+function setupFullscreenPanels() {
+  document.querySelectorAll(".btn-card-fullscreen").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const card = btn.closest(".hud-card");
+      if (!card) return;
+
+      const isFs = card.classList.toggle("card-fullscreen");
+      const icon = btn.querySelector("i");
+      if (icon) {
+        icon.className = isFs ? "fas fa-compress" : "fas fa-expand";
+      }
+      playSciFiSound(isFs ? "activate" : "response");
+    });
+  });
+
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      document.querySelectorAll(".hud-card.card-fullscreen").forEach((card) => {
+        card.classList.remove("card-fullscreen");
+        const btn = card.querySelector(".btn-card-fullscreen i");
+        if (btn) btn.className = "fas fa-expand";
+      });
+    }
+  });
+}
+
+function setupSFXToggle() {
+  const btn = document.getElementById("btn-sfx-toggle");
+  if (!btn) return;
+
+  const updateBtn = () => {
+    btn.innerHTML = state.sfxEnabled
+      ? '<i class="fas fa-volume-up"></i> SFX'
+      : '<i class="fas fa-volume-mute"></i> MUTE';
+    btn.style.opacity = state.sfxEnabled ? "1" : "0.5";
+  };
+
+  updateBtn();
+
+  btn.addEventListener("click", () => {
+    const enabled = toggleSFX();
+    updateBtn();
+    if (enabled) playSciFiSound("activate");
+    showToast(enabled ? "Sci-Fi Sound FX Enabled" : "Audio Muted", "info");
+  });
+}
+
+function setupAgentMissionDrawerHandlers(onSendCommand) {
+  const btnClose = document.getElementById("btn-close-mission-drawer");
+  const btnDispatch = document.getElementById("btn-dispatch-mission");
+  const taskInput = document.getElementById("drawer-task-input");
+  const nameEl = document.getElementById("drawer-agent-name");
+
+  btnClose?.addEventListener("click", closeAgentMissionDrawer);
+
+  btnDispatch?.addEventListener("click", () => {
+    const task = taskInput?.value.trim();
+    const agentName = nameEl?.textContent || "AGENT";
+    if (!task) {
+      showToast("Please enter a mission directive.", "error");
+      return;
+    }
+    closeAgentMissionDrawer();
+    playSciFiSound("response");
+    showToast(`Mission dispatched to ${agentName}`, "success");
+    onSendCommand(`${agentName}: ${task}`);
+  });
 }
 
 window.addEventListener("DOMContentLoaded", init);

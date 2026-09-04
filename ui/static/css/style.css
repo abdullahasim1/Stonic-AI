@@ -3293,3 +3293,541 @@ body.theme-light .command-input-box::placeholder {
     color: var(--neon-cyan);
 }
 .autocomplete-item:last-child { border-bottom: none; }
+
+/* =========================================================
+   NEXT-GEN SCI-FI HUD & INTERACTIVE ENHANCEMENTS (v5.0)
+   ========================================================= */
+
+/* 1. Holographic Telemetry Strip & Radial Gauges */
+.holographic-telemetry-strip {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin-bottom: 14px;
+    padding: 10px 16px;
+    background: rgba(10, 18, 32, 0.65);
+    border: 1px solid rgba(0, 243, 255, 0.2);
+    border-radius: 12px;
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4), inset 0 0 15px rgba(0, 243, 255, 0.05);
+    position: relative;
+    overflow: hidden;
+}
+@media (max-width: 900px) {
+    .holographic-telemetry-strip {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+@media (max-width: 500px) {
+    .holographic-telemetry-strip {
+        grid-template-columns: 1fr;
+    }
+}
+.telemetry-gauge-card {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 6px 10px;
+    border-radius: 8px;
+    background: rgba(15, 23, 42, 0.5);
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    transition: all 0.25s ease;
+}
+.telemetry-gauge-card:hover {
+    border-color: rgba(0, 243, 255, 0.4);
+    box-shadow: 0 0 15px rgba(0, 243, 255, 0.15);
+    transform: translateY(-1px);
+}
+.gauge-circle-wrap {
+    position: relative;
+    width: 50px;
+    height: 50px;
+    flex-shrink: 0;
+}
+.radial-svg {
+    width: 100%;
+    height: 100%;
+    transform: rotate(-90deg);
+}
+.radial-bg {
+    fill: none;
+    stroke: rgba(255, 255, 255, 0.08);
+    stroke-width: 8;
+}
+.radial-fill {
+    fill: none;
+    stroke-width: 8;
+    stroke-linecap: round;
+    stroke-dasharray: 251.2;
+    stroke-dashoffset: 60;
+    transition: stroke-dashoffset 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.stroke-cyan { stroke: #00f3ff; filter: drop-shadow(0 0 4px #00f3ff); }
+.stroke-indigo { stroke: #6366f1; filter: drop-shadow(0 0 4px #6366f1); }
+.stroke-emerald { stroke: #10b981; filter: drop-shadow(0 0 4px #10b981); }
+.stroke-pink { stroke: #ec4899; filter: drop-shadow(0 0 4px #ec4899); }
+
+.radial-center-text {
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-code);
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+.gauge-meta {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+.gauge-label {
+    font-family: var(--font-tech);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    color: var(--text-secondary);
+    display: flex;
+    align-items: center;
+    gap: 5px;
+}
+.gauge-sub {
+    font-family: var(--font-code);
+    font-size: 10px;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* 2. Modular Fullscreen Panel Mode */
+.hud-card.card-fullscreen {
+    position: fixed !important;
+    top: 8px !important;
+    left: 8px !important;
+    right: 8px !important;
+    bottom: 8px !important;
+    width: calc(100vw - 16px) !important;
+    height: calc(100vh - 16px) !important;
+    max-height: none !important;
+    z-index: 9500 !important;
+    box-shadow: 0 0 50px rgba(0, 243, 255, 0.45) !important;
+    border-color: #00f3ff !important;
+    animation: expandPanel 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes expandPanel {
+    from { transform: scale(0.96); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+}
+.btn-card-fullscreen {
+    background: transparent;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    color: var(--text-secondary);
+    border-radius: 4px;
+    width: 24px;
+    height: 24px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 11px;
+    transition: all 0.2s;
+    margin-left: 6px;
+}
+.btn-card-fullscreen:hover {
+    border-color: #00f3ff;
+    color: #00f3ff;
+    box-shadow: 0 0 8px rgba(0, 243, 255, 0.3);
+}
+
+/* 3. Spotlight Command Palette */
+.command-palette-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    background: rgba(4, 9, 20, 0.75);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+    z-index: 10000;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding-top: 14vh;
+}
+.command-palette-overlay.hidden {
+    display: none !important;
+}
+.command-palette-card {
+    width: 620px;
+    max-width: 92vw;
+    background: #0b1329;
+    border: 1px solid rgba(0, 243, 255, 0.35);
+    border-radius: 14px;
+    box-shadow: 0 16px 50px rgba(0, 0, 0, 0.7), 0 0 30px rgba(0, 243, 255, 0.2);
+    overflow: hidden;
+    animation: paletteDrop 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes paletteDrop {
+    from { transform: translateY(-15px) scale(0.97); opacity: 0; }
+    to { transform: translateY(0) scale(1); opacity: 1; }
+}
+.palette-input-wrap {
+    display: flex;
+    align-items: center;
+    padding: 14px 18px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    gap: 12px;
+    background: rgba(15, 23, 42, 0.6);
+}
+.palette-search-icon {
+    color: #00f3ff;
+    font-size: 16px;
+}
+.palette-input-wrap input {
+    flex: 1;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: #f8fafc;
+    font-family: var(--font-code);
+    font-size: 14px;
+}
+.palette-esc-hint {
+    font-family: var(--font-code);
+    font-size: 10px;
+    color: var(--text-muted);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    padding: 2px 6px;
+    border-radius: 4px;
+}
+.palette-results-list {
+    max-height: 380px;
+    overflow-y: auto;
+    padding: 6px;
+}
+.palette-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    border: 1px solid transparent;
+}
+.palette-item:hover, .palette-item.selected {
+    background: rgba(0, 243, 255, 0.12);
+    border-color: rgba(0, 243, 255, 0.3);
+}
+.palette-item-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+.palette-icon {
+    width: 32px;
+    height: 32px;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.05);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #38bdf8;
+    font-size: 14px;
+}
+.palette-item.selected .palette-icon {
+    background: rgba(0, 243, 255, 0.25);
+    color: #00f3ff;
+}
+.palette-title {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-primary);
+}
+.palette-sub {
+    font-size: 10px;
+    color: var(--text-muted);
+    font-family: var(--font-code);
+}
+.palette-badge {
+    font-family: var(--font-code);
+    font-size: 10px;
+    padding: 2px 8px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--text-secondary);
+}
+.palette-item.selected .palette-badge {
+    background: rgba(0, 243, 255, 0.2);
+    color: #00f3ff;
+}
+.palette-footer {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 16px;
+    padding: 10px 18px;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+    background: rgba(10, 18, 32, 0.8);
+    font-family: var(--font-code);
+    font-size: 11px;
+    color: var(--text-muted);
+}
+.palette-footer kbd {
+    background: rgba(255, 255, 255, 0.1);
+    padding: 1px 5px;
+    border-radius: 3px;
+    color: var(--text-secondary);
+}
+.titlebar-kbd {
+    font-family: var(--font-code);
+    font-size: 9px;
+    background: rgba(255, 255, 255, 0.12);
+    padding: 1px 5px;
+    border-radius: 4px;
+    margin-left: 4px;
+}
+
+/* 4. Agent Mission Drawer */
+.agent-mission-drawer {
+    position: fixed;
+    top: 48px;
+    right: 12px;
+    bottom: 12px;
+    width: 360px;
+    max-width: 90vw;
+    background: #0d1527;
+    border: 1px solid rgba(0, 243, 255, 0.35);
+    border-radius: 14px;
+    box-shadow: -8px 0 40px rgba(0, 0, 0, 0.7), 0 0 25px rgba(0, 243, 255, 0.15);
+    z-index: 8500;
+    display: flex;
+    flex-direction: column;
+    animation: slideDrawer 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    overflow: hidden;
+}
+.agent-mission-drawer.hidden {
+    display: none !important;
+}
+@keyframes slideDrawer {
+    from { transform: translateX(100%); opacity: 0; }
+    to { transform: translateX(0); opacity: 1; }
+}
+.drawer-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    background: rgba(15, 23, 42, 0.6);
+}
+.drawer-header-info {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+.drawer-avatar {
+    width: 38px;
+    height: 38px;
+    border-radius: 8px;
+    border: 1px solid #00f3ff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: bold;
+}
+.drawer-name {
+    font-family: var(--font-tech);
+    font-weight: 700;
+    font-size: 15px;
+    color: #00f3ff;
+    letter-spacing: 0.5px;
+}
+.drawer-role {
+    font-size: 11px;
+    color: var(--text-muted);
+}
+.drawer-close-btn {
+    background: transparent;
+    border: none;
+    color: var(--text-secondary);
+    font-size: 16px;
+    cursor: pointer;
+    padding: 4px;
+    transition: color 0.2s;
+}
+.drawer-close-btn:hover {
+    color: #ff4757;
+}
+.drawer-body {
+    padding: 16px;
+    flex: 1;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+.drawer-section-label {
+    font-family: var(--font-tech);
+    font-size: 10px;
+    color: var(--text-muted);
+    letter-spacing: 1px;
+    font-weight: 700;
+    margin-top: 4px;
+}
+.drawer-status-box {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: rgba(255, 255, 255, 0.03);
+    padding: 10px 12px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.06);
+}
+.drawer-sync-text {
+    font-family: var(--font-code);
+    font-size: 11px;
+    color: #10b981;
+}
+.drawer-presets-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.drawer-preset-btn {
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    color: var(--text-secondary);
+    padding: 8px 12px;
+    border-radius: 6px;
+    font-size: 12px;
+    text-align: left;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.drawer-preset-btn:hover {
+    background: rgba(0, 243, 255, 0.1);
+    border-color: rgba(0, 243, 255, 0.3);
+    color: #00f3ff;
+    transform: translateX(2px);
+}
+.drawer-textarea {
+    width: 100%;
+    background: rgba(15, 23, 42, 0.7);
+    border: 1px solid rgba(0, 243, 255, 0.25);
+    border-radius: 8px;
+    padding: 10px;
+    color: var(--text-primary);
+    font-family: var(--font-code);
+    font-size: 12px;
+    outline: none;
+    resize: vertical;
+}
+.drawer-textarea:focus {
+    border-color: #00f3ff;
+    box-shadow: 0 0 10px rgba(0, 243, 255, 0.2);
+}
+.btn-dispatch-mission {
+    background: linear-gradient(135deg, #0284c7, #0369a1);
+    color: #ffffff;
+    border: 1px solid #38bdf8;
+    padding: 12px;
+    border-radius: 8px;
+    font-family: var(--font-tech);
+    font-weight: 700;
+    font-size: 12px;
+    letter-spacing: 0.5px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    box-shadow: 0 4px 15px rgba(2, 132, 199, 0.35);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+.btn-dispatch-mission:hover {
+    box-shadow: 0 6px 20px rgba(0, 243, 255, 0.5);
+    transform: translateY(-1px);
+}
+
+/* 5. Arc Reactor Concentric Cyber Rings */
+.arc-reactor-core-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.arc-ring {
+    position: absolute;
+    border-radius: 50%;
+    pointer-events: none;
+}
+.arc-ring-outer {
+    width: 215px;
+    height: 215px;
+    border: 1.5px dashed rgba(0, 243, 255, 0.35);
+    animation: rotateClockwise 25s linear infinite;
+}
+.arc-ring-middle {
+    width: 190px;
+    height: 190px;
+    border: 1px dotted rgba(99, 102, 241, 0.4);
+    animation: rotateCounterClockwise 18s linear infinite;
+}
+.arc-ring-inner {
+    width: 165px;
+    height: 165px;
+    border: 1px solid rgba(0, 243, 255, 0.2);
+    box-shadow: 0 0 15px rgba(0, 243, 255, 0.15), inset 0 0 15px rgba(0, 243, 255, 0.1);
+    animation: rotateClockwise 35s linear infinite;
+}
+@keyframes rotateClockwise {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+@keyframes rotateCounterClockwise {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(-360deg); }
+}
+
+/* 6. Phone Touch Ripple & Swipe Trail */
+.phone-touch-ripple {
+    position: absolute;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: rgba(0, 243, 255, 0.6);
+    border: 2px solid #00f3ff;
+    transform: translate(-50%, -50%) scale(0.5);
+    pointer-events: none;
+    animation: touchRippleAnim 0.5s cubic-bezier(0.1, 0.8, 0.3, 1) forwards;
+    z-index: 100;
+}
+@keyframes touchRippleAnim {
+    0% { transform: translate(-50%, -50%) scale(0.5); opacity: 1; }
+    100% { transform: translate(-50%, -50%) scale(2.2); opacity: 0; }
+}
+.phone-swipe-trail {
+    position: absolute;
+    height: 4px;
+    background: linear-gradient(90deg, rgba(0, 243, 255, 0.8), rgba(99, 102, 241, 0.2));
+    transform-origin: left center;
+    pointer-events: none;
+    border-radius: 2px;
+    box-shadow: 0 0 8px #00f3ff;
+    animation: swipeFade 0.6s ease forwards;
+    z-index: 100;
+}
+@keyframes swipeFade {
+    0% { opacity: 1; }
+    100% { opacity: 0; }
+}
+

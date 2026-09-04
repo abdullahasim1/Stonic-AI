@@ -597,6 +597,12 @@ export function initAgentHoverTooltip() {
     }
   });
 
+  canvasEl.addEventListener("click", () => {
+    if (hoveredAgentKey) {
+      openAgentMissionDrawer(hoveredAgentKey);
+    }
+  });
+
   canvasEl.addEventListener("mouseleave", () => {
     tooltip.style.display = "none";
     hoveredAgentKey = null;
@@ -663,6 +669,7 @@ function setupTopPillsInteraction() {
         card.classList.add("active");
         playSciFiSound("activate");
         triggerTownSpeech(agentKey, AGENTS[agentKey].speech);
+        openAgentMissionDrawer(agentKey);
       }
     });
   });
@@ -773,8 +780,55 @@ function renderLoop() {
     drawFurniture();
     drawCharacters();
     drawInteractiveHUD();
+    drawAmbientLightingAndWeather();
   }
   animationFrameId = requestAnimationFrame(renderLoop);
+}
+
+function drawAmbientLightingAndWeather() {
+  if (!ctx || !canvas) return;
+  const w = canvas.width;
+  const h = canvas.height;
+  const hour = new Date().getHours();
+
+  let overlayColor = null;
+  let isNight = false;
+
+  if (hour >= 20 || hour < 6) {
+    isNight = true;
+    overlayColor = "rgba(4, 9, 26, 0.42)";
+  } else if (hour >= 17) {
+    overlayColor = "rgba(45, 15, 30, 0.18)"; // Sunset violet warmth
+  } else if (hour < 11) {
+    overlayColor = "rgba(255, 210, 120, 0.07)"; // Morning golden daylight
+  }
+
+  if (overlayColor) {
+    ctx.save();
+    ctx.fillStyle = overlayColor;
+    ctx.fillRect(0, 0, w, h);
+
+    // If night, draw glowing warm light pools under computer screens and lamps
+    if (isNight) {
+      const monitorGlows = [
+        { x: 140, y: 80, r: 42, color: "rgba(0, 243, 255, 0.22)" },
+        { x: 450, y: 80, r: 46, color: "rgba(99, 102, 241, 0.22)" },
+        { x: 200, y: 220, r: 42, color: "rgba(16, 185, 129, 0.22)" },
+        { x: 520, y: 220, r: 46, color: "rgba(245, 158, 11, 0.22)" }
+      ];
+
+      monitorGlows.forEach(g => {
+        const rad = ctx.createRadialGradient(g.x, g.y, 4, g.x, g.y, g.r);
+        rad.addColorStop(0, g.color);
+        rad.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = rad;
+        ctx.beginPath();
+        ctx.arc(g.x, g.y, g.r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    }
+    ctx.restore();
+  }
 }
 
 function drawOfficeFloor() {
@@ -1158,6 +1212,7 @@ function drawPixelHuman(agent, showZzz) {
 
   // Draw active execution pulse animation
   drawAgentActivityPulse(agent);
+  drawAgentThoughtBubble(agent, x, y - 18);
 
   // Head with potential movement
   const headX = x + expression.headOffsetX;
@@ -1994,4 +2049,95 @@ export function updateTownBadges(subAgents) {
 
 export function setTownCameraTarget() {
   // Compatibility wrapper
+}
+
+function drawAgentThoughtBubble(agent, x, y) {
+  if (agent.status !== "executing" && agent.currentState !== "thinking" && agent.currentState !== "researching") {
+    return;
+  }
+  ctx.save();
+  const floatY = y + Math.sin(simTime * 4) * 2;
+  ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
+  ctx.strokeStyle = "#00f0ff";
+  ctx.lineWidth = 1;
+
+  ctx.fillRect(x + 8, floatY - 2, 2, 2);
+  ctx.fillRect(x + 11, floatY - 5, 3, 3);
+  ctx.strokeRect(x + 13, floatY - 14, 18, 14);
+  ctx.fillRect(x + 13, floatY - 14, 18, 14);
+
+  ctx.fillStyle = "#38bdf8";
+  ctx.font = "9px monospace";
+  ctx.textAlign = "center";
+  let icon = "💡";
+  if (agent.name === "Bob") icon = "⚙️";
+  else if (agent.name === "Alice") icon = "👑";
+  else if (agent.name === "Carol") icon = "🔍";
+  else if (agent.name === "Dave") icon = "💻";
+  ctx.fillText(icon, x + 22, floatY - 3);
+  ctx.restore();
+}
+
+export function openAgentMissionDrawer(agentKey) {
+  const drawer = document.getElementById("agent-mission-drawer");
+  const agent = AGENTS[agentKey];
+  if (!drawer || !agent) return;
+
+  activeAgentKey = agentKey;
+  drawer.classList.remove("hidden");
+  playSciFiSound("activate");
+
+  const nameEl = document.getElementById("drawer-agent-name");
+  const roleEl = document.getElementById("drawer-agent-role");
+  const statusEl = document.getElementById("drawer-agent-status");
+  const avatarEl = document.getElementById("drawer-agent-avatar");
+  const taskInput = document.getElementById("drawer-task-input");
+  const presetsContainer = document.getElementById("drawer-mission-presets");
+
+  if (nameEl) nameEl.textContent = agent.name.toUpperCase();
+  if (roleEl) roleEl.textContent = agent.role;
+  if (statusEl) {
+    statusEl.textContent = (agent.status || "IDLE").toUpperCase();
+    statusEl.className = `status-badge ${agent.status === "executing" ? "badge-executing" : "badge-idle"}`;
+  }
+  if (avatarEl) avatarEl.style.backgroundColor = agent.shirtColor || "#38bdf8";
+  if (taskInput) {
+    taskInput.value = "";
+    taskInput.placeholder = `Assign mission to ${agent.name}...`;
+    setTimeout(() => taskInput.focus(), 80);
+  }
+
+  if (presetsContainer) {
+    const presetsMap = {
+      ALICE: ["Plan Architecture", "System Health Audit", "Coordinate Team Goals"],
+      BOB: ["Scan System Ports", "Audit RAM & Cache", "Check Security Issues"],
+      CAROL: ["Research Web Docs", "Analyze API Specs", "Summarize Project Info"],
+      DAVE: ["Refactor Module", "Profile Execution Speed", "Generate Unit Tests"]
+    };
+    const presets = presetsMap[agentKey] || ["Optimize System", "Analyze Status", "Inspect Logs"];
+    presetsContainer.innerHTML = presets.map(p => `
+      <button class="drawer-preset-btn" data-preset="${p}">
+        <i class="fas fa-bolt"></i> ${p}
+      </button>
+    `).join("");
+
+    presetsContainer.querySelectorAll(".drawer-preset-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        if (taskInput) {
+          taskInput.value = btn.getAttribute("data-preset");
+          taskInput.focus();
+        }
+      });
+    });
+  }
+}
+
+export function closeAgentMissionDrawer() {
+  const drawer = document.getElementById("agent-mission-drawer");
+  if (drawer) drawer.classList.add("hidden");
+}
+
+if (typeof window !== "undefined") {
+  window.openAgentMissionDrawer = openAgentMissionDrawer;
+  window.closeAgentMissionDrawer = closeAgentMissionDrawer;
 }
