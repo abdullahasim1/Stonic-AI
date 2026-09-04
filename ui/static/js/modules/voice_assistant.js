@@ -289,17 +289,60 @@ export function initCoreVisualizer() {
   animateCore();
 }
 
+let audioContext = null;
+let audioAnalyser = null;
+let audioDataArray = null;
+
+function getAudioAnalyser(audioElement) {
+  try {
+    if (!audioContext) {
+      audioContext = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (audioContext.state === "suspended") {
+      audioContext.resume();
+    }
+    if (!audioAnalyser) {
+      audioAnalyser = audioContext.createAnalyser();
+      audioAnalyser.fftSize = 64;
+      audioDataArray = new Uint8Array(audioAnalyser.frequencyBinCount);
+    }
+    if (audioElement && !audioElement._sourceNode) {
+      const source = audioContext.createMediaElementSource(audioElement);
+      source.connect(audioAnalyser);
+      audioAnalyser.connect(audioContext.destination);
+      audioElement._sourceNode = source;
+    }
+    return audioAnalyser;
+  } catch (e) {
+    return null;
+  }
+}
+
 function animateCore() {
   requestAnimationFrame(animateCore);
   if (!coreParticles || !coreRenderer || !coreScene || !coreCamera) return;
 
+  // Real voice frequency amplitude
+  let voicePulse = 0;
+  if (audioAnalyser && audioDataArray) {
+    audioAnalyser.getByteFrequencyData(audioDataArray);
+    let sum = 0;
+    for (let i = 0; i < audioDataArray.length; i++) sum += audioDataArray[i];
+    voicePulse = sum / audioDataArray.length / 255.0;
+  } else if (window.speechSynthesis && window.speechSynthesis.speaking) {
+    voicePulse = 0.25 + Math.sin(Date.now() * 0.012) * 0.2;
+  }
+
+  const pulseScale = 1.0 + voicePulse * 0.75;
+  coreParticles.scale.set(pulseScale, pulseScale, pulseScale);
+
   if (state.currentAgentState === "THINKING") {
-    coreParticles.rotation.y += 0.04;
+    coreParticles.rotation.y += 0.04 + voicePulse * 0.05;
     coreParticles.rotation.x += 0.02;
   } else if (state.currentAgentState === "EXECUTING") {
-    coreParticles.rotation.y += 0.02;
+    coreParticles.rotation.y += 0.02 + voicePulse * 0.04;
   } else {
-    coreParticles.rotation.y += 0.005;
+    coreParticles.rotation.y += 0.005 + voicePulse * 0.02;
   }
 
   coreRenderer.render(coreScene, coreCamera);
@@ -325,8 +368,73 @@ export function initSpeechRecognition(onCommand) {
 
   recognition.onresult = (event) => {
     const transcript = event.results[0][0].transcript;
-    if (transcript && onCommand) {
-      onCommand(transcript);
+    const lowerTranscript = transcript.toLowerCase().trim();
+
+    // --- WAKER WORD DETECTION ---
+    // If system is already active, process normal commands
+    if (state.wakeWordActive) {
+      // Clear any previous wake word timeout
+      if (state.wakeWordTimeout) {
+        clearTimeout(state.wakeWordTimeout);
+        state.wakeWordTimeout = null;
+      }
+      // Process as normal command
+      if (onCommand) {
+        onCommand(transcript);
+      }
+      // Reset wake word state after processing
+      state.wakeWordActive = false;
+    } else {
+      // Wake word detection: listen for "Hey Jarvis"
+      if (
+        lowerTranscript.includes("hey jarvis") ||
+        lowerTranscript.includes("hello jarvis")
+      ) {
+        // Activate the system
+        state.wakeWordActive = true;
+        updateAgentState("LISTENING");
+        updateVoiceButtonUI(true);
+        playSciFiSound("activate");
+
+        // Show visual feedback
+        const startAiBtn = document.getElementById("start-ai-btn");
+        if (startAiBtn) {
+          startAiBtn.classList.add("listening");
+        }
+
+        // Auto-dismiss wake word after 2 seconds if no command
+        state.wakeWordTimeout = setTimeout(() => {
+          state.wakeWordActive = false;
+          updateAgentState("STANDBY");
+          updateVoiceButtonUI(false);
+          const startAiBtn2 = document.getElementById("start-ai-btn");
+          if (startAiBtn2) {
+            startAiBtn2.classList.remove("listening");
+          }
+          state.wakeWordTimeout = null;
+        }, 2000);
+
+        // Don't send the wake word text as a command
+        return;
+      }
+
+      // If wake word not detected and system not active, ignore
+      if (!state.wakeWordActive) {
+        return;
+      }
+
+      // Process as normal command (system was activated via wake word)
+      if (onCommand) {
+        onCommand(transcript);
+      }
+      // Reset wake word state after processing
+      state.wakeWordActive = false;
+      if (state.wakeWordTimeout) {
+        clearTimeout(state.wakeWordTimeout);
+        state.wakeWordTimeout = null;
+      }
+      updateAgentState("STANDBY");
+      updateVoiceButtonUI(false);
     }
   };
 
@@ -399,6 +507,7 @@ export async function speakVoice(text) {
       const audioUrl = URL.createObjectURL(blob);
       const audio = new Audio(audioUrl);
       state.activeNeuralAudio = audio;
+      getAudioAnalyser(audio);
       audio.play().catch(() => {
         fallbackBrowserTTS(text);
       });

@@ -158,3 +158,5 @@ def get_agent_stats(agent_name: str) -> Dict[str, Any]:
 def get_system_stats() -> Dict[str, Any]:
     """Convenience function to get system stats."""
     return get_activity_logger().get_system_stats()
+# Module-level instance for convenience (used via: activity_logger.log_activity())
+activity_logger = ActivityLogger()

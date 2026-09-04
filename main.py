@@ -290,6 +290,10 @@ def process_command(user_input):
         intent, params = mock_ai_understand(user_input)
 
     if intent:
+        if intent == "wake_word":
+            # Activate the system - send a signal via WebSocket or just speak
+            speak("Yes Commander, I'm active and listening!")
+            # Set a flag or just provide audio feedback
         execute_intent(intent, params, ai_response)
     else:
         # Fallback: purana keyword matching

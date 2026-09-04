@@ -212,7 +212,7 @@ function initAgentBadgeClicks() {
     if (badge) {
       badge.style.cursor = 'pointer';
       badge.addEventListener('click', () => {
-        const commandInputBox = document.getElementById('command-input');
+        const commandInputBox = (document.getElementById('command-input-box') || document.getElementById('command-input'));
         if (commandInputBox) {
           commandInputBox.value = taskPrompt;
           commandInputBox.focus();
@@ -224,7 +224,7 @@ function initAgentBadgeClicks() {
 }
 
 function initCommandAutocomplete() {
-  const commandInputBox = document.getElementById('command-input');
+  const commandInputBox = (document.getElementById('command-input-box') || document.getElementById('command-input'));
   if (!commandInputBox) return;
 
   let dropdown = document.getElementById('autocomplete-dropdown');
@@ -307,7 +307,7 @@ function initCommandAutocomplete() {
 }
 
 function initEmojiPicker() {
-  const commandInputBox = document.getElementById('command-input');
+  const commandInputBox = (document.getElementById('command-input-box') || document.getElementById('command-input'));
   if (!commandInputBox) return;
 
   let emojiBtn = document.getElementById('emoji-picker-btn');
@@ -365,7 +365,7 @@ function initEmojiPicker() {
 }
 
 function initKeyboardShortcuts() {
-  const commandInputBox = document.getElementById('command-input');
+  const commandInputBox = (document.getElementById('command-input-box') || document.getElementById('command-input'));
 
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && commandInputBox) {
@@ -493,18 +493,29 @@ function init() {
   initKeyboardShortcuts();
 
   // 8. Command Input & Voice Event Handlers
-  const commandInputBox = document.getElementById("command-input");
-  const sendCommandBtn = document.getElementById("btn-send-cmd");
+  const commandInputBox = document.getElementById("command-input-box") || document.getElementById("command-input");
+  const sendCommandBtn = document.getElementById("send-command-btn") || document.getElementById("btn-send-cmd");
   const startAiBtn = document.getElementById("start-ai-btn");
   const voiceInputToggle = document.getElementById("voice-input-toggle");
 
-  sendCommandBtn?.addEventListener("click", () => {
-    if (commandInputBox) sendCommand(commandInputBox.value, callbacks);
+  function handleSend() {
+    if (!commandInputBox) return;
+    const text = commandInputBox.value.trim();
+    if (text) {
+      sendCommand(text, callbacks);
+      commandInputBox.value = "";
+    }
+  }
+
+  sendCommandBtn?.addEventListener("click", (e) => {
+    e.preventDefault();
+    handleSend();
   });
 
   commandInputBox?.addEventListener("keydown", (e) => {
     if (e.key === "Enter") {
-      sendCommand(commandInputBox.value, callbacks);
+      e.preventDefault();
+      handleSend();
     }
   });
 

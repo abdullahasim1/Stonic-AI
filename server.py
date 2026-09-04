@@ -176,13 +176,13 @@ async def run_command(command: str = Form(...)):
 @app.get("/api/screen/capture")
 async def api_screen_capture():
     """Capture screen and return base64 data URL."""
-    res = agent.system_tools['capture_screen']()
+    res = await asyncio.to_thread(agent.system_tools['capture_screen'])
     return res
 
 @app.get("/api/phone/frame")
 async def api_phone_frame():
-    """Capture live phone frame for real-time mirroring."""
-    res = agent.adb_tools['capture_phone_frame']()
+    """Capture live phone frame for real-time mirroring without event-loop blocking."""
+    res = await asyncio.to_thread(agent.adb_tools['capture_phone_frame'])
     return res
 
 @app.post("/api/phone/touch")
@@ -190,7 +190,7 @@ async def api_phone_touch(payload: dict = Body(...)):
     """Forward interactive touch click to connected Android device."""
     x_pct = payload.get("x_pct", 0.5)
     y_pct = payload.get("y_pct", 0.5)
-    res = agent.adb_tools['send_touch_input'](x_pct, y_pct)
+    res = await asyncio.to_thread(agent.adb_tools['send_touch_input'], x_pct, y_pct)
     return res
 
 @app.post("/api/phone/swipe")
@@ -201,7 +201,7 @@ async def api_phone_swipe(payload: dict = Body(...)):
     x2_pct = payload.get("x2_pct", 0.5)
     y2_pct = payload.get("y2_pct", 0.2)
     duration = payload.get("duration", 250)
-    res = agent.adb_tools['send_swipe_input'](x1_pct, y1_pct, x2_pct, y2_pct, duration)
+    res = await asyncio.to_thread(agent.adb_tools['send_swipe_input'], x1_pct, y1_pct, x2_pct, y2_pct, duration)
     return res
 
 @app.post("/api/agents/hire")

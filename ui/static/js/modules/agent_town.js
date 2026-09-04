@@ -948,6 +948,33 @@ function drawPixelHuman(agent, showZzz) {
   const x = agent.x;
   const y = agent.y;
 
+  // Dynamic NPC Active Task Spotlight & Laser Trace
+  if (agent.burstTimer && Date.now() < agent.burstTimer) {
+    // Glowing pulsating cyber spotlight under chair
+    const r = 16 + Math.sin(simTime * 8) * 3;
+    ctx.strokeStyle = "#00f0ff";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.ellipse(x, y + 8, r, r * 0.5, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Laser connection line from main console
+    ctx.strokeStyle = "rgba(0, 240, 255, 0.4)";
+    ctx.lineWidth = 1;
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.moveTo(356, 275);
+    ctx.lineTo(x, y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Active Task badge above head
+    ctx.fillStyle = "#10b981";
+    ctx.font = "bold 8px monospace";
+    ctx.textAlign = "center";
+    ctx.fillText("⚡ ACTIVE", x, y - 28);
+  }
+
   // Determine expression based on state and mood
   const expression = getAgentExpression(agent);
   const pose = getAgentPose(agent);
@@ -1547,6 +1574,13 @@ export function triggerTownSpeech(agentKey, text, context = null) {
 
   const key = agentKey ? agentKey.toUpperCase() : "ALICE";
   const agent = AGENTS[key] || AGENTS.ALICE;
+
+  // Activate dynamic NPC visual actions & burst timer
+  agent.burstTimer = Date.now() + 6500;
+  agent.lastInteraction = Date.now();
+  if (agent.currentState === "sleeping") {
+    agent.currentState = "typing";
+  }
 
   // Add contextual flavor if no specific text provided
   if (!text || text.trim() === "") {

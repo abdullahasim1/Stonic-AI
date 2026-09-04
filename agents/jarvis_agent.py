@@ -28,7 +28,7 @@ import urllib.parse
 import warnings
 warnings.filterwarnings("ignore", message=".*automatic function calling.*")
 from agents.memory_db import memory_db
-from agents.activity_logger import activity_logger
+from agents.activity_logger import ActivityLogger
 
 # SQLite Database Path for additional persistence
 DB_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data")
@@ -264,6 +264,9 @@ class JarvisAgent:
             "agent": "ALICE"
         }
 
+        # Multi-turn context memory summarizer buffer
+        self.conversation_summary: str = ""
+
         # Import all system & adb tools
         from tools.system_tools import (
             run_shell_command, open_application, list_directory, get_system_info,
@@ -354,18 +357,18 @@ class JarvisAgent:
             print(f"DB init error: {e}")
 
     def save_memory(self, key: str, value: str, category: str = "general") -> bool:
-        """Save a memory entry to SQLite persistence layer.
-        
-        Args:
-            key: Unique key for the memory entry
-            value: The value/content of the memory
-            category: Category for organization (default 'general')
-            
-        Returns:
-            True if successful, False otherwise
-        """
+        """Save a memory entry to SQLite persistence layer with normalized keys and memory_db sync."""
         try:
+            key_norm = key.strip().lower()
+            val_norm = value.strip()
             current_time = time.time()
+            
+            # Sync to centralized memory_db
+            try:
+                memory_db.save_fact(key_norm, val_norm, category)
+            except Exception as m_err:
+                print(f"memory_db sync note: {m_err}")
+
             conn = sqlite3.connect(AGENT_DB_PATH, check_same_thread=False)
             cursor = conn.cursor()
             cursor.execute(
@@ -375,7 +378,7 @@ class JarvisAgent:
                        value = excluded.value,
                        category = excluded.category,
                        updated_at = excluded.updated_at""",
-                (key.strip().lower(), value.strip(), category, current_time, current_time)
+                (key_norm, val_norm, category, current_time, current_time)
             )
             conn.commit()
             conn.close()
@@ -847,11 +850,34 @@ class JarvisAgent:
 
         return None
 
+    async def _check_and_summarize_history(self):
+        """Dynamic multi-turn summarizer when conversation exceeds 15 turns."""
+        try:
+            if len(self.chat_history) >= 16:
+                older_slice = self.chat_history[:8]
+                transcript = "\n".join([f"{m.get('role', 'user')}: {m.get('text', '')}" for m in older_slice])
+                summary_prompt = f"Summarize key facts, user preferences, context, and tasks from this conversation in 2-3 concise sentences:\n{transcript}\nReturn ONLY the summary sentences:"
+                summary = await asyncio.to_thread(self._call_gemini_with_fallback, summary_prompt)
+                if summary and len(summary.strip()) > 10:
+                    if self.conversation_summary:
+                        self.conversation_summary = f"{self.conversation_summary} {summary.strip()}"
+                    else:
+                        self.conversation_summary = summary.strip()
+                    # Trim older messages while keeping the most recent 8
+                    self.chat_history = self.chat_history[8:]
+        except Exception as sum_err:
+            print(f"Conversation summarization note: {sum_err}")
+
     def _build_system_context(self) -> str:
         """Construct living context string for the AI from persistent memory."""
         # Load persistent facts from SQLite
         all_facts = memory_db.get_all_facts()
         persistent_facts = "\n".join([f"- {f['key']}: {f['value']}" for f in all_facts[:10]])
+
+        # Load dynamic summarized context if available
+        summary_context = ""
+        if hasattr(self, "conversation_summary") and self.conversation_summary:
+            summary_context = f"Summarized Earlier Discussion:\n{self.conversation_summary}\n\n"
 
         # Load recent persistent conversation history
         history_turns = memory_db.get_recent_history(limit=8)
@@ -872,7 +898,7 @@ Language Rule: Automatically detect and fluently respond in the exact language t
 Persistent Memory & User Profile:
 {persistent_facts}
 
-{recent_history}
+{summary_context}{recent_history}
 
 Tools available in this environment:
 1. open_app (app_name: string) -> Launch Ubuntu GUI apps (e.g. firefox, code, gimp, vlc)
@@ -905,6 +931,7 @@ CRITICAL: Return ONLY valid JSON."""
         - Graceful fallback handling
         """
         start_time = time.time()
+        duration: float = 0.0
         success = False
         tool_output = None
         final_response = ""
@@ -917,6 +944,7 @@ CRITICAL: Return ONLY valid JSON."""
             await self.broadcast_status()
 
             self.chat_history.append({"role": "user", "text": command})
+            await self._check_and_summarize_history()
             if len(self.chat_history) > 20:
                 self.chat_history = self.chat_history[-20:]
 
@@ -1326,12 +1354,14 @@ Generate a natural, clear, professional response communicating this result to th
     async def stream_command(self, command: str):
         """Stream conversational response and tool telemetry token-by-token."""
         start_time = time.time()
+        duration: float = 0.0
         self.status.current_task = command
         self.status.status = "thinking"
         await self.broadcast_status()
 
         # Save user message into persistent history
         self.chat_history.append({"role": "user", "text": command})
+        await self._check_and_summarize_history()
         memory_db.save_message("user", command, agent="USER")
 
         lower_cmd = command.lower()

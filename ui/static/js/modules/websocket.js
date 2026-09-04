@@ -14,6 +14,7 @@ import {
 } from "./chat_terminal.js";
 
 let ws = null;
+const messageQueue = [];
 
 export function getWebSocket() {
   return ws;
@@ -29,6 +30,19 @@ export function connectWS(callbacks = {}) {
       "Neural link synchronized. Autonomous OS Online with Modular Component Engine.",
       "msg-system",
     );
+
+    // Flush any commands queued while disconnected
+    if (messageQueue.length > 0) {
+      appendChatMessage(
+        "SYSTEM",
+        `Flushing ${messageQueue.length} queued command(s)...`,
+        "msg-system",
+      );
+      while (messageQueue.length > 0) {
+        const item = messageQueue.shift();
+        sendCommand(item.command, item.callbacks);
+      }
+    }
   };
 
   ws.onmessage = (e) => {
@@ -131,8 +145,22 @@ export function handleServerMessage(data, callbacks = {}) {
 }
 
 export function sendCommand(text, callbacks = {}) {
-  if (!text || !text.trim() || !ws || ws.readyState !== WebSocket.OPEN) return;
+  if (!text || !text.trim()) return;
   const cmd = text.trim();
+
+  if (!ws || ws.readyState !== WebSocket.OPEN) {
+    messageQueue.push({ command: cmd, callbacks });
+    appendChatMessage("USER", cmd, "msg-user");
+    appendChatMessage(
+      "SYSTEM",
+      "⚠️ Neural link reconnecting. Command buffered into queue (will auto-dispatch upon connect).",
+      "msg-system",
+    );
+    if (!ws || ws.readyState === WebSocket.CLOSED) {
+      connectWS(callbacks);
+    }
+    return;
+  }
 
   playSciFiSound("activate");
   appendChatMessage("USER", cmd, "msg-user");
@@ -140,7 +168,9 @@ export function sendCommand(text, callbacks = {}) {
   if (chatTyping) chatTyping.style.display = "flex";
 
   ws.send(JSON.stringify({ type: "command", command: cmd }));
-  const commandInputBox = document.getElementById("command-input");
+  const commandInputBox =
+    document.getElementById("command-input-box") ||
+    document.getElementById("command-input");
   if (commandInputBox) commandInputBox.value = "";
   updateAgentState("THINKING");
 

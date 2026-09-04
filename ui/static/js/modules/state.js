@@ -7,6 +7,8 @@ export const clientId = `stonic_${Math.random().toString(36).substr(2, 9)}`;
 export const state = {
   currentAgentState: "STANDBY",
   isListening: false,
+  wakeWordActive: false,
+  wakeWordTimeout: null,
   isCameraActive: false,
   isScreenSharing: false,
   screenStream: null,
