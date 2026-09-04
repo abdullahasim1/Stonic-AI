@@ -14,11 +14,25 @@ let simTime = 0;
 // Enhanced Agent Entities with personality, mood, and behavior systems
 const AGENTS = {
   ALICE: {
+    key: "ALICE",
     name: "Alice",
     role: "Executive AI & Strategy",
     room: "executive",
     x: 195,
     y: 252,
+    homeX: 195,
+    homeY: 252,
+    targetX: 195,
+    targetY: 252,
+    isWalking: false,
+    walkSpeed: 0.95,
+    walkCycle: 0,
+    facing: 1,
+    currentEmote: null,
+    emoteTimer: 0,
+    poiWaitTimer: 0,
+    wanderCooldown: Date.now() + 8000,
+    waypointQueue: [],
     hairColor: "#854d0e",
     shirtColor: "#1e3a8a",
     skinColor: "#fde0c8",
@@ -57,11 +71,25 @@ const AGENTS = {
     lastInteraction: 0,
   },
   BOB: {
+    key: "BOB",
     name: "Bob",
     role: "Linux Dev & Server Hub",
     room: "bullpen",
     x: 110,
     y: 70,
+    homeX: 110,
+    homeY: 70,
+    targetX: 110,
+    targetY: 70,
+    isWalking: false,
+    walkSpeed: 1.0,
+    walkCycle: 0,
+    facing: 1,
+    currentEmote: null,
+    emoteTimer: 0,
+    poiWaitTimer: 0,
+    wanderCooldown: Date.now() + 12000,
+    waypointQueue: [],
     hairColor: "#334155",
     shirtColor: "#ea580c",
     skinColor: "#fcd34d",
@@ -101,11 +129,25 @@ const AGENTS = {
     lastInteraction: 0,
   },
   CAROL: {
+    key: "CAROL",
     name: "Carol",
     role: "Mobile ADB & Hardware",
     room: "bullpen",
     x: 235,
     y: 70,
+    homeX: 235,
+    homeY: 70,
+    targetX: 235,
+    targetY: 70,
+    isWalking: false,
+    walkSpeed: 1.05,
+    walkCycle: 0,
+    facing: 1,
+    currentEmote: "😴",
+    emoteTimer: 0,
+    poiWaitTimer: 0,
+    wanderCooldown: Date.now() + 16000,
+    waypointQueue: [],
     hairColor: "#b91c1c",
     shirtColor: "#dc2626",
     skinColor: "#fde0c8",
@@ -147,11 +189,25 @@ const AGENTS = {
     isSleeping: true,
   },
   DAVE: {
+    key: "DAVE",
     name: "Dave",
     role: "Cyber Threat & Intel",
     room: "lab",
     x: 520,
     y: 260,
+    homeX: 520,
+    homeY: 260,
+    targetX: 520,
+    targetY: 260,
+    isWalking: false,
+    walkSpeed: 0.9,
+    walkCycle: 0,
+    facing: -1,
+    currentEmote: null,
+    emoteTimer: 0,
+    poiWaitTimer: 0,
+    wanderCooldown: Date.now() + 10000,
+    waypointQueue: [],
     hairColor: "#1e293b",
     shirtColor: "#7c3aed",
     skinColor: "#fcd34d",
@@ -192,6 +248,259 @@ const AGENTS = {
   },
 };
 
+// =========================================================
+// LIVING OFFICE SIMULATION: POIS, WAYPOINTS & NAVIGATION
+// =========================================================
+
+const OFFICE_POIS = [
+  {
+    id: "water_cooler",
+    name: "Water Cooler",
+    x: 245,
+    y: 195,
+    emote: "💧",
+    duration: 7000,
+    speech: "Staying hydrated while crunching data.",
+  },
+  {
+    id: "coffee_machine",
+    name: "Espresso Bar",
+    x: 350,
+    y: 195,
+    emote: "☕",
+    duration: 7500,
+    speech: "Fresh double espresso brewing for neural speed.",
+  },
+  {
+    id: "lounge_sofa",
+    name: "Plush Sofa",
+    x: 75,
+    y: 230,
+    emote: "✨",
+    duration: 8000,
+    speech: "Taking a quick breather to reflect on architecture.",
+  },
+  {
+    id: "bookshelf",
+    name: "Tech Library",
+    x: 470,
+    y: 65,
+    emote: "📖",
+    duration: 7000,
+    speech: "Reading up on autonomous agent orchestration.",
+  },
+  {
+    id: "printer",
+    name: "Secure Printer",
+    x: 75,
+    y: 295,
+    emote: "📄",
+    duration: 6000,
+    speech: "Printing the cryptographic security audit report.",
+  },
+  {
+    id: "central_station",
+    name: "Command Nexus",
+    x: 350,
+    y: 260,
+    emote: "💡",
+    duration: 6500,
+    speech: "Reviewing cluster telemetry at the central nexus.",
+  },
+];
+
+// Waypoint pathfinding between office zones
+function getPathTo(startX, startY, endX, endY) {
+  const waypoints = [];
+  const isUpperStart = startY < 125;
+  const isUpperEnd = endY < 125;
+
+  if (isUpperStart && !isUpperEnd) {
+    // Coming down from Bullpen: exit via central corridor
+    waypoints.push({ x: 340, y: 135 });
+    if (endX < 260 && endY > 200) {
+      waypoints.push({ x: 260, y: 200 });
+    } else if (endX > 400 && endY > 200) {
+      waypoints.push({ x: 380, y: 200 });
+    }
+  } else if (!isUpperStart && isUpperEnd) {
+    // Going up to Bullpen: enter central corridor first
+    if (startX < 260 && startY > 200) {
+      waypoints.push({ x: 260, y: 200 });
+    } else if (startX > 400 && startY > 200) {
+      waypoints.push({ x: 380, y: 200 });
+    }
+    waypoints.push({ x: 340, y: 135 });
+  } else if (startX < 280 && endX > 400 && startY > 150) {
+    // Executive Suite to Tech Lab
+    waypoints.push({ x: 340, y: 220 });
+  } else if (startX > 400 && endX < 280 && startY > 150) {
+    // Tech Lab to Executive Suite
+    waypoints.push({ x: 340, y: 220 });
+  }
+
+  waypoints.push({ x: endX, y: endY });
+  return waypoints;
+}
+
+const AGENT_DIALOGUES = {
+  "ALICE-BOB": [
+    ["Bob, server CPU and Redis cache status kaisa chal raha hai?", "Alice, bilkul smooth! Response time 4ms hai."],
+    ["Any bottlenecks detected in background jobs, Bob?", "Negative, memory garbage collection is running clean."],
+    ["Bob, next release architecture ready hai review ke liye?", "Pull request ready hai Alice, check kar sakti hain!"]
+  ],
+  "BOB-CAROL": [
+    ["Carol, mobile ADB bridge active hai?", "Haan Bob! USB bridge online hai aur 60 FPS par stream ho raha hai."],
+    ["Carol, coffee break par chalna hai?", "Zaroor! Espresso corner par milte hain."],
+    ["Carol, packet transmission metrics kaise hain?", "All green Bob, ping latency under 12ms!"]
+  ],
+  "ALICE-DAVE": [
+    ["Dave, security threat surface analyze hua?", "Yes Alice, zero anomalies in network logs today."],
+    ["Dave, system hardening report chahiye executive briefing ke liye.", "Exporting encrypted PDF now, Alice."],
+    ["Dave, any suspicious inbound ports?", "All firewalls locked down tight, Alice."]
+  ],
+  "CAROL-DAVE": [
+    ["Dave, mobile sandbox isolation test complete?", "Passed with 100% score Carol, zero leaks."],
+    ["Dave, coffee ready hai?", "Double shot espresso is what fuels the cyber engine!"]
+  ],
+  "ALICE-CAROL": [
+    ["Carol, hardware metrics stable hain?", "Stable hain Alice! Battery consumption normal hai."],
+    ["Great work on the mobile bridge sync, Carol.", "Thanks Alice! Pushing latest test build now."]
+  ],
+  "BOB-DAVE": [
+    ["Dave, system logs me koi suspicious daemon to nahi?", "Clear Bob, iptables rule filters are solid."],
+    ["Compile complete Dave, sandbox ready for payload analysis.", "Launching binary inspection now, Bob."]
+  ]
+};
+
+function updateAgentWalking(agent) {
+  const now = Date.now();
+
+  // 1. Task Sprint override (if executing, sprint straight home)
+  if (agent.status === "executing") {
+    const distToHome = Math.hypot(agent.x - agent.homeX, agent.y - agent.homeY);
+    if (distToHome > 5) {
+      if (!agent.isWalking || agent.targetX !== agent.homeX || agent.targetY !== agent.homeY) {
+        agent.waypointQueue = getPathTo(agent.x, agent.y, agent.homeX, agent.homeY);
+        const nextWp = agent.waypointQueue.shift();
+        if (nextWp) {
+          agent.targetX = nextWp.x;
+          agent.targetY = nextWp.y;
+        }
+        agent.isWalking = true;
+        agent.walkSpeed = 2.8; // Fast sprint!
+        agent.currentEmote = "⚡";
+        agent.emoteTimer = now + 8000;
+        agent.poiWaitTimer = 0;
+      }
+    } else {
+      // Reached desk
+      agent.x = agent.homeX;
+      agent.y = agent.homeY;
+      agent.isWalking = false;
+      agent.currentState = "typing";
+    }
+  }
+
+  // 2. Active movement along waypoints
+  if (agent.isWalking) {
+    const dx = agent.targetX - agent.x;
+    const dy = agent.targetY - agent.y;
+    const dist = Math.hypot(dx, dy);
+
+    if (dx > 0.6) agent.facing = 1;
+    else if (dx < -0.6) agent.facing = -1;
+
+    const speed = agent.walkSpeed || 1.0;
+    agent.walkCycle = (agent.walkCycle || 0) + 0.18 * speed;
+
+    if (dist <= speed) {
+      agent.x = agent.targetX;
+      agent.y = agent.targetY;
+
+      // Check if more waypoints in queue
+      if (agent.waypointQueue && agent.waypointQueue.length > 0) {
+        const nextWp = agent.waypointQueue.shift();
+        agent.targetX = nextWp.x;
+        agent.targetY = nextWp.y;
+      } else {
+        // Final destination reached!
+        agent.isWalking = false;
+        agent.walkCycle = 0;
+
+        // Is it home desk?
+        const isHome = Math.hypot(agent.x - agent.homeX, agent.y - agent.homeY) < 5;
+        if (isHome) {
+          agent.x = agent.homeX;
+          agent.y = agent.homeY;
+          agent.wanderCooldown = now + 18000 + Math.random() * 25000;
+          if (agent.name === "Carol" && agent.status !== "executing") {
+            agent.currentState = "sleeping";
+            agent.isSleeping = true;
+          }
+        } else {
+          // Reached POI!
+          agent.poiWaitTimer = now + (agent.currentPoiDuration || 7000);
+          if (agent.currentPoiEmote) {
+            agent.currentEmote = agent.currentPoiEmote;
+            agent.emoteTimer = now + (agent.currentPoiDuration || 7000);
+          }
+          if (agent.currentPoiSpeech && Math.random() < 0.7) {
+            triggerTownSpeech(agent.key || agent.name.toUpperCase(), agent.currentPoiSpeech);
+          }
+        }
+      }
+    } else {
+      agent.x += (dx / dist) * speed;
+      agent.y += (dy / dist) * speed;
+    }
+    return;
+  }
+
+  // 3. Waiting at POI
+  if (agent.poiWaitTimer && now > agent.poiWaitTimer) {
+    agent.poiWaitTimer = 0;
+    // Walk back home
+    agent.waypointQueue = getPathTo(agent.x, agent.y, agent.homeX, agent.homeY);
+    const nextWp = agent.waypointQueue.shift();
+    if (nextWp) {
+      agent.targetX = nextWp.x;
+      agent.targetY = nextWp.y;
+    }
+    agent.isWalking = true;
+    agent.walkSpeed = 0.95 + Math.random() * 0.25;
+    agent.currentEmote = null;
+    return;
+  }
+
+  // 4. Deciding to wander from home desk
+  const isHome = Math.hypot(agent.x - agent.homeX, agent.y - agent.homeY) < 5;
+  if (isHome && !agent.poiWaitTimer && agent.status !== "executing") {
+    if (now > (agent.wanderCooldown || 0)) {
+      // Pick random POI
+      const poi = OFFICE_POIS[Math.floor(Math.random() * OFFICE_POIS.length)];
+      agent.waypointQueue = getPathTo(agent.x, agent.y, poi.x, poi.y);
+      const nextWp = agent.waypointQueue.shift();
+      if (nextWp) {
+        agent.targetX = nextWp.x;
+        agent.targetY = nextWp.y;
+      }
+      agent.isWalking = true;
+      agent.walkSpeed = 0.85 + Math.random() * 0.3;
+      agent.currentPoiDuration = poi.duration;
+      agent.currentPoiEmote = poi.emote;
+      agent.currentPoiSpeech = poi.speech;
+      agent.currentEmote = poi.emote;
+      agent.emoteTimer = now + 5000;
+      if (agent.isSleeping) {
+        agent.isSleeping = false;
+        agent.currentState = "idle";
+      }
+      agent.wanderCooldown = now + 45000; // Reset
+    }
+  }
+}
+
 export function initAgentTown() {
   canvas = document.getElementById("town-pixel-canvas");
   if (!canvas) return;
@@ -215,6 +524,9 @@ export function initAgentTown() {
 
 function updateAgentBehaviors() {
   for (const [key, agent] of Object.entries(AGENTS)) {
+    // 1. Physical office movement and walking
+    updateAgentWalking(agent);
+
     // Update state timers
     agent.stateTimer += 0.035;
 
@@ -332,10 +644,35 @@ function triggerAgentInteraction(agent1, agent2) {
   agent1.lastInteraction = now;
   agent2.lastInteraction = now;
 
+  // Face each other
+  agent1.facing = agent1.x < agent2.x ? 1 : -1;
+  agent2.facing = agent2.x < agent1.x ? 1 : -1;
+
+  // Show conversation emote on both
+  agent1.currentEmote = "💬";
+  agent1.emoteTimer = now + 4500;
+  agent2.currentEmote = "💬";
+  agent2.emoteTimer = now + 4500;
+
+  // Check tailored dialogues first
+  const pairKey1 = `${agent1.key}-${agent2.key}`;
+  const pairKey2 = `${agent2.key}-${agent1.key}`;
+  const pairList = AGENT_DIALOGUES[pairKey1] || AGENT_DIALOGUES[pairKey2];
+
+  if (pairList && pairList.length > 0 && Math.random() < 0.7) {
+    const pair = pairList[Math.floor(Math.random() * pairList.length)];
+    const line1 = AGENT_DIALOGUES[pairKey1] ? pair[0] : pair[1];
+    const line2 = AGENT_DIALOGUES[pairKey1] ? pair[1] : pair[0];
+
+    triggerTownSpeech(agent1.key, line1);
+    setTimeout(() => {
+      triggerTownSpeech(agent2.key, line2);
+    }, 1800);
+    return;
+  }
+
   // Track conversation history
   const convKey1 = `${agent1.name}-${agent2.name}`;
-  const convKey2 = `${agent2.name}-${agent1.name}`;
-
   if (!DIALOGUE_STATE.agentConversations[convKey1]) {
     DIALOGUE_STATE.agentConversations[convKey1] = {
       count: 0,
@@ -354,19 +691,18 @@ function triggerAgentInteraction(agent1, agent2) {
   // Apply interaction effects
   applyInteractionEffects(agent1, agent2, interactionType);
 
-  // Occasionally change speech to reflect interaction
-  if (Math.random() < 0.4) {
-    const interactionSpeech = getInteractionSpeech(
-      agent1,
-      agent2,
-      interactionType,
-    );
-    if (interactionSpeech) {
-      agent1.speech = interactionSpeech;
-      // 50% chance both agents respond
-      if (Math.random() < 0.5) {
-        agent2.speech = getInteractionSpeech(agent2, agent1, interactionType);
-      }
+  const interactionSpeech = getInteractionSpeech(
+    agent1,
+    agent2,
+    interactionType,
+  );
+  if (interactionSpeech) {
+    triggerTownSpeech(agent1.key, interactionSpeech);
+    if (Math.random() < 0.6) {
+      setTimeout(() => {
+        const reply = getInteractionSpeech(agent2, agent1, interactionType);
+        if (reply) triggerTownSpeech(agent2.key, reply);
+      }, 1600);
     }
   }
 
@@ -375,13 +711,11 @@ function triggerAgentInteraction(agent1, agent2) {
     0.05 +
     (agent1.personality.sociability + agent2.personality.sociability) * 0.1;
   if (Math.random() < collabChance) {
-    // Both agents enter collaborative state briefly
     agent1.currentState = "collaborating";
     agent1.state = "collaborating";
     agent2.currentState = "collaborating";
     agent2.state = "collaborating";
 
-    // Set collaborative speech
     agent1.speech = getCollaborativeSpeech(agent1, agent2);
     agent2.speech = getCollaborativeSpeech(agent2, agent1);
   }
@@ -626,16 +960,70 @@ export function initAgentHoverTooltip() {
 // Store real-time agent statuses from the backend
 let sub_agent_statuses = {};
 
+export function triggerAgentTaskSprint(agentKey, taskText = "") {
+  const key = agentKey ? agentKey.toUpperCase() : "ALICE";
+  const agent = AGENTS[key];
+  if (!agent) return;
+
+  agent.status = "executing";
+  if (taskText) agent.current_task = taskText;
+  agent.lastInteraction = Date.now();
+  agent.burstTimer = Date.now() + 8000;
+  agent.currentEmote = "⚡";
+  agent.emoteTimer = Date.now() + 8000;
+  agent.poiWaitTimer = 0; // Interrupt any coffee break immediately
+
+  if (agent.isSleeping) {
+    agent.isSleeping = false;
+    agent.currentState = "typing";
+  }
+
+  // If away from home desk, sprint back immediately!
+  const distToHome = Math.hypot(agent.x - agent.homeX, agent.y - agent.homeY);
+  if (distToHome > 4) {
+    agent.waypointQueue = getPathTo(agent.x, agent.y, agent.homeX, agent.homeY);
+    const nextWp = agent.waypointQueue.shift();
+    if (nextWp) {
+      agent.targetX = nextWp.x;
+      agent.targetY = nextWp.y;
+    }
+    agent.isWalking = true;
+    agent.walkSpeed = 2.8; // Fast sprint speed!
+  } else {
+    agent.x = agent.homeX;
+    agent.y = agent.homeY;
+    agent.isWalking = false;
+    agent.currentState = "typing";
+  }
+}
+
+export function triggerAgentVictory(agentKey) {
+  const key = agentKey ? agentKey.toUpperCase() : "ALICE";
+  const agent = AGENTS[key];
+  if (!agent) return;
+
+  agent.status = "idle";
+  agent.currentEmote = "✨";
+  agent.emoteTimer = Date.now() + 5000;
+  agent.speech = "Task completed successfully!";
+}
+
 export function updateAgentRealTimeStatus(subAgents) {
   if (!subAgents) return;
   for (const [key, data] of Object.entries(subAgents)) {
     if (AGENTS[key]) {
+      const wasExecuting = AGENTS[key].status === "executing";
       AGENTS[key].status = data.status; // e.g., "executing", "idle"
       AGENTS[key].current_task = data.current_task || "";
       AGENTS[key].lastInteraction = Date.now();
-      // If the agent is executing, set a burst timer for visual feedback
+
       if (data.status === "executing") {
-        AGENTS[key].burstTimer = Date.now() + 7000; // Pulsate for up to 7 seconds
+        AGENTS[key].burstTimer = Date.now() + 7000;
+        if (!wasExecuting) {
+          triggerAgentTaskSprint(key, data.current_task);
+        }
+      } else if (wasExecuting && data.status === "idle") {
+        triggerAgentVictory(key);
       }
     }
   }
@@ -1018,6 +1406,56 @@ function drawWaterCooler(x, y) {
   ctx.fillRect(x + 2, y, 14, 16);
   ctx.fillStyle = "#38bdf8";
   ctx.fillRect(x + 4, y + 2, 10, 12);
+
+  // Animated rising air bubbles in jug
+  const bubble1Y = y + 13 - ((simTime * 14) % 11);
+  const bubble2Y = y + 12 - ((simTime * 10 + 6) % 9);
+  ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
+  ctx.fillRect(x + 6, bubble1Y, 2, 2);
+  ctx.fillRect(x + 10, bubble2Y, 1, 1);
+
+  // Surface water ripple
+  const ripple = Math.sin(simTime * 5) * 1.5;
+  ctx.fillStyle = "#7dd3fc";
+  ctx.fillRect(x + 4, y + 3, Math.max(2, 6 + ripple), 1);
+}
+
+function drawCoffeeCorner(x, y) {
+  // Espresso maker wooden/metal counter
+  ctx.fillStyle = "#1e293b";
+  ctx.fillRect(x, y + 10, 26, 20);
+  ctx.fillStyle = "#334155";
+  ctx.fillRect(x + 2, y + 12, 22, 16);
+
+  // Espresso machine body
+  ctx.fillStyle = "#475569";
+  ctx.fillRect(x + 4, y + 2, 18, 10);
+  ctx.fillStyle = "#00f0ff";
+  ctx.fillRect(x + 6, y + 4, 4, 2); // Digital display
+  ctx.fillStyle = "#22c55e";
+  ctx.fillRect(x + 15, y + 4, 2, 2); // Ready LED
+
+  // Chrome portafilter & group head
+  ctx.fillStyle = "#cbd5e1";
+  ctx.fillRect(x + 10, y + 12, 6, 2);
+
+  // Coffee cup with coffee inside
+  ctx.fillStyle = "#f8fafc";
+  ctx.fillRect(x + 10, y + 15, 6, 6);
+  ctx.fillRect(x + 16, y + 16, 2, 3); // Cup handle
+  ctx.fillStyle = "#78350f";
+  ctx.fillRect(x + 11, y + 15, 4, 1);
+
+  // Rising steam puffs
+  const steam1Y = y + 13 - ((simTime * 9) % 13);
+  const steam2Y = y + 12 - ((simTime * 7 + 5) % 11);
+  const steamAlpha1 = Math.max(0, 1 - ((simTime * 9) % 13) / 13);
+  const steamAlpha2 = Math.max(0, 1 - ((simTime * 7 + 5) % 11) / 11);
+
+  ctx.fillStyle = `rgba(226, 232, 240, ${steamAlpha1 * 0.75})`;
+  ctx.fillRect(x + 11 + Math.sin(simTime * 3.5) * 2, steam1Y, 2, 2);
+  ctx.fillStyle = `rgba(226, 232, 240, ${steamAlpha2 * 0.65})`;
+  ctx.fillRect(x + 13 - Math.sin(simTime * 4.5) * 2, steam2Y, 2, 2);
 }
 
 function drawPrinterTable(x, y, w, h) {
@@ -1101,14 +1539,40 @@ function drawLabWorkbench(x, y, w, h) {
   ctx.fillRect(x, y, w, h);
   ctx.fillStyle = "#64748b";
   ctx.fillRect(x + 2, y + 2, w - 4, h - 4);
+
   // Oscilloscope screen
   ctx.fillStyle = "#0f172a";
-  ctx.fillRect(x + 8, y + 6, 24, 16);
+  ctx.fillRect(x + 8, y + 6, 26, 18);
+  ctx.fillStyle = "#022c22";
+  ctx.fillRect(x + 10, y + 8, 22, 14);
+
+  // Dynamic animated green sine wave on screen
   ctx.fillStyle = "#22c55e";
-  ctx.fillRect(x + 10, y + 8, 20, 12);
-  // Sine wave on screen
-  ctx.fillStyle = "#86efac";
-  ctx.fillRect(x + 12, y + 14, 16, 2);
+  for (let i = 0; i < 20; i += 2) {
+    const waveY = Math.sin(simTime * 7 + i * 0.45) * 4;
+    ctx.fillRect(x + 11 + i, y + 15 + waveY, 2, 1);
+  }
+}
+
+function drawServerRack(x, y, w, h) {
+  // Tall enterprise server rack
+  ctx.fillStyle = "#0f172a";
+  ctx.fillRect(x, y, w, h);
+  ctx.fillStyle = "#1e293b";
+  ctx.fillRect(x + 2, y + 2, w - 4, h - 4);
+
+  // Server blade slots
+  for (let rowY = y + 5; rowY < y + h - 8; rowY += 7) {
+    ctx.fillStyle = "#334155";
+    ctx.fillRect(x + 4, rowY, w - 8, 5);
+
+    // Blinking activity LEDs
+    for (let led = 0; led < 3; led++) {
+      const isLit = Math.sin(simTime * 8 + rowY * 3 + led * 1.5) > 0.1;
+      ctx.fillStyle = isLit ? (led === 2 ? "#f59e0b" : "#22c55e") : "#064e3b";
+      ctx.fillRect(x + w - 16 + led * 4, rowY + 1.5, 2, 2);
+    }
+  }
 }
 
 function drawRollingToolCart(x, y, w, h) {
@@ -1190,8 +1654,8 @@ function drawCharacters() {
 }
 
 function drawPixelHuman(agent, showZzz) {
-  const x = agent.x;
-  const y = agent.y;
+  const x = Math.round(agent.x);
+  const y = Math.round(agent.y);
 
   // Dynamic NPC Active Task Spotlight & Laser Trace
   if (agent.burstTimer && Date.now() < agent.burstTimer) {
@@ -1226,11 +1690,36 @@ function drawPixelHuman(agent, showZzz) {
 
   // Draw active execution pulse animation
   drawAgentActivityPulse(agent);
-  drawAgentThoughtBubble(agent, x, y - 18);
 
-  // Head with potential movement
+  const isWalking = agent.isWalking;
+  const isAwayFromDesk = Math.hypot(agent.x - agent.homeX, agent.y - agent.homeY) > 5;
+  const bounce = isWalking ? Math.abs(Math.sin((agent.walkCycle || 0) * 6)) * 2 : 0;
+  const legSwing = isWalking ? Math.sin((agent.walkCycle || 0) * 6) * 3.5 : 0;
+
+  // Head with potential movement and bounce
   const headX = x + expression.headOffsetX;
-  const headY = y + expression.headOffsetY - 16;
+  const headY = y + expression.headOffsetY - 16 - bounce;
+
+  // Floating Emote Bubble above head
+  drawPixelEmoteBubble(agent, x, headY - 6);
+
+  // Draw legs if walking or away from desk standing
+  if (isWalking || isAwayFromDesk) {
+    // Trousers
+    ctx.fillStyle = "#1e293b";
+    ctx.fillRect(x - 4, y + 4 - bounce, 3, 6 + (isWalking ? legSwing : 0));
+    ctx.fillRect(x + 1, y + 4 - bounce, 3, 6 - (isWalking ? legSwing : 0));
+    // Shoes
+    ctx.fillStyle = "#0f172a";
+    ctx.fillRect(x - 5, y + 10 - bounce + (isWalking ? legSwing : 0), 4, 2);
+    ctx.fillRect(x, y + 10 - bounce - (isWalking ? legSwing : 0), 4, 2);
+  }
+
+  // Torso / Shirt with pose adjustment and clothing details
+  const torsoY = y + pose.torsoOffset - 7 - bounce;
+  ctx.fillStyle = agent.shirtColor;
+  ctx.fillRect(x - 6, torsoY, 12, 11);
+  drawAgentClothingDetails(x - 6, torsoY, 12, 11, agent);
 
   // Head
   ctx.fillStyle = agent.skinColor;
@@ -1239,24 +1728,38 @@ function drawPixelHuman(agent, showZzz) {
   // Hair with style variations
   drawAgentHair(headX - 6, headY - 4, 12, 6, agent.hairColor, agent);
 
-  // Eyes with enhanced expression
-  drawAgentEyes(headX - 3 + expression.eyeOffset, headY - 3, agent);
+  // Eyes with facing direction
+  const eyeDir = agent.facing === -1 ? -1 : (agent.facing === 1 ? 1 : 0);
+  drawAgentEyes(headX - 3 + eyeDir, headY - 3, agent);
 
-  // Torso / Shirt with pose adjustment and clothing details
-  const torsoY = y + pose.torsoOffset - 7;
-  ctx.fillStyle = agent.shirtColor;
-  ctx.fillRect(x - 6, torsoY, 12, 11);
-  drawAgentClothingDetails(x - 6, torsoY, 12, 11, agent);
-
-  // Enhanced hands animation based on state with gestures
-  const handAnimation = getHandAnimation(agent);
-  drawAgentHands(
-    x - 8,
-    y + 2 + handAnimation.left,
-    x + 5,
-    y + 2 - handAnimation.right,
-    agent,
-  );
+  // Hands: walking swing, holding drink/tool at POI, or desk keyboard gestures
+  if (isWalking) {
+    ctx.fillStyle = agent.skinColor;
+    ctx.fillRect(x - 8, torsoY + 4 - legSwing * 0.7, 3, 3);
+    ctx.fillRect(x + 5, torsoY + 4 + legSwing * 0.7, 3, 3);
+  } else if (isAwayFromDesk) {
+    ctx.fillStyle = agent.skinColor;
+    ctx.fillRect(x - 7, torsoY + 4, 3, 3);
+    ctx.fillRect(x + 4, torsoY + 4, 3, 3);
+    if (agent.currentEmote === "☕") {
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(x + 5, torsoY + 3, 4, 4);
+      ctx.fillRect(x + 9, torsoY + 4, 1, 2);
+    } else if (agent.currentEmote === "💧") {
+      ctx.fillStyle = "#38bdf8";
+      ctx.fillRect(x + 5, torsoY + 3, 4, 4);
+    }
+  } else {
+    // Seated at desk with typing/monitoring gestures
+    const handAnimation = getHandAnimation(agent);
+    drawAgentHands(
+      x - 8,
+      y + 2 + handAnimation.left,
+      x + 5,
+      y + 2 - handAnimation.right,
+      agent,
+    );
+  }
 
   // Agent Name Tag below desk with enhanced info on hover/interaction
   ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
@@ -1276,22 +1779,6 @@ function drawPixelHuman(agent, showZzz) {
     ctx.fillStyle = "#00f0ff";
     ctx.font = "6px monospace";
     ctx.fillText(agent.expertise[0], x, y + 30);
-  }
-
-  // Animated Zzz Sleep Bubble (only for sleeping agents)
-  if (showZzz && agent.currentState === "sleeping") {
-    const bubbleY = y - 32 + Math.sin(simTime * 3) * 3;
-    ctx.fillStyle = "rgba(255, 255, 255, 0.95)";
-    ctx.beginPath();
-    ctx.arc(x, bubbleY, 11, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = "#818cf8";
-    ctx.stroke();
-
-    ctx.fillStyle = "#4f46e5";
-    ctx.font = "bold 10px monospace";
-    ctx.textAlign = "center";
-    ctx.fillText("Zzz", x, bubbleY + 3);
   }
 
   // Mood indicator (small colored dot)
@@ -1712,6 +2199,9 @@ function drawFurniture() {
   // Water Cooler Dispenser
   drawWaterCooler(220, 175);
 
+  // Espresso Coffee Corner in Central Break Area
+  drawCoffeeCorner(335, 175);
+
   // Coffee table with scanner/printer
   drawPrinterTable(45, 295, 45, 34);
 
@@ -1738,6 +2228,9 @@ function drawFurniture() {
   // ==========================================
   // Metal Tool Storage Rack on wall
   drawToolRack(420, 175, 75, 42);
+
+  // Enterprise Blinking Server Rack
+  drawServerRack(505, 175, 52, 42);
 
   // High Lab Workbenches
   drawLabWorkbench(430, 250, 85, 38);
@@ -2065,34 +2558,61 @@ export function setTownCameraTarget() {
   // Compatibility wrapper
 }
 
-function drawAgentThoughtBubble(agent, x, y) {
-  if (
-    agent.status !== "executing" &&
-    agent.currentState !== "thinking" &&
-    agent.currentState !== "researching"
-  ) {
-    return;
+function drawPixelEmoteBubble(agent, x, y) {
+  let emote = null;
+  const now = Date.now();
+
+  if (agent.status === "executing") {
+    emote = "⚡";
+  } else if (agent.currentEmote && (!agent.emoteTimer || now < agent.emoteTimer)) {
+    emote = agent.currentEmote;
+  } else if (agent.currentState === "sleeping" && agent.isSleeping) {
+    emote = "😴";
+  } else if (agent.currentState === "thinking") {
+    emote = "💡";
+  } else if (agent.currentState === "debugging") {
+    emote = "🐛";
+  } else if (agent.currentState === "collaborating") {
+    emote = "💬";
   }
+
+  if (!emote) return;
+
+  const floatY = y + Math.sin(simTime * 4.5) * 2;
+  const bubbleW = 18;
+  const bubbleH = 16;
+  const bubbleX = Math.round(x - bubbleW / 2);
+  const bubbleY = Math.round(floatY - bubbleH);
+
   ctx.save();
-  const floatY = y + Math.sin(simTime * 4) * 2;
-  ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
-  ctx.strokeStyle = "#00f0ff";
+  // Retro dark backdrop
+  ctx.fillStyle = "rgba(10, 15, 30, 0.94)";
+  ctx.fillRect(bubbleX, bubbleY, bubbleW, bubbleH);
+
+  // Border color based on emote
+  let borderColor = "#00f0ff";
+  if (emote === "⚡") borderColor = "#f59e0b";
+  else if (emote === "☕") borderColor = "#d97706";
+  else if (emote === "💧") borderColor = "#38bdf8";
+  else if (emote === "🐛") borderColor = "#ef4444";
+  else if (emote === "✨") borderColor = "#ec4899";
+  else if (emote === "😴") borderColor = "#818cf8";
+  else if (emote === "💬") borderColor = "#10b981";
+
+  ctx.strokeStyle = borderColor;
   ctx.lineWidth = 1;
+  ctx.strokeRect(bubbleX, bubbleY, bubbleW, bubbleH);
 
-  ctx.fillRect(x + 8, floatY - 2, 2, 2);
-  ctx.fillRect(x + 11, floatY - 5, 3, 3);
-  ctx.strokeRect(x + 13, floatY - 14, 18, 14);
-  ctx.fillRect(x + 13, floatY - 14, 18, 14);
+  // Pixel pointer triangle
+  ctx.fillStyle = borderColor;
+  ctx.fillRect(x - 1, bubbleY + bubbleH, 2, 2);
+  ctx.fillRect(x - 0.5, bubbleY + bubbleH + 2, 1, 1);
 
-  ctx.fillStyle = "#38bdf8";
-  ctx.font = "9px monospace";
+  // Emote text / icon
+  ctx.font = "10px monospace";
   ctx.textAlign = "center";
-  let icon = "💡";
-  if (agent.name === "Bob") icon = "⚙️";
-  else if (agent.name === "Alice") icon = "👑";
-  else if (agent.name === "Carol") icon = "🔍";
-  else if (agent.name === "Dave") icon = "💻";
-  ctx.fillText(icon, x + 22, floatY - 3);
+  ctx.textBaseline = "middle";
+  ctx.fillText(emote, x, bubbleY + bubbleH / 2 + 1);
   ctx.restore();
 }
 
@@ -2178,4 +2698,6 @@ export function closeAgentMissionDrawer() {
 if (typeof window !== "undefined") {
   window.openAgentMissionDrawer = openAgentMissionDrawer;
   window.closeAgentMissionDrawer = closeAgentMissionDrawer;
+  window.triggerAgentTaskSprint = triggerAgentTaskSprint;
+  window.triggerAgentVictory = triggerAgentVictory;
 }

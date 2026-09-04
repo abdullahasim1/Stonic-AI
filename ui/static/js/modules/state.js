@@ -34,7 +34,11 @@ export const state = {
 let audioCtx = null;
 
 export function getAudioContext() {
-  if (!audioCtx && typeof window !== "undefined" && (window.AudioContext || window.webkitAudioContext)) {
+  if (
+    !audioCtx &&
+    typeof window !== "undefined" &&
+    (window.AudioContext || window.webkitAudioContext)
+  ) {
     try {
       audioCtx = new (window.AudioContext || window.webkitAudioContext)();
       const unlockAudio = () => {
