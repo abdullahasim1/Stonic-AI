@@ -82,7 +82,8 @@
               id="btn-open-palette"
               title="Spotlight Command Palette (Ctrl+K)"
             >
-              <i class="fas fa-search"></i> Palette <kbd class="titlebar-kbd">Ctrl+K</kbd>
+              <i class="fas fa-search"></i> Palette
+              <kbd class="titlebar-kbd">Ctrl+K</kbd>
             </button>
             <button
               class="titlebar-btn"
@@ -189,15 +190,26 @@
           <div class="gauge-circle-wrap">
             <svg class="radial-svg" viewBox="0 0 100 100">
               <circle class="radial-bg" cx="50" cy="50" r="40"></circle>
-              <circle class="radial-fill stroke-cyan" id="svg-cpu-fill" cx="50" cy="50" r="40" style="stroke-dashoffset: 180;"></circle>
+              <circle
+                class="radial-fill stroke-cyan"
+                id="svg-cpu-fill"
+                cx="50"
+                cy="50"
+                r="40"
+                style="stroke-dashoffset: 180"
+              ></circle>
             </svg>
             <div class="radial-center-text">
               <span class="radial-val" id="telemetry-cpu-val">28%</span>
             </div>
           </div>
           <div class="gauge-meta">
-            <div class="gauge-label"><i class="fas fa-microchip" style="color: #00f3ff;"></i> CPU LOAD</div>
-            <div class="gauge-sub" id="telemetry-cpu-sub">Intel Core i7 // Active</div>
+            <div class="gauge-label">
+              <i class="fas fa-microchip" style="color: #00f3ff"></i> CPU LOAD
+            </div>
+            <div class="gauge-sub" id="telemetry-cpu-sub">
+              Intel Core i7 // Active
+            </div>
           </div>
         </div>
 
@@ -205,15 +217,26 @@
           <div class="gauge-circle-wrap">
             <svg class="radial-svg" viewBox="0 0 100 100">
               <circle class="radial-bg" cx="50" cy="50" r="40"></circle>
-              <circle class="radial-fill stroke-indigo" id="svg-ram-fill" cx="50" cy="50" r="40" style="stroke-dashoffset: 120;"></circle>
+              <circle
+                class="radial-fill stroke-indigo"
+                id="svg-ram-fill"
+                cx="50"
+                cy="50"
+                r="40"
+                style="stroke-dashoffset: 120"
+              ></circle>
             </svg>
             <div class="radial-center-text">
               <span class="radial-val" id="telemetry-ram-val">4.2 GB</span>
             </div>
           </div>
           <div class="gauge-meta">
-            <div class="gauge-label"><i class="fas fa-memory" style="color: #6366f1;"></i> RAM ALLOC</div>
-            <div class="gauge-sub" id="telemetry-ram-sub">52% Utilized // Stable</div>
+            <div class="gauge-label">
+              <i class="fas fa-memory" style="color: #6366f1"></i> RAM ALLOC
+            </div>
+            <div class="gauge-sub" id="telemetry-ram-sub">
+              52% Utilized // Stable
+            </div>
           </div>
         </div>
 
@@ -221,15 +244,27 @@
           <div class="gauge-circle-wrap">
             <svg class="radial-svg" viewBox="0 0 100 100">
               <circle class="radial-bg" cx="50" cy="50" r="40"></circle>
-              <circle class="radial-fill stroke-emerald" id="svg-nodes-fill" cx="50" cy="50" r="40" style="stroke-dashoffset: 0;"></circle>
+              <circle
+                class="radial-fill stroke-emerald"
+                id="svg-nodes-fill"
+                cx="50"
+                cy="50"
+                r="40"
+                style="stroke-dashoffset: 0"
+              ></circle>
             </svg>
             <div class="radial-center-text">
               <span class="radial-val" id="telemetry-nodes-val">4 / 4</span>
             </div>
           </div>
           <div class="gauge-meta">
-            <div class="gauge-label"><i class="fas fa-network-wired" style="color: #10b981;"></i> RESIDENTS</div>
-            <div class="gauge-sub" id="telemetry-nodes-sub">Alice, Bob, Carol, Dave</div>
+            <div class="gauge-label">
+              <i class="fas fa-network-wired" style="color: #10b981"></i>
+              RESIDENTS
+            </div>
+            <div class="gauge-sub" id="telemetry-nodes-sub">
+              Alice, Bob, Carol, Dave
+            </div>
           </div>
         </div>
 
@@ -237,15 +272,26 @@
           <div class="gauge-circle-wrap">
             <svg class="radial-svg" viewBox="0 0 100 100">
               <circle class="radial-bg" cx="50" cy="50" r="40"></circle>
-              <circle class="radial-fill stroke-pink" id="svg-latency-fill" cx="50" cy="50" r="40" style="stroke-dashoffset: 210;"></circle>
+              <circle
+                class="radial-fill stroke-pink"
+                id="svg-latency-fill"
+                cx="50"
+                cy="50"
+                r="40"
+                style="stroke-dashoffset: 210"
+              ></circle>
             </svg>
             <div class="radial-center-text">
               <span class="radial-val" id="telemetry-latency-val">8 ms</span>
             </div>
           </div>
           <div class="gauge-meta">
-            <div class="gauge-label"><i class="fas fa-satellite" style="color: #ec4899;"></i> WS SYNC</div>
-            <div class="gauge-sub" id="telemetry-latency-sub">Quantum Protocol // Online</div>
+            <div class="gauge-label">
+              <i class="fas fa-satellite" style="color: #ec4899"></i> WS SYNC
+            </div>
+            <div class="gauge-sub" id="telemetry-latency-sub">
+              Quantum Protocol // Online
+            </div>
           </div>
         </div>
       </section>
@@ -262,7 +308,12 @@
                 <span class="card-title">MEDIA & DEVICE MIRROR</span>
               </div>
               <div class="header-right media-mode-selector">
-                <button class="card-btn btn-card-fullscreen" title="Toggle Fullscreen Panel"><i class="fas fa-expand"></i></button>
+                <button
+                  class="card-btn btn-card-fullscreen"
+                  title="Toggle Fullscreen Panel"
+                >
+                  <i class="fas fa-expand"></i>
+                </button>
                 <button
                   class="mode-btn active"
                   id="btn-media-radar"
@@ -438,7 +489,12 @@
                 </div>
               </div>
               <div class="header-right">
-                <button class="card-btn btn-card-fullscreen" title="Toggle Fullscreen World Monitor"><i class="fas fa-expand"></i></button>
+                <button
+                  class="card-btn btn-card-fullscreen"
+                  title="Toggle Fullscreen World Monitor"
+                >
+                  <i class="fas fa-expand"></i>
+                </button>
                 <div class="view-mode-toggle">
                   <button class="mode-btn active" id="btn-mode-3d">3D</button>
                   <button
@@ -835,7 +891,12 @@
                 </button>
               </div>
               <div class="header-right">
-                <button class="card-btn btn-card-fullscreen" title="Toggle Fullscreen Code Inspector"><i class="fas fa-expand"></i></button>
+                <button
+                  class="card-btn btn-card-fullscreen"
+                  title="Toggle Fullscreen Code Inspector"
+                >
+                  <i class="fas fa-expand"></i>
+                </button>
                 <span class="exec-time-pill" id="exec-duration-tag">0.00s</span>
               </div>
             </div>
@@ -884,7 +945,12 @@ print(f"System CPU: {psutil.cpu_percent()}% | RAM: {psutil.virtual_memory().perc
                 <span class="card-title">NEURAL CHAT CONSOLE</span>
               </div>
               <div class="header-right">
-                <button class="card-btn btn-card-fullscreen" title="Toggle Fullscreen Terminal"><i class="fas fa-expand"></i></button>
+                <button
+                  class="card-btn btn-card-fullscreen"
+                  title="Toggle Fullscreen Terminal"
+                >
+                  <i class="fas fa-expand"></i>
+                </button>
                 <span class="model-badge">AI LIVE</span>
                 <span class="cursor-blink">_</span>
               </div>
@@ -1516,7 +1582,12 @@ Select a report type above and click Generate Report.</pre
       <div class="command-palette-card">
         <div class="palette-input-wrap">
           <i class="fas fa-search palette-search-icon"></i>
-          <input type="text" id="command-palette-input" placeholder="Type a tool, command, agent, or prompt..." autocomplete="off" />
+          <input
+            type="text"
+            id="command-palette-input"
+            placeholder="Type a tool, command, agent, or prompt..."
+            autocomplete="off"
+          />
           <span class="palette-esc-hint">ESC</span>
         </div>
         <div id="command-palette-results" class="palette-results-list"></div>
@@ -1538,18 +1609,31 @@ Select a report type above and click Generate Report.</pre
             <div class="drawer-role" id="drawer-agent-role">Orchestrator</div>
           </div>
         </div>
-        <button class="drawer-close-btn" id="btn-close-mission-drawer" title="Close Drawer">✕</button>
+        <button
+          class="drawer-close-btn"
+          id="btn-close-mission-drawer"
+          title="Close Drawer"
+        >
+          ✕
+        </button>
       </div>
       <div class="drawer-body">
         <div class="drawer-section-label">STATUS & TELEMETRY</div>
         <div class="drawer-status-box">
-          <span id="drawer-agent-status" class="status-badge badge-idle">IDLE</span>
+          <span id="drawer-agent-status" class="status-badge badge-idle"
+            >IDLE</span
+          >
           <span class="drawer-sync-text">Neural Link: Online</span>
         </div>
         <div class="drawer-section-label">RECOMMENDED MISSIONS</div>
         <div id="drawer-mission-presets" class="drawer-presets-grid"></div>
         <div class="drawer-section-label">DIRECT MISSION DIRECTIVE</div>
-        <textarea id="drawer-task-input" class="drawer-textarea" rows="3" placeholder="Assign mission directive..."></textarea>
+        <textarea
+          id="drawer-task-input"
+          class="drawer-textarea"
+          rows="3"
+          placeholder="Assign mission directive..."
+        ></textarea>
         <button id="btn-dispatch-mission" class="btn-dispatch-mission">
           <i class="fas fa-paper-plane"></i> DISPATCH MISSION DIRECTIVE
         </button>

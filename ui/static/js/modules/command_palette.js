@@ -17,7 +17,7 @@ const PALETTE_ACTIONS = [
     category: "System",
     icon: "fa-server",
     badge: "Info",
-    action: () => sendCommandFn?.("system info")
+    action: () => sendCommandFn?.("system info"),
   },
   {
     id: "phone-unlock",
@@ -25,7 +25,7 @@ const PALETTE_ACTIONS = [
     category: "Phone",
     icon: "fa-unlock",
     badge: "ADB",
-    action: () => sendCommandFn?.("unlock phone")
+    action: () => sendCommandFn?.("unlock phone"),
   },
   {
     id: "phone-check",
@@ -33,7 +33,7 @@ const PALETTE_ACTIONS = [
     category: "Phone",
     icon: "fa-mobile-alt",
     badge: "ADB",
-    action: () => sendCommandFn?.("check phone")
+    action: () => sendCommandFn?.("check phone"),
   },
   {
     id: "screen-shot",
@@ -41,7 +41,7 @@ const PALETTE_ACTIONS = [
     category: "Vision",
     icon: "fa-camera",
     badge: "Screen",
-    action: () => sendCommandFn?.("take screenshot")
+    action: () => sendCommandFn?.("take screenshot"),
   },
   {
     id: "task-manager",
@@ -49,7 +49,7 @@ const PALETTE_ACTIONS = [
     category: "System",
     icon: "fa-microchip",
     badge: "Processes",
-    action: () => document.getElementById("open-process-btn")?.click()
+    action: () => document.getElementById("open-process-btn")?.click(),
   },
   {
     id: "skills-matrix",
@@ -57,7 +57,7 @@ const PALETTE_ACTIONS = [
     category: "AI Tools",
     icon: "fa-brain",
     badge: "Skills",
-    action: () => document.getElementById("btn-open-skills")?.click()
+    action: () => document.getElementById("btn-open-skills")?.click(),
   },
   {
     id: "memory-viewer",
@@ -65,7 +65,7 @@ const PALETTE_ACTIONS = [
     category: "AI Memory",
     icon: "fa-database",
     badge: "Memory",
-    action: () => document.getElementById("btn-open-memory")?.click()
+    action: () => document.getElementById("btn-open-memory")?.click(),
   },
   {
     id: "code-runner",
@@ -75,7 +75,7 @@ const PALETTE_ACTIONS = [
     badge: "Terminal",
     action: () => {
       document.getElementById("btn-open-code")?.click();
-    }
+    },
   },
   {
     id: "whiteboard",
@@ -83,7 +83,7 @@ const PALETTE_ACTIONS = [
     category: "Canvas",
     icon: "fa-pen-nib",
     badge: "Draw",
-    action: () => document.getElementById("btn-open-whiteboard")?.click()
+    action: () => document.getElementById("btn-open-whiteboard")?.click(),
   },
   {
     id: "comm-hub",
@@ -91,7 +91,7 @@ const PALETTE_ACTIONS = [
     category: "Connect",
     icon: "fa-comments",
     badge: "Comm",
-    action: () => document.getElementById("btn-open-comm-hub")?.click()
+    action: () => document.getElementById("btn-open-comm-hub")?.click(),
   },
   {
     id: "analytics-reports",
@@ -99,7 +99,7 @@ const PALETTE_ACTIONS = [
     category: "Analytics",
     icon: "fa-file-alt",
     badge: "Audit",
-    action: () => document.getElementById("btn-open-reports")?.click()
+    action: () => document.getElementById("btn-open-reports")?.click(),
   },
   {
     id: "agent-alice",
@@ -107,7 +107,7 @@ const PALETTE_ACTIONS = [
     category: "Agent Town",
     icon: "fa-robot",
     badge: "Alice",
-    action: () => window.openAgentMissionDrawer?.("ALICE")
+    action: () => window.openAgentMissionDrawer?.("ALICE"),
   },
   {
     id: "agent-bob",
@@ -115,7 +115,7 @@ const PALETTE_ACTIONS = [
     category: "Agent Town",
     icon: "fa-shield-halved",
     badge: "Bob",
-    action: () => window.openAgentMissionDrawer?.("BOB")
+    action: () => window.openAgentMissionDrawer?.("BOB"),
   },
   {
     id: "agent-carol",
@@ -123,7 +123,7 @@ const PALETTE_ACTIONS = [
     category: "Agent Town",
     icon: "fa-magnifying-glass",
     badge: "Carol",
-    action: () => window.openAgentMissionDrawer?.("CAROL")
+    action: () => window.openAgentMissionDrawer?.("CAROL"),
   },
   {
     id: "agent-dave",
@@ -131,8 +131,8 @@ const PALETTE_ACTIONS = [
     category: "Agent Town",
     icon: "fa-laptop-code",
     badge: "Dave",
-    action: () => window.openAgentMissionDrawer?.("DAVE")
-  }
+    action: () => window.openAgentMissionDrawer?.("DAVE"),
+  },
 ];
 
 export function initCommandPalette(onSendCommand) {
@@ -165,16 +165,17 @@ export function initCommandPalette(onSendCommand) {
 
   // Keyboard navigation inside input
   input.addEventListener("keydown", (e) => {
-    if (e.key === "ArrowDown") {
+    if (e.key === "ArrowDown" || (e.key === "Tab" && !e.shiftKey)) {
       e.preventDefault();
       if (filteredItems.length > 0) {
         selectedIndex = (selectedIndex + 1) % filteredItems.length;
         updateSelectedHighlight();
       }
-    } else if (e.key === "ArrowUp") {
+    } else if (e.key === "ArrowUp" || (e.key === "Tab" && e.shiftKey)) {
       e.preventDefault();
       if (filteredItems.length > 0) {
-        selectedIndex = (selectedIndex - 1 + filteredItems.length) % filteredItems.length;
+        selectedIndex =
+          (selectedIndex - 1 + filteredItems.length) % filteredItems.length;
         updateSelectedHighlight();
       }
     } else if (e.key === "Enter") {
@@ -228,7 +229,7 @@ function renderPaletteResults(query) {
       (item) =>
         item.title.toLowerCase().includes(q) ||
         item.category.toLowerCase().includes(q) ||
-        item.badge.toLowerCase().includes(q)
+        item.badge.toLowerCase().includes(q),
     );
 
     // If query exists, prepend a custom "Send prompt to Jarvis" action
@@ -238,7 +239,7 @@ function renderPaletteResults(query) {
       category: "Prompt",
       icon: "fa-paper-plane",
       badge: "Direct Run",
-      action: () => sendCommandFn?.(query)
+      action: () => sendCommandFn?.(query),
     });
   }
 
@@ -253,7 +254,8 @@ function renderPaletteResults(query) {
   }
 
   container.innerHTML = filteredItems
-    .map((item, idx) => `
+    .map(
+      (item, idx) => `
       <div class="palette-item ${idx === selectedIndex ? "selected" : ""}" data-index="${idx}">
         <div class="palette-item-left">
           <div class="palette-icon"><i class="fas ${item.icon}"></i></div>
@@ -264,7 +266,8 @@ function renderPaletteResults(query) {
         </div>
         <div class="palette-badge">${item.badge}</div>
       </div>
-    `)
+    `,
+    )
     .join("");
 
   // Attach click listeners to rows
@@ -304,7 +307,8 @@ function scrollSelectedIntoView() {
 }
 
 function executeSelectedItem() {
-  if (filteredItems.length === 0 || selectedIndex >= filteredItems.length) return;
+  if (filteredItems.length === 0 || selectedIndex >= filteredItems.length)
+    return;
   const selected = filteredItems[selectedIndex];
   closeCommandPalette();
   playSciFiSound("response");

@@ -3,10 +3,19 @@
 // MODULAR COMPONENT ORCHESTRATOR
 // =========================================================
 
-import { state, playSciFiSound, stopAnyActiveSpeech, toggleSFX } from "./modules/state.js?v=5.0";
+import {
+  state,
+  playSciFiSound,
+  stopAnyActiveSpeech,
+  toggleSFX,
+} from "./modules/state.js?v=5.0";
 import { initThemeAndAccessibility } from "./modules/theme.js?v=5.0";
 import { appendChatMessage } from "./modules/chat_terminal.js?v=5.0";
-import { connectWS, sendCommand, syncCircuits } from "./modules/websocket.js?v=5.0";
+import {
+  connectWS,
+  sendCommand,
+  syncCircuits,
+} from "./modules/websocket.js?v=5.0";
 import {
   drawMindCircuits,
   initCoreVisualizer,
@@ -593,7 +602,9 @@ function init() {
   setupSFXToggle();
   setupAgentMissionDrawerHandlers(sendCommand);
 
-  document.getElementById("btn-open-palette")?.addEventListener("click", openCommandPalette);
+  document
+    .getElementById("btn-open-palette")
+    ?.addEventListener("click", openCommandPalette);
 
   // 8. Command Input & Voice Event Handlers
   const commandInputBox =
@@ -654,7 +665,9 @@ function initTelemetryGauges() {
       const metrics = data.agent.metrics || {};
       const cpu = Math.round(metrics.cpu_usage || 24);
       const ram = Math.round(metrics.ram_usage || 48);
-      const activeNodes = metrics.active_nodes || (data.sub_agents ? Object.keys(data.sub_agents).length : 4);
+      const activeNodes =
+        metrics.active_nodes ||
+        (data.sub_agents ? Object.keys(data.sub_agents).length : 4);
 
       const cpuOffset = 251.2 * (1 - Math.min(100, Math.max(0, cpu)) / 100);
       const svgCpu = document.getElementById("svg-cpu-fill");
@@ -679,7 +692,8 @@ function initTelemetryGauges() {
       const svgLatency = document.getElementById("svg-latency-fill");
       const lat = Math.floor(Math.random() * 6) + 8;
       if (valLatency) valLatency.textContent = `${lat} ms`;
-      if (svgLatency) svgLatency.style.strokeDashoffset = 251.2 * (1 - lat / 100);
+      if (svgLatency)
+        svgLatency.style.strokeDashoffset = 251.2 * (1 - lat / 100);
     } catch (e) {}
   };
 

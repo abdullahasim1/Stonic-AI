@@ -87,10 +87,21 @@ export function handleServerMessage(data, callbacks = {}) {
     if (agent) {
       updateAgentState(agent.status);
       if (agent.metrics) {
-        if (statCpu)
-          statCpu.textContent = `${Math.round(agent.metrics.cpu_usage || 0)}%`;
-        if (statRam)
-          statRam.textContent = `${Math.round(agent.metrics.ram_usage || 0)}%`;
+        const cpu = Math.round(agent.metrics.cpu_usage || 0);
+        const ram = Math.round(agent.metrics.ram_usage || 0);
+        if (statCpu) statCpu.textContent = `${cpu}%`;
+        if (statRam) statRam.textContent = `${ram}%`;
+
+        const svgCpu = document.getElementById("svg-cpu-fill");
+        const valCpu = document.getElementById("telemetry-cpu-val");
+        if (svgCpu) svgCpu.style.strokeDashoffset = 251.2 * (1 - Math.min(100, Math.max(0, cpu)) / 100);
+        if (valCpu) valCpu.textContent = `${cpu}%`;
+
+        const svgRam = document.getElementById("svg-ram-fill");
+        const valRam = document.getElementById("telemetry-ram-val");
+        if (svgRam) svgRam.style.strokeDashoffset = 251.2 * (1 - Math.min(100, Math.max(0, ram)) / 100);
+        if (valRam) valRam.textContent = `${ram}%`;
+
         if (statAdb) {
           const connected = agent.metrics.phone_connected;
           statAdb.textContent = connected ? "ONLINE" : "OFFLINE";
@@ -109,6 +120,8 @@ export function handleServerMessage(data, callbacks = {}) {
       callbacks.onSubAgentsUpdated(subAgents);
       // NEW: Update Agent Town with real-time statuses
       updateAgentRealTimeStatus(subAgents);
+      const valNodes = document.getElementById("telemetry-nodes-val");
+      if (valNodes) valNodes.textContent = `${Object.keys(subAgents).length} / 4`;
     }
   } else if (data.type === "stream_start") {
     startStreamMessage(data.agent || "CORE");

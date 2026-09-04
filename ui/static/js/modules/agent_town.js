@@ -597,9 +597,23 @@ export function initAgentHoverTooltip() {
     }
   });
 
-  canvasEl.addEventListener("click", () => {
+  canvasEl.addEventListener("click", (event) => {
     if (hoveredAgentKey) {
       openAgentMissionDrawer(hoveredAgentKey);
+      return;
+    }
+    const rect = canvasEl.getBoundingClientRect();
+    const scaleX = canvasEl.width / rect.width;
+    const scaleY = canvasEl.height / rect.height;
+    const pixelX = (event.clientX - rect.left) * scaleX;
+    const pixelY = (event.clientY - rect.top) * scaleY;
+
+    for (const key of Object.keys(AGENTS)) {
+      const agent = AGENTS[key];
+      if (Math.hypot(pixelX - agent.x, pixelY - agent.y) < 32) {
+        openAgentMissionDrawer(key);
+        break;
+      }
     }
   });
 
@@ -814,10 +828,10 @@ function drawAmbientLightingAndWeather() {
         { x: 140, y: 80, r: 42, color: "rgba(0, 243, 255, 0.22)" },
         { x: 450, y: 80, r: 46, color: "rgba(99, 102, 241, 0.22)" },
         { x: 200, y: 220, r: 42, color: "rgba(16, 185, 129, 0.22)" },
-        { x: 520, y: 220, r: 46, color: "rgba(245, 158, 11, 0.22)" }
+        { x: 520, y: 220, r: 46, color: "rgba(245, 158, 11, 0.22)" },
       ];
 
-      monitorGlows.forEach(g => {
+      monitorGlows.forEach((g) => {
         const rad = ctx.createRadialGradient(g.x, g.y, 4, g.x, g.y, g.r);
         rad.addColorStop(0, g.color);
         rad.addColorStop(1, "rgba(0,0,0,0)");
@@ -2052,7 +2066,11 @@ export function setTownCameraTarget() {
 }
 
 function drawAgentThoughtBubble(agent, x, y) {
-  if (agent.status !== "executing" && agent.currentState !== "thinking" && agent.currentState !== "researching") {
+  if (
+    agent.status !== "executing" &&
+    agent.currentState !== "thinking" &&
+    agent.currentState !== "researching"
+  ) {
     return;
   }
   ctx.save();
@@ -2109,19 +2127,39 @@ export function openAgentMissionDrawer(agentKey) {
 
   if (presetsContainer) {
     const presetsMap = {
-      ALICE: ["Plan Architecture", "System Health Audit", "Coordinate Team Goals"],
+      ALICE: [
+        "Plan Architecture",
+        "System Health Audit",
+        "Coordinate Team Goals",
+      ],
       BOB: ["Scan System Ports", "Audit RAM & Cache", "Check Security Issues"],
-      CAROL: ["Research Web Docs", "Analyze API Specs", "Summarize Project Info"],
-      DAVE: ["Refactor Module", "Profile Execution Speed", "Generate Unit Tests"]
+      CAROL: [
+        "Research Web Docs",
+        "Analyze API Specs",
+        "Summarize Project Info",
+      ],
+      DAVE: [
+        "Refactor Module",
+        "Profile Execution Speed",
+        "Generate Unit Tests",
+      ],
     };
-    const presets = presetsMap[agentKey] || ["Optimize System", "Analyze Status", "Inspect Logs"];
-    presetsContainer.innerHTML = presets.map(p => `
+    const presets = presetsMap[agentKey] || [
+      "Optimize System",
+      "Analyze Status",
+      "Inspect Logs",
+    ];
+    presetsContainer.innerHTML = presets
+      .map(
+        (p) => `
       <button class="drawer-preset-btn" data-preset="${p}">
         <i class="fas fa-bolt"></i> ${p}
       </button>
-    `).join("");
+    `,
+      )
+      .join("");
 
-    presetsContainer.querySelectorAll(".drawer-preset-btn").forEach(btn => {
+    presetsContainer.querySelectorAll(".drawer-preset-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         if (taskInput) {
           taskInput.value = btn.getAttribute("data-preset");

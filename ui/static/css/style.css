@@ -3184,6 +3184,7 @@ body.theme-light .command-input-box::placeholder {
     animation: toastSlideIn 0.3s ease;
     pointer-events: all;
     max-width: 300px;
+    -webkit-backdrop-filter: blur(12px);
     backdrop-filter: blur(12px);
 }
 
@@ -3247,6 +3248,7 @@ body.theme-light .command-input-box::placeholder {
     gap: 3px;
     z-index: 1001;
     box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+    -webkit-backdrop-filter: blur(12px);
     backdrop-filter: blur(12px);
 }
 .emoji-popup button {
@@ -3277,6 +3279,7 @@ body.theme-light .command-input-box::placeholder {
     overflow-y: auto;
     z-index: 1001;
     box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+    -webkit-backdrop-filter: blur(12px);
     backdrop-filter: blur(12px);
 }
 .autocomplete-item {

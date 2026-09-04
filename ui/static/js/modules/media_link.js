@@ -75,15 +75,18 @@ export function initMediaLink(onSendCommand) {
   renderRadarSweep();
   startLoadPolling(); // NEW: Poll system load for radar/task queue switching
 
-  document
-    .getElementById("btn-media-radar")
-    ?.addEventListener("click", () => { switchMediaMode("radar"); resetTaskQueue(); });
-  document
-    .getElementById("btn-media-phone")
-    ?.addEventListener("click", () => { switchMediaMode("phone"); resetTaskQueue(); });
-  document
-    .getElementById("btn-media-screen")
-    ?.addEventListener("click", () => { switchMediaMode("screen"); resetTaskQueue(); });
+  document.getElementById("btn-media-radar")?.addEventListener("click", () => {
+    switchMediaMode("radar");
+    resetTaskQueue();
+  });
+  document.getElementById("btn-media-phone")?.addEventListener("click", () => {
+    switchMediaMode("phone");
+    resetTaskQueue();
+  });
+  document.getElementById("btn-media-screen")?.addEventListener("click", () => {
+    switchMediaMode("screen");
+    resetTaskQueue();
+  });
   document
     .getElementById("toggle-cam-btn")
     ?.addEventListener("click", toggleWebcamFeed);
@@ -266,7 +269,11 @@ function setupPhoneMirrorInteraction(onSendCommand) {
 
   viewport.addEventListener("mousedown", (e) => {
     // Ignore clicks on buttons/icons
-    if (e.target.closest(".phone-app-icon") || e.target.closest(".phone-nav-btn")) return;
+    if (
+      e.target.closest(".phone-app-icon") ||
+      e.target.closest(".phone-nav-btn")
+    )
+      return;
     isPointerDown = true;
     startX = e.clientX;
     startY = e.clientY;
@@ -278,7 +285,11 @@ function setupPhoneMirrorInteraction(onSendCommand) {
     isPointerDown = false;
 
     // Ignore clicks on buttons/icons
-    if (e.target.closest(".phone-app-icon") || e.target.closest(".phone-nav-btn")) return;
+    if (
+      e.target.closest(".phone-app-icon") ||
+      e.target.closest(".phone-nav-btn")
+    )
+      return;
 
     const rect = viewport.getBoundingClientRect();
     const endX = e.clientX;
@@ -288,12 +299,30 @@ function setupPhoneMirrorInteraction(onSendCommand) {
 
     if (dist > 15) {
       // Swipe gesture
-      const x1_pct = Math.max(0, Math.min(1, (startX - rect.left) / rect.width)).toFixed(2);
-      const y1_pct = Math.max(0, Math.min(1, (startY - rect.top) / rect.height)).toFixed(2);
-      const x2_pct = Math.max(0, Math.min(1, (endX - rect.left) / rect.width)).toFixed(2);
-      const y2_pct = Math.max(0, Math.min(1, (endY - rect.top) / rect.height)).toFixed(2);
+      const x1_pct = Math.max(
+        0,
+        Math.min(1, (startX - rect.left) / rect.width),
+      ).toFixed(2);
+      const y1_pct = Math.max(
+        0,
+        Math.min(1, (startY - rect.top) / rect.height),
+      ).toFixed(2);
+      const x2_pct = Math.max(
+        0,
+        Math.min(1, (endX - rect.left) / rect.width),
+      ).toFixed(2);
+      const y2_pct = Math.max(
+        0,
+        Math.min(1, (endY - rect.top) / rect.height),
+      ).toFixed(2);
 
-      showSwipeFeedback(viewport, startX - rect.left, startY - rect.top, endX - rect.left, endY - rect.top);
+      showSwipeFeedback(
+        viewport,
+        startX - rect.left,
+        startY - rect.top,
+        endX - rect.left,
+        endY - rect.top,
+      );
       playSciFiSound("activate");
 
       try {
@@ -305,15 +334,21 @@ function setupPhoneMirrorInteraction(onSendCommand) {
             y1_pct: parseFloat(y1_pct),
             x2_pct: parseFloat(x2_pct),
             y2_pct: parseFloat(y2_pct),
-            duration
+            duration,
           }),
         });
         setTimeout(pollPhoneFrame, 350);
       } catch (err) {}
     } else {
       // Tap gesture
-      const x_pct = Math.max(0, Math.min(1, (endX - rect.left) / rect.width)).toFixed(2);
-      const y_pct = Math.max(0, Math.min(1, (endY - rect.top) / rect.height)).toFixed(2);
+      const x_pct = Math.max(
+        0,
+        Math.min(1, (endX - rect.left) / rect.width),
+      ).toFixed(2);
+      const y_pct = Math.max(
+        0,
+        Math.min(1, (endY - rect.top) / rect.height),
+      ).toFixed(2);
 
       showTouchFeedback(viewport, endX - rect.left, endY - rect.top);
       playSciFiSound("activate");
@@ -322,7 +357,10 @@ function setupPhoneMirrorInteraction(onSendCommand) {
         await fetch("/api/phone/touch", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ x_pct: parseFloat(x_pct), y_pct: parseFloat(y_pct) }),
+          body: JSON.stringify({
+            x_pct: parseFloat(x_pct),
+            y_pct: parseFloat(y_pct),
+          }),
         });
         setTimeout(pollPhoneFrame, 300);
       } catch (err) {}

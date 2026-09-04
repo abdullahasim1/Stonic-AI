@@ -34,15 +34,31 @@ export const state = {
 let audioCtx = null;
 
 export function getAudioContext() {
-  if (!audioCtx) {
-    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (!audioCtx && typeof window !== "undefined" && (window.AudioContext || window.webkitAudioContext)) {
+    try {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const unlockAudio = () => {
+        if (audioCtx && audioCtx.state === "suspended") {
+          audioCtx.resume().catch(() => {});
+        }
+        window.removeEventListener("click", unlockAudio);
+        window.removeEventListener("keydown", unlockAudio);
+        window.removeEventListener("touchstart", unlockAudio);
+      };
+      window.addEventListener("click", unlockAudio, { passive: true });
+      window.addEventListener("keydown", unlockAudio, { passive: true });
+      window.addEventListener("touchstart", unlockAudio, { passive: true });
+    } catch (e) {}
   }
   return audioCtx;
 }
 
 export function toggleSFX() {
   state.sfxEnabled = !state.sfxEnabled;
-  localStorage.setItem("jarvis_sfx_enabled", state.sfxEnabled ? "true" : "false");
+  localStorage.setItem(
+    "jarvis_sfx_enabled",
+    state.sfxEnabled ? "true" : "false",
+  );
   return state.sfxEnabled;
 }
 
@@ -51,6 +67,10 @@ export function playSciFiSound(type = "activate") {
   try {
     const ctx = getAudioContext();
     if (!ctx) return;
+    if (ctx.state === "suspended") {
+      ctx.resume().catch(() => {});
+      return;
+    }
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.connect(gain);
