@@ -18,6 +18,7 @@ const fs = require("fs");
 const PROJECT_ROOT = path.resolve(__dirname, "..");
 const SERVER_PORT = process.env.PORT || 8000;
 const SERVER_URL = `http://127.0.0.1:${SERVER_PORT}`;
+const DASHBOARD_URL = `${SERVER_URL}/`;
 const HEALTH_URL = `${SERVER_URL}/api/health`;
 
 let mainWindow = null;
@@ -33,7 +34,7 @@ let weStartedServer = false;
 function checkServerHealth() {
   return new Promise((resolve) => {
     const req = http.get(HEALTH_URL, { timeout: 1500 }, (res) => {
-      if (res.statusCode === 200 || res.statusCode === 404) {
+      if (res.statusCode === 200) {
         resolve(true);
       } else {
         resolve(false);
@@ -166,7 +167,7 @@ function createMainWindow() {
   });
 
   // Load Dashboard URL
-  mainWindow.loadURL(`${SERVER_URL}/dashboard`);
+  mainWindow.loadURL(DASHBOARD_URL);
 
   // Show window once ready-to-show
   mainWindow.once("ready-to-show", () => {
@@ -234,7 +235,7 @@ function createSystemTray() {
     {
       label: "Open in Browser",
       click: () => {
-        shell.openExternal(`${SERVER_URL}/dashboard`);
+        shell.openExternal(DASHBOARD_URL);
       },
     },
     {
