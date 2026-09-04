@@ -625,71 +625,8 @@
           </div>
         </section>
 
-        <!-- ================= RIGHT COLUMN ================= -->
+        <!-- ================= RIGHT COLUMN: CHAT & COMMAND TERMINAL ================= -->
         <section class="grid-col col-right">
-          <!-- 1. Interactive Developer Code Editor & Execution Inspector -->
-          <div class="hud-card code-inspector-card">
-            <div class="card-header">
-              <div class="header-left inspector-tabs">
-                <select
-                  id="code-lang-selector"
-                  class="lang-dropdown"
-                  title="Programming Language"
-                  aria-label="Programming Language"
-                >
-                  <option value="python">Python 3.12</option>
-                  <option value="bash">Bash Shell</option>
-                </select>
-                <button class="run-code-btn" id="btn-run-code">
-                  <i class="fas fa-play"></i> RUN
-                </button>
-              </div>
-              <div class="header-right">
-                <button
-                  class="card-btn btn-card-fullscreen"
-                  title="Toggle Fullscreen Code Inspector"
-                >
-                  <i class="fas fa-expand"></i>
-                </button>
-                <span class="exec-time-pill" id="exec-duration-tag">0.00s</span>
-              </div>
-            </div>
-
-            <!-- Interactive Code Editor Box -->
-            <div class="code-view-container">
-              <div class="code-header-line">
-                <span class="file-name" id="exec-filename"
-                  >script_editor.py</span
-                >
-                <span class="code-editor-hint"
-                  >Edit & click RUN to execute</span
-                >
-              </div>
-              <textarea
-                class="interactive-code-editor"
-                id="interactive-code-input"
-                title="Interactive Code Editor"
-                aria-label="Interactive Code Editor"
-                placeholder="Type Python or Bash code here..."
-                spellcheck="false"
-              >
-# Stonic Autonomous Developer Console
-import time, psutil
-print(f"System CPU: {psutil.cpu_percent()}% | RAM: {psutil.virtual_memory().percent}%")</textarea
-              >
-            </div>
-
-            <!-- Output JSON Box -->
-            <div class="output-preview-container">
-              <div class="output-header-line">
-                <span>OUTPUT / TELEMETRY</span>
-                <span class="badge-success" id="exec-status-badge">READY</span>
-              </div>
-              <pre class="output-editor" id="output-content">
-{"status": "ready", "agent": "BOB", "duration_seconds": 0.00}</pre
-              >
-            </div>
-          </div>
 
           <!-- 2. Stonic AI / Jarvis Command Terminal & Real-Time Chat -->
           <div class="hud-card terminal-card">
