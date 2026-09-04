@@ -146,8 +146,12 @@
 
         <div class="titlebar-right">
           <div class="live-clock" id="live-clock">00:00:00</div>
-          <button class="theme-toggle-btn" id="theme-toggle" title="Toggle Theme">
-              <i class="fas fa-adjust"></i>
+          <button
+            class="theme-toggle-btn"
+            id="theme-toggle"
+            title="Toggle Theme"
+          >
+            <i class="fas fa-adjust"></i>
           </button>
           <div
             class="wake-word-pill"
@@ -664,22 +668,42 @@
               </div>
 
               <div class="resident-badges">
-                <div class="res-badge active" id="badge-alice" onclick="selectAgentBadge('ALICE')" style="cursor:pointer;">
+                <div
+                  class="res-badge active"
+                  id="badge-alice"
+                  onclick="selectAgentBadge('ALICE')"
+                  style="cursor: pointer"
+                >
                   <span class="res-avatar alice">A</span>
                   <span class="res-name">Alice</span>
                   <span class="res-dot"></span>
                 </div>
-                <div class="res-badge" id="badge-bob" onclick="selectAgentBadge('BOB')" style="cursor:pointer;">
+                <div
+                  class="res-badge"
+                  id="badge-bob"
+                  onclick="selectAgentBadge('BOB')"
+                  style="cursor: pointer"
+                >
                   <span class="res-avatar bob">B</span>
                   <span class="res-name">Bob</span>
                   <span class="res-dot"></span>
                 </div>
-                <div class="res-badge" id="badge-carol" onclick="selectAgentBadge('CAROL')" style="cursor:pointer;">
+                <div
+                  class="res-badge"
+                  id="badge-carol"
+                  onclick="selectAgentBadge('CAROL')"
+                  style="cursor: pointer"
+                >
                   <span class="res-avatar carol">C</span>
                   <span class="res-name">Carol</span>
                   <span class="res-dot"></span>
                 </div>
-                <div class="res-badge" id="badge-dave" onclick="selectAgentBadge('DAVE')" style="cursor:pointer;">
+                <div
+                  class="res-badge"
+                  id="badge-dave"
+                  onclick="selectAgentBadge('DAVE')"
+                  style="cursor: pointer"
+                >
                   <span class="res-avatar dave">D</span>
                   <span class="res-name">Dave</span>
                   <span class="res-dot"></span>
@@ -798,9 +822,17 @@ print(f"System CPU: {psutil.cpu_percent()}% | RAM: {psutil.virtual_memory().perc
             </div>
 
             <!-- Input Hub Bar -->
-            <div class="command-input-bar" style="position:relative;">
-              <div class="emoji-popup" id="emoji-popup" style="display:none;"></div>
-              <div class="autocomplete-dropdown" id="autocomplete-dropdown" style="display:none;"></div>
+            <div class="command-input-bar" style="position: relative">
+              <div
+                class="emoji-popup"
+                id="emoji-popup"
+                style="display: none"
+              ></div>
+              <div
+                class="autocomplete-dropdown"
+                id="autocomplete-dropdown"
+                style="display: none"
+              ></div>
               <button
                 class="input-tool-btn"
                 id="voice-input-toggle"
@@ -808,8 +840,12 @@ print(f"System CPU: {psutil.cpu_percent()}% | RAM: {psutil.virtual_memory().perc
               >
                 <i class="fas fa-microphone"></i>
               </button>
-              <button class="input-tool-btn" id="emoji-picker-btn" title="Add Emoji">
-                  <i class="far fa-smile"></i>
+              <button
+                class="input-tool-btn"
+                id="emoji-picker-btn"
+                title="Add Emoji"
+              >
+                <i class="far fa-smile"></i>
               </button>
               <button
                 class="input-tool-btn"
@@ -1381,6 +1417,6 @@ Select a report type above and click Generate Report.</pre
       </div>
     </div>
 
-    <script type="module" src="/static/js/dashboard.js"></script>
+    <script type="module" src="/static/js/dashboard.js?v=4.2"></script>
   </body>
 </html>

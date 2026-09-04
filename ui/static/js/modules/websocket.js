@@ -12,7 +12,7 @@ import {
   updateEmotionIndicator,
   updateCodeInspector,
 } from "./chat_terminal.js";
-import { updateAgentRealTimeStatus } from "./agent_town.js";
+import { updateAgentRealTimeStatus } from "./agent_town.js?v=4.2";
 
 let ws = null;
 const messageQueue = [];
@@ -174,7 +174,6 @@ export function sendCommand(text, callbacks = {}) {
   const commandInputBox =
     document.getElementById("command-input-box") ||
     document.getElementById("command-input");
-  if (commandInputBox) commandInputBox.value = "";
   updateAgentState("THINKING");
 
   // Predictive Agent Town routing

@@ -3,8 +3,8 @@
 // EXACT 2.5D CO-WORKING HEADQUARTERS SIMULATION
 // =========================================================
 
-import { playSciFiSound } from './state.js';
-import { sendCommand } from './websocket.js';
+import { playSciFiSound } from "./state.js";
+import { sendCommand } from "./websocket.js";
 
 let canvas, ctx;
 let animationFrameId = null;
@@ -25,12 +25,25 @@ const AGENTS = {
     // Enhanced properties
     personality: { focus: 0.8, sociability: 0.6, intensity: 0.7 },
     mood: "focused", // focused, energetic, thoughtful, tired
-    expertise: ["strategic planning", "ai orchestration", "resource management", "cross-team coordination"],
-    backstory: "Graduated top of her class from MIT AI Lab. Previously led strategy at three Fortune 500 tech companies before joining Jarvis AI.",
+    expertise: [
+      "strategic planning",
+      "ai orchestration",
+      "resource management",
+      "cross-team coordination",
+    ],
+    backstory:
+      "Graduated top of her class from MIT AI Lab. Previously led strategy at three Fortune 500 tech companies before joining Jarvis AI.",
     // Animation timers
     stateTimer: 0,
     currentState: "typing",
-    states: ["typing", "reading", "thinking", "reviewing", "idle", "collaborating"],
+    states: [
+      "typing",
+      "reading",
+      "thinking",
+      "reviewing",
+      "idle",
+      "collaborating",
+    ],
     speechPool: [
       "Reviewing company memory & strategy.",
       "Analyzing quarterly performance metrics.",
@@ -39,9 +52,9 @@ const AGENTS = {
       "Evaluating risk assessment reports.",
       "Optimizing resource allocation strategies.",
       "Preparing executive briefing for board meeting.",
-      "Mentoring junior agents on strategic thinking."
+      "Mentoring junior agents on strategic thinking.",
     ],
-    lastInteraction: 0
+    lastInteraction: 0,
   },
   BOB: {
     name: "Bob",
@@ -55,12 +68,26 @@ const AGENTS = {
     // Enhanced properties
     personality: { focus: 0.9, sociability: 0.4, intensity: 0.6 },
     mood: "focused",
-    expertise: ["linux kernel", "devops automation", "server optimization", "bash scripting", "network protocols"],
-    backstory: "Self-taught Linux guru who compiled his first kernel at 14. Known for debugging impossible issues in record time.",
+    expertise: [
+      "linux kernel",
+      "devops automation",
+      "server optimization",
+      "bash scripting",
+      "network protocols",
+    ],
+    backstory:
+      "Self-taught Linux guru who compiled his first kernel at 14. Known for debugging impossible issues in record time.",
     // Animation timers
     stateTimer: 0,
     currentState: "typing",
-    states: ["typing", "debugging", "monitoring", "scripting", "idle", "collaborating"],
+    states: [
+      "typing",
+      "debugging",
+      "monitoring",
+      "scripting",
+      "idle",
+      "collaborating",
+    ],
     speechPool: [
       "Compiling system diagnostics...",
       "Updating server security patches.",
@@ -69,9 +96,9 @@ const AGENTS = {
       "Monitoring network traffic patterns.",
       "Troubleshooting deployment pipeline issues.",
       "Fine-tuning kernel parameters for performance.",
-      "Automating server provisioning with Ansible."
+      "Automating server provisioning with Ansible.",
     ],
-    lastInteraction: 0
+    lastInteraction: 0,
   },
   CAROL: {
     name: "Carol",
@@ -85,12 +112,26 @@ const AGENTS = {
     // Enhanced properties
     personality: { focus: 0.7, sociability: 0.8, intensity: 0.5 },
     mood: "energetic",
-    expertise: ["mobile development", "android", "hardware integration", "usb debugging", "iot prototyping"],
-    backstory: "Former hardware hacker turned mobile specialist. Built her first robot at age 12.",
+    expertise: [
+      "mobile development",
+      "android",
+      "hardware integration",
+      "usb debugging",
+      "iot prototyping",
+    ],
+    backstory:
+      "Former hardware hacker turned mobile specialist. Built her first robot at age 12.",
     // Animation timers
     stateTimer: 0,
     currentState: "sleeping",
-    states: ["sleeping", "testing", "debugging", "charging", "idle", "collaborating"],
+    states: [
+      "sleeping",
+      "testing",
+      "debugging",
+      "charging",
+      "idle",
+      "collaborating",
+    ],
     speechPool: [
       "Standby on Android ADB USB bridge.",
       "Testing latest mobile build deployment.",
@@ -99,11 +140,11 @@ const AGENTS = {
       "Setting up cross-device synchronization.",
       "Reviewing crash log analytics reports.",
       "Calibrating new IoT sensor array.",
-      "Documenting hardware compatibility matrix."
+      "Documenting hardware compatibility matrix.",
     ],
     lastInteraction: 0,
     // Special property for sleeping agent
-    isSleeping: true
+    isSleeping: true,
   },
   DAVE: {
     name: "Dave",
@@ -117,12 +158,26 @@ const AGENTS = {
     // Enhanced properties
     personality: { focus: 0.85, sociability: 0.3, intensity: 0.9 },
     mood: "vigilant",
-    expertise: ["threat hunting", "malware analysis", "network forensics", "zero-day research", "dark web monitoring"],
-    backstory: "Ex-military intelligence officer turned cybersecurity specialist. Spent 5 years in cyber warfare unit before private sector.",
+    expertise: [
+      "threat hunting",
+      "malware analysis",
+      "network forensics",
+      "zero-day research",
+      "dark web monitoring",
+    ],
+    backstory:
+      "Ex-military intelligence officer turned cybersecurity specialist. Spent 5 years in cyber warfare unit before private sector.",
     // Animation timers
     stateTimer: 0,
     currentState: "monitoring",
-    states: ["monitoring", "analyzing", "investigating", "reporting", "idle", "collaborating"],
+    states: [
+      "monitoring",
+      "analyzing",
+      "investigating",
+      "reporting",
+      "idle",
+      "collaborating",
+    ],
     speechPool: [
       "Scanning global intelligence feeds.",
       "Analyzing potential security threats.",
@@ -131,9 +186,9 @@ const AGENTS = {
       "Coordinating with security operations team.",
       "Generating incident response playbooks.",
       "Analyzing new malware sample in sandbox.",
-      "Tracking threat actor movement across dark web forums."
+      "Tracking threat actor movement across dark web forums.",
     ],
-    lastInteraction: 0
+    lastInteraction: 0,
   },
 };
 
@@ -183,15 +238,16 @@ function updateAgentBehaviors() {
 function getStateDuration(agent) {
   // Base duration modified by personality and mood
   const baseDuration = 5.0; // seconds
-  const focusFactor = 1.0 - (agent.personality.focus * 0.5); // More focused = longer states
-  const intensityFactor = 0.5 + (agent.personality.intensity * 0.5); // More intense = more variation
+  const focusFactor = 1.0 - agent.personality.focus * 0.5; // More focused = longer states
+  const intensityFactor = 0.5 + agent.personality.intensity * 0.5; // More intense = more variation
 
   return baseDuration * focusFactor * (0.5 + Math.random() * intensityFactor);
 }
 
 function transitionToNextState(agent) {
   const currentIndex = agent.states.indexOf(agent.currentState);
-  const nextIndex = (currentIndex + 1 + Math.floor(Math.random() * 2)) % agent.states.length;
+  const nextIndex =
+    (currentIndex + 1 + Math.floor(Math.random() * 2)) % agent.states.length;
   agent.currentState = agent.states[nextIndex];
 
   // Update legacy state property for compatibility
@@ -247,8 +303,16 @@ function handleSpecialState(agent) {
 
 function updateAgentMood(agent) {
   // Slow mood drift over time
-  if (Math.random() < 0.001) { // 0.1% chance per frame to consider mood change
-    const moods = ["focused", "energetic", "thoughtful", "tired", "vigilant", "playful"];
+  if (Math.random() < 0.001) {
+    // 0.1% chance per frame to consider mood change
+    const moods = [
+      "focused",
+      "energetic",
+      "thoughtful",
+      "tired",
+      "vigilant",
+      "playful",
+    ];
     const currentIndex = moods.indexOf(agent.mood);
     let newIndex = currentIndex;
 
@@ -259,48 +323,6 @@ function updateAgentMood(agent) {
     }
 
     agent.mood = moods[newIndex];
-  }
-}
-
-function updateAgentSpeech(agent) {
-  // Update speech periodically based on state
-  if (Math.random() < 0.02) { // 2% chance per frame to update speech
-    agent.speech = getRandomSpeechFromPool(agent, agent.currentState);
-  }
-}
-
-function getRandomSpeechFromPool(agent, state) {
-  // Filter speech pool by state-relevant topics (simplified)
-  const relevantSpeeches = agent.speechPool.filter(speech =>
-    speech.toLowerCase().includes(state) ||
-    state === "typing" ||
-    state === "idle"
-  );
-
-  // If no specific matches, use general pool
-  const pool = relevantSpeeches.length > 0 ? relevantSpeeches : agent.speechPool;
-  return pool[Math.floor(Math.random() * pool.length)];
-}
-
-function updateAgentInteractions() {
-  // Simple proximity-based interaction system
-  const agentKeys = Object.keys(AGENTS);
-
-  for (let i = 0; i < agentKeys.length; i++) {
-    for (let j = i + 1; j < agentKeys.length; j++) {
-      const agent1 = AGENTS[agentKeys[i]];
-      const agent2 = AGENTS[agentKeys[j]];
-
-      // Calculate distance between agents
-      const dx = agent1.x - agent2.x;
-      const dy = agent1.y - agent2.y;
-      const distance = Math.sqrt(dx * dx + dy * dy);
-
-      // If agents are close together, increase interaction likelihood
-      if (distance < 80 && Math.random() < 0.005) { // 0.5% chance per frame when close
-        triggerAgentInteraction(agent1, agent2);
-      }
-    }
   }
 }
 
@@ -318,7 +340,7 @@ function triggerAgentInteraction(agent1, agent2) {
     DIALOGUE_STATE.agentConversations[convKey1] = {
       count: 0,
       lastTime: now,
-      topics: []
+      topics: [],
     };
   }
 
@@ -334,7 +356,11 @@ function triggerAgentInteraction(agent1, agent2) {
 
   // Occasionally change speech to reflect interaction
   if (Math.random() < 0.4) {
-    const interactionSpeech = getInteractionSpeech(agent1, agent2, interactionType);
+    const interactionSpeech = getInteractionSpeech(
+      agent1,
+      agent2,
+      interactionType,
+    );
     if (interactionSpeech) {
       agent1.speech = interactionSpeech;
       // 50% chance both agents respond
@@ -345,7 +371,9 @@ function triggerAgentInteraction(agent1, agent2) {
   }
 
   // Occasionally trigger a collaborative state based on sociability
-  const collabChance = 0.05 + ((agent1.personality.sociability + agent2.personality.sociability) * 0.1);
+  const collabChance =
+    0.05 +
+    (agent1.personality.sociability + agent2.personality.sociability) * 0.1;
   if (Math.random() < collabChance) {
     // Both agents enter collaborative state briefly
     agent1.currentState = "collaborating";
@@ -382,8 +410,10 @@ function applyInteractionEffects(agent1, agent2, interactionType) {
   switch (interactionType) {
     case "social":
       // Social interaction boosts mood slightly
-      if (agent1.mood === "tired" && Math.random() < 0.3) agent1.mood = "thoughtful";
-      if (agent2.mood === "tired" && Math.random() < 0.3) agent2.mood = "thoughtful";
+      if (agent1.mood === "tired" && Math.random() < 0.3)
+        agent1.mood = "thoughtful";
+      if (agent2.mood === "tired" && Math.random() < 0.3)
+        agent2.mood = "thoughtful";
       break;
 
     case "task":
@@ -409,7 +439,7 @@ function getInteractionSpeech(agent, otherAgent, interactionType) {
         `Just wanted to check in with you, ${name}.`,
         `Liked your approach on that last thing, ${name}.`,
         `Hey ${name}, want to grab virtual coffee later?`,
-        ${name}'s been doing great work lately.`
+        `${name}'s been doing great work lately.`,
       ];
       return socialLines[Math.floor(Math.random() * socialLines.length)];
 
@@ -419,7 +449,7 @@ function getInteractionSpeech(agent, otherAgent, interactionType) {
         `Coordinating with ${name} on the deployment timeline.`,
         `Need ${name}'s expertise on this issue.`,
         `Following up with ${name} about the integration.`,
-        `Syncing with ${name} on the API changes.`
+        `Syncing with ${name} on the API changes.`,
       ];
       return taskLines[Math.floor(Math.random() * taskLines.length)];
 
@@ -429,7 +459,7 @@ function getInteractionSpeech(agent, otherAgent, interactionType) {
         `${name}.`,
         `Quick question for ${name}...`,
         `${name}, got a sec?`,
-        `Checking in with ${name}.`
+        `Checking in with ${name}.`,
       ];
       return briefLines[Math.floor(Math.random() * briefLines.length)];
 
@@ -445,7 +475,7 @@ function getCollaborativeSpeech(agent, otherAgent) {
     `Combining insights with ${otherAgent.name}.`,
     `${otherAgent.name} and I are tackling this together.`,
     `Collaborating with ${otherAgent.name} - great synergy!`,
-    `Pairing up with ${otherAgent.name} on this task.`
+    `Pairing up with ${otherAgent.name} on this task.`,
   ];
   return collabLines[Math.floor(Math.random() * collabLines.length)];
 }
@@ -466,9 +496,10 @@ function updateAgentInteractions() {
       const distance = Math.sqrt(dx * dx + dy * dy);
 
       // Interaction likelihood based on distance and time since last interaction
-      const timeSinceLast = Date.now() - Math.max(agent1.lastInteraction, agent2.lastInteraction);
+      const timeSinceLast =
+        Date.now() - Math.max(agent1.lastInteraction, agent2.lastInteraction);
       const baseChance = 0.003; // Base 0.3% chance per frame
-      const distanceFactor = Math.max(0, 1 - (distance / interactionDistance));
+      const distanceFactor = Math.max(0, 1 - distance / interactionDistance);
       const timeFactor = Math.min(1, timeSinceLast / 30000); // Increases chance up to 30s
 
       const interactionChance = baseChance * distanceFactor * (1 + timeFactor);
@@ -514,9 +545,13 @@ export function initAgentHoverTooltip() {
     const pixelY = event.clientY - rect.top;
 
     // Check distance to the agent's sprite center
-    const dist = Math.hypot(pixelX * scaleX - agent.x, pixelY * scaleY - agent.y);
+    const dist = Math.hypot(
+      pixelX * scaleX - agent.x,
+      pixelY * scaleY - agent.y,
+    );
 
-    if (dist < 25) { // Hover threshold
+    if (dist < 25) {
+      // Hover threshold
       hoveredAgentKey = agentKey;
       const status = sub_agent_statuses[agentKey] || "Idle";
       const task = agent.current_task || agent.speech || status;
@@ -546,7 +581,10 @@ export function initAgentHoverTooltip() {
       const scaleY = canvasEl.height / rect.height;
       const pixelX = event.clientX - rect.left;
       const pixelY = event.clientY - rect.top;
-      const dist = Math.hypot(pixelX * scaleX - agent.x, pixelY * scaleY - agent.y);
+      const dist = Math.hypot(
+        pixelX * scaleX - agent.x,
+        pixelY * scaleY - agent.y,
+      );
       if (dist < 25) {
         found = true;
         updateTooltip(key, event);
@@ -603,7 +641,7 @@ function drawAgentActivityPulse(agent) {
     if (agent.status === "executing") {
       const orbitRadius = 14;
       for (let i = 0; i < 4; i++) {
-        const angle = (elapsed * 3) + (i * Math.PI / 2);
+        const angle = elapsed * 3 + (i * Math.PI) / 2;
         const sparkX = agent.x + Math.cos(angle) * orbitRadius;
         const sparkY = agent.y - 20 + Math.sin(angle) * orbitRadius;
         ctx.fillStyle = "#00f0ff";
@@ -619,7 +657,9 @@ function setupTopPillsInteraction() {
       const agentKey = card.getAttribute("data-agent");
       if (agentKey && AGENTS[agentKey]) {
         activeAgentKey = agentKey;
-        document.querySelectorAll(".pixel-face-card").forEach((c) => c.classList.remove("active"));
+        document
+          .querySelectorAll(".pixel-face-card")
+          .forEach((c) => c.classList.remove("active"));
         card.classList.add("active");
         playSciFiSound("activate");
         triggerTownSpeech(agentKey, AGENTS[agentKey].speech);
@@ -629,7 +669,9 @@ function setupTopPillsInteraction() {
 
   document.querySelectorAll(".pixel-tab").forEach((tab) => {
     tab.addEventListener("click", () => {
-      document.querySelectorAll(".pixel-tab").forEach((t) => t.classList.remove("active"));
+      document
+        .querySelectorAll(".pixel-tab")
+        .forEach((t) => t.classList.remove("active"));
       tab.classList.add("active");
       playSciFiSound("response");
     });
@@ -649,23 +691,29 @@ function setupTopPillsInteraction() {
     if (modal) modal.style.display = "flex";
   });
 
-  document.getElementById("pixel-btn-refresh")?.addEventListener("click", () => {
-    simTime = 0;
-    playSciFiSound("activate");
-    triggerTownSpeech("ALICE", "Office simulation synchronized.");
-  });
+  document
+    .getElementById("pixel-btn-refresh")
+    ?.addEventListener("click", () => {
+      simTime = 0;
+      playSciFiSound("activate");
+      triggerTownSpeech("ALICE", "Office simulation synchronized.");
+    });
 
-  document.getElementById("pixel-chat-toggle")?.addEventListener("click", () => {
-    const commModal = document.getElementById("modal-comm-hub");
-    if (commModal) commModal.style.display = "flex";
-  });
+  document
+    .getElementById("pixel-chat-toggle")
+    ?.addEventListener("click", () => {
+      const commModal = document.getElementById("modal-comm-hub");
+      if (commModal) commModal.style.display = "flex";
+    });
 }
 
 function setupKeyboardInteraction() {
   window.addEventListener("keydown", (e) => {
     if (e.key === "e" || e.key === "E") {
       // Don't trigger if user is typing in an input
-      const tag = document.activeElement ? document.activeElement.tagName.toLowerCase() : "";
+      const tag = document.activeElement
+        ? document.activeElement.tagName.toLowerCase()
+        : "";
       if (tag === "input" || tag === "textarea") return;
 
       interactWithActiveAgent();
@@ -795,7 +843,6 @@ function drawPixelDoor(x, y, w, h) {
   ctx.fillStyle = "#fde047";
   ctx.fillRect(x + w - 4, y + h / 2 - 1, 3, 3);
 }
-
 
 function drawComputerDesk(x, y, w, h, screenColor, isTyping) {
   // Desk surface
@@ -950,7 +997,15 @@ function drawBookshelf(x, y, w, h) {
   ctx.fillStyle = "#78350f";
   ctx.fillRect(x + 2, y + 2, w - 4, h - 4);
   // Book rows
-  const colors = ["#ef4444", "#3b82f6", "#10b981", "#f59e0b", "#8b5cf6", "#ec4899", "#06b6d4"];
+  const colors = [
+    "#ef4444",
+    "#3b82f6",
+    "#10b981",
+    "#f59e0b",
+    "#8b5cf6",
+    "#ec4899",
+    "#06b6d4",
+  ];
   for (let bx = x + 6; bx < x + w - 10; bx += 8) {
     ctx.fillStyle = colors[(bx * 3) % colors.length];
     ctx.fillRect(bx, y + 6, 6, 12);
@@ -1126,7 +1181,13 @@ function drawPixelHuman(agent, showZzz) {
 
   // Enhanced hands animation based on state with gestures
   const handAnimation = getHandAnimation(agent);
-  drawAgentHands(x - 8, y + 2 + handAnimation.left, x + 5, y + 2 - handAnimation.right, agent);
+  drawAgentHands(
+    x - 8,
+    y + 2 + handAnimation.left,
+    x + 5,
+    y + 2 - handAnimation.right,
+    agent,
+  );
 
   // Agent Name Tag below desk with enhanced info on hover/interaction
   ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
@@ -1139,7 +1200,10 @@ function drawPixelHuman(agent, showZzz) {
   ctx.fillText(agent.name, x, y + 22);
 
   // Show expertise indicator when agent is active/interacted with
-  if (agent === AGENTS[activeAgentKey] || agent.lastInteraction > Date.now() - 10000) {
+  if (
+    agent === AGENTS[activeAgentKey] ||
+    agent.lastInteraction > Date.now() - 10000
+  ) {
     ctx.fillStyle = "#00f0ff";
     ctx.font = "6px monospace";
     ctx.fillText(agent.expertise[0], x, y + 30);
@@ -1170,7 +1234,8 @@ function drawPixelHuman(agent, showZzz) {
     if (agent.backstory && Math.random() < 0.3) {
       // Don't override current speech, but occasionally augment it
       const backstoryHint = getBackstoryHint(agent);
-      if (backstoryHint && Math.random() < 0.2) { // 20% chance to show hint
+      if (backstoryHint && Math.random() < 0.2) {
+        // 20% chance to show hint
         agent.speech = backstoryHint;
       }
     }
@@ -1291,7 +1356,10 @@ function drawAgentHands(leftX, leftY, rightX, rightY, agent) {
     // Open palm gesture (right hand)
     ctx.fillStyle = agent.skinColor;
     ctx.fillRect(rightX - 1, rightY - 1, 5, 5);
-  } else if (agent.currentState === "debugging" || agent.currentState === "analyzing") {
+  } else if (
+    agent.currentState === "debugging" ||
+    agent.currentState === "analyzing"
+  ) {
     // Pointing gesture
     ctx.fillStyle = "#00f0ff"; // cyan for "laser pointer"
     ctx.fillRect(rightX + 3, rightY - 1, 1, 2);
@@ -1311,9 +1379,15 @@ function getAgentPose(agent) {
     analyzing: { torsoOffset: -1, lean: -0.2 },
     investigating: { torsoOffset: 0, lean: -0.1 },
     reporting: { torsoOffset: -2, lean: -0.3 },
-    collaborating: { torsoOffset: Math.sin(simTime * 2) * 1, lean: Math.sin(simTime * 3) * 0.5 },
-    idle: { torsoOffset: Math.sin(simTime * 1.5) * 0.5, lean: Math.sin(simTime * 1) * 0.3 },
-    sleeping: { torsoOffset: 2, lean: 0 }
+    collaborating: {
+      torsoOffset: Math.sin(simTime * 2) * 1,
+      lean: Math.sin(simTime * 3) * 0.5,
+    },
+    idle: {
+      torsoOffset: Math.sin(simTime * 1.5) * 0.5,
+      lean: Math.sin(simTime * 1) * 0.3,
+    },
+    sleeping: { torsoOffset: 2, lean: 0 },
   };
 
   return poses[agent.currentState] || poses.typing;
@@ -1325,52 +1399,52 @@ function getHandAnimation(agent) {
   const animations = {
     typing: {
       left: Math.sin(simTime * 8) * 1.5,
-      right: Math.sin(simTime * 8) * 1.5
+      right: Math.sin(simTime * 8) * 1.5,
     },
     reading: {
       left: Math.sin(simTime * 2) * 0.5,
-      right: Math.sin(simTime * 2) * 0.5
+      right: Math.sin(simTime * 2) * 0.5,
     },
     thinking: {
       left: Math.sin(simTime * 3) * 1,
-      right: Math.sin(simTime * 3) * 1
+      right: Math.sin(simTime * 3) * 1,
     },
     reviewing: {
       left: Math.sin(simTime * 4) * 0.5,
-      right: Math.sin(simTime * 4) * 0.5
+      right: Math.sin(simTime * 4) * 0.5,
     },
     debugging: {
       left: Math.sin(simTime * 5) * 1,
-      right: Math.sin(simTime * 5) * 1
+      right: Math.sin(simTime * 5) * 1,
     },
     monitoring: {
       left: Math.sin(simTime * 3) * 0.5,
-      right: Math.sin(simTime * 3) * 0.5
+      right: Math.sin(simTime * 3) * 0.5,
     },
     analyzing: {
       left: Math.sin(simTime * 4) * 0.5,
-      right: Math.sin(simTime * 4) * 0.5
+      right: Math.sin(simTime * 4) * 0.5,
     },
     investigating: {
       left: Math.sin(simTime * 3) * 0.5,
-      right: Math.sin(simTime * 3) * 0.5
+      right: Math.sin(simTime * 3) * 0.5,
     },
     reporting: {
       left: Math.sin(simTime * 2) * 0.5,
-      right: Math.sin(simTime * 2) * 0.5
+      right: Math.sin(simTime * 2) * 0.5,
     },
     collaborating: {
       left: Math.sin(simTime * 3) * 1,
-      right: Math.sin(simTime * 3) * 1
+      right: Math.sin(simTime * 3) * 1,
     },
     idle: {
       left: Math.sin(simTime * 1) * 0.5,
-      right: Math.sin(simTime * 1) * 0.5
+      right: Math.sin(simTime * 1) * 0.5,
     },
     sleeping: {
       left: 0,
-      right: 0
-    }
+      right: 0,
+    },
   };
 
   return animations[agent.currentState] || animations.typing;
@@ -1381,10 +1455,10 @@ function getBackstoryHint(agent) {
   if (!agent.backstory) return null;
 
   const hints = [
-    `Fun fact: ${agent.backstory.split('.')[0]}.`,
-    `Did you know? ${agent.backstory.split('.')[0]} ${agent.expertise[0]} enthusiast.`,
-    `Background: ${agent.expertise.join(' & ')};
-    `Specialty: ${agent.expertise[Math.floor(Math.random() * agent.expertise.length)]};
+    `Fun fact: ${agent.backstory.split(".")[0]}.`,
+    `Did you know? ${agent.backstory.split(".")[0]} ${agent.expertise[0]} enthusiast.`,
+    `Background: ${agent.expertise.join(" & ")}.`,
+    `Specialty: ${agent.expertise[Math.floor(Math.random() * agent.expertise.length)]}.`,
   ];
 
   return hints[Math.floor(Math.random() * hints.length)];
@@ -1395,11 +1469,23 @@ function getAgentExpression(agent) {
   // Base expressions
   const expressions = {
     focused: { headOffsetX: 0, headOffsetY: 0, eyeOffset: 0 },
-    energetic: { headOffsetX: Math.sin(simTime * 2) * 1, headOffsetY: -1, eyeOffset: Math.sin(simTime * 3) * 0.5 },
+    energetic: {
+      headOffsetX: Math.sin(simTime * 2) * 1,
+      headOffsetY: -1,
+      eyeOffset: Math.sin(simTime * 3) * 0.5,
+    },
     thoughtful: { headOffsetX: -1, headOffsetY: 0, eyeOffset: -0.5 },
     tired: { headOffsetX: 0, headOffsetY: 1, eyeOffset: 0.5 },
-    vigilant: { headOffsetX: Math.sin(simTime * 1.5) * 0.5, headOffsetY: -0.5, eyeOffset: Math.sin(simTime * 2) * 0.3 },
-    playful: { headOffsetX: Math.sin(simTime * 2.5) * 1, headOffsetY: Math.sin(simTime * 1.5) * 0.5, eyeOffset: Math.sin(simTime * 4) * 0.5 }
+    vigilant: {
+      headOffsetX: Math.sin(simTime * 1.5) * 0.5,
+      headOffsetY: -0.5,
+      eyeOffset: Math.sin(simTime * 2) * 0.3,
+    },
+    playful: {
+      headOffsetX: Math.sin(simTime * 2.5) * 1,
+      headOffsetY: Math.sin(simTime * 1.5) * 0.5,
+      eyeOffset: Math.sin(simTime * 4) * 0.5,
+    },
   };
 
   // State-based modifications
@@ -1413,20 +1499,29 @@ function getAgentExpression(agent) {
     analyzing: { headOffsetX: 0.5, eyeOffset: 0.5 },
     investigating: { headOffsetX: -0.5, eyeOffset: -0.5 },
     reporting: { headOffsetY: -1 },
-    collaborating: { headOffsetX: Math.sin(simTime * 3) * 1, eyeOffset: Math.sin(simTime * 2) * 0.5 },
-    idle: { headOffsetX: Math.sin(simTime * 0.5) * 0.5, headOffsetY: Math.sin(simTime * 0.3) * 0.5 }
+    collaborating: {
+      headOffsetX: Math.sin(simTime * 3) * 1,
+      eyeOffset: Math.sin(simTime * 2) * 0.5,
+    },
+    idle: {
+      headOffsetX: Math.sin(simTime * 0.5) * 0.5,
+      headOffsetY: Math.sin(simTime * 0.3) * 0.5,
+    },
   };
 
   // Visual acknowledgement - look at nearby agents
   let lookOffsetX = 0;
   let lookOffsetY = 0;
   if (agent.lookingAt) {
-    const targetAgent = Object.values(AGENTS).find(a => a.name === agent.lookingAt);
+    const targetAgent = Object.values(AGENTS).find(
+      (a) => a.name === agent.lookingAt,
+    );
     if (targetAgent) {
       const dx = targetAgent.x - agent.x;
       const dy = targetAgent.y - agent.y;
       const distance = Math.sqrt(dx * dx + dy * dy);
-      if (distance > 0) { // Avoid division by zero
+      if (distance > 0) {
+        // Avoid division by zero
         // Normalize and scale the look direction
         const lookStrength = Math.min(1, 50 / distance); // Stronger when closer
         lookOffsetX = (dx / distance) * lookStrength * 2;
@@ -1439,9 +1534,11 @@ function getAgentExpression(agent) {
   const stateMod = stateMods[agent.currentState] || {};
 
   return {
-    headOffsetX: baseExpr.headOffsetX + (stateMod.headOffsetX || 0) + lookOffsetX,
-    headOffsetY: baseExpr.headOffsetY + (stateMod.headOffsetY || 0) + lookOffsetY,
-    eyeOffset: baseExpr.eyeOffset + (stateMod.eyeOffset || 0)
+    headOffsetX:
+      baseExpr.headOffsetX + (stateMod.headOffsetX || 0) + lookOffsetX,
+    headOffsetY:
+      baseExpr.headOffsetY + (stateMod.headOffsetY || 0) + lookOffsetY,
+    eyeOffset: baseExpr.eyeOffset + (stateMod.eyeOffset || 0),
   };
 }
 
@@ -1453,7 +1550,7 @@ function drawMoodIndicator(agent, x, y) {
     thoughtful: "#ffaa00",
     tired: "#888888",
     vigilant: "#ff0088",
-    playful: "#ff00ff"
+    playful: "#ff00ff",
   };
 
   const color = moodColors[agent.mood] || "#ffffff";
@@ -1634,7 +1731,7 @@ function drawPixelRect(x, y, w, h, bg, border) {
 const DIALOGUE_STATE = {
   lastGlobalUpdate: 0,
   recentTopics: [],
-  agentConversations: {} // Track conversations between agents
+  agentConversations: {}, // Track conversations between agents
 };
 
 // Contextual speech pools for different situations
@@ -1644,43 +1741,43 @@ const SITUATIONAL_SPEECH = {
     "Starting the day with a fresh pot of coffee.",
     "Overnight reports are ready for review.",
     "Let's see what we missed while offline.",
-    "Boot sequence finished. All systems nominal."
+    "Boot sequence finished. All systems nominal.",
   ],
   afternoon: [
     "Afternoon sync in progress.",
     "Post-lunch code review session starting.",
     "Checking afternoon performance metrics.",
     "Energy levels stable. Ready for deep work.",
-    "Midday systems check complete."
+    "Midday systems check complete.",
   ],
   evening: [
     "Wrapping up for the day.",
     "Evening backup procedures initiated.",
     "Finalizing today's work logs.",
     "Preparing shutdown sequence.",
-    "Day complete. Standing by for overnight monitoring."
+    "Day complete. Standing by for overnight monitoring.",
   ],
   alert: [
     "Alert status: Investigating anomaly.",
     "Security protocol engaged. Monitoring closely.",
     "Potential threat detected. Running diagnostics.",
     "Alert level elevated. Initiating countermeasures.",
-    "Situation under control. Continuing surveillance."
+    "Situation under control. Continuing surveillance.",
   ],
   collaborative: [
     "Let's combine our expertise on this.",
     "Your perspective would be valuable here.",
     "Sharing insights from my analysis.",
     "Coordinating approach with the team.",
-    "Pooling resources for better results."
+    "Pooling resources for better results.",
   ],
   grateful: [
     "Thanks for the help on that.",
     "Appreciate your assistance earlier.",
     "Your input made a real difference.",
     "Grateful for the teamwork today.",
-    "Couldn't have done it without you."
-  ]
+    "Couldn't have done it without you.",
+  ],
 };
 
 // Time-based speech context
@@ -1741,13 +1838,18 @@ function getContextualSpeech(agent, context) {
   // Time-based speech
   const timeContext = getTimeOfDayContext();
   if (Math.random() < 0.3 && SITUATIONAL_SPEECH[timeContext]) {
-    const timeSpeech = SITUATIONAL_SPEECH[timeContext][Math.floor(Math.random() * SITUATIONAL_SPEECH[timeContext].length)];
+    const timeSpeech =
+      SITUATIONAL_SPEECH[timeContext][
+        Math.floor(Math.random() * SITUATIONAL_SPEECH[timeContext].length)
+      ];
     if (Math.random() < 0.5) return timeSpeech;
   }
 
   // Context-based speech
   if (context && SITUATIONAL_SPEECH[context]) {
-    return SITUATIONAL_SPEECH[context][Math.floor(Math.random() * SITUATIONAL_SPEECH[context].length)];
+    return SITUATIONAL_SPEECH[context][
+      Math.floor(Math.random() * SITUATIONAL_SPEECH[context].length)
+    ];
   }
 
   // Fallback to agent's speech pool
@@ -1757,7 +1859,8 @@ function getContextualSpeech(agent, context) {
 // Enhanced updateAgentSpeech with more sophisticated patterns
 function updateAgentSpeech(agent) {
   // Update speech periodically based on state and context
-  if (Math.random() < 0.015) { // Slightly reduced frequency for more natural feel
+  if (Math.random() < 0.015) {
+    // Slightly reduced frequency for more natural feel
     // Occasionally use time/contextual speech
     if (Math.random() < 0.4) {
       agent.speech = getContextualSpeech(agent, null);
@@ -1788,20 +1891,20 @@ function wasTopicRecentlyUsed(topic) {
 // Enhanced getRandomSpeechFromPool with repetition avoidance
 function getRandomSpeechFromPool(agent, state) {
   // Filter speech pool by state-relevant topics
-  const relevantSpeeches = agent.speechPool.filter(speech =>
-    !wasTopicRecentlyUsed(speech) && (
-      speech.toLowerCase().includes(state) ||
-      state === "typing" ||
-      state === "idle" ||
-      Math.random() < 0.3 // 30% chance to include any speech for variety
-    )
+  const relevantSpeeches = agent.speechPool.filter(
+    (speech) =>
+      !wasTopicRecentlyUsed(speech) &&
+      (speech.toLowerCase().includes(state) ||
+        state === "typing" ||
+        state === "idle" ||
+        Math.random() < 0.3), // 30% chance to include any speech for variety
   );
 
   // If no specific matches or all used recently, use general pool with freshness check
   let pool = relevantSpeeches.length > 0 ? relevantSpeeches : agent.speechPool;
 
   // Filter out recently used topics from pool
-  pool = pool.filter(speech => !wasTopicRecentlyUsed(speech));
+  pool = pool.filter((speech) => !wasTopicRecentlyUsed(speech));
 
   // If everything was recently used, reset tracking and use full pool
   if (pool.length === 0) {
@@ -1817,34 +1920,56 @@ export function triggerTeamCollaborationWorkflow(goal) {
   playSciFiSound("activate");
 
   // Initiate collaboration with contextual dialogue
-  triggerTownSpeech("ALICE", `Initiating collaboration: "${goal.substring(0, 30)}..."`, "collaborative");
+  triggerTownSpeech(
+    "ALICE",
+    `Initiating collaboration: "${goal.substring(0, 30)}..."`,
+    "collaborative",
+  );
 
   setTimeout(() => {
-    triggerTownSpeech("BOB", "Breaking down technical requirements...", "collaborative");
+    triggerTownSpeech(
+      "BOB",
+      "Breaking down technical requirements...",
+      "collaborative",
+    );
   }, 1000);
 
   setTimeout(() => {
-    triggerTownSpeech("CAROL", "Checking mobile compatibility aspects...", "collaborative");
+    triggerTownSpeech(
+      "CAROL",
+      "Checking mobile compatibility aspects...",
+      "collaborative",
+    );
   }, 2000);
 
   setTimeout(() => {
-    triggerTownSpeech("DAVE", "Assessing security implications...", "collaborative");
+    triggerTownSpeech(
+      "DAVE",
+      "Assessing security implications...",
+      "collaborative",
+    );
   }, 3000);
 
   setTimeout(() => {
-    triggerTownSpeech("ALICE", "Team synchronized. Proceeding with execution.", "collaborative");
+    triggerTownSpeech(
+      "ALICE",
+      "Team synchronized. Proceeding with execution.",
+      "collaborative",
+    );
   }, 4000);
 }
 
 // Periodic ambient dialogue system
 function updateAmbientDialogue() {
   // Global ambient dialogue updates
-  if (Date.now() - DIALOGUE_STATE.lastGlobalUpdate > 15000) { // Every 15 seconds
+  if (Date.now() - DIALOGUE_STATE.lastGlobalUpdate > 15000) {
+    // Every 15 seconds
     DIALOGUE_STATE.lastGlobalUpdate = Date.now();
 
     // Randomly select an agent for ambient commentary
     const agentKeys = Object.keys(AGENTS);
-    const randomAgentKey = agentKeys[Math.floor(Math.random() * agentKeys.length)];
+    const randomAgentKey =
+      agentKeys[Math.floor(Math.random() * agentKeys.length)];
     const agent = AGENTS[randomAgentKey];
 
     // 30% chance for ambient dialogue
