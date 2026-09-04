@@ -490,39 +490,115 @@ function updateVoiceButtonUI(listening) {
 // =========================================================
 // 4. NEURAL TEXT-TO-SPEECH
 // =========================================================
-export async function speakVoice(text) {
+export async function speakVoice(text, agent = "ALICE") {
   if (!text) return;
   stopAnyActiveSpeech();
+
+  const agentKey = (agent || "ALICE").toUpperCase();
 
   // Try Neural TTS API endpoint
   try {
     const res = await fetch("/api/voice/tts", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text: text }),
+      body: JSON.stringify({
+        text: text,
+        voice: agentKey.toLowerCase(),
+        agent: agentKey,
+      }),
     });
 
     if (res.ok) {
-      const blob = await res.blob();
-      const audioUrl = URL.createObjectURL(blob);
-      const audio = new Audio(audioUrl);
-      state.activeNeuralAudio = audio;
-      getAudioAnalyser(audio);
-      audio.play().catch(() => {
-        fallbackBrowserTTS(text);
-      });
-      return;
+      const data = await res.json();
+      if (data.audio_base64) {
+        const audioUrl = `data:${data.mime_type || "audio/mpeg"};base64,${data.audio_base64}`;
+        const audio = new Audio(audioUrl);
+        state.activeNeuralAudio = audio;
+        getAudioAnalyser(audio);
+        audio.play().catch(() => {
+          fallbackBrowserTTS(text, agentKey);
+        });
+        return;
+      } else if (data.speech_params) {
+        fallbackBrowserTTS(
+          data.speech_params.text,
+          agentKey,
+          data.speech_params,
+        );
+        return;
+      }
     }
   } catch (e) {}
 
-  fallbackBrowserTTS(text);
+  fallbackBrowserTTS(text, agentKey);
 }
 
-function fallbackBrowserTTS(text) {
+function fallbackBrowserTTS(text, agent = "ALICE", params = null) {
   if (!window.speechSynthesis) return;
   const clean = text.replace(/[*#`_]/g, "");
   const utterance = new SpeechSynthesisUtterance(clean);
-  utterance.rate = state.currentEmotion.rate || 1.0;
-  utterance.pitch = state.currentEmotion.pitch || 0.95;
+
+  const agentKey = (agent || "ALICE").toUpperCase();
+  const voices = window.speechSynthesis.getVoices
+    ? window.speechSynthesis.getVoices()
+    : [];
+
+  // Persona pitch and rate defaults
+  if (agentKey === "BOB") {
+    utterance.pitch = 0.94;
+    utterance.rate = 1.1;
+  } else if (agentKey === "CAROL") {
+    utterance.pitch = 1.18;
+    utterance.rate = 1.08;
+  } else if (agentKey === "DAVE") {
+    utterance.pitch = 0.82;
+    utterance.rate = 0.94;
+  } else {
+    // ALICE
+    utterance.pitch = 1.04;
+    utterance.rate = 1.02;
+  }
+
+  if (params && params.pitch) utterance.pitch = params.pitch;
+  if (params && params.rate) utterance.rate = params.rate;
+
+  if (voices && voices.length > 0) {
+    let matchedVoice = null;
+    if (agentKey === "ALICE") {
+      matchedVoice = voices.find(
+        (v) =>
+          v.lang.includes("en-GB") ||
+          v.name.includes("Female") ||
+          v.name.includes("Sonia") ||
+          v.name.includes("Victoria") ||
+          v.name.includes("Samantha"),
+      );
+    } else if (agentKey === "BOB") {
+      matchedVoice = voices.find(
+        (v) =>
+          v.name.includes("Guy") ||
+          v.name.includes("David") ||
+          (v.lang.includes("en-US") && v.name.includes("Male")),
+      );
+    } else if (agentKey === "CAROL") {
+      matchedVoice = voices.find(
+        (v) =>
+          v.name.includes("Aria") ||
+          v.name.includes("Zira") ||
+          v.name.includes("Karen") ||
+          (v.lang.includes("en-US") && v.name.includes("Female")),
+      );
+    } else if (agentKey === "DAVE") {
+      matchedVoice = voices.find(
+        (v) =>
+          v.name.includes("Eric") ||
+          v.name.includes("George") ||
+          v.name.includes("Natural") ||
+          v.name.includes("Male"),
+      );
+    }
+    if (matchedVoice) utterance.voice = matchedVoice;
+  }
+
   window.speechSynthesis.speak(utterance);
 }
