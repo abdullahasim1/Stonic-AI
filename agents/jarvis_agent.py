@@ -27,6 +27,7 @@ import httpx
 import urllib.parse
 from agents.memory_db import memory_db
 from agents.activity_logger import ActivityLogger
+activity_logger = ActivityLogger()
 from services.llm_gateway import llm_gateway
 
 # SQLite Database Path for additional persistence
