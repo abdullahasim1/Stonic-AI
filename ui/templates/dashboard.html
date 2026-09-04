@@ -218,6 +218,28 @@
               <!-- 1. Tactical Radar Canvas -->
               <canvas id="media-canvas" class="media-canvas"></canvas>
 
+              <!-- NEW: Task Priority Queue Overlay -->
+              <div id="task-queue-overlay" class="task-queue-overlay hidden">
+                <div class="queue-header">
+                  <i class="fas fa-tasks"></i> TASK PRIORITY QUEUE
+                </div>
+                <div class="task-list" id="task-queue-list">
+                  <div class="task-item task-critical">
+                    <span class="task-dot"></span>
+                    <span class="task-name">High CPU Alert</span>
+                    <span class="task-progress">98%</span>
+                  </div>
+                  <div class="task-item task-warning">
+                    <span class="task-dot"></span>
+                    <span class="task-name">RAM Optimization Needed</span>
+                    <span class="task-progress">85%</span>
+                  </div>
+                </div>
+                <div class="queue-footer">
+                  System Load: <span id="queue-system-load">--%</span>
+                </div>
+              </div>
+
               <!-- 2. Interactive Phone Mirroring Container -->
               <div
                 id="phone-mirror-container"

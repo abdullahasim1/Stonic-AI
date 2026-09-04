@@ -230,10 +230,13 @@ async def api_set_smarthome_mode(payload: dict = Body(...)):
     res_tuple = await agent._execute_tool("set_room_mode", {"mode": mode})
     return {"success": True, "smart_home": agent.smart_home, "message": res_tuple[0]}
 
-@app.get("/api/processes")
-async def api_get_processes():
-    res = agent.system_tools['list_top_processes']()
-    return res
+@app.get("/api/notifications/new")
+async def api_get_new_notifications():
+    """Poll for new SMS/notifications."""
+    from tools.adb_tools import fetch_new_notifications, fetch_new_sms
+    notifs = fetch_new_notifications()
+    sms = fetch_new_sms()
+    return {"notifications": notifs, "sms": sms}
 
 @app.post("/api/processes/terminate")
 async def api_terminate_process(payload: dict = Body(...)):

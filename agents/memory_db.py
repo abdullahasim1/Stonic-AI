@@ -1,7 +1,30 @@
 import sqlite3
 import os
 import time
-from typing import List, Dict, Optional
+import json
+from typing import List, Dict, Optional, Any
+from pathlib import Path
+
+# Try to import sentence_transformers for local embeddings
+try:
+    from sentence_transformers import SentenceTransformer
+    _sentence_model = SentenceTransformer('all-MiniLM-L6-v2')
+    _local_embeddings_available = True
+except ImportError:
+    _local_embeddings_available = False
+    print("Warning: sentence-transformers not found. Semantic search will rely on Gemini API (if configured).")
+
+# Try to import google.generativeai for Gemini embeddings
+try:
+    from google import genai
+    # Ensure GEMINI_API_KEY is loaded via jarvis_agent's load_env()
+    GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "")
+    _gemini_client = genai.Client(api_key=GEMINI_API_KEY) if GEMINI_API_KEY else None
+    _gemini_embeddings_available = bool(_gemini_client)
+except ImportError:
+    _gemini_embeddings_available = False
+    _gemini_client = None
+    print("Warning: google.generativeai not found or API key missing. Gemini embeddings not available.")
 
 DB_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data")
 DB_PATH = os.path.join(DB_DIR, "jarvis_memory.db")
@@ -40,7 +63,8 @@ class MemoryDB:
                     key TEXT UNIQUE NOT NULL,
                     value TEXT NOT NULL,
                     category TEXT DEFAULT 'general',
-                    updated_at REAL NOT NULL
+                    updated_at REAL NOT NULL,
+                    embedding BLOB
                 )
             """)
             # 3. Agent Task Executions
@@ -62,6 +86,18 @@ class MemoryDB:
             self.save_fact("user_name", "Commander Abdullah", "user")
             self.save_fact("preferred_language", "Bilingual (Roman Urdu and English)", "preference")
             self.save_fact("operating_system", "Ubuntu Linux (x86_64)", "system")
+
+    def _get_embedding(self, text: str) -> Optional[List[float]]:
+        """Generate an embedding for the given text using local or Gemini models."""
+        if _local_embeddings_available:
+            return _sentence_model.encode(text).tolist()
+        elif _gemini_embeddings_available:
+            try:
+                response = _gemini_client.embed_content(model="embedding-001", content=text)
+                return response['embedding']
+            except Exception as e:
+                print(f"Gemini embedding error: {e}")
+        return None
 
     # ---- CONVERSATION METHODS ----
     def save_message(self, role: str, message: str, agent: str = "JARVIS", session_id: str = "default"):
@@ -90,12 +126,13 @@ class MemoryDB:
 
     # ---- USER FACTS & PREFERENCES ----
     def save_fact(self, key: str, value: str, category: str = "general"):
+        embedding = self._get_embedding(value) # Generate embedding
         with self._get_conn() as conn:
             conn.cursor().execute(
-                """INSERT INTO user_facts (key, value, category, updated_at)
-                   VALUES (?, ?, ?, ?)
-                   ON CONFLICT(key) DO UPDATE SET value = excluded.value, category = excluded.category, updated_at = excluded.updated_at""",
-                (key.strip().lower(), value.strip(), category, time.time())
+                """INSERT INTO user_facts (key, value, category, updated_at, embedding)
+                   VALUES (?, ?, ?, ?, ?)
+                   ON CONFLICT(key) DO UPDATE SET value = excluded.value, category = excluded.category, updated_at = excluded.updated_at, embedding = excluded.embedding""",
+                (key.strip().lower(), value.strip(), category, time.time(), json.dumps(embedding) if embedding else None)
             )
             conn.commit()
 
@@ -112,12 +149,45 @@ class MemoryDB:
             cursor.execute("SELECT key, value, category, updated_at FROM user_facts ORDER BY updated_at DESC")
             return [dict(r) for r in cursor.fetchall()]
 
-    def search_facts(self, query: str) -> List[Dict]:
-        with self._get_conn() as conn:
-            cursor = conn.cursor()
-            like_query = f"%{query.strip().lower()}%"
-            cursor.execute("SELECT key, value FROM user_facts WHERE key LIKE ? OR value LIKE ?", (like_query, like_query))
-            return [dict(r) for r in cursor.fetchall()]
+    def search_facts(self, query: str, top_k: int = 3) -> List[Dict]:
+        """Search facts using semantic similarity or keyword fallback."""
+        query_embedding = self._get_embedding(query)
+
+        if query_embedding:
+            # Semantic search using cosine similarity
+            with self._get_conn() as conn:
+                cursor = conn.cursor()
+                # SQLite doesn't have native vector functions, so we fetch all and calculate manually
+                cursor.execute("SELECT key, value, embedding FROM user_facts WHERE embedding IS NOT NULL")
+                all_facts = []
+                for row in cursor.fetchall():
+                    stored_embedding_str = row["embedding"]
+                    if stored_embedding_str:
+                        stored_embedding = json.loads(stored_embedding_str)
+                        # Calculate cosine similarity
+                        similarity = self._cosine_similarity(query_embedding, stored_embedding)
+                        all_facts.append({"key": row["key"], "value": row["value"], "similarity": similarity})
+
+                all_facts.sort(key=lambda x: x["similarity"], reverse=True)
+                return [{"key": f["key"], "value": f["value"]} for f in all_facts[:top_k]]
+        else:
+            # Fallback to keyword search if embeddings are not available
+            with self._get_conn() as conn:
+                cursor = conn.cursor()
+                like_query = f"%{query.strip().lower()}%"
+                cursor.execute("SELECT key, value FROM user_facts WHERE key LIKE ? OR value LIKE ?", (like_query, like_query))
+                return [dict(r) for r in cursor.fetchall()]
+
+    def _cosine_similarity(self, vec1: List[float], vec2: List[float]) -> float:
+        """Calculate cosine similarity between two vectors."""
+        if not vec1 or not vec2 or len(vec1) != len(vec2):
+            return 0.0
+        dot_product = sum(v1 * v2 for v1, v2 in zip(vec1, vec2))
+        magnitude1 = sum(v1 * v1 for v1 in vec1)**0.5
+        magnitude2 = sum(v2 * v2 for v2 in vec2)**0.5
+        if magnitude1 == 0 or magnitude2 == 0:
+            return 0.0
+        return dot_product / (magnitude1 * magnitude2)
 
     # ---- TASK LOGGING ----
     def log_task(self, agent: str, command: str, result: str, duration: float):

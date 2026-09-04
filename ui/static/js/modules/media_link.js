@@ -9,6 +9,62 @@ let mediaCtx = null;
 let radarAngle = 0;
 let phonePollTimer = null;
 
+// --- System Load Aware Radar/Task Switch ---
+let loadPollTimer = null;
+const LOAD_THRESHOLD = 80; // Percent
+let isTaskQueueActive = false;
+let systemLoadValues = { cpu: 0, ram: 0 };
+
+async function fetchSystemLoad() {
+  try {
+    const res = await fetch("/api/status");
+    const data = await res.json();
+    if (data.agent && data.agent.metrics) {
+      systemLoadValues.cpu = data.agent.metrics.cpu_usage || 0;
+      systemLoadValues.ram = data.agent.metrics.ram_usage || 0;
+      updateLoadAwareView();
+      updateTaskQueueDisplay();
+    }
+  } catch (e) {
+    // Silently fail
+  }
+}
+
+function updateLoadAwareView() {
+  const maxLoad = Math.max(systemLoadValues.cpu, systemLoadValues.ram);
+  const radarCanvas = document.getElementById("media-canvas");
+  const taskQueueOverlay = document.getElementById("task-queue-overlay");
+
+  if (!radarCanvas || !taskQueueOverlay) return;
+
+  if (maxLoad > LOAD_THRESHOLD && !isTaskQueueActive) {
+    // Switch to task queue view
+    isTaskQueueActive = true;
+    radarCanvas.style.display = "none";
+    taskQueueOverlay.classList.remove("hidden");
+  } else if (maxLoad <= LOAD_THRESHOLD && isTaskQueueActive) {
+    // Switch back to radar view
+    isTaskQueueActive = false;
+    taskQueueOverlay.classList.add("hidden");
+    radarCanvas.style.display = "block";
+  }
+}
+
+function updateTaskQueueDisplay() {
+  const loadLabel = document.getElementById("queue-system-load");
+  if (loadLabel) {
+    const maxLoad = Math.max(systemLoadValues.cpu, systemLoadValues.ram);
+    loadLabel.textContent = `${maxLoad.toFixed(0)}%`;
+  }
+}
+
+function startLoadPolling() {
+  if (loadPollTimer) clearInterval(loadPollTimer);
+  loadPollTimer = setInterval(fetchSystemLoad, 3000);
+  // Fetch immediately on start
+  fetchSystemLoad();
+}
+
 export function initMediaLink(onSendCommand) {
   const mediaCanvas = document.getElementById("media-canvas");
   if (!mediaCanvas) return;
@@ -17,16 +73,17 @@ export function initMediaLink(onSendCommand) {
   mediaCanvas.height = mediaCanvas.clientHeight || 140;
 
   renderRadarSweep();
+  startLoadPolling(); // NEW: Poll system load for radar/task queue switching
 
   document
     .getElementById("btn-media-radar")
-    ?.addEventListener("click", () => switchMediaMode("radar"));
+    ?.addEventListener("click", () => { switchMediaMode("radar"); resetTaskQueue(); });
   document
     .getElementById("btn-media-phone")
-    ?.addEventListener("click", () => switchMediaMode("phone"));
+    ?.addEventListener("click", () => { switchMediaMode("phone"); resetTaskQueue(); });
   document
     .getElementById("btn-media-screen")
-    ?.addEventListener("click", () => switchMediaMode("screen"));
+    ?.addEventListener("click", () => { switchMediaMode("screen"); resetTaskQueue(); });
   document
     .getElementById("toggle-cam-btn")
     ?.addEventListener("click", toggleWebcamFeed);
@@ -43,6 +100,14 @@ export function initMediaLink(onSendCommand) {
 
   setupPhoneMirrorInteraction(onSendCommand);
   initWebRTCShare();
+}
+
+function resetTaskQueue() {
+  isTaskQueueActive = false;
+  const taskQueueOverlay = document.getElementById("task-queue-overlay");
+  if (taskQueueOverlay) taskQueueOverlay.classList.add("hidden");
+  const radarCanvas = document.getElementById("media-canvas");
+  if (radarCanvas) radarCanvas.style.display = "block";
 }
 
 export function initWebRTCShare() {

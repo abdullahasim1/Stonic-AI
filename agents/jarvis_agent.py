@@ -25,32 +25,13 @@ load_env()
 
 import httpx
 import urllib.parse
-import warnings
-warnings.filterwarnings("ignore", message=".*automatic function calling.*")
 from agents.memory_db import memory_db
 from agents.activity_logger import ActivityLogger
+from services.llm_gateway import llm_gateway
 
 # SQLite Database Path for additional persistence
 DB_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data")
 AGENT_DB_PATH = os.path.join(DB_DIR, "agent_persistence.db")
-
-# Initialize Gemini Client
-GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "")
-gemini_client = None
-if GEMINI_API_KEY:
-    try:
-        from google import genai
-        gemini_client = genai.Client(api_key=GEMINI_API_KEY)
-    except Exception as e:
-        print(f"Gemini client initialization error: {e}")
-        gemini_client = None
-
-GEMINI_MODELS = [
-    'gemini-2.5-flash',
-    'gemini-2.0-flash',
-    'gemini-1.5-flash',
-    'gemini-flash-latest'
-]
 
 @dataclass
 class AgentStatus:
@@ -267,6 +248,9 @@ class JarvisAgent:
         # Multi-turn context memory summarizer buffer
         self.conversation_summary: str = ""
 
+        # Dynamically loaded plugins
+        self.plugin_tools: Dict[str, Any] = {}
+
         # Import all system & adb tools
         from tools.system_tools import (
             run_shell_command, open_application, list_directory, get_system_info,
@@ -302,6 +286,54 @@ class JarvisAgent:
             'send_touch_input': send_touch_input,
             'send_swipe_input': send_swipe_input
         }
+
+        # Load dynamic plugins from plugins/ directory
+        self._load_plugins()
+
+    def _load_plugins(self):
+        """Scan the plugins/ folder and load valid Python modules dynamically."""
+        plugins_dir = Path(__file__).parent.parent / 'plugins'
+        if not plugins_dir.exists():
+            return
+
+        import importlib.util
+        import sys
+
+        # Add plugins directory to sys.path
+        if str(plugins_dir) not in sys.path:
+            sys.path.append(str(plugins_dir))
+
+        for file_path in plugins_dir.glob('*.py'):
+            if file_path.name == '__init__.py':
+                continue
+
+            try:
+                module_name = f"plugins.{file_path.stem}"
+                spec = importlib.util.spec_from_file_location(module_name, file_path)
+                if spec and spec.loader:
+                    module = importlib.util.module_from_spec(spec)
+                    sys.modules[module_name] = module
+                    spec.loader.exec_module(module)
+
+                    if hasattr(module, 'register_plugin'):
+                        reg = module.register_plugin()
+                        tool_name = reg.get('name')
+                        tool_desc = reg.get('desc')
+                        tool_func = reg.get('func')
+                        tool_category = reg.get('category', 'system')
+
+                        if tool_name and tool_func:
+                            self.plugin_tools[tool_name] = tool_func
+                            # Add to circuits skills list for UI representation
+                            if tool_name not in [s['name'] for s in self.circuits['skills']]:
+                                self.circuits['skills'].append({
+                                    "name": tool_name,
+                                    "desc": tool_desc or f"Custom plugin tool: {tool_name}",
+                                    "enabled": True
+                                })
+                            print(f"✓ Dynamic Plugin loaded & registered: {tool_name}")
+            except Exception as e:
+                print(f"✗ Failed to load plugin {file_path.name}: {e}")
 
     def _init_persistence_db(self):
         """Initialize SQLite tables for memory, command_history, and sessions."""
@@ -688,167 +720,15 @@ class JarvisAgent:
         self.log("INFO", "Neural Core Offline")
         await self.broadcast_status()
 
-    def _call_gemini_with_fallback(self, prompt: str, temperature: float = 0.7) -> Optional[str]:
-        """Call LLM with multi-provider fallback (Groq -> Gemini -> OpenAI).
-        
-        Features:
-        - Timeout handling (10 seconds for Gemini API calls)
-        - Retry logic with exponential backoff
-        - Rate limiting (429) handling with exponential backoff
-        """
-        max_retries = 3
-        base_delay = 1.0
-        
-        def calculate_backoff(retry: int, base: float = 1.0) -> float:
-            return min(base * (2 ** retry), 30.0)
-        
-        # 1. FreeLLMAPI / Custom OpenAI-Compatible Proxy (User-provided)
-        for retry in range(max_retries):
-            free_llm_key = os.environ.get("FREE_LLM_API_KEY", "").strip()
-            free_llm_url = os.environ.get("FREE_LLM_BASE_URL", "").strip()
-            free_llm_model = os.environ.get("FREE_LLM_MODEL", "auto").strip() or "auto"
+    async def _call_llm(self, prompt: str, temperature: float = 0.7) -> Optional[str]:
+        """Asynchronously call the LLM via the centralized ModelRegistry (LLMGateway)."""
+        self.api_call_count += 1
+        return await llm_gateway.generate_content(prompt, temperature=temperature)
 
-            if free_llm_key or free_llm_url:
-                base_url = free_llm_url.rstrip("/") if free_llm_url else "http://127.0.0.1:3001/v1"
-                if "localhost:3001" in base_url:
-                    base_url = base_url.replace("localhost:3001", "127.0.0.1:3001")
-                endpoint = base_url if base_url.endswith("/chat/completions") else f"{base_url}/chat/completions"
-                headers = {"Content-Type": "application/json"}
-                if free_llm_key:
-                    headers["Authorization"] = f"Bearer {free_llm_key}"
-                try:
-                    res = httpx.post(
-                        endpoint,
-                        headers=headers,
-                        json={
-                            "model": free_llm_model,
-                            "messages": [{"role": "user", "content": prompt}],
-                            "temperature": temperature
-                        },
-                        timeout=httpx.Timeout(read=40.0, connect=3.0, write=5.0, pool=5.0)
-                    )
-                    if res.status_code == 200:
-                        data = res.json()
-                        content = data["choices"][0]["message"]["content"]
-                        if content:
-                            self.api_call_count += 1
-                            return content.strip()
-                    elif res.status_code == 429:
-                        delay = calculate_backoff(retry, base_delay)
-                        print(f"FreeLLMAPI rate limited. Retrying in {delay}s...")
-                        self.retry_count += 1
-                        time.sleep(delay)
-                        continue
-                    else:
-                        print(f"FreeLLMAPI returned HTTP {res.status_code}: {res.text[:150]}")
-                except httpx.TimeoutException:
-                    print(f"FreeLLMAPI timeout. Retry {retry + 1}/{max_retries}")
-                    if retry < max_retries - 1:
-                        time.sleep(calculate_backoff(retry))
-                        continue
-                except Exception as e:
-                    print(f"FreeLLMAPI error: {e}, retrying...")
-                    if retry < max_retries - 1:
-                        time.sleep(calculate_backoff(retry))
-                        continue
-                    break
-
-        # 2. Groq Cloud (Ultra fast <200ms latency if key provided)
-        groq_key = os.environ.get("GROQ_API_KEY", "").strip()
-        for retry in range(max_retries):
-            if groq_key:
-                try:
-                    res = httpx.post(
-                        "https://api.groq.com/openai/v1/chat/completions",
-                        headers={"Authorization": f"Bearer {groq_key}", "Content-Type": "application/json"},
-                        json={
-                            "model": "llama-3.3-70b-versatile",
-                            "messages": [{"role": "user", "content": prompt}],
-                            "temperature": temperature,
-                            "response_format": {"type": "json_object"}
-                        },
-                        timeout=8.0
-                    )
-                    if res.status_code == 200:
-                        data = res.json()
-                        content = data["choices"][0]["message"]["content"]
-                        if content:
-                            self.api_call_count += 1
-                            return content.strip()
-                    elif res.status_code == 429:
-                        delay = calculate_backoff(retry, base_delay)
-                        print(f"Groq rate limited. Retrying in {delay}s...")
-                        self.retry_count += 1
-                        time.sleep(delay)
-                        continue
-                except httpx.TimeoutException:
-                    print(f"Groq timeout. Retry {retry + 1}/{max_retries}")
-                    if retry < max_retries - 1:
-                        time.sleep(calculate_backoff(retry))
-                        continue
-                except Exception:
-                    pass
-
-        # 3. Google Gemini with retry and timeout
-        if gemini_client:
-            for retry in range(max_retries):
-                for model in GEMINI_MODELS:
-                    try:
-                        response = gemini_client.models.generate_content(
-                            model=model,
-                            contents=prompt,
-                            request_options={"timeout": 10}  # 10 second timeout
-                        )
-                        if response and response.text:
-                            self.api_call_count += 1
-                            return response.text.strip()
-                    except Exception as e:
-                        error_str = str(e).lower()
-                        if "429" in error_str or "rate" in error_str or "quota" in error_str:
-                            delay = calculate_backoff(retry, base_delay)
-                            print(f"Gemini rate limited. Retrying in {delay}s...")
-                            self.retry_count += 1
-                            time.sleep(delay)
-                            break
-                        continue
-                if retry < max_retries - 1:
-                    time.sleep(calculate_backoff(retry))
-
-        # 4. OpenAI (if key provided) with retry
-        openai_key = os.environ.get("OPENAI_API_KEY", "").strip()
-        for retry in range(max_retries):
-            if openai_key:
-                try:
-                    res = httpx.post(
-                        "https://api.openai.com/v1/chat/completions",
-                        headers={"Authorization": f"Bearer {openai_key}", "Content-Type": "application/json"},
-                        json={
-                            "model": "gpt-4o-mini",
-                            "messages": [{"role": "user", "content": prompt}],
-                            "temperature": temperature,
-                            "response_format": {"type": "json_object"}
-                        },
-                        timeout=10.0
-                    )
-                    if res.status_code == 200:
-                        data = res.json()
-                        self.api_call_count += 1
-                        return data["choices"][0]["message"]["content"].strip()
-                    elif res.status_code == 429:
-                        delay = calculate_backoff(retry, base_delay)
-                        print(f"OpenAI rate limited. Retrying in {delay}s...")
-                        self.retry_count += 1
-                        time.sleep(delay)
-                        continue
-                except httpx.TimeoutException:
-                    print(f"OpenAI timeout. Retry {retry + 1}/{max_retries}")
-                    if retry < max_retries - 1:
-                        time.sleep(calculate_backoff(retry))
-                        continue
-                except Exception:
-                    pass
-
-        return None
+    def _call_llm_sync(self, prompt: str, temperature: float = 0.7) -> Optional[str]:
+        """Synchronously call the LLM via the LLMGateway wrapper for sync contexts."""
+        self.api_call_count += 1
+        return asyncio.run(llm_gateway.generate_content(prompt, temperature=temperature))
 
     async def _check_and_summarize_history(self):
         """Dynamic multi-turn summarizer when conversation exceeds 15 turns."""
@@ -857,7 +737,7 @@ class JarvisAgent:
                 older_slice = self.chat_history[:8]
                 transcript = "\n".join([f"{m.get('role', 'user')}: {m.get('text', '')}" for m in older_slice])
                 summary_prompt = f"Summarize key facts, user preferences, context, and tasks from this conversation in 2-3 concise sentences:\n{transcript}\nReturn ONLY the summary sentences:"
-                summary = await asyncio.to_thread(self._call_gemini_with_fallback, summary_prompt)
+                summary = await self._call_llm(summary_prompt)
                 if summary and len(summary.strip()) > 10:
                     if self.conversation_summary:
                         self.conversation_summary = f"{self.conversation_summary} {summary.strip()}"
@@ -890,6 +770,11 @@ class JarvisAgent:
                 [f"{t['role'].upper()}: {t.get('text') or t.get('message', '')}" for t in history_turns]
             )
 
+        # Construct tool descriptions string dynamically
+        plugin_tool_desc = ""
+        for name, func in self.plugin_tools.items():
+            plugin_tool_desc += f"{len(self.system_tools) + len(self.adb_tools) + 1}. {name} (params: dict) -> Dynamic plugin tool: {name}\n"
+
         return f"""You are JARVIS, the ultra-advanced living neural assistant inside the Stonic AI Command Center.
 Personality: {self.circuits['soul']['personality']}
 Tone: {self.circuits['soul']['tone']}
@@ -911,9 +796,10 @@ Tools available in this environment:
 8. web_search (query: string) -> Search live internet for real-time news, weather, or facts
 9. store_fact (key: string, value: string) -> Store a permanent fact about the user or preferences
 10. recall_fact (query: string) -> Search memory for past saved information
+{plugin_tool_desc}
 
 Instructions:
-- If the user's request requires executing one of the above 10 tools, return JSON:
+- If the user's request requires executing one of the above tools, return JSON:
   {{"action": "tool", "tool": "tool_name", "params": {{...}}, "reply": "short, friendly remark describing what you're executing"}}
 - If the user is having a conversation, asking a question, greeting you, seeking advice, telling a story, or asking for assistance:
   Return JSON:
@@ -951,7 +837,7 @@ CRITICAL: Return ONLY valid JSON."""
             system_prompt = self._build_system_context()
             full_prompt = f"{system_prompt}\n\nUSER REQUEST: \"{command}\"\nReturn ONLY JSON:"
 
-            raw_response = self._call_gemini_with_fallback(full_prompt)
+            raw_response = await self._call_llm(full_prompt)
 
             parsed_action = None
             if raw_response:
@@ -997,7 +883,7 @@ You executed the tool: {tool_name} with params {params}.
 Tool Result: {tool_output}
 Generate a natural, clear, professional response communicating this result to the user in their language (Roman Urdu, Urdu, or English)."""
                     
-                    synth_reply = self._call_gemini_with_fallback(synthesis_prompt)
+                    synth_reply = await self._call_llm(synthesis_prompt)
                     if synth_reply:
                         final_response = synth_reply
                     else:
@@ -1313,6 +1199,13 @@ Generate a natural, clear, professional response communicating this result to th
                     return f"Memories matching '{query}':\n{fact_str}", f"memory_db.search_facts('{query}')"
                 return f"No memories found matching '{query}'.", f"memory_db.search_facts('{query}')"
 
+            # --- Dynamic Plugin Tool Execution ---
+            if tool_name in self.plugin_tools:
+                plugin_func = self.plugin_tools[tool_name]
+                # Execute the plugin function, expecting it to return (result, code_snippet)
+                result, code_snippet = await asyncio.to_thread(plugin_func, params)
+                return result, code_snippet
+
             return f"Unknown tool: {tool_name}", "# Unknown tool"
 
         except Exception as e:
@@ -1378,7 +1271,7 @@ Generate a natural, clear, professional response communicating this result to th
         system_prompt = self._build_system_context()
         full_prompt = f"{system_prompt}\n\nUSER REQUEST: \"{command}\"\nReturn ONLY JSON:"
 
-        raw_response = self._call_gemini_with_fallback(full_prompt)
+        raw_response = await self._call_llm(full_prompt)
         parsed_action = None
         if raw_response:
             try:
