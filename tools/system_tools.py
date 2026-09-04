@@ -181,21 +181,34 @@ def terminate_process(pid_or_name):
         return {"success": False, "output": str(e)}
 
 def start_coding_workspace(project_path="."):
-    """Launch VS Code, check git branch, and initialize developer workspace."""
+    """Launch VS Code/IDE, check git branch, and initialize developer workspace."""
     try:
+        import shutil
         abs_path = os.path.abspath(os.path.expanduser(project_path))
-        # Launch VS Code in background
-        subprocess.Popen(["code", abs_path], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         
-        # Get active branch
+        # Check available editor binaries
+        editor_launched = None
+        for ed in ["code", "cursor", "subl", "gedit"]:
+            if shutil.which(ed):
+                try:
+                    subprocess.Popen([ed, abs_path], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                    editor_launched = ed
+                    break
+                except Exception:
+                    pass
+        
+        # Get active branch & status
         branch_res = run_shell_command("git branch --show-current")
-        branch = branch_res.get("output", "main")
+        branch = branch_res.get("output", "").strip() or "main"
+        
+        status_note = f"Launched {editor_launched}" if editor_launched else "Workspace staged (no GUI editor in PATH)"
         
         return {
             "success": True,
             "path": abs_path,
             "branch": branch,
-            "output": f"🚀 Developer Workspace activated in {abs_path} on branch [{branch}]. VS Code launched."
+            "editor": editor_launched,
+            "output": f"🚀 Developer Workspace activated in {abs_path} on branch [{branch}]. {status_note}."
         }
     except Exception as e:
         return {"success": False, "output": f"Failed to launch coding workspace: {str(e)}"}
