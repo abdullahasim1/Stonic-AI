@@ -19,4 +19,4 @@ Exec="/home/abdullahasim/Jarvis AI/run_desktop.sh"
 
 [Desktop Action OpenBrowser]
 Name=Open in Web Browser
-Exec=xdg-open http://127.0.0.1:8000/dashboard
+Exec=xdg-open http://127.0.0.1:8000/
