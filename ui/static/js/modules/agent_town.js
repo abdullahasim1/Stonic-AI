@@ -345,32 +345,77 @@ function getPathTo(startX, startY, endX, endY) {
 
 const AGENT_DIALOGUES = {
   "ALICE-BOB": [
-    ["Bob, server CPU and Redis cache status kaisa chal raha hai?", "Alice, bilkul smooth! Response time 4ms hai."],
-    ["Any bottlenecks detected in background jobs, Bob?", "Negative, memory garbage collection is running clean."],
-    ["Bob, next release architecture ready hai review ke liye?", "Pull request ready hai Alice, check kar sakti hain!"]
+    [
+      "Bob, server CPU and Redis cache status kaisa chal raha hai?",
+      "Alice, bilkul smooth! Response time 4ms hai.",
+    ],
+    [
+      "Any bottlenecks detected in background jobs, Bob?",
+      "Negative, memory garbage collection is running clean.",
+    ],
+    [
+      "Bob, next release architecture ready hai review ke liye?",
+      "Pull request ready hai Alice, check kar sakti hain!",
+    ],
   ],
   "BOB-CAROL": [
-    ["Carol, mobile ADB bridge active hai?", "Haan Bob! USB bridge online hai aur 60 FPS par stream ho raha hai."],
-    ["Carol, coffee break par chalna hai?", "Zaroor! Espresso corner par milte hain."],
-    ["Carol, packet transmission metrics kaise hain?", "All green Bob, ping latency under 12ms!"]
+    [
+      "Carol, mobile ADB bridge active hai?",
+      "Haan Bob! USB bridge online hai aur 60 FPS par stream ho raha hai.",
+    ],
+    [
+      "Carol, coffee break par chalna hai?",
+      "Zaroor! Espresso corner par milte hain.",
+    ],
+    [
+      "Carol, packet transmission metrics kaise hain?",
+      "All green Bob, ping latency under 12ms!",
+    ],
   ],
   "ALICE-DAVE": [
-    ["Dave, security threat surface analyze hua?", "Yes Alice, zero anomalies in network logs today."],
-    ["Dave, system hardening report chahiye executive briefing ke liye.", "Exporting encrypted PDF now, Alice."],
-    ["Dave, any suspicious inbound ports?", "All firewalls locked down tight, Alice."]
+    [
+      "Dave, security threat surface analyze hua?",
+      "Yes Alice, zero anomalies in network logs today.",
+    ],
+    [
+      "Dave, system hardening report chahiye executive briefing ke liye.",
+      "Exporting encrypted PDF now, Alice.",
+    ],
+    [
+      "Dave, any suspicious inbound ports?",
+      "All firewalls locked down tight, Alice.",
+    ],
   ],
   "CAROL-DAVE": [
-    ["Dave, mobile sandbox isolation test complete?", "Passed with 100% score Carol, zero leaks."],
-    ["Dave, coffee ready hai?", "Double shot espresso is what fuels the cyber engine!"]
+    [
+      "Dave, mobile sandbox isolation test complete?",
+      "Passed with 100% score Carol, zero leaks.",
+    ],
+    [
+      "Dave, coffee ready hai?",
+      "Double shot espresso is what fuels the cyber engine!",
+    ],
   ],
   "ALICE-CAROL": [
-    ["Carol, hardware metrics stable hain?", "Stable hain Alice! Battery consumption normal hai."],
-    ["Great work on the mobile bridge sync, Carol.", "Thanks Alice! Pushing latest test build now."]
+    [
+      "Carol, hardware metrics stable hain?",
+      "Stable hain Alice! Battery consumption normal hai.",
+    ],
+    [
+      "Great work on the mobile bridge sync, Carol.",
+      "Thanks Alice! Pushing latest test build now.",
+    ],
   ],
   "BOB-DAVE": [
-    ["Dave, system logs me koi suspicious daemon to nahi?", "Clear Bob, iptables rule filters are solid."],
-    ["Compile complete Dave, sandbox ready for payload analysis.", "Launching binary inspection now, Bob."]
-  ]
+    [
+      "Dave, system logs me koi suspicious daemon to nahi?",
+      "Clear Bob, iptables rule filters are solid.",
+    ],
+    [
+      "Compile complete Dave, sandbox ready for payload analysis.",
+      "Launching binary inspection now, Bob.",
+    ],
+  ],
 };
 
 function updateAgentWalking(agent) {
@@ -380,8 +425,17 @@ function updateAgentWalking(agent) {
   if (agent.status === "executing") {
     const distToHome = Math.hypot(agent.x - agent.homeX, agent.y - agent.homeY);
     if (distToHome > 5) {
-      if (!agent.isWalking || agent.targetX !== agent.homeX || agent.targetY !== agent.homeY) {
-        agent.waypointQueue = getPathTo(agent.x, agent.y, agent.homeX, agent.homeY);
+      if (
+        !agent.isWalking ||
+        agent.targetX !== agent.homeX ||
+        agent.targetY !== agent.homeY
+      ) {
+        agent.waypointQueue = getPathTo(
+          agent.x,
+          agent.y,
+          agent.homeX,
+          agent.homeY,
+        );
         const nextWp = agent.waypointQueue.shift();
         if (nextWp) {
           agent.targetX = nextWp.x;
@@ -429,7 +483,8 @@ function updateAgentWalking(agent) {
         agent.walkCycle = 0;
 
         // Is it home desk?
-        const isHome = Math.hypot(agent.x - agent.homeX, agent.y - agent.homeY) < 5;
+        const isHome =
+          Math.hypot(agent.x - agent.homeX, agent.y - agent.homeY) < 5;
         if (isHome) {
           agent.x = agent.homeX;
           agent.y = agent.homeY;
@@ -446,7 +501,10 @@ function updateAgentWalking(agent) {
             agent.emoteTimer = now + (agent.currentPoiDuration || 7000);
           }
           if (agent.currentPoiSpeech && Math.random() < 0.7) {
-            triggerTownSpeech(agent.key || agent.name.toUpperCase(), agent.currentPoiSpeech);
+            triggerTownSpeech(
+              agent.key || agent.name.toUpperCase(),
+              agent.currentPoiSpeech,
+            );
           }
         }
       }
@@ -1692,8 +1750,11 @@ function drawPixelHuman(agent, showZzz) {
   drawAgentActivityPulse(agent);
 
   const isWalking = agent.isWalking;
-  const isAwayFromDesk = Math.hypot(agent.x - agent.homeX, agent.y - agent.homeY) > 5;
-  const bounce = isWalking ? Math.abs(Math.sin((agent.walkCycle || 0) * 6)) * 2 : 0;
+  const isAwayFromDesk =
+    Math.hypot(agent.x - agent.homeX, agent.y - agent.homeY) > 5;
+  const bounce = isWalking
+    ? Math.abs(Math.sin((agent.walkCycle || 0) * 6)) * 2
+    : 0;
   const legSwing = isWalking ? Math.sin((agent.walkCycle || 0) * 6) * 3.5 : 0;
 
   // Head with potential movement and bounce
@@ -1729,7 +1790,7 @@ function drawPixelHuman(agent, showZzz) {
   drawAgentHair(headX - 6, headY - 4, 12, 6, agent.hairColor, agent);
 
   // Eyes with facing direction
-  const eyeDir = agent.facing === -1 ? -1 : (agent.facing === 1 ? 1 : 0);
+  const eyeDir = agent.facing === -1 ? -1 : agent.facing === 1 ? 1 : 0;
   drawAgentEyes(headX - 3 + eyeDir, headY - 3, agent);
 
   // Hands: walking swing, holding drink/tool at POI, or desk keyboard gestures
@@ -2564,7 +2625,10 @@ function drawPixelEmoteBubble(agent, x, y) {
 
   if (agent.status === "executing") {
     emote = "⚡";
-  } else if (agent.currentEmote && (!agent.emoteTimer || now < agent.emoteTimer)) {
+  } else if (
+    agent.currentEmote &&
+    (!agent.emoteTimer || now < agent.emoteTimer)
+  ) {
     emote = agent.currentEmote;
   } else if (agent.currentState === "sleeping" && agent.isSleeping) {
     emote = "😴";
