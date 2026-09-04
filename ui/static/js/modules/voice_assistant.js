@@ -571,7 +571,12 @@ export async function speakVoice(text, agent = "STONIC", onEnd = null) {
   fallbackBrowserTTS(text, agentKey, null, onEnd);
 }
 
-function fallbackBrowserTTS(text, agent = "STONIC", params = null, onEnd = null) {
+function fallbackBrowserTTS(
+  text,
+  agent = "STONIC",
+  params = null,
+  onEnd = null,
+) {
   if (!window.speechSynthesis) {
     if (onEnd) onEnd();
     return;

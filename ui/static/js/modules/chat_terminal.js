@@ -2,7 +2,7 @@
 // CHAT & TERMINAL MODULE (chat_terminal.js)
 // =========================================================
 
-import { state, escapeAndFormatHtml } from "./state.js";
+import { state, escapeAndFormatHtml, playSciFiSound } from "./state.js";
 
 const terminalStream = document.getElementById("terminal-stream");
 const chatTyping = document.getElementById("chat-typing");
@@ -164,31 +164,63 @@ export function initConsoleTabs() {
   const viewAgents = document.getElementById("view-agents-console");
   const modeBadge = document.getElementById("console-mode-badge");
 
-  if (!tabVoiceBtn || !tabAgentsBtn) return;
-
-  tabVoiceBtn.addEventListener("click", () => {
-    tabVoiceBtn.classList.add("active");
-    tabAgentsBtn.classList.remove("active");
-    if (viewVoice) viewVoice.style.display = "flex";
-    if (viewAgents) viewAgents.style.display = "none";
+  function switchToVoice() {
+    if (tabVoiceBtn) tabVoiceBtn.classList.add("active");
+    if (tabAgentsBtn) tabAgentsBtn.classList.remove("active");
+    if (viewVoice) {
+      viewVoice.style.display = "flex";
+      viewVoice.classList.add("active-view");
+    }
+    if (viewAgents) {
+      viewAgents.style.display = "none";
+      viewAgents.classList.remove("active-view");
+    }
     if (modeBadge) modeBadge.textContent = "STONIC CORE";
     state.activeConsoleTab = "voice";
-  });
+    playSciFiSound("activate");
+  }
 
-  tabAgentsBtn.addEventListener("click", () => {
-    tabAgentsBtn.classList.add("active");
-    tabVoiceBtn.classList.remove("active");
-    if (viewVoice) viewVoice.style.display = "none";
-    if (viewAgents) viewAgents.style.display = "flex";
+  function switchToAgents() {
+    if (tabAgentsBtn) tabAgentsBtn.classList.add("active");
+    if (tabVoiceBtn) tabVoiceBtn.classList.remove("active");
+    if (viewVoice) {
+      viewVoice.style.display = "none";
+      viewVoice.classList.remove("active-view");
+    }
+    if (viewAgents) {
+      viewAgents.style.display = "flex";
+      viewAgents.classList.add("active-view");
+    }
     if (modeBadge) modeBadge.textContent = state.selectedAgent || "ALICE";
     state.activeConsoleTab = "agents";
-  });
+    playSciFiSound("activate");
+  }
+
+  if (tabVoiceBtn) {
+    tabVoiceBtn.onclick = (e) => {
+      e.preventDefault();
+      switchToVoice();
+    };
+  }
+
+  if (tabAgentsBtn) {
+    tabAgentsBtn.onclick = (e) => {
+      e.preventDefault();
+      switchToAgents();
+    };
+  }
+
+  window.switchConsoleTab = (tab) => {
+    if (tab === "agents") switchToAgents();
+    else switchToVoice();
+  };
 
   const cancelBtn = document.getElementById("live-transcript-cancel");
   if (cancelBtn) {
-    cancelBtn.addEventListener("click", () => {
+    cancelBtn.onclick = (e) => {
+      e.preventDefault();
       showLiveVoiceTranscription("", true);
-    });
+    };
   }
 }
 

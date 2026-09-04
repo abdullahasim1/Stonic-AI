@@ -11,6 +11,7 @@ import {
   updateAgentState,
   updateEmotionIndicator,
   updateCodeInspector,
+  showLiveVoiceTranscription,
 } from "./chat_terminal.js";
 import {
   updateAgentRealTimeStatus,
@@ -128,6 +129,30 @@ export function handleServerMessage(data, callbacks = {}) {
       if (valNodes)
         valNodes.textContent = `${Object.keys(subAgents).length} / 4`;
     }
+  } else if (data.type === "agent_delegation") {
+    playSciFiSound("activate");
+    // Animate living agent to desk in 3D Agent Town
+    triggerAgentTaskSprint(data.agent, data.task);
+    if (callbacks.onTownSpeech) {
+      callbacks.onTownSpeech(
+        data.agent,
+        `Stonic assigned: ${data.task.substring(0, 45)}...`,
+      );
+    }
+
+    // Post delegation directive card to the Agents tab stream
+    appendChatMessage(
+      data.agent,
+      `⚡ **[MISSION DELEGATED BY STONIC]**\nAssigned Directive: *"${data.task}"*\n⚙️ Running task execution in background...`,
+      "msg-jarvis",
+      data.agent,
+    );
+
+    // Show live feedback banner on Voice tab
+    showLiveVoiceTranscription(
+      `Stonic delegated task to ${data.agent}...`,
+      false,
+    );
   } else if (data.type === "stream_start") {
     const streamAgent =
       data.agent ||
@@ -151,6 +176,19 @@ export function handleServerMessage(data, callbacks = {}) {
         : "STONIC");
     finishStreamMessage(data.response, targetAgent);
 
+    if (data.delegated_agent) {
+      triggerAgentVictory(data.delegated_agent);
+      // Post victory & completion summary to the delegated agent's stream
+      appendChatMessage(
+        data.delegated_agent,
+        `✅ **[TASK COMPLETED & REPORTED TO STONIC]**\nFinished: *${data.command || "directive"}*\nTool: \`${data.tool || "automated"}\` (Duration: ${data.duration || 0}s)`,
+        "msg-jarvis",
+        data.delegated_agent,
+      );
+    } else {
+      triggerAgentVictory(targetAgent);
+    }
+
     if (data.emotion) {
       updateEmotionIndicator(data.emotion);
     }
@@ -163,10 +201,9 @@ export function handleServerMessage(data, callbacks = {}) {
       updateCodeInspector(data.execution);
     }
 
-    triggerAgentVictory(targetAgent);
     if (callbacks.onTownSpeech) {
       callbacks.onTownSpeech(
-        targetAgent,
+        data.delegated_agent || targetAgent,
         data.response.substring(0, 55) +
           (data.response.length > 55 ? "..." : ""),
       );

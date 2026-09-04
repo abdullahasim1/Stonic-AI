@@ -142,8 +142,15 @@ async def handle_agent_command(command: str, websocket: WebSocket, target_agent:
         if chunk_type == "start":
             await manager.send_personal_message({
                 "type": "stream_start",
-                "agent": chunk.get("agent", "ALICE"),
+                "agent": chunk.get("agent", "STONIC"),
                 "command": command
+            }, websocket)
+        elif chunk_type == "delegation":
+            await manager.send_personal_message({
+                "type": "agent_delegation",
+                "orchestrator": chunk.get("orchestrator", "STONIC"),
+                "agent": chunk.get("agent"),
+                "task": chunk.get("task")
             }, websocket)
         elif chunk_type == "token":
             await manager.send_personal_message({
@@ -155,7 +162,8 @@ async def handle_agent_command(command: str, websocket: WebSocket, target_agent:
                 "type": "command_response",
                 "command": command,
                 "response": chunk.get("reply", ""),
-                "agent": chunk.get("agent", "ALICE"),
+                "agent": chunk.get("agent", "STONIC"),
+                "delegated_agent": chunk.get("delegated_agent"),
                 "tool": chunk.get("tool"),
                 "duration": chunk.get("duration", 0),
                 "emotion": chunk.get("emotion"),

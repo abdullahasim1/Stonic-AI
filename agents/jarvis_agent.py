@@ -128,6 +128,39 @@ def detect_target_agent(command: str, explicit_target: Optional[str] = None) -> 
     # Default to Alice for general conversation, memory, strategy, planning
     return "ALICE"
 
+def detect_delegated_agent(command: str) -> Optional[str]:
+    """Identify which resident agent Stonic should delegate the task to."""
+    cmd_lower = command.lower().strip()
+
+    # 1. Direct name mentions
+    if re.search(r"\b(bob|@bob)\b", cmd_lower):
+        return "BOB"
+    if re.search(r"\b(carol|@carol)\b", cmd_lower):
+        return "CAROL"
+    if re.search(r"\b(dave|@dave)\b", cmd_lower):
+        return "DAVE"
+    if re.search(r"\b(alice|@alice)\b", cmd_lower):
+        return "ALICE"
+
+    # 2. Domain intent mapping
+    if any(w in cmd_lower for w in ["phone", "mobile", "whatsapp", "sms", "adb", "android", "battery", "unlock", "screen mirror"]):
+        return "CAROL"
+
+    if any(w in cmd_lower for w in ["bash", "shell", "cpu", "ram", "file", "process", "kill", "system", "linux", "disk", "memory", "top process", "terminal", "screen", "screenshot", "media", "coding", "code", "clean memory", "optimize"]):
+        return "BOB"
+
+    if any(w in cmd_lower for w in ["weather", "threat", "news", "satellite", "radar", "search", "security", "firewall", "intel", "crypto", "hack"]):
+        return "DAVE"
+
+    if any(w in cmd_lower for w in ["briefing", "meeting", "collaborate", "team work", "team meeting", "plan", "strategy"]):
+        return "ALICE"
+
+    # 3. Action keywords default to Bob for system tasks
+    if any(w in cmd_lower for w in ["run", "execute", "open", "start", "list", "clean"]):
+        return "BOB"
+
+    return None
+
 @dataclass
 class AgentStatus:
     name: str = "Jarvis"
@@ -1382,10 +1415,19 @@ Generate a natural, clear, professional response in your authentic persona ({per
         target_agent = detect_target_agent(command, explicit_target=target_agent)
         persona = AGENT_PERSONAS.get(target_agent, AGENT_PERSONAS["ALICE"])
 
+        is_stonic_orchestrated = (target_agent == "STONIC")
+        delegated_agent = detect_delegated_agent(command) if is_stonic_orchestrated else None
+
         self.status.metrics["active_agent"] = target_agent
         if target_agent in self.sub_agents:
             self.sub_agents[target_agent].status = "executing"
             self.sub_agents[target_agent].current_task = command
+
+        # Animate delegated agent in 3D Agent Town
+        if delegated_agent and delegated_agent in self.sub_agents:
+            self.sub_agents[delegated_agent].status = "executing"
+            self.sub_agents[delegated_agent].current_task = command
+
         await self.broadcast_status()
 
         # Save user message into persistent history
@@ -1395,7 +1437,17 @@ Generate a natural, clear, professional response in your authentic persona ({per
 
         yield {"type": "start", "agent": target_agent, "task": command}
 
-        system_prompt = self._build_system_context(target_agent=target_agent)
+        # If Stonic is delegating, broadcast delegation event immediately
+        if is_stonic_orchestrated and delegated_agent:
+            yield {
+                "type": "delegation",
+                "orchestrator": "STONIC",
+                "agent": delegated_agent,
+                "task": command
+            }
+
+        # Context build: if delegated, equip prompt with domain context
+        system_prompt = self._build_system_context(target_agent=delegated_agent if delegated_agent else target_agent)
         full_prompt = f"{system_prompt}\n\nUSER REQUEST: \"{command}\"\nReturn ONLY JSON:"
 
         raw_response = await self._call_llm(full_prompt)
@@ -1409,7 +1461,7 @@ Generate a natural, clear, professional response in your authentic persona ({per
                 pass
 
         if not parsed_action:
-            parsed_action = self._local_fallback_parser(command, raw_response, target_agent=target_agent)
+            parsed_action = self._local_fallback_parser(command, raw_response, target_agent=delegated_agent if delegated_agent else target_agent)
 
         action_type = parsed_action.get("action", "chat")
         tool_name = parsed_action.get("tool")
@@ -1421,18 +1473,41 @@ Generate a natural, clear, professional response in your authentic persona ({per
         code_snippet = ""
 
         if action_type == "tool" and tool_name:
-            yield {"type": "status", "text": f"[{target_agent}] Executing tool: {tool_name}..."}
+            worker = delegated_agent if delegated_agent else target_agent
+            yield {"type": "status", "text": f"[{worker}] Executing tool: {tool_name}..."}
             tool_output, code_snippet = await self._execute_tool(tool_name, params)
-            synthesis_prompt = f"""You are {persona['name']}, the {persona['role']} inside Stonic AI / Jarvis. The user asked: "{command}".
+
+            if is_stonic_orchestrated and delegated_agent:
+                synthesis_prompt = f"""You are Stonic AI, the Central Neural Core and Voice Intelligence.
+The user asked: "{command}".
+You assigned and coordinated this task with resident agent {delegated_agent} ({AGENT_PERSONAS[delegated_agent]['role']}).
+Agent {delegated_agent} executed the tool: {tool_name} with params {params}.
+Tool Result: {tool_output}
+
+Instructions:
+1. Speak in your natural, pleasant, articulate female Stonic persona.
+2. Report directly to the user that {delegated_agent} has executed the task and state the key outcome clearly.
+3. Automatically respond in the user's language (Roman Urdu, Urdu, or English). Address the user respectfully as 'sir' or 'boss'."""
+            else:
+                synthesis_prompt = f"""You are {persona['name']}, the {persona['role']} inside Stonic AI / Jarvis. The user asked: "{command}".
 You executed the tool: {tool_name} with params {params}.
 Tool Result: {tool_output}
 Generate a natural, clear, professional response in your authentic persona ({persona['name']}) communicating this result to the user in their language (Roman Urdu, Urdu, or English)."""
+
             synth_reply = self._call_gemini_with_fallback(synthesis_prompt)
-            final_response = synth_reply if synth_reply else (f"{initial_reply}\n\n{tool_output}" if initial_reply else str(tool_output))
+            if synth_reply:
+                final_response = synth_reply
+            elif is_stonic_orchestrated and delegated_agent:
+                final_response = f"Sir, {delegated_agent} ne task complete kar liya hai:\n\n{tool_output}"
+            else:
+                final_response = f"{initial_reply}\n\n{tool_output}" if initial_reply else str(tool_output)
         else:
-            final_response = initial_reply if initial_reply else raw_response
-            if not final_response:
-                final_response = f"{persona['greeting']} Main sun raha hoon, sir! Kahiye kya command ya task run karna hai?"
+            if is_stonic_orchestrated and delegated_agent and not initial_reply:
+                final_response = f"Sir, main ne {delegated_agent} ko task par assign kar diya hai. Subsystems monitor ho rahe hain."
+            else:
+                final_response = initial_reply if initial_reply else raw_response
+                if not final_response:
+                    final_response = f"{persona['greeting']} Main sun rahi hoon, sir! Kahiye kya command ya task run karna hai?"
 
         # Word-by-word streaming yield
         words = final_response.split(" ")
@@ -1445,11 +1520,15 @@ Generate a natural, clear, professional response in your authentic persona ({per
         if target_agent in self.sub_agents:
             self.sub_agents[target_agent].status = "idle"
             self.sub_agents[target_agent].current_task = ""
+        if delegated_agent and delegated_agent in self.sub_agents:
+            self.sub_agents[delegated_agent].status = "idle"
+            self.sub_agents[delegated_agent].current_task = ""
+
         memory_db.save_message("assistant", final_response, agent=target_agent)
-        memory_db.log_task(target_agent, command, str(final_response)[:200], duration)
+        memory_db.log_task(delegated_agent or target_agent, command, str(final_response)[:200], duration)
 
         emotion = self.emotion_detector.analyze(command)
-        self.analytics_engine.record_execution(target_agent, duration, True, command)
+        self.analytics_engine.record_execution(delegated_agent or target_agent, duration, True, command)
 
         self.status.status = "idle"
         self.status.current_task = ""
@@ -1459,6 +1538,7 @@ Generate a natural, clear, professional response in your authentic persona ({per
             "type": "done",
             "reply": final_response,
             "agent": target_agent,
+            "delegated_agent": delegated_agent,
             "tool": tool_name,
             "duration": round(duration, 2),
             "emotion": emotion
