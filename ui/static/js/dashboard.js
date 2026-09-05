@@ -551,8 +551,8 @@ function init() {
   // 3. Voice Assistant & Exact HUD Mockup
   initCoreVisualizer();
   drawMindCircuits();
-  initSpeechRecognition((cmd, targetAgent) => {
-    sendCommand(cmd, callbacks, targetAgent);
+  initSpeechRecognition((cmd, targetAgent, audioTelemetry) => {
+    sendCommand(cmd, callbacks, targetAgent, audioTelemetry);
   });
 
   // 4. 3D Headquarters & Satellite Earth

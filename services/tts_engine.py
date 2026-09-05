@@ -197,17 +197,17 @@ class TTSEngine:
             }
             emo = (emotion or "calm").lower()
             if emo == "happy":
-                stability, similarity, style = 0.35, 0.85, 0.65
+                stability, similarity, style = 0.32, 0.88, 0.70
             elif emo == "empathetic":
-                stability, similarity, style = 0.45, 0.80, 0.45
+                stability, similarity, style = 0.40, 0.82, 0.55
             elif emo == "urgent":
                 stability, similarity, style = 0.28, 0.85, 0.80
             elif emo == "playful":
-                stability, similarity, style = 0.32, 0.80, 0.60
+                stability, similarity, style = 0.30, 0.85, 0.65
             elif emo == "curious":
-                stability, similarity, style = 0.50, 0.80, 0.35
-            else:
-                stability, similarity, style = 0.55, 0.80, 0.20
+                stability, similarity, style = 0.42, 0.82, 0.45
+            else: # sweet natural baseline
+                stability, similarity, style = 0.38, 0.85, 0.50
 
             payload = {
                 "text": text[:2000],

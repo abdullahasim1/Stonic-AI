@@ -78,14 +78,22 @@ class MemoryDB:
                     timestamp REAL NOT NULL
                 )
             """)
+            # Ensure embedding column exists in legacy tables
+            try:
+                cursor.execute("ALTER TABLE user_facts ADD COLUMN embedding BLOB")
+            except sqlite3.OperationalError:
+                pass
+
             conn.commit()
 
-        # Seed initial core facts if empty
-        if not self.get_fact("assistant_identity"):
-            self.save_fact("assistant_identity", "Jarvis, advanced autonomous AI orchestrator in Stonic AI Command Center", "system")
-            self.save_fact("user_name", "Commander Abdullah", "user")
-            self.save_fact("preferred_language", "Bilingual (Roman Urdu and English)", "preference")
-            self.save_fact("operating_system", "Ubuntu Linux (x86_64)", "system")
+            # Ensure clean slate: remove legacy hardcoded seed facts if present
+            cursor.execute("""
+                DELETE FROM user_facts 
+                WHERE (key = 'user_name' AND value = 'Commander Abdullah')
+                   OR (key = 'assistant_identity' AND value LIKE '%Commander Center%')
+                   OR (key = 'operating_system' AND value = 'Ubuntu Linux (x86_64)')
+            """)
+            conn.commit()
 
     def _get_embedding(self, text: str) -> Optional[List[float]]:
         """Generate an embedding for the given text using local or Gemini models."""
@@ -148,6 +156,42 @@ class MemoryDB:
             cursor = conn.cursor()
             cursor.execute("SELECT key, value, category, updated_at FROM user_facts ORDER BY updated_at DESC")
             return [dict(r) for r in cursor.fetchall()]
+
+    def delete_fact(self, key: str) -> bool:
+        """Delete a specific learned fact by key."""
+        with self._get_conn() as conn:
+            cursor = conn.cursor()
+            cursor.execute("DELETE FROM user_facts WHERE key = ?", (key.strip().lower(),))
+            conn.commit()
+            return cursor.rowcount > 0
+
+    def clear_all_facts(self, category: Optional[str] = None):
+        """Clear all facts or all facts in a category."""
+        with self._get_conn() as conn:
+            cursor = conn.cursor()
+            if category:
+                cursor.execute("DELETE FROM user_facts WHERE category = ?", (category.strip().lower(),))
+            else:
+                cursor.execute("DELETE FROM user_facts")
+            conn.commit()
+
+    def get_formatted_user_profile(self) -> str:
+        """Return human-readable categorized summary of learned facts about user for LLM context."""
+        facts = self.get_all_facts()
+        if not facts:
+            return "No prior user profile learned yet. You are meeting the user fresh; learn who they are organically through conversation!"
+
+        categories = {}
+        for f in facts:
+            cat = (f.get("category") or "general").capitalize()
+            categories.setdefault(cat, []).append(f"{f['key']}: {f['value']}")
+
+        lines = []
+        for cat, items in categories.items():
+            lines.append(f"[{cat}]")
+            for item in items:
+                lines.append(f"  • {item}")
+        return "\n".join(lines)
 
     def search_facts(self, query: str, top_k: int = 3) -> List[Dict]:
         """Search facts using semantic similarity or keyword fallback."""

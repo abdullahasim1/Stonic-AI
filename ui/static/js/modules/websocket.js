@@ -232,7 +232,12 @@ export function handleServerMessage(data, callbacks = {}) {
   }
 }
 
-export function sendCommand(text, callbacks = {}, explicitTarget = null) {
+export function sendCommand(
+  text,
+  callbacks = {},
+  explicitTarget = null,
+  audioTelemetry = null,
+) {
   if (!text || !text.trim()) return;
   const cmd = text.trim();
   const lower = cmd.toLowerCase();
@@ -292,13 +297,15 @@ export function sendCommand(text, callbacks = {}, explicitTarget = null) {
         document.getElementById("chat-typing");
   if (activeTyping) activeTyping.style.display = "flex";
 
-  ws.send(
-    JSON.stringify({
-      type: "command",
-      command: cmd,
-      target_agent: routedAgent,
-    }),
-  );
+  const wsPayload = {
+    type: "command",
+    command: cmd,
+    target_agent: routedAgent,
+  };
+  if (audioTelemetry) {
+    wsPayload.audio_telemetry = audioTelemetry;
+  }
+  ws.send(JSON.stringify(wsPayload));
   updateAgentState("THINKING");
 
   if (routedAgent === "CAROL") {

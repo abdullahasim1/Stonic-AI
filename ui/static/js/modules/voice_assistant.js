@@ -489,8 +489,48 @@ function animateCore() {
 }
 
 // =========================================================
-// 3. SPEECH RECOGNITION & VOICE INPUT
+// 3. SPEECH RECOGNITION & VOICE INPUT (DUPLEX & MIC SENSING)
 // =========================================================
+let isDuplexConversationActive = false;
+let micAudioContext = null;
+let micAnalyser = null;
+let micDataArray = null;
+
+export async function setupMicTelemetry() {
+  if (micAnalyser) return;
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    micAudioContext = new (window.AudioContext || window.webkitAudioContext)();
+    const source = micAudioContext.createMediaStreamSource(stream);
+    micAnalyser = micAudioContext.createAnalyser();
+    micAnalyser.fftSize = 256;
+    source.connect(micAnalyser);
+    micDataArray = new Uint8Array(micAnalyser.frequencyBinCount);
+  } catch (e) {
+    console.warn("Mic audio telemetry not available:", e);
+  }
+}
+
+export function getMicTelemetry() {
+  if (!micAnalyser || !micDataArray) {
+    return { energy: 0.5, pitch_variance: 0.5 };
+  }
+  micAnalyser.getByteFrequencyData(micDataArray);
+  let sum = 0;
+  let nonZeroCount = 0;
+  for (let i = 0; i < micDataArray.length; i++) {
+    sum += micDataArray[i];
+    if (micDataArray[i] > 12) nonZeroCount++;
+  }
+  const avg = sum / micDataArray.length;
+  const normalizedEnergy = Math.min(1.0, Math.max(0.1, avg / 128.0));
+  const pitchVar = Math.min(1.0, Math.max(0.1, nonZeroCount / micDataArray.length));
+  return {
+    energy: Number(normalizedEnergy.toFixed(2)),
+    pitch_variance: Number(pitchVar.toFixed(2)),
+  };
+}
+
 export function initSpeechRecognition(onCommand) {
   const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SpeechRec) return;
@@ -543,6 +583,33 @@ export function initSpeechRecognition(onCommand) {
         activeInput.value = trimmed;
       }
 
+      // Check if user commanded to pause/stop listening
+      if (
+        [
+          "stop",
+          "pause",
+          "chup",
+          "ruko",
+          "bye",
+          "band karo",
+          "stop listening",
+          "chup ho jao",
+        ].includes(lowerTranscript)
+      ) {
+        isDuplexConversationActive = false;
+        stopAnyActiveSpeech();
+        if (recognition) {
+          try {
+            recognition.stop();
+          } catch (e) {}
+        }
+        state.isListening = false;
+        updateAgentState("STANDBY");
+        updateVoiceButtonUI(false);
+        showLiveVoiceTranscription("Voice Standby", true);
+        return;
+      }
+
       // Check for wake word invocation
       if (
         !state.wakeWordActive &&
@@ -551,6 +618,8 @@ export function initSpeechRecognition(onCommand) {
           lowerTranscript === "hey stonic" ||
           lowerTranscript === "hello stonic")
       ) {
+        isDuplexConversationActive = true;
+        setupMicTelemetry();
         state.wakeWordActive = true;
         updateAgentState("LISTENING");
         updateVoiceButtonUI(true);
@@ -566,7 +635,7 @@ export function initSpeechRecognition(onCommand) {
           updateVoiceButtonUI(false);
           showLiveVoiceTranscription("", true);
           state.wakeWordTimeout = null;
-        }, 4000);
+        }, 5000);
         return;
       }
 
@@ -581,8 +650,11 @@ export function initSpeechRecognition(onCommand) {
       }
       state.wakeWordActive = false;
 
+      // Extract real-time audio telemetry (energy & pitch variance)
+      const telemetry = getMicTelemetry();
+
       if (onCommand) {
-        onCommand(trimmed, targetAgent);
+        onCommand(trimmed, targetAgent, telemetry);
       }
 
       updateAgentState("STANDBY");
@@ -610,8 +682,11 @@ export function toggleVoiceInput() {
   stopAnyActiveSpeech();
   if (!recognition) return;
   if (state.isListening) {
+    isDuplexConversationActive = false;
     recognition.stop();
   } else {
+    isDuplexConversationActive = true;
+    setupMicTelemetry();
     playSciFiSound("activate");
     try {
       recognition.start();
@@ -698,10 +773,26 @@ export async function speakVoice(
         const audio = new Audio(audioUrl);
         state.activeNeuralAudio = audio;
         getAudioAnalyser(audio);
-        if (onEnd) {
-          audio.onended = () => onEnd();
-          audio.onerror = () => onEnd();
-        }
+        const handlePlaybackFinished = () => {
+          if (onEnd) onEnd();
+          if (isDuplexConversationActive && agentKey === "STONIC") {
+            setTimeout(() => {
+              if (isDuplexConversationActive && !state.isListening) {
+                updateAgentState("LISTENING");
+                playSciFiSound("activate");
+                showLiveVoiceTranscription("Listening to you...", false);
+                updateVoiceButtonUI(true);
+                if (recognition) {
+                  try {
+                    recognition.start();
+                  } catch (e) {}
+                }
+              }
+            }, 350);
+          }
+        };
+        audio.onended = handlePlaybackFinished;
+        audio.onerror = handlePlaybackFinished;
         audio.play().catch(() => {
           fallbackBrowserTTS(text, agentKey, null, onEnd, emoKey);
         });
@@ -741,10 +832,26 @@ function fallbackBrowserTTS(
     ? window.speechSynthesis.getVoices()
     : [];
 
-  if (onEnd) {
-    utterance.onend = () => onEnd();
-    utterance.onerror = () => onEnd();
-  }
+  const handlePlaybackFinished = () => {
+    if (onEnd) onEnd();
+    if (isDuplexConversationActive && agentKey === "STONIC") {
+      setTimeout(() => {
+        if (isDuplexConversationActive && !state.isListening) {
+          updateAgentState("LISTENING");
+          playSciFiSound("activate");
+          showLiveVoiceTranscription("Listening to you...", false);
+          updateVoiceButtonUI(true);
+          if (recognition) {
+            try {
+              recognition.start();
+            } catch (e) {}
+          }
+        }
+      }, 350);
+    }
+  };
+  utterance.onend = handlePlaybackFinished;
+  utterance.onerror = handlePlaybackFinished;
 
   // Persona pitch and rate defaults
   if (agentKey === "STONIC") {
@@ -850,13 +957,14 @@ function fallbackBrowserTTS(
 export function startAiWithGreeting(customGreeting = null) {
   stopAnyActiveSpeech();
 
-  // If already listening, stop listening (toggle off)
-  if (state.isListening) {
+  // If already listening or duplex mode active, stop listening (toggle off)
+  if (state.isListening || isDuplexConversationActive) {
     if (recognition) {
       try {
         recognition.stop();
       } catch (e) {}
     }
+    isDuplexConversationActive = false;
     state.isListening = false;
     updateVoiceButtonUI(false);
     updateAgentState("STANDBY");
@@ -870,15 +978,18 @@ export function startAiWithGreeting(customGreeting = null) {
     tabVoiceBtn.click();
   }
 
+  isDuplexConversationActive = true;
+  setupMicTelemetry();
+
   const greeting =
     customGreeting ||
-    "Hello sir! Stonic is online and listening. How can I assist you today?";
+    "Hey! Stonic yahan hai. Kahiye, aaj kaisa mood hai aapka?";
 
   const initialEmotion = {
     emotion: "Happy",
     color: "#10b981",
-    rate: 1.06,
-    pitch: 1.2,
+    rate: 1.05,
+    pitch: 1.18,
     icon: "fa-smile-beam",
     desc: "Positive high-energy state",
   };
@@ -899,21 +1010,24 @@ export function startAiWithGreeting(customGreeting = null) {
     startAiBtn.style.color = "#10b981";
   }
 
-  // Stonic speaks first in her girl voice with Happy emotion!
+  // Stonic speaks first in her sweet girl voice with Happy emotion!
   speakVoice(
     greeting,
     "STONIC",
     () => {
       // When she finishes speaking, activate microphone so user can speak back
-      updateAgentState("LISTENING");
-      playSciFiSound("activate");
-      showLiveVoiceTranscription("Listening to you, sir...", false);
+      if (isDuplexConversationActive) {
+        updateAgentState("LISTENING");
+        playSciFiSound("activate");
+        showLiveVoiceTranscription("Listening to you...", false);
+        updateVoiceButtonUI(true);
 
-      if (recognition) {
-        try {
-          recognition.start();
-        } catch (e) {
-          console.warn("Speech recognition start warning:", e);
+        if (recognition) {
+          try {
+            recognition.start();
+          } catch (e) {
+            console.warn("Speech recognition start warning:", e);
+          }
         }
       }
     },
