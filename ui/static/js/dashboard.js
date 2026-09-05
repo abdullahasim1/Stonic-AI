@@ -180,7 +180,7 @@ function initThemeToggle() {
 
 function initOnlineStatus() {
   const statusBadge = document.getElementById("connection-status");
-  if (!statusBadge) return;
+  if (!statusBadge) return { updateStatus: () => {} };
 
   function updateStatus(online) {
     if (statusBadge) {
@@ -574,7 +574,7 @@ function init() {
   // 7. UI Enhancements
   initLiveClock();
   initThemeToggle();
-  const { updateStatus } = initOnlineStatus();
+  initOnlineStatus();
   initAgentBadgeClicks();
   initCommandAutocomplete();
   initEmojiPicker();

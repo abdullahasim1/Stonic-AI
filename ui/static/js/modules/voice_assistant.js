@@ -420,7 +420,8 @@ function animateCore() {
   requestAnimationFrame(animateCore);
   if (!coreParticles || !coreRenderer || !coreScene || !coreCamera) return;
 
-  const palette = EMOTION_PALETTES[currentEmotionKey] || EMOTION_PALETTES["CALM"];
+  const palette =
+    EMOTION_PALETTES[currentEmotionKey] || EMOTION_PALETTES["CALM"];
 
   // Real-time smooth particle color morphing toward active emotion palette
   if (coreParticles && particleRandomWeights) {
@@ -441,7 +442,11 @@ function animateCore() {
         const dr = targetC.r - colors[idx];
         const dg = targetC.g - colors[idx + 1];
         const db = targetC.b - colors[idx + 2];
-        if (Math.abs(dr) > 0.003 || Math.abs(dg) > 0.003 || Math.abs(db) > 0.003) {
+        if (
+          Math.abs(dr) > 0.003 ||
+          Math.abs(dg) > 0.003 ||
+          Math.abs(db) > 0.003
+        ) {
           colors[idx] += dr * lerpRate;
           colors[idx + 1] += dg * lerpRate;
           colors[idx + 2] += db * lerpRate;
