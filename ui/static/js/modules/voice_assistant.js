@@ -914,8 +914,4 @@ export function startAiWithGreeting(customGreeting = null) {
     },
     initialEmotion,
   );
-        console.warn("Speech recognition start warning:", e);
-      }
-    }
-  });
 }
