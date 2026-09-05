@@ -369,7 +369,11 @@ export function appendChatMessage(
 
     let emotionPill = "";
     if (resolvedAgent === "STONIC" || theme.name.includes("STONIC")) {
-      const emo = state.currentEmotion || { emotion: "Calm", color: "#06b6d4", icon: "fa-feather" };
+      const emo = state.currentEmotion || {
+        emotion: "Calm",
+        color: "#06b6d4",
+        icon: "fa-feather",
+      };
       const emoColor = emo.color || "#06b6d4";
       const emoIcon = emo.icon || "fa-feather";
       const emoName = emo.emotion || "Calm";

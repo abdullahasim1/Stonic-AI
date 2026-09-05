@@ -12,7 +12,7 @@ class TTSEngine:
     VOICE_PRESETS = {
         "stonic": {
             "edge": "en-US-JennyNeural",  # Crisp, intelligent, natural female AI
-            "elevenlabs_id": "21m00Tcm4TlvDq8ikWAM",  # Rachel (clear, intelligent female)
+            "elevenlabs_id": "EXAVITQu4vr4xnSDxMaL",  # Sarah (Ultra-expressive, warm, natural emotional female)
             "openai_voice": "nova",  # Warm, bright female
             "browser_lang": "en-US",
             "pitch": 1.12,
@@ -21,7 +21,7 @@ class TTSEngine:
         },
         "jarvis": {
             "edge": "en-US-ChristopherNeural",
-            "elevenlabs_id": "pNInz6obpgDQGcFmaJgB", # Adam (deep, authoritative)
+            "elevenlabs_id": "N2lVS1w4EtoT3dr4eOWO", # Callum (grounded male voice)
             "openai_voice": "onyx",
             "browser_lang": "en-US",
             "pitch": 0.92,
@@ -30,7 +30,7 @@ class TTSEngine:
         },
         "alice": {
             "edge": "en-GB-SoniaNeural",
-            "elevenlabs_id": "21m00Tcm4TlvDq8ikWAM", # Rachel (executive, authoritative)
+            "elevenlabs_id": "Xb7hH8MSUJpSbSDYk0k2", # Alice (executive, clear, confident female)
             "openai_voice": "nova",
             "browser_lang": "en-GB",
             "pitch": 1.04,
@@ -39,7 +39,7 @@ class TTSEngine:
         },
         "bob": {
             "edge": "en-US-GuyNeural",
-            "elevenlabs_id": "pNInz6obpgDQGcFmaJgB", # Adam (gritty tech hacker)
+            "elevenlabs_id": "N2lVS1w4EtoT3dr4eOWO", # Callum (sharp, tech engineer)
             "openai_voice": "onyx",
             "browser_lang": "en-US",
             "pitch": 0.94,
@@ -48,7 +48,7 @@ class TTSEngine:
         },
         "carol": {
             "edge": "en-US-AriaNeural",
-            "elevenlabs_id": "EXAVITQu4vr4xnSDxMaL", # Bella (energetic mobile engineer)
+            "elevenlabs_id": "FGY2WhTYpPnrIDTdsKH5", # Laura (energetic, bright female mobile specialist)
             "openai_voice": "shimmer",
             "browser_lang": "en-US",
             "pitch": 1.16,
@@ -57,7 +57,7 @@ class TTSEngine:
         },
         "dave": {
             "edge": "en-US-EricNeural",
-            "elevenlabs_id": "ErXwobaYiN019PkySvjV", # Antoni (deep military tactical)
+            "elevenlabs_id": "N2lVS1w4EtoT3dr4eOWO", # Callum (tactical military intelligence)
             "openai_voice": "echo",
             "browser_lang": "en-US",
             "pitch": 0.82,
