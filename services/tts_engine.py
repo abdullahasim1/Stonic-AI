@@ -115,7 +115,7 @@ class TTSEngine:
 
         # 1. Try ElevenLabs if configured
         if elevenlabs_key:
-            audio_base64 = await cls._call_elevenlabs(text, preset["elevenlabs_id"], elevenlabs_key)
+            audio_base64 = await cls._call_elevenlabs(text, preset["elevenlabs_id"], elevenlabs_key, emotion=emo_key)
             if audio_base64:
                 return {
                     "success": True,
@@ -187,7 +187,7 @@ class TTSEngine:
         }
 
     @staticmethod
-    async def _call_elevenlabs(text: str, voice_id: str, api_key: str) -> Optional[str]:
+    async def _call_elevenlabs(text: str, voice_id: str, api_key: str, emotion: str = "calm") -> Optional[str]:
         try:
             url = f"https://api.elevenlabs.io/v1/text-to-speech/{voice_id}"
             headers = {
@@ -195,12 +195,28 @@ class TTSEngine:
                 "Content-Type": "application/json",
                 "Accept": "audio/mpeg"
             }
+            emo = (emotion or "calm").lower()
+            if emo == "happy":
+                stability, similarity, style = 0.35, 0.85, 0.65
+            elif emo == "empathetic":
+                stability, similarity, style = 0.45, 0.80, 0.45
+            elif emo == "urgent":
+                stability, similarity, style = 0.28, 0.85, 0.80
+            elif emo == "playful":
+                stability, similarity, style = 0.32, 0.80, 0.60
+            elif emo == "curious":
+                stability, similarity, style = 0.50, 0.80, 0.35
+            else:
+                stability, similarity, style = 0.55, 0.80, 0.20
+
             payload = {
                 "text": text[:2000],
                 "model_id": "eleven_multilingual_v2",
                 "voice_settings": {
-                    "stability": 0.5,
-                    "similarity_boost": 0.8
+                    "stability": stability,
+                    "similarity_boost": similarity,
+                    "style": style,
+                    "use_speaker_boost": True
                 }
             }
             async with httpx.AsyncClient(timeout=10.0) as client:
