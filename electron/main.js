@@ -15,6 +15,15 @@ const { spawn } = require("child_process");
 const http = require("http");
 const fs = require("fs");
 
+// Optimize Linux GPU rendering and silence harmless VSync / GL warnings
+if (process.platform === "linux") {
+  app.commandLine.appendSwitch("disable-gpu-vsync");
+  app.commandLine.appendSwitch("enable-gpu-rasterization");
+  app.commandLine.appendSwitch("enable-zero-copy");
+  app.commandLine.appendSwitch("ignore-gpu-blocklist");
+  app.commandLine.appendSwitch("log-level", "3");
+}
+
 const PROJECT_ROOT = path.resolve(__dirname, "..");
 const SERVER_PORT = process.env.PORT || 8000;
 const SERVER_URL = `http://127.0.0.1:${SERVER_PORT}`;

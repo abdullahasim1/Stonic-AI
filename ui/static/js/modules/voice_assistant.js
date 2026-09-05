@@ -524,7 +524,10 @@ export function getMicTelemetry() {
   }
   const avg = sum / micDataArray.length;
   const normalizedEnergy = Math.min(1.0, Math.max(0.1, avg / 128.0));
-  const pitchVar = Math.min(1.0, Math.max(0.1, nonZeroCount / micDataArray.length));
+  const pitchVar = Math.min(
+    1.0,
+    Math.max(0.1, nonZeroCount / micDataArray.length),
+  );
   return {
     energy: Number(normalizedEnergy.toFixed(2)),
     pitch_variance: Number(pitchVar.toFixed(2)),

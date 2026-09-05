@@ -8,17 +8,17 @@ import {
   playSciFiSound,
   stopAnyActiveSpeech,
   toggleSFX,
-} from "./modules/state.js?v=5.0";
+} from "./modules/state.js";
 import {
   appendChatMessage,
   initConsoleTabs,
   initAgentSwitcher,
-} from "./modules/chat_terminal.js?v=5.0";
+} from "./modules/chat_terminal.js";
 import {
   connectWS,
   sendCommand,
   syncCircuits,
-} from "./modules/websocket.js?v=5.0";
+} from "./modules/websocket.js";
 import {
   drawMindCircuits,
   initCoreVisualizer,
@@ -26,13 +26,13 @@ import {
   toggleVoiceInput,
   speakVoice,
   startAiWithGreeting,
-} from "./modules/voice_assistant.js?v=5.0";
+} from "./modules/voice_assistant.js";
 import {
   setupCircuitModals,
   renderMemoryItems,
   renderSkillsMatrix,
-} from "./modules/circuit_modals.js?v=5.0";
-import { initGlobe } from "./modules/globe.js?v=5.0";
+} from "./modules/circuit_modals.js";
+import { initGlobe } from "./modules/globe.js";
 import {
   initAgentTown,
   triggerTownSpeech,
@@ -40,24 +40,24 @@ import {
   triggerTeamCollaborationWorkflow,
   openAgentMissionDrawer,
   closeAgentMissionDrawer,
-} from "./modules/agent_town.js?v=5.0";
-import { initWhiteboard } from "./modules/whiteboard.js?v=5.0";
-import { initCodeRunner } from "./modules/code_runner.js?v=5.0";
-import { initCommunicationHub } from "./modules/communication.js?v=5.0";
-import { initMediaLink } from "./modules/media_link.js?v=5.0";
+} from "./modules/agent_town.js";
+import { initWhiteboard } from "./modules/whiteboard.js";
+import { initCodeRunner } from "./modules/code_runner.js";
+import { initCommunicationHub } from "./modules/communication.js";
+import { initMediaLink } from "./modules/media_link.js";
 import {
   initAnalyticsDashboard,
   initReportsGenerator,
-} from "./modules/analytics_reports.js?v=5.0";
-import { setupProcessManager } from "./modules/process_manager.js?v=5.0";
+} from "./modules/analytics_reports.js";
+import { setupProcessManager } from "./modules/process_manager.js";
 import {
   initCommandPalette,
   openCommandPalette,
-} from "./modules/command_palette.js?v=5.0";
+} from "./modules/command_palette.js";
 import {
   initThemeAndAccessibility,
   applyTheme,
-} from "./modules/theme.js?v=5.0";
+} from "./modules/theme.js";
 
 const COMMAND_SUGGESTIONS = [
   "system info",

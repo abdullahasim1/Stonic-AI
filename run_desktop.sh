@@ -25,5 +25,5 @@ fi
 
 # Launch Electron
 echo "🚀 Spawning Desktop Application Window..."
-exec ./node_modules/.bin/electron . "$@"
+exec ./node_modules/.bin/electron . --log-level=3 "$@"
 

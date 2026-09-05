@@ -17,7 +17,7 @@ import {
   updateAgentRealTimeStatus,
   triggerAgentTaskSprint,
   triggerAgentVictory,
-} from "./agent_town.js?v=5.0";
+} from "./agent_town.js";
 
 let ws = null;
 const messageQueue = [];
