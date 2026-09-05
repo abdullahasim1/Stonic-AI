@@ -54,6 +54,10 @@ import {
   initCommandPalette,
   openCommandPalette,
 } from "./modules/command_palette.js?v=5.0";
+import {
+  initThemeAndAccessibility,
+  applyTheme,
+} from "./modules/theme.js?v=5.0";
 
 const COMMAND_SUGGESTIONS = [
   "system info",
