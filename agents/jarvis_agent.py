@@ -30,6 +30,7 @@ from agents.cognitive_learner import cognitive_learner
 from agents.activity_logger import ActivityLogger
 activity_logger = ActivityLogger()
 from services.llm_gateway import llm_gateway
+from services.speaker_profiler import speaker_profiler
 
 # SQLite Database Path for additional persistence
 DB_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data")
@@ -1001,17 +1002,21 @@ class JarvisAgent:
         except Exception as sum_err:
             print(f"Conversation summarization note: {sum_err}")
 
-    def _build_system_context(self, target_agent: str = "STONIC", current_query: str = "") -> str:
+    def _build_system_context(self, target_agent: str = "STONIC", current_query: str = "", audio_telemetry: Optional[dict] = None, user_emotion: Optional[str] = None) -> str:
         """Construct living context string for the AI from persistent memory with targeted agent persona."""
         persona = AGENT_PERSONAS.get(target_agent.upper(), AGENT_PERSONAS["STONIC"])
 
         # Load organically learned user profile from SQLite
         user_profile = memory_db.get_formatted_user_profile()
 
-        # Dynamic Semantic Recall (RAG): Recall facts, conversations, and past episodes relevant to this message
+        # Speaker Profiler & Guest Disambiguation
+        speaker_eval = speaker_profiler.evaluate_speaker(audio_telemetry, current_query)
+        speaker_directive = speaker_profiler.format_speaker_prompt_directive(speaker_eval)
+
+        # Dynamic Semantic Recall (RAG) & Memory Brain 3.0:
         recalled_memory_block = ""
         if current_query:
-            recalled_context = memory_db.search_relevant_context(current_query)
+            recalled_context = memory_db.search_relevant_context(current_query, user_emotion=user_emotion)
             if recalled_context:
                 recalled_memory_block = f"\n{recalled_context}\n"
 
@@ -1061,6 +1066,7 @@ Active Agent Identity:
 Living Memory About User (Learned Organically from Conversations & Bio-Data):
 {user_profile}
 {recalled_memory_block}
+{speaker_directive}
 {summary_context}{recent_history}
 
 Tools available in this environment:
@@ -1139,7 +1145,12 @@ CRITICAL: Return ONLY valid JSON."""
             if len(self.chat_history) > 20:
                 self.chat_history = self.chat_history[-20:]
 
-            system_prompt = self._build_system_context(target_agent=target_agent, current_query=command)
+            system_prompt = self._build_system_context(
+                target_agent=target_agent,
+                current_query=command,
+                audio_telemetry=audio_telemetry,
+                user_emotion=getattr(self, "current_emotion", None)
+            )
             full_prompt = f"{system_prompt}\n\nUSER REQUEST: \"{command}\"\nReturn ONLY JSON:"
 
             raw_response = await self._call_llm(full_prompt)
@@ -1643,7 +1654,12 @@ Reply directly in natural Roman Urdu and English with a warm, sharp tone. Avoid 
             }
 
         # Context build: if delegated, equip prompt with domain context
-        system_prompt = self._build_system_context(target_agent=delegated_agent if delegated_agent else target_agent, current_query=command)
+        system_prompt = self._build_system_context(
+            target_agent=delegated_agent if delegated_agent else target_agent,
+            current_query=command,
+            audio_telemetry=audio_telemetry,
+            user_emotion=getattr(self, "current_emotion", None)
+        )
         full_prompt = f"{system_prompt}\n\nUSER REQUEST: \"{command}\"\nReturn ONLY JSON:"
 
         raw_response = await self._call_llm(full_prompt)
@@ -2163,4 +2179,31 @@ Generate a natural, clear, professional response in your authentic persona ({per
                     "message": f"{user_name}, aap lagatar {active_duration_mins} minute se focus ke sath screen dekh rahe hain. Choti si 5-minute break le kar stretch karein aur thanda paani peelein!"
                 }
 
+            # Check 3: Memory Brain 3.0 Nostalgic Milestone Flashback
+            flashbacks = memory_db.check_flashback_milestones()
+            if flashbacks and last_activity_sec < 600:
+                fb = flashbacks[0]
+                self._last_care_checkin_time = now
+                return {
+                    "type": "companion_care",
+                    "agent": "STONIC",
+                    "level": "care",
+                    "title": f"Stonic Flashback ({fb['milestone']})",
+                    "message": f"{user_name}, mujhe ek pyari baat yaad aayi! {fb['prompt']}"
+                }
+
         return None
+
+    def set_working_scratchpad(self, key: str, value: str, ttl_seconds: Optional[int] = None, ttl_minutes: Optional[int] = None):
+        """Set a short-term active problem parameter (15m TTL by default)."""
+        sec = ttl_seconds if ttl_seconds is not None else ((ttl_minutes * 60) if ttl_minutes is not None else 900)
+        memory_db.set_working_memory(key, value, sec)
+
+    def get_working_scratchpad(self) -> List[Dict[str, Any]]:
+        """Fetch active transient working memory items as structured records."""
+        raw = memory_db.get_working_memory()
+        return [{"key": k, "value": v, "scratch_key": k, "scratch_value": v} for k, v in raw.items()]
+
+    def clear_working_scratchpad(self, key: Optional[str] = None):
+        """Clear active transient working memory upon task completion."""
+        memory_db.clear_working_memory(key)

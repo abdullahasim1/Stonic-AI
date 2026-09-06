@@ -52,7 +52,10 @@ export function initLayoutManager() {
 
   // Default to companion focus on small mobile screens for immediate voice/chat access
   const isMobile = window.innerWidth <= 767;
-  if (isMobile && (!localStorage.getItem(COCKPIT_STORAGE_KEY) || currentMode === "panoramica")) {
+  if (
+    isMobile &&
+    (!localStorage.getItem(COCKPIT_STORAGE_KEY) || currentMode === "panoramica")
+  ) {
     currentMode = "companion";
   }
 

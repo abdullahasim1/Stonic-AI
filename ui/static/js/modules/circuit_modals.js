@@ -76,6 +76,35 @@ export function setupCircuitModals(onSendCommand, onSyncCircuits) {
       renderMemoryItems();
     });
 
+  // 🔒 AES-256 Offline Vault Backup Button
+  const exportVaultBtn = document.getElementById("btn-export-vault");
+  if (exportVaultBtn) {
+    exportVaultBtn.addEventListener("click", async () => {
+      playSciFiSound("activate");
+      exportVaultBtn.disabled = true;
+      exportVaultBtn.innerHTML = `<i class="fas fa-spinner fa-spin"></i> Encrypting...`;
+      try {
+        const res = await fetch("/api/memory/vault/export", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({}),
+        });
+        const data = await res.json();
+        if (data.success) {
+          playSciFiSound("response");
+          showToast(`🔒 AES-256 Vault Backup Created! (${data.filename}, ${data.size_kb} KB)`, "success");
+        } else {
+          showToast(`Vault backup failed: ${data.error}`, "error");
+        }
+      } catch (err) {
+        showToast(`Vault backup error: ${err.message}`, "error");
+      } finally {
+        exportVaultBtn.disabled = false;
+        exportVaultBtn.innerHTML = `<i class="fas fa-shield-alt"></i> Vault Backup`;
+      }
+    });
+  }
+
   // Clear All Memory Button (Clean Slate)
   const clearAllBtn = document.getElementById("btn-clear-all-memory");
   if (clearAllBtn) {

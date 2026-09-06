@@ -20,6 +20,8 @@ from agents.cognitive_learner import cognitive_learner
 from services.llm_gateway import llm_gateway
 from services.tts_engine import TTSEngine
 from services.telegram_bridge import telegram_bridge
+from services.passive_ingestor import passive_ingestor
+from services.vault_manager import vault_manager
 
 class ConnectionManager:
     def __init__(self):
@@ -75,8 +77,11 @@ async def lifespan(app: FastAPI):
     await agent.start()
     sentry_task = asyncio.create_task(sentry_worker())
     telegram_task = asyncio.create_task(telegram_bridge.start())
-    print("🚀 Stonic/Jarvis Living Core, Proactive Sentry & Mobile Bridge Online!")
+    ingestor_task = asyncio.create_task(passive_ingestor.start())
+    print("🚀 Stonic/Jarvis Living Core, Proactive Sentry, Mobile Bridge & Passive Ingestor Online!")
     yield
+    passive_ingestor.stop()
+    ingestor_task.cancel()
     telegram_bridge.stop()
     telegram_task.cancel()
     sentry_task.cancel()
@@ -505,6 +510,75 @@ async def api_clear_all_memory(payload: dict = Body(default={})):
     include_conversations = payload.get("include_conversations", True) if isinstance(payload, dict) else True
     memory_db.clear_all_memory(include_conversations=include_conversations)
     return {"success": True, "message": "All memory and conversation records have been cleared."}
+
+# ============================================================
+# MEMORY BRAIN 3.0: VAULT, EVOLUTION, FLASHBACKS & SCRATCHPAD
+# ============================================================
+
+@app.post("/api/memory/vault/export")
+async def api_export_vault(payload: dict = Body(default={})):
+    """Create an AES-256 encrypted zero-cloud local backup snapshot of all memories."""
+    secret = payload.get("secret")
+    result = vault_manager.export_vault(secret=secret)
+    return JSONResponse(content=result)
+
+@app.get("/api/memory/vault/list")
+async def api_list_vaults():
+    """List all available AES-256 encrypted local vault backup snapshots."""
+    vaults = vault_manager.list_vaults()
+    return JSONResponse(content={"vaults": vaults})
+
+@app.post("/api/memory/vault/restore")
+async def api_restore_vault(payload: dict = Body(...)):
+    """Restore memory database from a local encrypted snapshot."""
+    filename = payload.get("filename")
+    if not filename:
+        return JSONResponse(content={"success": False, "error": "Filename required"}, status_code=400)
+    secret = payload.get("secret")
+    result = vault_manager.restore_vault(vault_filename=filename, secret=secret)
+    return JSONResponse(content=result)
+
+@app.get("/api/memory/evolution")
+async def api_get_memory_evolution(fact_key: Optional[str] = None, limit: int = 50):
+    """Retrieve history of how facts, beliefs, and tech choices have evolved over time."""
+    history = memory_db.get_memory_evolution(fact_key=fact_key, limit=limit)
+    return JSONResponse(content={"evolution": history})
+
+@app.get("/api/memory/flashbacks")
+async def api_get_flashback_milestones():
+    """Check for milestone flashbacks (1 week ago, 1 month, 1 year)."""
+    flashbacks = memory_db.check_flashback_milestones()
+    return JSONResponse(content={"flashbacks": flashbacks})
+
+@app.get("/api/memory/temporal")
+async def api_get_temporal_memories(phrase: str = ""):
+    """Search episodic memories by natural time anchors (kal, subah, raat, sunday)."""
+    memories = memory_db.search_temporal_memories(phrase)
+    return JSONResponse(content={"memories": memories})
+
+@app.get("/api/memory/scratchpad")
+async def api_get_scratchpad():
+    """Retrieve active working memory dual-buffer scratchpad items."""
+    scratchpad = agent.get_working_scratchpad()
+    return JSONResponse(content={"scratchpad": scratchpad})
+
+@app.post("/api/memory/scratchpad")
+async def api_set_scratchpad(payload: dict = Body(...)):
+    """Set a temporary working memory scratchpad item (default 15m TTL)."""
+    key = payload.get("key", "").strip()
+    value = payload.get("value", "").strip()
+    ttl_minutes = payload.get("ttl_minutes", 15)
+    if not key or not value:
+        return JSONResponse(content={"success": False, "error": "Key and value required"}, status_code=400)
+    agent.set_working_scratchpad(key, value, ttl_minutes)
+    return JSONResponse(content={"success": True, "key": key, "value": value, "ttl_minutes": ttl_minutes})
+
+@app.delete("/api/memory/scratchpad")
+async def api_clear_scratchpad(key: Optional[str] = None):
+    """Clear transient working memory scratchpad items."""
+    agent.clear_working_scratchpad(key)
+    return JSONResponse(content={"success": True, "cleared": key or "all"})
+
 
 @app.get("/api/stonic/greeting")
 @app.post("/api/stonic/greeting")
