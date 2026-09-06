@@ -898,6 +898,7 @@ function fallbackBrowserTTS(
     if (onEnd) onEnd();
     return;
   }
+  window.speechSynthesis.cancel();
   const clean = text.replace(/[*#`_]/g, "");
   const utterance = new SpeechSynthesisUtterance(clean);
 

@@ -238,6 +238,13 @@ body.stonic-body {
     transition: background-color 0.4s ease, color 0.4s ease;
 }
 
+/* Global override: Allow text selection/typing in all form controls */
+input, textarea, [contenteditable="true"] {
+    -webkit-user-select: text !important;
+    user-select: text !important;
+    cursor: text !important;
+}
+
 /* Background Atmosphere */
 .hud-scanline {
     position: fixed;
@@ -3293,6 +3300,9 @@ body.stonic-body {
     outline: none;
     transition: all 0.25s ease;
     box-sizing: border-box;
+    -webkit-user-select: text !important;
+    user-select: text !important;
+    cursor: text !important;
 }
 
 .simple-memory-textarea:focus {

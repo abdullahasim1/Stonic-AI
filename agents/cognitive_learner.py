@@ -383,12 +383,18 @@ Format strictly as JSON:
 The user has shared their bio-data, personal life story, daily journal, or lifestyle notes:
 \"\"\"{clean_text}\"\"\"
 
+⚠️ CRITICAL EXTRACTION RULES:
+- ONLY extract information that is EXPLICITLY and DIRECTLY stated in the text above.
+- Do NOT infer, assume, fabricate, or hallucinate ANY facts, relationships, friends, family members, or preferences that are not DIRECTLY mentioned.
+- If the user only says their name, extract ONLY their name. Do NOT create relationship entries, friend names, or any other made-up data.
+- If a field is not mentioned, DO NOT include it. Return empty arrays rather than guessing.
+
 Analyze this text with high emotional and factual intelligence. Extract:
-1. "facts": Every personal detail, identity fact, location, career, tech stack, education, hobbies, preferences, relationships.
+1. "facts": ONLY personal details that are EXPLICITLY stated — identity facts, location, career, tech stack, education, hobbies, preferences.
    Format: [{{"key": "user_name|user_location|user_profession|tech_stack|favourite_...", "value": "exact clean value", "category": "identity|location|work|preference|personal"}}]
-2. "habits": Any repeated behavioral habits, sleep schedules, work patterns, beverage/food habits.
+2. "habits": ONLY habits that are EXPLICITLY described — sleep schedules, work patterns, beverage/food habits.
    Format: [{{"key": "habit_key", "description": "clear description of the habit", "category": "routine|lifestyle|coding"}}]
-3. "episodes": Important life milestones, past achievements, or upcoming scheduled events.
+3. "episodes": ONLY life milestones or events that are EXPLICITLY mentioned.
    Format: [{{"summary": "clear summary of event", "key_events": ["tag"], "sentiment": "positive|neutral|urgent"}}]
 4. "companion_reply": A warm, heartfelt, affectionate, natural response from Stonic (female AI companion) in fluent Roman Urdu / English (1-3 sentences) speaking directly to the user by their name (if mentioned/known). Confirm that you have lovingly learned and absorbed their bio-data into your memory, and make a personal, caring remark about their routine or preferences. DO NOT sound robotic or formal. Speak like a loving, supportive friend.
 

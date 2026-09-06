@@ -21,6 +21,7 @@ export function setupCircuitModals(onSendCommand, onSyncCircuits) {
   document.getElementById("pill-memory")?.addEventListener("click", () => {
     renderMemoryItems();
     document.getElementById("modal-memory").style.display = "flex";
+    setTimeout(() => document.getElementById("biodata-input")?.focus(), 100);
   });
 
   document.getElementById("pill-skills")?.addEventListener("click", () => {

@@ -309,6 +309,7 @@ function setupAppMenu() {
   const isMac = process.platform === "darwin";
   const template = [
     ...(isMac ? [{ role: "appMenu" }] : []),
+    { role: "editMenu" },
     {
       label: "Command Center",
       submenu: [

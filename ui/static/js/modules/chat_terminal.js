@@ -321,13 +321,10 @@ export function appendChatMessage(
   const groupingSender = resolvedAgent ? `AGENT_${resolvedAgent}` : sender;
 
   // Check if we can group with the previous message
+  // DISABLED: Each message gets its own card for clean step-by-step layout
   const isSameSender = groupingSender === lastSender;
   const timeDiff = now.getTime() - lastMessageTime;
-  const shouldGroup =
-    isSameSender &&
-    timeDiff < GROUP_TIME_THRESHOLD &&
-    !cssClass.includes("msg-system") &&
-    !cssClass.includes("streaming-bubble");
+  const shouldGroup = false;
 
   let targetGroup = null;
 
