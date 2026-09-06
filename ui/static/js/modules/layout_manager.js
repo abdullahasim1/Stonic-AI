@@ -50,7 +50,13 @@ export function initLayoutManager() {
   currentMode = localStorage.getItem(COCKPIT_STORAGE_KEY) || "panoramica";
   if (!COCKPIT_MODES[currentMode]) currentMode = "panoramica";
 
-  // 1. Setup Cockpit Mode Buttons
+  // Default to companion focus on small mobile screens for immediate voice/chat access
+  const isMobile = window.innerWidth <= 767;
+  if (isMobile && (!localStorage.getItem(COCKPIT_STORAGE_KEY) || currentMode === "panoramica")) {
+    currentMode = "companion";
+  }
+
+  // 1. Setup Cockpit Mode Buttons (Header)
   const modeButtons = document.querySelectorAll(".cockpit-mode-btn");
   modeButtons.forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -61,7 +67,30 @@ export function initLayoutManager() {
     });
   });
 
-  // 2. Setup Telemetry Ribbon Collapse/Expand Toggle
+  // 2. Setup Mobile Bottom Navigation Dock
+  const mobileNavButtons = document.querySelectorAll(".mobile-nav-btn");
+  mobileNavButtons.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const modeId = btn.getAttribute("data-mode");
+      const action = btn.getAttribute("data-action");
+      if (action === "memory") {
+        playHapticClick();
+        const m = document.getElementById("modal-memory");
+        if (m) {
+          m.style.display = "flex";
+          if (typeof window.renderMemoryItems === "function") {
+            window.renderMemoryItems();
+          }
+        }
+        return;
+      }
+      if (modeId && COCKPIT_MODES[modeId]) {
+        applyCockpitMode(modeId, true);
+      }
+    });
+  });
+
+  // 3. Setup Telemetry Ribbon Collapse/Expand Toggle
   const toggleTelemBtn = document.getElementById("btn-toggle-telemetry");
   const telemRibbon = document.getElementById("holographic-telemetry-ribbon");
 
@@ -82,14 +111,19 @@ export function initLayoutManager() {
     }
   });
 
-  // 3. Apply Initial Mode
+  // 4. Apply Initial Mode
   applyCockpitMode(currentMode, false);
 
-  // 4. Start Live Telemetry Updates
+  // 5. Start Live Telemetry Updates
   initLiveTelemetry();
 
-  // 5. Setup Ambient Halo
+  // 6. Setup Ambient Halo
   initAmbientHalo();
+
+  // 7. Orientation Change Listeners
+  window.addEventListener("orientationchange", () => {
+    triggerCanvasResize();
+  });
 }
 
 export function applyCockpitMode(modeId, notify = true) {
@@ -104,8 +138,18 @@ export function applyCockpitMode(modeId, notify = true) {
     grid.classList.add(COCKPIT_MODES[modeId].class);
   }
 
-  // Update button active states
+  // Update header button active states
   document.querySelectorAll(".cockpit-mode-btn").forEach((btn) => {
+    const bMode = btn.getAttribute("data-mode");
+    if (bMode === modeId) {
+      btn.classList.add("active");
+    } else {
+      btn.classList.remove("active");
+    }
+  });
+
+  // Update mobile bottom nav button active states
+  document.querySelectorAll(".mobile-nav-btn").forEach((btn) => {
     const bMode = btn.getAttribute("data-mode");
     if (bMode === modeId) {
       btn.classList.add("active");

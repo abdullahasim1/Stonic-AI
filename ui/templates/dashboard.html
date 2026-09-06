@@ -2,7 +2,10 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
     <title>STONIC AI - Enterprise Autonomous Command Center</title>
     <!-- Enterprise High-Contrast & Modern Font Stack with font-display: swap -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -37,7 +40,7 @@
               <span class="mark-inner"></span>
             </div>
             <span class="brand-name" data-text="STONIC AI">STONIC AI</span>
-            <span class="brand-tag">COCKPIT OS v6.0</span>
+            <span class="brand-tag hide-on-mobile">COCKPIT OS v6.0</span>
           </div>
         </div>
 
@@ -45,19 +48,19 @@
         <div class="cockpit-mode-nav" id="cockpit-mode-nav">
           <button class="cockpit-mode-btn active" data-mode="panoramica" title="Panoramica Matrix: Balanced 3-Column Cockpit">
             <i class="fas fa-border-all"></i>
-            <span>Panoramica</span>
+            <span class="mode-btn-text">Panoramica</span>
           </button>
           <button class="cockpit-mode-btn" data-mode="companion" title="Companion Sanctum: Stonic Voice Core & Dialogue Focus">
             <i class="fas fa-heart text-pink"></i>
-            <span>Companion</span>
+            <span class="mode-btn-text">Companion</span>
           </button>
           <button class="cockpit-mode-btn" data-mode="agents" title="Agent Town War Room: Multi-Agent Dev & Terminal Focus">
             <i class="fas fa-users-gear text-indigo"></i>
-            <span>Agents</span>
+            <span class="mode-btn-text">Agents</span>
           </button>
           <button class="cockpit-mode-btn" data-mode="tactical" title="Tactical Sensor Deck: 3D Globe, ADB Phone & Vision Focus">
             <i class="fas fa-globe text-emerald"></i>
-            <span>Tactical</span>
+            <span class="mode-btn-text">Tactical</span>
           </button>
         </div>
 
@@ -78,7 +81,7 @@
             </button>
           </div>
 
-          <div class="window-controls">
+          <div class="window-controls hide-on-mobile">
             <button class="win-btn win-min" title="Minimize">―</button>
             <button class="win-btn win-max" title="Maximize">□</button>
             <button class="win-btn win-close" title="Close">✕</button>
@@ -1574,6 +1577,26 @@ Select a report type above and click Generate Report.</pre
         </button>
       </div>
     </aside>
+
+    <!-- Mobile Bottom Navigation Dock (Optimized for Handheld Form Factors) -->
+    <nav class="mobile-bottom-nav" id="mobile-bottom-nav">
+      <button class="mobile-nav-btn active" data-mode="companion" title="Companion Sanctum: Voice & Chat">
+        <i class="fas fa-heart text-pink"></i>
+        <span>Chat</span>
+      </button>
+      <button class="mobile-nav-btn" data-mode="agents" title="Agent Town War Room">
+        <i class="fas fa-users-gear text-indigo"></i>
+        <span>Agents</span>
+      </button>
+      <button class="mobile-nav-btn" data-mode="tactical" title="Tactical Sensor Deck: Vision & Radar">
+        <i class="fas fa-globe text-emerald"></i>
+        <span>Sensors</span>
+      </button>
+      <button class="mobile-nav-btn" data-action="memory" id="mobile-nav-memory-btn" title="Neural Memory Chamber">
+        <i class="fas fa-brain text-cyan"></i>
+        <span>Memory</span>
+      </button>
+    </nav>
 
     <script type="module" src="/static/js/dashboard.js?v=5.0"></script>
   </body>

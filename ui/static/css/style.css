@@ -4968,3 +4968,461 @@ body.theme-light .command-input-box::placeholder {
     100% { opacity: 0.25; }
 }
 
+/* ==========================================================================
+   ENTERPRISE RESPONSIVE ENGINE (MOBILE, TABLET, LAPTOP & 4K ULTRAWIDE)
+   ========================================================================== */
+
+/* 1. Mobile Bottom Navigation Dock */
+.mobile-bottom-nav {
+    display: none;
+}
+
+@media (max-width: 767px) {
+    .mobile-bottom-nav {
+        display: flex !important;
+        position: fixed;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        height: 56px;
+        background: rgba(10, 15, 29, 0.94);
+        -webkit-backdrop-filter: blur(16px);
+        backdrop-filter: blur(16px);
+        border-top: 1px solid rgba(0, 243, 255, 0.25);
+        box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.6);
+        z-index: 1000;
+        justify-content: space-around;
+        align-items: center;
+        padding-bottom: env(safe-area-inset-bottom, 0);
+    }
+
+    .mobile-nav-btn {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 3px;
+        background: transparent;
+        border: none;
+        color: var(--text-muted);
+        font-size: 10px;
+        font-family: var(--font-heading);
+        letter-spacing: 0.5px;
+        cursor: pointer;
+        padding: 6px 14px;
+        border-radius: 8px;
+        transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    .mobile-nav-btn i {
+        font-size: 16px;
+        transition: transform 0.2s ease;
+    }
+
+    .mobile-nav-btn.active {
+        color: var(--neon-cyan);
+        background: rgba(0, 243, 255, 0.1);
+        box-shadow: 0 0 14px rgba(0, 243, 255, 0.2);
+    }
+
+    .mobile-nav-btn.active i {
+        transform: translateY(-2px) scale(1.15);
+    }
+}
+
+/* 2. Handheld Mobile Form Factors (320px - 767px) */
+@media (max-width: 767px) {
+    /* Fluid Viewport & Container */
+    body.stonic-body {
+        height: auto !important;
+        min-height: 100dvh;
+        overflow-x: hidden !important;
+        overflow-y: auto !important;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .stonic-window-frame {
+        height: auto !important;
+        min-height: 100dvh;
+        padding: 6px 6px calc(68px + env(safe-area-inset-bottom, 0px)) 6px !important;
+        gap: 6px;
+        overflow: visible !important;
+    }
+
+    /* Titlebar Adaptation */
+    .app-titlebar {
+        height: 42px;
+        padding: 0 10px;
+    }
+
+    .brand-name {
+        font-size: 13px;
+        letter-spacing: 0.8px;
+    }
+
+    .hide-on-mobile {
+        display: none !important;
+    }
+
+    .cockpit-mode-nav {
+        display: none !important;
+    }
+
+    .titlebar-quick-actions {
+        gap: 4px;
+    }
+
+    .tb-quick-btn {
+        width: 32px;
+        height: 32px;
+        font-size: 12px;
+    }
+
+    /* Telemetry Ribbon Adaptation */
+    .holographic-telemetry-ribbon {
+        grid-template-columns: repeat(2, 1fr) !important;
+        gap: 6px !important;
+        padding: 6px !important;
+        max-height: none !important;
+    }
+
+    .telemetry-gauge-card {
+        padding: 4px 8px;
+        gap: 8px;
+    }
+
+    .gauge-circle-wrap {
+        width: 36px;
+        height: 36px;
+    }
+
+    .gauge-label {
+        font-size: 8px;
+    }
+
+    .gauge-sub {
+        font-size: 8px;
+    }
+
+    /* Command Grid: Fluid Stack with Smart Deck Visibility */
+    .command-grid {
+        display: flex !important;
+        flex-direction: column !important;
+        height: auto !important;
+        min-height: 0 !important;
+        gap: 8px !important;
+        overflow: visible !important;
+    }
+
+    .grid-col {
+        height: auto !important;
+        overflow: visible !important;
+        gap: 8px !important;
+    }
+
+    /* Cockpit Mode-specific Deck Visibility on Mobile */
+    .command-grid.cockpit-mode-companion .col-left {
+        display: none !important;
+    }
+    .command-grid.cockpit-mode-companion .col-center {
+        display: flex !important;
+        width: 100% !important;
+    }
+    .command-grid.cockpit-mode-companion .col-center .agent-town-card {
+        display: none !important;
+    }
+    .command-grid.cockpit-mode-companion .col-right {
+        display: flex !important;
+        width: 100% !important;
+        min-height: 400px;
+    }
+
+    .command-grid.cockpit-mode-agents .col-left {
+        display: none !important;
+    }
+    .command-grid.cockpit-mode-agents .col-center {
+        display: flex !important;
+        width: 100% !important;
+    }
+    .command-grid.cockpit-mode-agents .col-center .voice-assistant-card {
+        display: none !important;
+    }
+    .command-grid.cockpit-mode-agents .col-center .agent-town-card {
+        display: flex !important;
+        width: 100% !important;
+    }
+    .command-grid.cockpit-mode-agents .col-right {
+        display: flex !important;
+        width: 100% !important;
+    }
+
+    .command-grid.cockpit-mode-tactical .col-left {
+        display: flex !important;
+        width: 100% !important;
+    }
+    .command-grid.cockpit-mode-tactical .col-center {
+        display: none !important;
+    }
+    .command-grid.cockpit-mode-tactical .col-right {
+        display: flex !important;
+        width: 100% !important;
+    }
+
+    .command-grid.cockpit-mode-panoramica .col-left,
+    .command-grid.cockpit-mode-panoramica .col-center,
+    .command-grid.cockpit-mode-panoramica .col-right {
+        display: flex !important;
+        width: 100% !important;
+    }
+
+    /* Voice Assistant Card Mobile Layout */
+    .mind-chassis {
+        flex-direction: column !important;
+        align-items: center !important;
+        padding: 10px 8px !important;
+        gap: 12px !important;
+        height: auto !important;
+    }
+
+    .circuit-pills-column {
+        flex-direction: row !important;
+        width: 100% !important;
+        justify-content: space-between !important;
+        gap: 4px !important;
+        padding: 0 !important;
+    }
+
+    .circuit-pill {
+        flex: 1 !important;
+        padding: 6px 2px !important;
+        justify-content: center !important;
+        min-width: 0 !important;
+        gap: 4px !important;
+    }
+
+    .pill-icon-box {
+        width: 22px !important;
+        height: 22px !important;
+        font-size: 10px !important;
+    }
+
+    .pill-label {
+        font-size: 9px !important;
+        letter-spacing: 0.3px !important;
+    }
+
+    .pill-connector-dot {
+        display: none !important;
+    }
+
+    .circuit-svg-container {
+        display: none !important;
+    }
+
+    .voice-brain-chamber {
+        width: 100% !important;
+        max-width: 280px !important;
+        margin: 0 auto !important;
+        height: auto !important;
+        padding: 4px 0 !important;
+    }
+
+    .core-canvas-wrap {
+        width: 150px !important;
+        height: 150px !important;
+        margin: 0 auto !important;
+    }
+
+    #core-canvas {
+        width: 150px !important;
+        height: 150px !important;
+    }
+
+    .start-ai-hex-button {
+        width: 100% !important;
+        max-width: 240px !important;
+        margin: 10px auto 0 auto !important;
+        height: 42px !important;
+    }
+
+    /* Agent Town Card Mobile Layout */
+    .pixel-town-topbar {
+        flex-wrap: wrap !important;
+        height: auto !important;
+        gap: 6px !important;
+        padding: 6px 8px !important;
+    }
+
+    .pixel-agent-faces {
+        overflow-x: auto !important;
+        max-width: 100% !important;
+        padding-bottom: 3px !important;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .pixel-town-viewport {
+        height: 180px !important;
+    }
+
+    .pixel-town-bottombar {
+        flex-wrap: wrap !important;
+        height: auto !important;
+        gap: 4px !important;
+        padding: 6px !important;
+    }
+
+    .resident-badges {
+        overflow-x: auto !important;
+        max-width: 100% !important;
+        padding-bottom: 2px !important;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    /* Terminal & Chat Console Mobile Layout */
+    .terminal-card {
+        min-height: 440px !important;
+        display: flex !important;
+        flex-direction: column !important;
+    }
+
+    .console-stream-feed {
+        flex: 1 !important;
+        min-height: 280px !important;
+        max-height: calc(100vh - 380px) !important;
+        overflow-y: auto !important;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .msg-jarvis, .msg-user {
+        max-width: 90% !important;
+        font-size: 13px !important;
+        line-height: 1.5 !important;
+    }
+
+    .console-input-deck {
+        position: sticky !important;
+        bottom: 0 !important;
+        background: rgba(15, 23, 42, 0.95) !important;
+        backdrop-filter: blur(12px) !important;
+        -webkit-backdrop-filter: blur(12px) !important;
+        padding: 6px 8px !important;
+        gap: 6px !important;
+        z-index: 20 !important;
+    }
+
+    .console-cmd-input {
+        font-size: 14px !important;
+        min-height: 42px !important;
+        padding: 8px 12px !important;
+    }
+
+    #send-command-btn,
+    #voice-input-toggle,
+    #screen-eye-quick-btn {
+        min-width: 42px !important;
+        min-height: 42px !important;
+        font-size: 14px !important;
+    }
+
+    /* Modals Mobile Bottom Sheet Behavior */
+    .hud-modal-overlay {
+        padding: 0 !important;
+        align-items: flex-end !important;
+    }
+
+    .hud-modal-box,
+    .memory-modal-expanded,
+    .modal-box-sm,
+    .modal-box-md,
+    .modal-box-lg {
+        width: 100vw !important;
+        max-width: 100vw !important;
+        max-height: 90vh !important;
+        border-radius: 16px 16px 0 0 !important;
+        margin: 0 !important;
+    }
+
+    .header-actions {
+        flex-wrap: wrap !important;
+        gap: 4px !important;
+        justify-content: flex-end !important;
+    }
+
+    .modal-mini-btn {
+        font-size: 10px !important;
+        padding: 4px 6px !important;
+    }
+
+    .modal-body {
+        padding: 12px 10px !important;
+        max-height: 75vh !important;
+    }
+
+    .simple-memory-actions {
+        flex-direction: column !important;
+        gap: 8px !important;
+    }
+
+    .simple-memory-submit-btn {
+        width: 100% !important;
+        justify-content: center !important;
+    }
+}
+
+/* 3. Tablets & Small Laptops (768px - 1024px) */
+@media (min-width: 768px) and (max-width: 1024px) {
+    .mobile-bottom-nav {
+        display: none !important;
+    }
+
+    .cockpit-mode-nav {
+        display: flex !important;
+    }
+
+    .mode-btn-text {
+        display: none !important;
+    }
+
+    .command-grid {
+        grid-template-columns: 32% 38% 30% !important;
+        gap: 8px !important;
+    }
+
+    .command-grid.cockpit-mode-companion {
+        grid-template-columns: 20% 48% 32% !important;
+    }
+
+    .command-grid.cockpit-mode-agents {
+        grid-template-columns: 18% 52% 30% !important;
+    }
+
+    .command-grid.cockpit-mode-tactical {
+        grid-template-columns: 42% 28% 30% !important;
+    }
+
+    .holographic-telemetry-ribbon {
+        grid-template-columns: repeat(4, 1fr) !important;
+    }
+
+    .hud-modal-box,
+    .memory-modal-expanded {
+        max-width: 88vw !important;
+        width: 88vw !important;
+    }
+}
+
+/* 4. Ultrawide & 4K Displays (>= 1921px) */
+@media (min-width: 1921px) {
+    .stonic-window-frame {
+        max-width: 2560px;
+        margin: 0 auto;
+    }
+
+    .command-grid {
+        max-width: 2560px;
+        margin: 0 auto;
+    }
+}
+
+
