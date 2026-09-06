@@ -167,7 +167,48 @@ export function playSciFiSound(type = "activate") {
   }
 }
 
+export function playHapticClick() {
+  playSciFiSound("keystroke");
+}
+
+export function showToast(message, type = "info") {
+  if (typeof window !== "undefined" && typeof window.showToast === "function") {
+    window.showToast(message, type);
+  } else {
+    console.log(`[Toast ${type}]`, message);
+  }
+}
+
 // --- HTML Escaping & Formatting ---
+export function extractCleanMessage(raw) {
+  if (!raw || typeof raw !== "string") return raw || "";
+  let text = raw.trim();
+  if (text.startsWith("```")) {
+    text = text
+      .replace(/^```(?:json)?\s*/i, "")
+      .replace(/\s*```$/, "")
+      .trim();
+  }
+  if (text.startsWith("{") && text.endsWith("}")) {
+    try {
+      const parsed = JSON.parse(text);
+      if (parsed && typeof parsed === "object" && parsed.reply) {
+        return String(parsed.reply).trim();
+      }
+    } catch (e) {
+      const match = text.match(/"reply"\s*:\s*"((?:[^"\\]|\\.)*)"/s);
+      if (match) {
+        try {
+          return JSON.parse(`"${match[1]}"`).trim();
+        } catch (_) {
+          return match[1].replace(/\\"/g, '"').replace(/\\n/g, "\n").trim();
+        }
+      }
+    }
+  }
+  return text;
+}
+
 export function escapeHtml(str) {
   if (typeof str !== "string") return str;
   return str
@@ -180,7 +221,8 @@ export function escapeHtml(str) {
 
 export function escapeAndFormatHtml(text) {
   if (!text) return "";
-  let safe = escapeHtml(text);
+  const cleaned = extractCleanMessage(text);
+  let safe = escapeHtml(cleaned);
   safe = safe.replace(/`([^`]+)`/g, "<code>$1</code>");
   safe = safe.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
   safe = safe.replace(/\n/g, "<br>");

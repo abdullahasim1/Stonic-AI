@@ -2,7 +2,13 @@
 // CHAT & TERMINAL MODULE (chat_terminal.js)
 // =========================================================
 
-import { state, escapeAndFormatHtml, playSciFiSound } from "./state.js";
+import {
+  state,
+  escapeAndFormatHtml,
+  playSciFiSound,
+  extractCleanMessage,
+} from "./state.js";
+import { updateEmotionHalo } from "./layout_manager.js";
 
 const terminalStream = document.getElementById("terminal-stream");
 const chatTyping = document.getElementById("chat-typing");
@@ -237,6 +243,8 @@ export function initAgentSwitcher(onSelectPrompt) {
     state.selectedAgent = agentKey;
     chips.forEach((c) => {
       if (c.dataset.agent === agentKey) c.classList.add("active");
+      const a = c.getAttribute("data-agent") || c.dataset?.agent;
+      if (a === agentKey) c.classList.add("active");
       else c.classList.remove("active");
     });
 
@@ -272,8 +280,8 @@ export function initAgentSwitcher(onSelectPrompt) {
 
   chips.forEach((chip) => {
     chip.addEventListener("click", () => {
-      const agent = chip.dataset.agent;
-      selectAgent(agent);
+      const agent = chip.getAttribute("data-agent") || chip.dataset?.agent;
+      if (agent) selectAgent(agent);
     });
   });
 
@@ -346,6 +354,9 @@ export function appendChatMessage(
     return;
   }
 
+  // Clean any raw JSON envelopes from incoming messages
+  const cleanMessage = extractCleanMessage(message);
+
   // Create new message card
   const msgCard = document.createElement("div");
   msgCard.dataset.senderKey = groupingSender;
@@ -357,33 +368,22 @@ export function appendChatMessage(
 
   if (isUser) {
     icon = "fa-user";
-    headerHtml = `<span>USER</span><span class="msg-time">${timeStr}</span>`;
+    headerHtml = `<span style="color: var(--neon-orange); font-weight: 700;">You</span><span class="msg-time" style="margin-left: auto;">${timeStr}</span>`;
   } else if (isSystem) {
     icon = "fa-cog";
-    headerHtml = `<span>SYSTEM</span><span class="msg-time">${timeStr}</span>`;
+    headerHtml = `<span style="color: var(--neon-cyan); font-weight: 700;">SYSTEM</span><span class="msg-time" style="margin-left: auto;">${timeStr}</span>`;
   } else {
     const theme = getAgentTheme(resolvedAgent);
     icon = theme.icon;
     avatarStyle = `style="border-color: ${theme.color}; color: ${theme.color}; box-shadow: 0 0 8px ${theme.color}33;"`;
     cardClass = `chat-msg msg-jarvis ${theme.badgeClass} ${cssClass}`;
 
-    let emotionPill = "";
-    if (resolvedAgent === "STONIC" || theme.name.includes("STONIC")) {
-      const emo = state.currentEmotion || {
-        emotion: "Calm",
-        color: "#06b6d4",
-        icon: "fa-feather",
-      };
-      const emoColor = emo.color || "#06b6d4";
-      const emoIcon = emo.icon || "fa-feather";
-      const emoName = emo.emotion || "Calm";
-      emotionPill = `<span class="stonic-emotion-tag" style="font-size: 0.68rem; color: ${emoColor}; border: 1px solid ${emoColor}60; background: ${emoColor}15; padding: 1px 7px; border-radius: 10px; margin-left: 6px; font-weight: 600; display: inline-flex; align-items: center; gap: 4px;"><i class="fas ${emoIcon}"></i> ${emoName}</span>`;
-    }
-
+    const displayName =
+      theme.name === "STONIC AI" || theme.name === "STONIC"
+        ? "Stonic"
+        : theme.name;
     headerHtml = `
-      <span style="color: ${theme.color}; font-weight: 700;">${theme.name}</span>
-      <span class="agent-role-pill" style="font-size: 0.7rem; color: ${theme.color}; border: 1px solid ${theme.color}40; background: ${theme.color}18; padding: 1px 6px; border-radius: 4px; margin-left: 6px;">${theme.role}</span>
-      ${emotionPill}
+      <span style="color: ${theme.color}; font-weight: 700;">${displayName}</span>
       <span class="msg-time" style="margin-left: auto;">${timeStr}</span>
     `;
   }
@@ -395,7 +395,7 @@ export function appendChatMessage(
       <div class="msg-header">
         ${headerHtml}
       </div>
-      <div class="msg-text">${escapeAndFormatHtml(message)}</div>
+      <div class="msg-text">${escapeAndFormatHtml(cleanMessage)}</div>
     </div>
   `;
 
@@ -417,24 +417,15 @@ export function startStreamMessage(agent = "STONIC") {
   if (!targetStream) return;
 
   const theme = getAgentTheme(agent);
+  const displayName =
+    theme.name === "STONIC AI" || theme.name === "STONIC"
+      ? "Stonic"
+      : theme.name;
   const timeStr = new Date().toLocaleTimeString([], {
     hour: "2-digit",
     minute: "2-digit",
     second: "2-digit",
   });
-
-  let emotionPill = "";
-  if (theme.name.includes("STONIC")) {
-    const emo = state.currentEmotion || {
-      emotion: "Calm",
-      color: "#06b6d4",
-      icon: "fa-feather",
-    };
-    const emoColor = emo.color || "#06b6d4";
-    const emoIcon = emo.icon || "fa-feather";
-    const emoName = emo.emotion || "Calm";
-    emotionPill = `<span class="stonic-emotion-tag" id="stream-emotion-pill" style="font-size: 0.68rem; color: ${emoColor}; border: 1px solid ${emoColor}60; background: ${emoColor}15; padding: 1px 7px; border-radius: 10px; margin-left: 6px; font-weight: 600; display: inline-flex; align-items: center; gap: 4px;"><i class="fas ${emoIcon}"></i> ${emoName}</span>`;
-  }
 
   const msgCard = document.createElement("div");
   msgCard.className = `chat-msg msg-jarvis streaming-bubble ${theme.badgeClass}`;
@@ -446,9 +437,7 @@ export function startStreamMessage(agent = "STONIC") {
     </div>
     <div class="msg-body">
       <div class="msg-header">
-        <span style="color: ${theme.color}; font-weight: 700;">${theme.name}</span>
-        <span class="agent-role-pill" style="font-size: 0.7rem; color: ${theme.color}; border: 1px solid ${theme.color}40; background: ${theme.color}18; padding: 1px 6px; border-radius: 4px; margin-left: 6px;">${theme.role}</span>
-        ${emotionPill}
+        <span style="color: ${theme.color}; font-weight: 700;">${displayName}</span>
         <span class="msg-time" style="margin-left: auto;">${timeStr}</span>
       </div>
       <div class="msg-text stream-text"></div>
@@ -466,6 +455,18 @@ export function startStreamMessage(agent = "STONIC") {
 export function appendStreamToken(delta) {
   if (state.currentStreamingContentEl) {
     state.currentStreamingContentEl.textContent += delta;
+    // Realtime guard against raw JSON token streaming
+    const cur = state.currentStreamingContentEl.textContent.trim();
+    if (
+      cur.startsWith("{\n") ||
+      cur.startsWith('{"action"') ||
+      cur.startsWith('{"reply"')
+    ) {
+      const extracted = extractCleanMessage(cur);
+      if (extracted && extracted !== cur) {
+        state.currentStreamingContentEl.textContent = extracted;
+      }
+    }
     if (state.currentStreamingStream) {
       state.currentStreamingStream.scrollTop =
         state.currentStreamingStream.scrollHeight;
@@ -483,9 +484,12 @@ export function finishStreamMessage(fullResponse, agent = null) {
     (state.activeConsoleTab === "agents"
       ? state.selectedAgent || "ALICE"
       : "STONIC");
+
+  const cleanResponse = extractCleanMessage(fullResponse);
+
   if (state.currentStreamingContentEl) {
     state.currentStreamingContentEl.innerHTML =
-      escapeAndFormatHtml(fullResponse);
+      escapeAndFormatHtml(cleanResponse);
     state.currentStreamingMsgEl?.classList.remove("streaming-bubble");
     state.currentStreamingMsgEl = null;
     state.currentStreamingContentEl = null;
@@ -494,8 +498,10 @@ export function finishStreamMessage(fullResponse, agent = null) {
     lastMessageTime = Date.now();
   } else {
     appendChatMessage(
-      resolvedAgent === "STONIC" ? "STONIC AI" : resolvedAgent,
-      fullResponse,
+      resolvedAgent === "STONIC" || resolvedAgent === "STONIC AI"
+        ? "Stonic"
+        : resolvedAgent,
+      cleanResponse,
       "msg-jarvis",
       resolvedAgent,
     );
@@ -567,6 +573,9 @@ export function updateEmotionIndicator(emo) {
   if (window._updateCoreEmotion) {
     window._updateCoreEmotion(emoName);
   }
+
+  // Trigger Ambient Emotion Halo
+  updateEmotionHalo(emoName);
 
   // Update Body Theme based on Emotion
   const appBody = document.getElementById("app-body");

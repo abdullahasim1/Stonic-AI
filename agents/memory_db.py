@@ -1,9 +1,11 @@
 import sqlite3
 import os
+import re
 import time
 import json
 from typing import List, Dict, Optional, Any
 from pathlib import Path
+from datetime import datetime
 
 # Try to import sentence_transformers for local embeddings
 try:
@@ -78,11 +80,67 @@ class MemoryDB:
                     timestamp REAL NOT NULL
                 )
             """)
-            # Ensure embedding column exists in legacy tables
-            try:
-                cursor.execute("ALTER TABLE user_facts ADD COLUMN embedding BLOB")
-            except sqlite3.OperationalError:
-                pass
+            # 4. Tier 2: Episodic Memory & Timeline Journals
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS episodic_journals (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    date TEXT NOT NULL,
+                    summary TEXT NOT NULL,
+                    key_events TEXT,
+                    sentiment TEXT DEFAULT 'neutral',
+                    timestamp REAL NOT NULL
+                )
+            """)
+            # 5. Tier 4: Procedural Memory (Habits & Routine Workflows)
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS user_habits (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    habit_key TEXT UNIQUE NOT NULL,
+                    description TEXT NOT NULL,
+                    category TEXT DEFAULT 'routine',
+                    frequency INTEGER DEFAULT 1,
+                    last_observed REAL NOT NULL
+                )
+            """)
+            # 6. Tier 5: Affective & Emotional History
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS emotional_history (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    emotion TEXT NOT NULL,
+                    energy REAL DEFAULT 0.5,
+                    user_state TEXT DEFAULT 'normal',
+                    trigger_context TEXT,
+                    timestamp REAL NOT NULL
+                )
+            """)
+
+            # 7. Memory Brain 2.0: Associative Knowledge Graph (Entity Links)
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS entity_links (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    source_key TEXT NOT NULL,
+                    target_key TEXT NOT NULL,
+                    relation_type TEXT NOT NULL,
+                    weight REAL DEFAULT 1.0,
+                    created_at REAL NOT NULL,
+                    UNIQUE(source_key, target_key, relation_type)
+                )
+            """)
+
+            # Ensure columns exist in user_facts for contradiction resolution & Memory Brain 2.0
+            for col_sql in [
+                "ALTER TABLE user_facts ADD COLUMN embedding BLOB",
+                "ALTER TABLE user_facts ADD COLUMN previous_value TEXT",
+                "ALTER TABLE user_facts ADD COLUMN conflict_note TEXT",
+                "ALTER TABLE user_facts ADD COLUMN access_count INTEGER DEFAULT 1",
+                "ALTER TABLE user_facts ADD COLUMN last_accessed REAL DEFAULT 0",
+                "ALTER TABLE user_facts ADD COLUMN strength REAL DEFAULT 1.0",
+                "ALTER TABLE user_facts ADD COLUMN is_core INTEGER DEFAULT 0"
+            ]:
+                try:
+                    cursor.execute(col_sql)
+                except sqlite3.OperationalError:
+                    pass
 
             conn.commit()
 
@@ -96,15 +154,29 @@ class MemoryDB:
             conn.commit()
 
     def _get_embedding(self, text: str) -> Optional[List[float]]:
-        """Generate an embedding for the given text using local or Gemini models."""
-        if _local_embeddings_available:
-            return _sentence_model.encode(text).tolist()
-        elif _gemini_embeddings_available:
+        """Generate an embedding for the given text using local or Gemini models with bulletproof error handling."""
+        if _local_embeddings_available and _sentence_model:
             try:
-                response = _gemini_client.embed_content(model="embedding-001", content=text)
-                return response['embedding']
+                return _sentence_model.encode(text).tolist()
             except Exception as e:
-                print(f"Gemini embedding error: {e}")
+                print(f"Local embedding error: {e}")
+        elif _gemini_embeddings_available and _gemini_client:
+            try:
+                if hasattr(_gemini_client, "models") and hasattr(_gemini_client.models, "embed_content"):
+                    res = _gemini_client.models.embed_content(model="text-embedding-004", contents=text)
+                    if hasattr(res, "embedding") and hasattr(res.embedding, "values"):
+                        return list(res.embedding.values)
+                    elif hasattr(res, "embeddings") and len(res.embeddings) > 0:
+                        return list(res.embeddings[0].values)
+                elif hasattr(_gemini_client, "embed_content"):
+                    response = _gemini_client.embed_content(model="embedding-001", content=text)
+                    if isinstance(response, dict) and "embedding" in response:
+                        return response["embedding"]
+                    elif hasattr(response, "embedding"):
+                        return response.embedding
+            except Exception as e:
+                # Silently handle offline/sandbox/network limits without crashing memory operations
+                pass
         return None
 
     # ---- CONVERSATION METHODS ----
@@ -132,15 +204,38 @@ class MemoryDB:
             conn.cursor().execute("DELETE FROM conversations WHERE session_id = ?", (session_id,))
             conn.commit()
 
-    # ---- USER FACTS & PREFERENCES ----
-    def save_fact(self, key: str, value: str, category: str = "general"):
-        embedding = self._get_embedding(value) # Generate embedding
+    # ---- TIER 3: USER FACTS, KNOWLEDGE GRAPH & CONTRADICTIONS ----
+    def save_fact(self, key: str, value: str, category: str = "general", is_core: bool = False):
+        clean_key = key.strip().lower()
+        clean_val = value.strip()
+        existing = self.get_fact_record(clean_key)
+        
+        prev_val = None
+        conflict_note = None
+        if existing and existing.get("value") and existing["value"].lower() != clean_val.lower():
+            prev_val = existing["value"]
+            conflict_note = f"Changed from '{prev_val}' to '{clean_val}' on {datetime.now().strftime('%d %b %Y')}"
+            
+        embedding = self._get_embedding(clean_val)
+        now_ts = time.time()
+        core_int = 1 if is_core else (1 if existing and existing.get("is_core") else 0)
+
         with self._get_conn() as conn:
             conn.cursor().execute(
-                """INSERT INTO user_facts (key, value, category, updated_at, embedding)
-                   VALUES (?, ?, ?, ?, ?)
-                   ON CONFLICT(key) DO UPDATE SET value = excluded.value, category = excluded.category, updated_at = excluded.updated_at, embedding = excluded.embedding""",
-                (key.strip().lower(), value.strip(), category, time.time(), json.dumps(embedding) if embedding else None)
+                """INSERT INTO user_facts (key, value, category, updated_at, embedding, previous_value, conflict_note, access_count, last_accessed, strength, is_core)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, 1.0, ?)
+                   ON CONFLICT(key) DO UPDATE SET 
+                       value = excluded.value, 
+                       category = excluded.category, 
+                       updated_at = excluded.updated_at, 
+                       embedding = excluded.embedding,
+                       previous_value = CASE WHEN excluded.previous_value IS NOT NULL THEN excluded.previous_value ELSE user_facts.previous_value END,
+                       conflict_note = CASE WHEN excluded.conflict_note IS NOT NULL THEN excluded.conflict_note ELSE user_facts.conflict_note END,
+                       access_count = user_facts.access_count + 1,
+                       last_accessed = excluded.last_accessed,
+                       strength = 1.0,
+                       is_core = CASE WHEN excluded.is_core = 1 THEN 1 ELSE user_facts.is_core END""",
+                (clean_key, clean_val, category, now_ts, json.dumps(embedding) if embedding else None, prev_val, conflict_note, now_ts, core_int)
             )
             conn.commit()
 
@@ -149,13 +244,133 @@ class MemoryDB:
             cursor = conn.cursor()
             cursor.execute("SELECT value FROM user_facts WHERE key = ?", (key.strip().lower(),))
             row = cursor.fetchone()
-            return row["value"] if row else None
+            if row:
+                self.reinforce_fact(key)
+                return row["value"]
+            return None
+
+    def get_fact_record(self, key: str) -> Optional[Dict]:
+        with self._get_conn() as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT key, value, category, updated_at, previous_value, conflict_note, access_count, last_accessed, strength, is_core FROM user_facts WHERE key = ?", (key.strip().lower(),))
+            row = cursor.fetchone()
+            return dict(row) if row else None
 
     def get_all_facts(self) -> List[Dict]:
         with self._get_conn() as conn:
             cursor = conn.cursor()
-            cursor.execute("SELECT key, value, category, updated_at FROM user_facts ORDER BY updated_at DESC")
+            cursor.execute("SELECT key, value, category, updated_at, previous_value, conflict_note, access_count, last_accessed, strength, is_core FROM user_facts ORDER BY is_core DESC, updated_at DESC")
             return [dict(r) for r in cursor.fetchall()]
+
+    def reinforce_fact(self, key: str, boost: float = 0.2):
+        """Reinforce a memory upon recall (Ebbinghaus reinforcement)."""
+        now_ts = time.time()
+        with self._get_conn() as conn:
+            conn.cursor().execute(
+                """UPDATE user_facts 
+                   SET access_count = access_count + 1,
+                       last_accessed = ?,
+                       strength = MIN(1.0, strength + ?)
+                   WHERE key = ?""",
+                (now_ts, boost, key.strip().lower())
+            )
+            conn.commit()
+
+    def decay_memories(self, decay_rate_per_day: float = 0.05) -> int:
+        """
+        Gradually decay the strength of inactive, non-core facts over time.
+        Core memories (is_core=1) never decay.
+        """
+        now_ts = time.time()
+        decayed_count = 0
+        with self._get_conn() as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT key, updated_at, last_accessed, strength FROM user_facts WHERE is_core = 0")
+            for row in cursor.fetchall():
+                key = row["key"]
+                last_ref = row["last_accessed"] if (row["last_accessed"] and row["last_accessed"] > 0) else row["updated_at"]
+                days_inactive = (now_ts - last_ref) / 86400.0
+                if days_inactive > 1.0:
+                    new_strength = max(0.1, float(row["strength"] or 1.0) * ((1.0 - decay_rate_per_day) ** days_inactive))
+                    cursor.execute("UPDATE user_facts SET strength = ? WHERE key = ?", (round(new_strength, 3), key))
+                    decayed_count += 1
+            conn.commit()
+        return decayed_count
+
+    def tag_core_memory(self, key: str, is_core: bool = True):
+        """Mark a fact as a permanent Core Memory that is immune to decay."""
+        with self._get_conn() as conn:
+            conn.cursor().execute("UPDATE user_facts SET is_core = ?, strength = 1.0 WHERE key = ?", (1 if is_core else 0, key.strip().lower()))
+            conn.commit()
+
+    # ---- ASSOCIATIVE KNOWLEDGE GRAPH (ENTITY LINKS) ----
+    def add_entity_link(self, source_key: str, target_key: str, relation_type: str, weight: float = 1.0):
+        """Add or update an associative edge in the Knowledge Graph."""
+        s = source_key.strip().lower()
+        t = target_key.strip().lower()
+        rel = relation_type.strip().lower()
+        with self._get_conn() as conn:
+            conn.cursor().execute(
+                """INSERT INTO entity_links (source_key, target_key, relation_type, weight, created_at)
+                   VALUES (?, ?, ?, ?, ?)
+                   ON CONFLICT(source_key, target_key, relation_type) DO UPDATE SET
+                       weight = excluded.weight,
+                       created_at = excluded.created_at""",
+                (s, t, rel, weight, time.time())
+            )
+            conn.commit()
+
+    def get_connected_entities(self, entity_key: str) -> List[Dict]:
+        """Fetch all connected nodes in the associative graph for entity_key."""
+        k = entity_key.strip().lower()
+        with self._get_conn() as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                """SELECT target_key AS linked_entity, relation_type, weight FROM entity_links WHERE source_key = ?
+                   UNION
+                   SELECT source_key AS linked_entity, relation_type, weight FROM entity_links WHERE target_key = ?""",
+                (k, k)
+            )
+            return [dict(r) for r in cursor.fetchall()]
+
+    def search_graph_context(self, query: str) -> List[str]:
+        """Search entity graph links matching query terms to uncover multi-hop relations."""
+        stopwords = {"kaisa", "kaisi", "kaise", "kya", "hai", "hain", "tha", "the", "thi", "mera", "meri", "mere", "aap", "tum", "main"}
+        words = [w.lower().strip() for w in re.findall(r'[a-zA-Z0-9]{3,}', query) if w.lower() not in stopwords]
+        if not words:
+            return []
+        
+        links_found = []
+        with self._get_conn() as conn:
+            cursor = conn.cursor()
+            for w in words:
+                cursor.execute(
+                    """SELECT source_key, relation_type, target_key, weight FROM entity_links
+                       WHERE source_key LIKE ? OR target_key LIKE ? OR relation_type LIKE ? LIMIT 4""",
+                    (f"%{w}%", f"%{w}%", f"%{w}%")
+                )
+                for r in cursor.fetchall():
+                    s = r["source_key"].replace("_", " ").title()
+                    t = r["target_key"].replace("_", " ").title()
+                    rel = r["relation_type"].replace("_", " ")
+                    links_found.append(f"  • {s} ➔ [{rel}] ➔ {t}")
+        return list(dict.fromkeys(links_found))
+
+    def consolidate_memories(self) -> Dict[str, Any]:
+        """
+        Dream/Sleep Cycle Memory Consolidation:
+        Runs Ebbinghaus decay on non-core facts, identifies top active nodes, and cleans obsolete noise.
+        """
+        decayed = self.decay_memories()
+        overview = self.get_memory_overview()
+        return {
+            "success": True,
+            "decayed_count": decayed,
+            "total_facts": len(overview.get("all_facts", [])),
+            "core_memories": sum(1 for f in overview.get("all_facts", []) if f.get("is_core")),
+            "active_relationships": len(overview.get("relationships", [])),
+            "consolidated_at": datetime.now().strftime("%d %b %Y, %I:%M %p")
+        }
 
     def delete_fact(self, key: str) -> bool:
         """Delete a specific learned fact by key."""
@@ -175,23 +390,272 @@ class MemoryDB:
                 cursor.execute("DELETE FROM user_facts")
             conn.commit()
 
-    def get_formatted_user_profile(self) -> str:
-        """Return human-readable categorized summary of learned facts about user for LLM context."""
+    # ---- TIER 2: EPISODIC TIMELINE & DAILY JOURNALS ----
+    def save_episodic_journal(self, summary: str, date_str: Optional[str] = None, key_events: Optional[List[str]] = None, sentiment: str = "neutral"):
+        if not date_str:
+            date_str = datetime.now().strftime("%d %b %Y")
+        with self._get_conn() as conn:
+            conn.cursor().execute(
+                """INSERT INTO episodic_journals (date, summary, key_events, sentiment, timestamp)
+                   VALUES (?, ?, ?, ?, ?)""",
+                (date_str, summary.strip(), json.dumps(key_events or []), sentiment, time.time())
+            )
+            conn.commit()
+
+    def get_recent_episodes(self, limit: int = 5) -> List[Dict]:
+        with self._get_conn() as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT id, date, summary, key_events, sentiment, timestamp FROM episodic_journals ORDER BY id DESC LIMIT ?", (limit,))
+            rows = cursor.fetchall()
+            episodes = []
+            for r in rows:
+                ep = dict(r)
+                if ep.get("key_events"):
+                    try: ep["key_events"] = json.loads(ep["key_events"])
+                    except Exception: ep["key_events"] = []
+                episodes.append(ep)
+            return episodes
+
+    # ---- TIER 4: PROCEDURAL MEMORY (HABITS & LIFE ROUTINES) ----
+    def save_habit(self, habit_key: str, description: str, category: str = "routine"):
+        clean_key = habit_key.strip().lower().replace(" ", "_")
+        with self._get_conn() as conn:
+            conn.cursor().execute(
+                """INSERT INTO user_habits (habit_key, description, category, frequency, last_observed)
+                   VALUES (?, ?, ?, 1, ?)
+                   ON CONFLICT(habit_key) DO UPDATE SET 
+                       description = excluded.description,
+                       category = excluded.category,
+                       frequency = user_habits.frequency + 1,
+                       last_observed = excluded.last_observed""",
+                (clean_key, description.strip(), category, time.time())
+            )
+            conn.commit()
+
+    def get_all_habits(self, limit: int = 15) -> List[Dict]:
+        with self._get_conn() as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT habit_key, description, category, frequency, last_observed FROM user_habits ORDER BY frequency DESC, last_observed DESC LIMIT ?", (limit,))
+            return [dict(r) for r in cursor.fetchall()]
+
+    def delete_habit(self, habit_key: str) -> bool:
+        """Delete a specific learned habit."""
+        with self._get_conn() as conn:
+            cursor = conn.cursor()
+            cursor.execute("DELETE FROM user_habits WHERE habit_key = ?", (habit_key.strip().lower(),))
+            conn.commit()
+            return cursor.rowcount > 0
+
+    def delete_episode(self, episode_id: int) -> bool:
+        """Delete an episodic journal entry by ID."""
+        with self._get_conn() as conn:
+            cursor = conn.cursor()
+            cursor.execute("DELETE FROM episodic_journals WHERE id = ?", (int(episode_id),))
+            conn.commit()
+            return cursor.rowcount > 0
+
+    # ---- TIER 5: AFFECTIVE & EMOTIONAL MEMORY ----
+    def log_emotion(self, emotion: str, energy: float = 0.5, user_state: str = "normal", context: str = ""):
+        with self._get_conn() as conn:
+            conn.cursor().execute(
+                """INSERT INTO emotional_history (emotion, energy, user_state, trigger_context, timestamp)
+                   VALUES (?, ?, ?, ?, ?)""",
+                (emotion, float(energy), user_state, context[:300], time.time())
+            )
+            conn.commit()
+
+    def get_recent_emotions(self, limit: int = 15) -> List[Dict]:
+        with self._get_conn() as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT emotion, energy, user_state, trigger_context, timestamp FROM emotional_history ORDER BY id DESC LIMIT ?", (limit,))
+            return [dict(r) for r in cursor.fetchall()]
+
+    def get_emotional_trend(self) -> str:
+        """Analyze recent emotional trajectory to guide Stonic's empathy."""
+        recent = self.get_recent_emotions(limit=10)
+        if not recent:
+            return "Balanced & nominal."
+        counts = {}
+        for e in recent:
+            counts[e["emotion"]] = counts.get(e["emotion"], 0) + 1
+        top_emo = max(counts, key=counts.get)
+        states = [e.get("user_state") for e in recent if e.get("user_state") and e.get("user_state") != "normal"]
+        if "stressed" in states or "fatigued" in states:
+            return f"Recent mood leans {top_emo} with signs of stress/fatigue. Provide comforting, patient, sweet companionship."
+        return f"Dominant recent state: {top_emo}. Conversational engagement is energetic and positive."
+
+    # ---- 5-TIER LIVING MEMORY SYNTHESIS FOR AI PROMPT ----
+    def get_formatted_5tier_profile(self) -> str:
+        """Construct living multi-tier memory synthesis for Stonic's cognitive system context."""
+        sections = []
+
+        # Tier 3: Semantic Knowledge Graph & Contradiction Resolver
         facts = self.get_all_facts()
-        if not facts:
-            return "No prior user profile learned yet. You are meeting the user fresh; learn who they are organically through conversation!"
+        if facts:
+            categories = {}
+            contradictions = []
+            relationships = []
+            dislikes = []
+            tech_stack = []
 
-        categories = {}
-        for f in facts:
-            cat = (f.get("category") or "general").capitalize()
-            categories.setdefault(cat, []).append(f"{f['key']}: {f['value']}")
+            for f in facts:
+                cat = (f.get("category") or "general").strip().lower()
+                val_str = f"{f['key']}: {f['value']}"
+                if cat in ["relationship", "person"]:
+                    relationships.append(f"{f['value']} ({f['key'].replace('relation_', '').replace('relationship_', '').replace('_', ' ')})")
+                elif cat == "dislike":
+                    dislikes.append(f"{f['value']}")
+                elif cat in ["tech_stack", "skill"]:
+                    tech_stack.append(f"{f['value']}")
+                else:
+                    categories.setdefault(cat.capitalize(), []).append(val_str)
 
-        lines = []
-        for cat, items in categories.items():
-            lines.append(f"[{cat}]")
-            for item in items:
-                lines.append(f"  • {item}")
-        return "\n".join(lines)
+                if f.get("conflict_note"):
+                    contradictions.append(f"{f['key']}: {f['conflict_note']}")
+
+            fact_lines = []
+            for cat, items in categories.items():
+                fact_lines.append(f"  [{cat}] " + ", ".join(items[:6]))
+            if fact_lines:
+                sections.append("1. Core Knowledge Graph (User Identity & Profile):\n" + "\n".join(fact_lines))
+
+            if relationships:
+                sections.append("2. Key People in User's Life (Friends, Family, Network):\n" + "\n".join([f"  • {r}" for r in relationships[:8]]))
+
+            if tech_stack:
+                sections.append("3. Tech Stack & Working Tools:\n  • " + ", ".join(tech_stack[:10]))
+
+            if dislikes:
+                sections.append("4. Things User Dislikes / Avoids (Respect & Avoid!):\n  • " + ", ".join(dislikes[:8]))
+
+            if contradictions:
+                sections.append("5. Life Updates & Contradictions (Acknowledge recent changes naturally!):\n" + "\n".join([f"  • {c}" for c in contradictions[:3]]))
+        else:
+            sections.append("1. Core Knowledge Graph: Fresh profile (learn user's name, city, and work organically!).")
+
+        # Tier 2: Recent Episodic Timeline
+        episodes = self.get_recent_episodes(limit=3)
+        if episodes:
+            ep_lines = [f"  • {ep['date']}: {ep['summary']}" for ep in episodes]
+            sections.append("6. Episodic Timeline (Past Events & Dates):\n" + "\n".join(ep_lines))
+
+        # Tier 4: Procedural Habits
+        habits = self.get_all_habits(limit=5)
+        if habits:
+            habit_lines = [f"  • {h['habit_key']}: {h['description']}" for h in habits]
+            sections.append("7. Observed Habits & Workflows:\n" + "\n".join(habit_lines))
+
+        # Tier 5: Emotional & Affective Trend
+        trend = self.get_emotional_trend()
+        sections.append(f"8. Affective Memory & Empathy Guidance: {trend}")
+
+        return "\n\n".join(sections)
+
+    def get_formatted_user_profile(self) -> str:
+        """Backward compatibility wrapper returning full 5-tier memory synthesis."""
+        return self.get_formatted_5tier_profile()
+
+    def get_memory_overview(self) -> Dict[str, Any]:
+        """Complete structured snapshot of Stonic's 5-tier memory for UI display and management."""
+        all_facts = self.get_all_facts()
+        relationships = [f for f in all_facts if f.get("category") in ["relationship", "person"]]
+        dislikes = [f for f in all_facts if f.get("category") == "dislike"]
+        tech_stacks = [f for f in all_facts if f.get("category") in ["tech_stack", "skill"]]
+        core_memories = [f for f in all_facts if f.get("is_core") == 1]
+        general_facts = [f for f in all_facts if f.get("category") not in ["relationship", "person", "dislike", "tech_stack", "skill"]]
+
+        entity_links = []
+        with self._get_conn() as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT source_key, target_key, relation_type, weight FROM entity_links ORDER BY id DESC LIMIT 50")
+            entity_links = [dict(r) for r in cursor.fetchall()]
+
+        return {
+            "facts": general_facts,
+            "relationships": relationships,
+            "dislikes": dislikes,
+            "tech_stacks": tech_stacks,
+            "core_memories": core_memories,
+            "entity_links": entity_links,
+            "all_facts": all_facts,
+            "episodes": self.get_recent_episodes(limit=10),
+            "habits": self.get_all_habits(limit=20),
+            "recent_emotions": self.get_recent_emotions(limit=15),
+            "emotional_trend": self.get_emotional_trend(),
+            "total_memories": len(all_facts) + len(self.get_all_habits()) + len(self.get_recent_episodes(limit=100)),
+        }
+
+    def get_weekly_episodes(self, days: int = 7) -> List[Dict]:
+        """Fetch episodic journals from past N days."""
+        cutoff = time.time() - (days * 86400)
+        with self._get_conn() as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                "SELECT id, date, summary, key_events, sentiment, timestamp FROM episodic_journals WHERE timestamp >= ? ORDER BY id ASC",
+                (cutoff,)
+            )
+            rows = cursor.fetchall()
+            episodes = []
+            for r in rows:
+                ep = dict(r)
+                if ep.get("key_events"):
+                    try: ep["key_events"] = json.loads(ep["key_events"])
+                    except Exception: ep["key_events"] = []
+                episodes.append(ep)
+            return episodes
+
+    async def synthesize_weekly_recap(self) -> Dict[str, Any]:
+        """Synthesize past 7 days into a heartwarming executive companion story recap."""
+        episodes = self.get_weekly_episodes(days=7)
+        if not episodes:
+            episodes = self.get_recent_episodes(limit=5)
+
+        user_name = self.get_fact("user_name") or "mere pyare dost"
+        if not episodes:
+            return {
+                "success": True,
+                "recap": f"Assalam-o-Alaikum {user_name}! Humne abhi abhi naya safar shuru kiya hai aur hamari notebook abhi ban rahi hai. Agle kuch din jaise jaise hum collaborate karenge, yahan aapke poore hafte ki pyari kahani, milestones aur focus hours show honge!",
+                "highlights": ["Fresh start with Stonic", "Memory initialization"],
+                "focus_sentiment": "Ready & Excited",
+                "period": "This Week"
+            }
+
+        timeline_text = "\n".join([f"- [{ep.get('date', 'Recent')}]: {ep.get('summary', '')}" for ep in episodes if ep.get("summary")])
+        from services.llm_gateway import llm_gateway
+        prompt = f"""You are Stonic, a sweet, caring, articulate Pakistani female AI companion girl.
+Review these episodic timeline journals from the user's past week:
+{timeline_text}
+
+Write a heartwarming, executive, and encouraging 2-paragraph "Weekly Life Story Digest" for {user_name} in natural Roman Urdu and English.
+Highlight:
+1. What key projects and technical milestones they worked on.
+2. Their dedication, mood, and achievements.
+3. Warm companion encouragement for the upcoming week.
+
+Return ONLY JSON:
+{{
+  "recap": "2-paragraph warm weekly story recap in Roman Urdu",
+  "highlights": ["Milestone 1", "Milestone 2", "Milestone 3"],
+  "focus_sentiment": "Focused & Resilient|High Energy & Productive|Steady & Determined",
+  "key_milestones": 3
+}}"""
+        try:
+            res = await llm_gateway.generate(prompt, temperature=0.5)
+            if res and '{' in res and '}' in res:
+                data = json.loads(res[res.index('{'):res.rindex('}') + 1])
+                data["success"] = True
+                data["period"] = "Past 7 Days"
+                return data
+        except Exception as e:
+            print(f"Weekly recap LLM error: {e}")
+
+        return {
+            "success": True,
+            "recap": f"Is hafte aapne kafi focused kaam kiya hai {user_name}! Aapki consistency aur technical focus dekh kar bohot khushi hui. Agle hafte bhi hum mil kar naye milestones achieve karenge aur har mushkil solve karenge!",
+            "highlights": ["Continuous development", "Problem solving"],
+            "focus_sentiment": "Steady & Determined",
+            "period": "Past 7 Days"
+        }
 
     def search_facts(self, query: str, top_k: int = 3) -> List[Dict]:
         """Search facts using semantic similarity or keyword fallback."""
@@ -215,11 +679,23 @@ class MemoryDB:
                 all_facts.sort(key=lambda x: x["similarity"], reverse=True)
                 return [{"key": f["key"], "value": f["value"]} for f in all_facts[:top_k]]
         else:
-            # Fallback to keyword search if embeddings are not available
+            # Fallback to multi-keyword search if embeddings are not available
+            stopwords = {"kaisa", "kaisi", "kaise", "kya", "hai", "hain", "tha", "the", "thi", "mera", "meri", "mere", "tera", "teri", "tere", "aap", "tum", "main", "who", "what", "where", "how", "when", "the", "and", "about"}
+            words = [w.lower().strip() for w in re.findall(r'[a-zA-Z0-9]{3,}', query) if w.lower() not in stopwords]
+            if not words:
+                words = [w.lower().strip() for w in query.split() if len(w) >= 2]
+
             with self._get_conn() as conn:
                 cursor = conn.cursor()
-                like_query = f"%{query.strip().lower()}%"
-                cursor.execute("SELECT key, value FROM user_facts WHERE key LIKE ? OR value LIKE ?", (like_query, like_query))
+                if words:
+                    clauses = " OR ".join(["key LIKE ? OR value LIKE ?" for _ in words])
+                    params = []
+                    for w in words:
+                        params.extend([f"%{w}%", f"%{w}%"])
+                    cursor.execute(f"SELECT key, value FROM user_facts WHERE {clauses} LIMIT ?", (*params, top_k))
+                else:
+                    like_query = f"%{query.strip().lower()}%"
+                    cursor.execute("SELECT key, value FROM user_facts WHERE key LIKE ? OR value LIKE ? LIMIT ?", (like_query, like_query, top_k))
                 return [dict(r) for r in cursor.fetchall()]
 
     def _cosine_similarity(self, vec1: List[float], vec2: List[float]) -> float:
@@ -232,6 +708,105 @@ class MemoryDB:
         if magnitude1 == 0 or magnitude2 == 0:
             return 0.0
         return dot_product / (magnitude1 * magnitude2)
+
+    def search_conversation_history(self, query: str, limit: int = 4) -> List[Dict]:
+        """Search past dialogue turns in conversations table matching query keywords."""
+        if not query or len(query.strip()) < 2:
+            return []
+
+        # Extract meaningful keywords
+        stopwords = {
+            "what", "when", "where", "which", "who", "whom", "this", "that", "these", "those",
+            "kya", "kaun", "kahan", "kab", "kese", "kyun", "main", "mera", "meri", "mere", "tha", "thi", "the",
+            "hai", "hein", "hoon", "aur", "bhi", "tha", "thi", "kar", "karo", "please"
+        }
+        words = [w.lower().strip() for w in re.findall(r'[a-zA-Z0-9]{3,}', query) if w.lower() not in stopwords]
+
+        with self._get_conn() as conn:
+            cursor = conn.cursor()
+            if words:
+                clauses = " OR ".join(["LOWER(message) LIKE ?" for _ in words[:4]])
+                params = [f"%{w}%" for w in words[:4]]
+                cursor.execute(
+                    f"SELECT role, message, agent, timestamp FROM conversations WHERE {clauses} ORDER BY id DESC LIMIT ?",
+                    (*params, limit)
+                )
+            else:
+                like_q = f"%{query.strip().lower()}%"
+                cursor.execute(
+                    "SELECT role, message, agent, timestamp FROM conversations WHERE LOWER(message) LIKE ? ORDER BY id DESC LIMIT ?",
+                    (like_q, limit)
+                )
+            return [dict(r) for r in cursor.fetchall()]
+
+    def search_episodes(self, query: str, limit: int = 3) -> List[Dict]:
+        """Search episodic journals for past timeline events matching query."""
+        if not query or len(query.strip()) < 2:
+            return []
+        words = [w.lower().strip() for w in re.findall(r'[a-zA-Z0-9]{3,}', query) if len(w) >= 3]
+        with self._get_conn() as conn:
+            cursor = conn.cursor()
+            if words:
+                clauses = " OR ".join(["LOWER(summary) LIKE ? OR LOWER(key_events) LIKE ?" for _ in words[:3]])
+                params = []
+                for w in words[:3]:
+                    params.extend([f"%{w}%", f"%{w}%"])
+                cursor.execute(
+                    f"SELECT date, summary, key_events, sentiment FROM episodic_journals WHERE {clauses} ORDER BY id DESC LIMIT ?",
+                    (*params, limit)
+                )
+            else:
+                cursor.execute(
+                    "SELECT date, summary, key_events, sentiment FROM episodic_journals ORDER BY id DESC LIMIT ?",
+                    (limit,)
+                )
+            return [dict(r) for r in cursor.fetchall()]
+
+    def search_relevant_context(self, query: str) -> str:
+        """
+        Dynamic Semantic Recall (RAG):
+        Synthesizes top relevant facts, past conversation snippets, and timeline events
+        matching the specific user query for immediate LLM context injection.
+        """
+        if not query or len(query.strip()) < 2:
+            return ""
+
+        context_blocks = []
+
+        # 1. Matching Facts
+        facts = self.search_facts(query, top_k=4)
+        if facts:
+            fact_strs = []
+            for f in facts:
+                fact_strs.append(f"  • {f['key']}: {f['value']}")
+                self.reinforce_fact(f['key'])
+            context_blocks.append("Matching Facts / Knowledge Graph:\n" + "\n".join(fact_strs))
+
+        # 2. Matching Past Conversations
+        convs = self.search_conversation_history(query, limit=3)
+        if convs:
+            conv_strs = []
+            for c in reversed(convs):
+                sender = "USER" if c['role'] == "user" else "STONIC"
+                msg_preview = c['message'][:130].replace("\n", " ") + ("..." if len(c['message']) > 130 else "")
+                conv_strs.append(f"  • [{sender}]: \"{msg_preview}\"")
+            context_blocks.append("Matching Past Conversations:\n" + "\n".join(conv_strs))
+
+        # 3. Matching Episodes
+        episodes = self.search_episodes(query, limit=2)
+        if episodes:
+            ep_strs = [f"  • {e['date']}: {e['summary']}" for e in episodes]
+            context_blocks.append("Matching Life Timeline Events:\n" + "\n".join(ep_strs))
+
+        # 4. Memory Brain 2.0: Associative Knowledge Graph Connections
+        graph_links = self.search_graph_context(query)
+        if graph_links:
+            context_blocks.append("Associative Knowledge Graph Connections:\n" + "\n".join(graph_links))
+
+        if not context_blocks:
+            return ""
+
+        return "=== DYNAMICALLY RECALLED RELEVANT MEMORY (Use these past details naturally!) ===\n" + "\n\n".join(context_blocks) + "\n=========================================================================="
 
     # ---- TASK LOGGING ----
     def log_task(self, agent: str, command: str, result: str, duration: float):
@@ -248,6 +823,20 @@ class MemoryDB:
             cursor.execute("SELECT agent, command, result, duration, timestamp FROM task_history ORDER BY id DESC LIMIT ?", (limit,))
             return [dict(r) for r in cursor.fetchall()]
 
+    def clear_all_memory(self, include_conversations: bool = True) -> bool:
+        """Completely wipes user_facts, episodic_journals, user_habits, emotional_history, and optionally conversations."""
+        with self._get_conn() as conn:
+            cursor = conn.cursor()
+            cursor.execute("DELETE FROM user_facts")
+            cursor.execute("DELETE FROM episodic_journals")
+            cursor.execute("DELETE FROM user_habits")
+            cursor.execute("DELETE FROM emotional_history")
+            if include_conversations:
+                cursor.execute("DELETE FROM conversations")
+            conn.commit()
+        return True
+
 # Singleton instance
 memory_db = MemoryDB()
+
 

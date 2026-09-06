@@ -29,7 +29,7 @@
     <div class="hud-vignette"></div>
 
     <div class="stonic-window-frame" id="app-window-frame">
-      <!-- Top App Titlebar (Minimal Clean) -->
+      <!-- Top App Titlebar (Cockpit Matrix Header) -->
       <header class="app-titlebar">
         <div class="titlebar-left">
           <div class="stonic-brand">
@@ -37,11 +37,47 @@
               <span class="mark-inner"></span>
             </div>
             <span class="brand-name" data-text="STONIC AI">STONIC AI</span>
-            <span class="brand-tag">ENTERPRISE OS v3.0</span>
+            <span class="brand-tag">COCKPIT OS v6.0</span>
           </div>
         </div>
 
+        <!-- Center: 4-Way Dynamic Cockpit Layout Switcher -->
+        <div class="cockpit-mode-nav" id="cockpit-mode-nav">
+          <button class="cockpit-mode-btn active" data-mode="panoramica" title="Panoramica Matrix: Balanced 3-Column Cockpit">
+            <i class="fas fa-border-all"></i>
+            <span>Panoramica</span>
+          </button>
+          <button class="cockpit-mode-btn" data-mode="companion" title="Companion Sanctum: Stonic Voice Core & Dialogue Focus">
+            <i class="fas fa-heart text-pink"></i>
+            <span>Companion</span>
+          </button>
+          <button class="cockpit-mode-btn" data-mode="agents" title="Agent Town War Room: Multi-Agent Dev & Terminal Focus">
+            <i class="fas fa-users-gear text-indigo"></i>
+            <span>Agents</span>
+          </button>
+          <button class="cockpit-mode-btn" data-mode="tactical" title="Tactical Sensor Deck: 3D Globe, ADB Phone & Vision Focus">
+            <i class="fas fa-globe text-emerald"></i>
+            <span>Tactical</span>
+          </button>
+        </div>
+
         <div class="titlebar-right">
+          <!-- Top HUD Quick Omnibar Actions -->
+          <div class="titlebar-quick-actions">
+            <button class="tb-quick-btn" id="btn-toggle-telemetry" title="Toggle Holographic Telemetry Ribbon">
+              <i class="fas fa-chart-simple"></i>
+            </button>
+            <button class="tb-quick-btn" id="btn-open-palette-tb" title="Command Palette (Ctrl+K)">
+              <i class="fas fa-terminal"></i>
+            </button>
+            <button class="tb-quick-btn" id="btn-open-memory-tb" title="Neural Memory Chamber (5-Tier Brain)">
+              <i class="fas fa-brain"></i>
+            </button>
+            <button class="tb-quick-btn" id="btn-open-whiteboard-tb" title="Scratchpad & Whiteboard">
+              <i class="fas fa-pen-nib"></i>
+            </button>
+          </div>
+
           <div class="window-controls">
             <button class="win-btn win-min" title="Minimize">―</button>
             <button class="win-btn win-max" title="Maximize">□</button>
@@ -50,12 +86,77 @@
         </div>
       </header>
 
+      <!-- Holographic Radial Telemetry Ribbon -->
+      <div class="holographic-telemetry-ribbon" id="holographic-telemetry-ribbon">
+        <!-- 1. CPU Radial Gauge -->
+        <div class="telemetry-gauge-card" id="gauge-cpu">
+          <div class="gauge-circle-wrap">
+            <svg class="radial-svg" viewBox="0 0 100 100">
+              <circle class="radial-bg" cx="50" cy="50" r="40"></circle>
+              <circle class="radial-fill stroke-cyan" cx="50" cy="50" r="40"></circle>
+            </svg>
+            <span class="radial-center-text">--%</span>
+          </div>
+          <div class="gauge-meta">
+            <span class="gauge-label"><i class="fas fa-microchip text-cyan"></i> PROCESSOR</span>
+            <span class="gauge-sub">Monitoring...</span>
+          </div>
+        </div>
+
+        <!-- 2. RAM Radial Gauge -->
+        <div class="telemetry-gauge-card" id="gauge-ram">
+          <div class="gauge-circle-wrap">
+            <svg class="radial-svg" viewBox="0 0 100 100">
+              <circle class="radial-bg" cx="50" cy="50" r="40"></circle>
+              <circle class="radial-fill stroke-indigo" cx="50" cy="50" r="40"></circle>
+            </svg>
+            <span class="radial-center-text">--%</span>
+          </div>
+          <div class="gauge-meta">
+            <span class="gauge-label"><i class="fas fa-memory text-indigo"></i> RAM BUFFER</span>
+            <span class="gauge-sub">Active Headroom</span>
+          </div>
+        </div>
+
+        <!-- 3. 5-Tier Living Brain Gauge -->
+        <div class="telemetry-gauge-card" id="gauge-brain">
+          <div class="gauge-circle-wrap">
+            <svg class="radial-svg" viewBox="0 0 100 100">
+              <circle class="radial-bg" cx="50" cy="50" r="40"></circle>
+              <circle class="radial-fill stroke-emerald" cx="50" cy="50" r="40"></circle>
+            </svg>
+            <span class="radial-center-text">5T</span>
+          </div>
+          <div class="gauge-meta">
+            <span class="gauge-label"><i class="fas fa-brain text-emerald"></i> LIVING BRAIN</span>
+            <span class="gauge-sub">5-Tier Cognitive Core</span>
+          </div>
+        </div>
+
+        <!-- 4. Duplex Audio Telemetry Gauge -->
+        <div class="telemetry-gauge-card" id="gauge-audio">
+          <div class="gauge-circle-wrap">
+            <svg class="radial-svg" viewBox="0 0 100 100">
+              <circle class="radial-bg" cx="50" cy="50" r="40"></circle>
+              <circle class="radial-fill stroke-pink" cx="50" cy="50" r="40"></circle>
+            </svg>
+            <span class="radial-center-text">Sarah</span>
+          </div>
+          <div class="gauge-meta">
+            <span class="gauge-label"><i class="fas fa-headphones text-pink"></i> DUPLEX VOICE</span>
+            <span class="gauge-sub">24kHz Sweet HD</span>
+          </div>
+        </div>
+      </div>
+
       <!-- 3-Column Command Center Grid -->
-      <main class="command-grid">
+      <main class="command-grid cockpit-mode-panoramica">
         <!-- ================= LEFT COLUMN ================= -->
         <section class="grid-col col-left">
           <!-- 1. Media Link, Phone Mirroring & Screen Sharing Card -->
           <div class="hud-card media-link-card">
+            <span class="hud-bracket-tl"></span><span class="hud-bracket-tr"></span>
+            <span class="hud-bracket-bl"></span><span class="hud-bracket-br"></span>
             <div class="card-header">
               <div class="header-left">
                 <span class="hud-bullet bullet-cyan"></span>
@@ -232,6 +333,8 @@
 
           <!-- 2. Satellite Stream (World Monitor & Cyber Threat Radar) -->
           <div class="hud-card satellite-card">
+            <span class="hud-bracket-tl"></span><span class="hud-bracket-tr"></span>
+            <span class="hud-bracket-bl"></span><span class="hud-bracket-br"></span>
             <div class="card-header">
               <div class="header-left">
                 <span class="hud-bullet bullet-cyan"></span>
@@ -317,6 +420,8 @@
 
           <!-- 3. Today Headlines -->
           <div class="hud-card headlines-card">
+            <span class="hud-bracket-tl"></span><span class="hud-bracket-tr"></span>
+            <span class="hud-bracket-bl"></span><span class="hud-bracket-br"></span>
             <div class="card-header">
               <div class="header-left">
                 <span class="hud-bullet bullet-cyan"></span>
@@ -340,6 +445,8 @@
         <section class="grid-col col-center">
           <!-- 1. Voice Assistant (Living Core & Emotion Engine) -->
           <div class="hud-card voice-assistant-card exact-sci-fi-box">
+            <span class="hud-bracket-tl"></span><span class="hud-bracket-tr"></span>
+            <span class="hud-bracket-bl"></span><span class="hud-bracket-br"></span>
             <div class="mind-chassis">
               <!-- Left Circuit Controls (Memory, Skills, Soul, Setting) -->
               <div class="circuit-pills-column" id="circuit-pills">
@@ -439,6 +546,8 @@
 
           <!-- 2. Agent Town: Retro Pixel-Art Autonomous Co-working Headquarters -->
           <div class="hud-card agent-town-card exact-pixel-town-card">
+            <span class="hud-bracket-tl"></span><span class="hud-bracket-tr"></span>
+            <span class="hud-bracket-bl"></span><span class="hud-bracket-br"></span>
             <!-- Top Retro Bar -->
             <div class="pixel-town-topbar">
               <div class="pixel-topbar-left">
@@ -634,6 +743,8 @@
         <!-- ================= RIGHT COLUMN: CHAT & COMMAND TERMINAL ================= -->
           <!-- Stonic AI / Neural Chat Console with Dual Tab Architecture -->
           <div class="hud-card terminal-card" id="neural-console-card">
+            <span class="hud-bracket-tl"></span><span class="hud-bracket-tr"></span>
+            <span class="hud-bracket-bl"></span><span class="hud-bracket-br"></span>
             <!-- Console Card Header with Tabs -->
             <div class="card-header console-header">
               <div class="header-left console-tab-nav">
@@ -1185,35 +1296,84 @@ Select a report type above and click Generate Report.</pre
     </div>
 
     <!-- 7. Memory Modal -->
+    <!-- 7. Neural Memory Chamber (5-Tier Cognitive Brain) -->
+    <!-- 7. Stonic Living Memory & Bio-Data Chamber -->
     <div class="hud-modal-overlay" id="modal-memory">
-      <div class="hud-modal-box">
+      <div class="hud-modal-box memory-modal-expanded">
         <div class="modal-header">
-          <span class="modal-title"
-            ><i class="fas fa-brain" class="icon-cyan"></i> MEMORY CIRCUIT -
-            LIVING CONTEXT</span
-          >
-          <button class="modal-close-btn" data-close="modal-memory">✕</button>
+          <span class="modal-title">
+            <i class="fas fa-brain icon-cyan"></i> STONIC LIVING MEMORY &amp; BIO-DATA
+          </span>
+          <div class="header-actions">
+            <button class="modal-mini-btn" id="btn-weekly-recap" title="Generate 7-Day Life Story Digest" style="color: #c084fc; border-color: rgba(192, 132, 252, 0.4); font-size: 11px; padding: 4px 8px;"><i class="fas fa-scroll"></i> Weekly Story</button>
+            <button class="modal-mini-btn" id="btn-consolidate-memory" title="Run Dream/Sleep Memory Consolidation" style="color: #38bdf8; border-color: rgba(56, 189, 248, 0.4); font-size: 11px; padding: 4px 8px;"><i class="fas fa-moon"></i> Sleep Consolidation</button>
+            <button class="modal-mini-btn" id="btn-clear-all-memory" title="Wipe All Memory (Clean Slate)" style="color: #ef4444; border-color: rgba(239, 68, 68, 0.4); font-size: 11px; padding: 4px 8px;"><i class="fas fa-trash-alt"></i> Clear All</button>
+            <button class="modal-mini-btn" id="btn-refresh-memory" title="Refresh Live Memory"><i class="fas fa-sync-alt"></i></button>
+            <button class="modal-close-btn" data-close="modal-memory">✕</button>
+          </div>
         </div>
         <div class="modal-body">
-          <p class="modal-intro">
-            Stored context parameters that Jarvis remembers across
-            conversations:
-          </p>
-          <div class="memory-list" id="memory-items-list"></div>
-          <div class="add-memory-row">
-            <input
-              type="text"
-              id="new-mem-key"
-              class="modal-input w-38p"
-              placeholder="Key (e.g. Project Goal)"
-            />
-            <input
-              type="text"
-              id="new-mem-val"
-              class="modal-input w-48p"
-              placeholder="Value (e.g. Autonomous AI)"
-            />
-            <button class="modal-pill-btn" id="btn-add-memory">+ Add</button>
+          <div class="memory-chamber-header">
+            <div class="memory-header-info">
+              <span class="memory-chip"><i class="fas fa-database"></i> <span id="mem-count-total">0</span> Learned Items</span>
+              <span class="memory-chip text-pink" id="mem-affective-trend"><i class="fas fa-heart-pulse"></i> Attuned to Abdullah</span>
+            </div>
+          </div>
+
+          <!-- Clean Human-Readable Memory Text Notebook View -->
+          <div class="memory-text-notebook custom-scroll" id="memory-items-list" style="max-height: 280px; overflow-y: auto;"></div>
+
+          <!-- Simple & Powerful Direct Text Input Area -->
+          <div class="simple-memory-input-card">
+            <div class="memory-input-label">
+              <i class="fas fa-pen-fancy text-cyan"></i>
+              <span>Add / Update Memory (Apna bio-data, habit ya koi bhi update yahan likhein ya mic se bolein):</span>
+            </div>
+            <textarea 
+              id="biodata-input" 
+              class="simple-memory-textarea" 
+              rows="3" 
+              placeholder="Yahan type karein ya mic se bolein... (e.g. 'Mera naam Abdullah hai, Lahore me rehta hoon, AI dev hoon, raat ko 3 baje tak code karta hoon, strong black coffee bohot pasand hai')..."
+            ></textarea>
+            
+            <div class="simple-memory-actions">
+              <div class="simple-quick-chips">
+                <span class="bio-chip" data-template="Mera naam Abdullah Asim hai, main Lahore me rehta hoon.">👤 Identity</span>
+                <span class="bio-chip" data-template="Main AI &amp; systems developer hoon (Python, JS, Linux).">💻 Work</span>
+                <span class="bio-chip" data-template="Aksar raat ko 3 baje tak coding karta hoon (night owl).">🌙 Night Routine</span>
+                <span class="bio-chip" data-template="Mujhe strong black coffee pasand hai.">☕ Coffee</span>
+              </div>
+              <div class="memory-action-buttons">
+                <button type="button" class="biodata-mic-btn" id="btn-biodata-mic" title="Voice Dictation (Mic se bol kar likhein)">
+                  <i class="fas fa-microphone"></i>
+                  <span class="mic-label">Dictate</span>
+                </button>
+                <button type="button" class="simple-memory-submit-btn" id="btn-absorb-biodata">
+                  <i class="fas fa-brain"></i>
+                  <span>Save to Memory</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="biodata-feedback" id="biodata-feedback" style="display: none;"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Weekly Life Story Digest Modal -->
+    <div class="hud-modal-overlay" id="modal-weekly-story" style="display: none;">
+      <div class="hud-modal-box" style="max-width: 640px;">
+        <div class="modal-header">
+          <span class="modal-title">
+            <i class="fas fa-scroll icon-purple"></i> STONIC'S WEEKLY LIFE STORY DIGEST
+          </span>
+          <button class="modal-close-btn" data-close="modal-weekly-story">✕</button>
+        </div>
+        <div class="modal-body" id="weekly-story-body" style="padding: 20px; line-height: 1.6;">
+          <div style="text-align: center; color: var(--text-muted); padding: 24px 0;">
+            <i class="fas fa-spinner fa-spin fa-2x text-purple"></i>
+            <div style="margin-top: 10px; font-size: 13px;">Synthesizing past 7 days episodic timeline...</div>
           </div>
         </div>
       </div>

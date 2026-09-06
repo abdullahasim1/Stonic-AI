@@ -2,7 +2,7 @@
 // WEBSOCKET MODULE (websocket.js)
 // =========================================================
 
-import { state, clientId, playSciFiSound } from "./state.js";
+import { state, clientId, playSciFiSound, extractCleanMessage } from "./state.js";
 import {
   appendChatMessage,
   startStreamMessage,
@@ -176,7 +176,8 @@ export function handleServerMessage(data, callbacks = {}) {
       (state.activeConsoleTab === "agents"
         ? state.selectedAgent || "ALICE"
         : "STONIC");
-    finishStreamMessage(data.response, targetAgent);
+    const cleanText = extractCleanMessage(data.response);
+    finishStreamMessage(cleanText, targetAgent);
 
     if (data.delegated_agent) {
       triggerAgentVictory(data.delegated_agent);
@@ -196,7 +197,7 @@ export function handleServerMessage(data, callbacks = {}) {
     }
 
     if (callbacks.onSpeakVoice) {
-      callbacks.onSpeakVoice(data.response, targetAgent, null, data.emotion);
+      callbacks.onSpeakVoice(cleanText, targetAgent, null, data.emotion);
     }
 
     if (data.execution) {
@@ -224,9 +225,40 @@ export function handleServerMessage(data, callbacks = {}) {
         data.message.substring(0, 55) + "...",
       );
     }
+  } else if (data.type === "companion_care") {
+    playSciFiSound("activate");
+    if (typeof window.showToast === "function") {
+      window.showToast(`🌸 ${data.message}`, "memory");
+    }
+    appendChatMessage(
+      "STONIC",
+      `🌸 **[STONIC COMPANION CARE]**\n${data.message}`,
+      "msg-jarvis",
+      "STONIC"
+    );
+    if (callbacks.onSpeakVoice) {
+      callbacks.onSpeakVoice(data.message, "STONIC", null, "Caring");
+    }
+    if (callbacks.onTownSpeech) {
+      callbacks.onTownSpeech("STONIC", data.message.substring(0, 55) + "...");
+    }
   } else if (data.type === "circuits_updated") {
     state.circuitsData = data.circuits;
     if (callbacks.onCircuitsUpdated) callbacks.onCircuitsUpdated(data.circuits);
+  } else if (data.type === "memory_learned") {
+    playSciFiSound("activate");
+    const fact = data.fact || {};
+    const key = (fact.key || "Fact").replace(/[_-]/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+    const val = fact.value || "";
+    const cat = fact.category ? fact.category.replace(/[_-]/g, " ").toUpperCase() : "FACT";
+
+    if (typeof window.showToast === "function") {
+      window.showToast(`🧠 Stonic ne yaad rakh liya [${cat}]: ${key} ➔ "${val}"`, "memory");
+    }
+
+    if (typeof window.renderMemoryItems === "function") {
+      window.renderMemoryItems();
+    }
   } else if (data.type === "whiteboard_draw" && callbacks.onWhiteboardDraw) {
     callbacks.onWhiteboardDraw(data);
   }

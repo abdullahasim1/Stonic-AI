@@ -16,7 +16,12 @@ const http = require("http");
 const fs = require("fs");
 
 // Optimize Linux GPU rendering and silence harmless VSync / GL warnings
-if (process.platform === "linux") {
+if (
+  process.platform === "linux" &&
+  typeof app !== "undefined" &&
+  app &&
+  app.commandLine
+) {
   app.commandLine.appendSwitch("disable-gpu-vsync");
   app.commandLine.appendSwitch("enable-gpu-rasterization");
   app.commandLine.appendSwitch("enable-zero-copy");
@@ -175,6 +180,24 @@ function createMainWindow() {
     },
   });
 
+  // Ensure fresh scripts are loaded without stale cache
+  mainWindow.webContents.session.clearCache();
+
+  // Forward frontend browser console messages to CLI for immediate visibility
+  mainWindow.webContents.on(
+    "console-message",
+    (event, level, message, line, sourceId) => {
+      const filename = sourceId ? path.basename(sourceId) : "app";
+      const levelStr =
+        level === 3
+          ? "❌ [UI Error]"
+          : level === 2
+            ? "⚠️ [UI Warn]"
+            : "💬 [UI]";
+      console.log(`${levelStr} ${message} (${filename}:${line})`);
+    },
+  );
+
   // Load Dashboard URL
   mainWindow.loadURL(DASHBOARD_URL);
 
@@ -295,6 +318,12 @@ function setupAppMenu() {
           click: () => mainWindow && mainWindow.reload(),
         },
         {
+          label: "Hard Reload (Ignore Cache)",
+          accelerator: "CmdOrCtrl+Shift+R",
+          click: () =>
+            mainWindow && mainWindow.webContents.reloadIgnoringCache(),
+        },
+        {
           label: "Toggle Fullscreen",
           accelerator: "F11",
           click: () =>
@@ -302,6 +331,11 @@ function setupAppMenu() {
         },
         {
           label: "Toggle Developer Tools",
+          accelerator: "F12",
+          click: () => mainWindow && mainWindow.webContents.toggleDevTools(),
+        },
+        {
+          label: "Toggle Developer Tools (Alt)",
           accelerator: "CmdOrCtrl+Shift+I",
           click: () => mainWindow && mainWindow.webContents.toggleDevTools(),
         },

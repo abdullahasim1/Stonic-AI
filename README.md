@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <b>Iron-Man Level Autonomous Command Center, 2D Living "Agent Town" Simulation, and Multi-Agent Persona Engine with Android ADB & Linux OS Automation.</b>
+  <b>Iron-Man Level Autonomous Command Center, 2D Living "Agent Town" Simulation, Stonic Living Emotional Companion, and Multi-Agent Persona Engine with Android ADB & Linux OS Automation.</b>
 </p>
 
 <p align="center">
@@ -21,15 +21,67 @@
 
 ## 🌌 Overview
 
-**Jarvis AI** is a next-generation, cyberpunk-styled autonomous desktop command center. It bridges natural language reasoning (Google Gemini / Anthropic Claude) directly with **hardware automation**, **Linux kernel orchestration**, and a **living, simulated 2D pixel world ("Agent Town")**.
+**Jarvis AI** is a next-generation, cyberpunk-styled autonomous desktop command center. It bridges natural language reasoning (Google Gemini / Anthropic Claude) directly with **hardware automation**, **Linux kernel orchestration**, a **living, simulated 2D pixel world ("Agent Town")**, and **Stonic AI — a warm, human-like emotional AI companion** powered by a persistent 5-Tier living memory brain.
 
-Whether controlling your connected Android phone over wireless ADB, diagnosing rogue system processes, conducting live cyber-threat intelligence sweeps, or watching resident AI agents walk, chat, and drink coffee in their virtual office, Jarvis delivers a true sci-fi AI partner experience.
+Whether controlling your connected Android phone over wireless ADB, diagnosing rogue system processes, conducting live cyber-threat sweeps, chatting with Stonic about your daily life and routine in natural Roman Urdu/English, or watching resident AI agents interact in their virtual office, Jarvis delivers a true sci-fi AI partner experience.
 
 ---
 
 ## ✨ Key Features
 
-### 1. 🏢 2D Living "Agent Town" Simulation
+#### 1. 🌸 Stonic AI — Human-Like Emotional Companion & Living Memory
+
+- **Empathetic Companion Persona**: Sweet, warm, caring, and affectionate personality speaking naturally in Roman Urdu and English. Zero robotic sound bites or canned responses.
+- **Continuous Hands-Free Duplex Voice Loop ("START AI" ➜ "STOP AI")**:
+  - **1-Click Continuous Conversation**: Click **`START AI`** to engage. The button switches to an active pulsing cyan **`STOP AI`**.
+  - **Unbroken Hands-Free Loop**: Stonic speaks ➜ microphone automatically opens upon speech finish ➜ user speaks ➜ Stonic responds instantly (<500ms) ➜ mic reopens automatically.
+  - **No Repeated Clicks**: Conversation continues naturally turn after turn until you explicitly click **`STOP AI`**.
+- **Modern Human Chat Experience & Layout**:
+  - **Natural Chat Alignment**: User messages cleanly aligned on the **RIGHT** side with amber bubbles; Stonic responses aligned on the **LEFT** side with soft companion pink accents.
+  - **Clean Header Identity**: Uncluttered headers showing **You** and **Stonic** with timestamps. All robotic labels (`Core AI`, `STONIC AI`, technical pills) removed.
+  - **Multi-Layer Anti-JSON-Leak Shield**: Backend regex/parser unpacker (`_extract_clean_reply`) paired with frontend sanitizer (`extractCleanMessage`) guaranteeing that raw JSON payloads, action tags, or tool envelopes never leak into screen text or speech.
+- **5-Tier Living Memory Brain & Cognitive Learning Architecture**:
+  - **Tier 1 (Working Memory)**: Immediate conversation state, token buffers, and multi-turn context.
+  - **Tier 2 (Episodic Timeline & Daily Journals)**: Milestone memory recording important dates, life events, and autonomous daily reflections.
+  - **Tier 3 (Semantic Knowledge Graph & Contradiction Resolution)**: User bio-data, identity, profession, location, and automatic tracking of updates over time.
+  - **Tier 4 (Procedural Habits)**: Behavioral routines (night-owl coding until 3 AM, chai/coffee preferences, observed frequencies).
+  - **Tier 5 (Affective & Mood Tracking)**: Real-time sentiment analysis and emotional trajectory adapting tone to your feelings.
+  - **Dynamic Semantic Recall (RAG Engine)**: Every user query automatically searches and retrieves relevant facts, past conversation turns, and episodic milestones to inject into Stonic's prompt.
+  - **Memory Brain 2.0 (Cognitive Mastery)**:
+    - **Ebbinghaus Forgetting & Reinforcement Curve**: Memories are dynamically reinforced with each access (`access_count`); obsolete trivia decays gracefully, keeping prompt tokens laser-focused.
+    - **Associative Knowledge Graph (GraphRAG)**: Multi-hop entity connections (`entity_links`) linking people, projects, and tech stacks for relational reasoning.
+    - **Permanent Core Memories**: High-impact emotional moments and milestone achievements anchored permanently (`⭐ Core Memory`).
+    - **Dream / Sleep Memory Consolidation**: Autonomous consolidation cycle purging decay, organizing nodes, and preparing Stonic for the next day.
+  - **Deeper Roman Urdu Cognitive Extraction**: Recognizes tech stacks (`Flutter`, `FastAPI`, `Python`), dislikes (*"zeher lagta hai"*, *"pasand nahi"*), devices (*"mera MacBook laptop"*), goals (*"agle maheene app launch karna hai"*), and relationships seamlessly from casual talk.
+  - **People & Relationships Graph**: Dedicated section in the Memory Chamber UI visualizing friends, family, partners, and colleagues with relation tags.
+  - **Autonomous Daily Reflection & Proactive Recall**: Automatically summarizes conversation sessions into episodic journals and uses yesterday's focus to proactively check in on you during greetings.
+  - **Weekly Life Story Digest**: Synthesizes past 7 days of episodic journals into an inspiring companion narrative and milestone recap modal (`📜 Weekly Story`).
+  - **Proactive Care & Screen-Time Companion**:
+    - **Fatigue Sentinel**: Alerts user after 90+ minutes of continuous screen focus to stretch and drink water.
+    - **Night Owl Care**: Past 1:00 AM, Stonic checks in with warm care about health and rest.
+  - **Multimodal Screen Vision & Code Awareness**:
+    - Click **`👁️`** in the chat bar or say *"Stonic screen dekho"* / *"error inspect karo"*. Stonic captures the screen and analyzes open code/errors via Gemini 2.0 / 1.5 Flash.
+  - **24/7 Mobile / Telegram Companion Bridge**:
+    - Connects your phone to Stonic via Telegram using outbound long-polling (zero port-forwarding needed). Chat on mobile, and everything syncs seamlessly with desktop memory!
+  - **Real-Time "Memory Learned" HUD Indicator**: Dispatches live WebSocket events displaying a glowing toast (`🧠 Stonic ne yaad rakh liya: [Category] ➔ "[Value]"`) and auto-updates the Memory Chamber without page reload.
+  - **1-Click "Clear All" Memory Button**: Clean-slate memory wipe button in the Memory Chamber header allows instantaneous reset of all stored facts, habits, journals, and history.
+- **Conversational Bio-Data Absorption**:
+  - Direct plain-text input area (`#biodata-input`) where you can paste or type your bio-data, routine, and thoughts.
+  - **Voice Dictation (`Dictate`)**: Speak in Urdu or English via microphone directly into the memory input.
+  - **Inspiration Quick Chips**: One-click starter prompts for Identity, Work, Night Routine, and Coffee.
+  - Instant learning feedback with celebratory audio cues and companion spoken replies.
+- **Clean Living Notebook UI**:
+  - Organized into **Personal Profile & Bio-Data**, **People & Relationships**, **Tech Stack & Dev Arsenal**, **Dislikes & Avoidances**, **Associative Knowledge Graph Links**, **Daily Routines & Observed Habits**, and **Life Milestones & Timeline**.
+  - Inline `✕` delete buttons on every memory item for effortless editing.
+- **100% Spontaneous Dynamic Greetings**:
+  - Time-aware greetings (Morning, Afternoon, Evening, Late-Night) acknowledging real-world habits, recent day reflections, and emotional state.
+  - High-fidelity expressive TTS voice (ElevenLabs) with audio-reactive glowing halo animation.
+- **Sub-500ms Instant Response Architecture**:
+  - Optimized LLM gateway with smart connection caching, preventing latency stalls on dead local proxies.
+
+---
+
+### 2. 🏢 2D Living "Agent Town" Simulation
 
 - **Autonomous Navigation & Pathfinding**: Agents walk around the office using procedural A\*-like waypoint navigation (`getPathTo`), moving between desks, doorways, and breakroom spots without clipping.
 - **Realistic Kinematics**: Sinusoidal leg swings, body bobbing, arm stride cycles, and directional eye pupil tracking.
@@ -46,31 +98,33 @@ Whether controlling your connected Android phone over wireless ADB, diagnosing r
 
 ---
 
-### 2. 🎭 Dynamic Named Agent Personas
+### 3. 🎭 Dynamic Named Agent Personas
 
-Mention any agent by name (`Bob`, `Carol`, `Dave`, `Alice`, `@bob`, `@carol`, etc.) to route commands directly to that specialist with custom character voices, styles, and neon chat cards:
+Mention any agent by name (`Stonic`, `Bob`, `Carol`, `Dave`, `Alice`, `@bob`, `@stonic`, etc.) to route commands directly to that specialist with custom character voices, styles, and neon chat cards:
 
-|   Agent   |                Specialty                |     Color & Badge      |       Icon       | Authentic Tone & Focus                                                                                     |
-| :-------: | :-------------------------------------: | :--------------------: | :--------------: | :--------------------------------------------------------------------------------------------------------- |
-| **ALICE** |    **Executive Strategy & AI Lead**     |  `#38bdf8` Royal Cyan  | `fa-chess-queen` | Central orchestrator, high-level architecture, persistent memory synthesis, multi-agent teamwork.          |
-|  **BOB**  |        **Linux Dev & OS Healer**        | `#f97316` Neon Orange  |  `fa-terminal`   | Terminal hacker, bash automation, top processes, memory killer, daemon healer, diagnostics.                |
-| **CAROL** |  **Mobile ADB & Hardware Specialist**   |  `#ef4444` Coral Red   | `fa-mobile-alt`  | High-energy Android engineer, ADB bridge, WhatsApp automation, screen wake/unlock, battery telemetry.      |
-| **DAVE**  | **Cyber Threat & Global Intel Analyst** | `#a855f7` Cyber Purple | `fa-shield-alt`  | Tactical military-grade intel officer, cyber threat radar, satellite tracking (ISS), live internet search. |
+|   Agent    |                Specialty                 |      Color & Badge       |       Icon       | Authentic Tone & Focus                                                                                       |
+| :--------: | :--------------------------------------: | :----------------------: | :--------------: | :----------------------------------------------------------------------------------------------------------- |
+| **STONIC** | **Human-Like Companion & Living Memory** | `#ec4899` Companion Pink |    `fa-heart`    | Sweet, caring, pyari female companion in Roman Urdu/English with 5-tier living memory and emotional empathy. |
+| **ALICE**  |  **Executive Strategy & Architecture**   |   `#38bdf8` Royal Cyan   | `fa-chess-queen` | Central orchestrator, high-level planning, workflow management, multi-agent teamwork.                        |
+|  **BOB**   |        **Linux Dev & OS Healer**         |  `#f97316` Neon Orange   |  `fa-terminal`   | Terminal hacker, bash automation, top processes, memory killer, daemon healer, diagnostics.                  |
+| **CAROL**  |   **Mobile ADB & Hardware Specialist**   |   `#ef4444` Coral Red    | `fa-mobile-alt`  | High-energy Android engineer, ADB bridge, WhatsApp automation, screen wake/unlock, battery telemetry.        |
+|  **DAVE**  | **Cyber Threat & Global Intel Analyst**  |  `#a855f7` Cyber Purple  | `fa-shield-alt`  | Tactical military-grade intel officer, cyber threat radar, satellite tracking (ISS), live internet search.   |
 
 ---
 
-### 3. 🖥️ Standalone Native Desktop Application
+### 4. 🖥️ Standalone Native Desktop Application
 
-- **Zero-Friction Launch**: Runs as a true desktop application (powered by Electron) with no browser address bar or tabs.
+- **1-Click Desktop Icon Launch**: No need to open terminal or type bash commands! Launch directly by double-clicking the desktop icon or searching from the Ubuntu Applications Menu.
+- **Auto Environment Discovery**: `run_desktop.sh` automatically detects Node.js and NVM paths in GUI non-interactive shells.
 - **Managed Backend Lifecycle**: Electron automatically checks, spawns, and cleans up the Python FastAPI server process (`server.py`).
-- **Ubuntu Desktop & App Menu Shortcuts**: Registered directly in `~/Desktop/Jarvis AI.desktop` and `~/.local/share/applications/`.
-- **System Tray Integration**: Persistent Ubuntu top-bar tray icon with Quick Show/Hide and status menu.
+- **Ubuntu Desktop & App Menu Shortcuts**: Registered in `~/Desktop/jarvis-ai.desktop` and `~/.local/share/applications/jarvis-ai.desktop`.
+- **System Tray & Dock Support**: Persistent tray icon and seamless Ubuntu Dock "Add to Favorites" / "Pin to Dash" support.
 - **Global Summon Shortcut**: Press **`Ctrl + Alt + J`** from any application to toggle Jarvis on/off screen.
-- **Holographic Boot Splash**: Animated Arc Reactor boot sequence while the neural matrix initializes.
+- **DevTools & Hard Refresh**: Press **`F12`** for DevTools inspector and **`Ctrl + Shift + R`** for instant hard reload.
 
 ---
 
-### 4. 🎛️ Tactical Sci-Fi HUD & Telemetry
+### 5. 🎛️ Tactical Sci-Fi HUD & Telemetry
 
 - **Telemetry Gauges**: Real-time circular liquid gauges tracking CPU load, RAM usage, active Agent Town nodes, and ADB connectivity.
 - **Spotlight Command Palette (`Ctrl + K`)**: Instant keyboard search and quick action trigger across all tools, agents, and system controls.
@@ -79,12 +133,13 @@ Mention any agent by name (`Bob`, `Carol`, `Dave`, `Alice`, `@bob`, `@carol`, et
   - 🟢 **Focus / Executing**: Matrix Emerald
   - 🔴 **Urgent / Warning**: Crimson Alert
   - 🟣 **Curious / Reasoning**: Violet Pulse
+  - 🌸 **Empathetic / Companion**: Rose Pink
 - **Interactive Code Runner**: Code execution inspector with syntax highlighting, memory usage stats, and duration counters.
 - **Three.js Holographic Matrix Core**: Real-time 3D particle orb reacting to voice and command processing.
 
 ---
 
-### 5. 📱 Android ADB Bridge & Linux Control
+### 6. 📱 Android ADB Bridge & Linux Control
 
 - **Android Phone Automation**:
   - `check phone`: Battery level, Wi-Fi status, charging state, device model.
@@ -105,37 +160,46 @@ Mention any agent by name (`Bob`, `Carol`, `Dave`, `Alice`, `@bob`, `@carol`, et
 
 ```
 Jarvis AI/
-├── agents/                  # Resident Agent Personas, Logic & Memory
-│   ├── jarvis_agent.py      # Core Agent Orchestrator & Persona Engine
-│   └── memory_db.py         # SQLite Persistent Memory & Profile Knowledge Base
-├── electron/                # Desktop Application Core
-│   ├── main.js              # Electron Main Process & Lifecycle Manager
-│   └── splash.html          # Holographic Boot Splash Screen
-├── plugins/                 # Extensible Circuit Plugins (e.g. Weather Expert)
-├── services/                # Specialized Microservices
-│   ├── llm_gateway.py       # Multi-Model AI Gateway (Gemini, Claude)
-│   └── tts_engine.py        # Natural Text-to-Speech Audio Synthesis
-├── tools/                   # Autonomous Tool Libraries
-│   ├── adb_bridge.py        # Android Debug Bridge Automation
-│   └── system_tools.py      # Linux OS Kernel & File System Tools
-├── ui/                      # Frontend Command Center Interface
+├── agents/                       # Resident Agent Personas, Logic & Memory
+│   ├── jarvis_agent.py           # Core Agent Orchestrator & Persona Engine
+│   └── memory_db.py              # SQLite 5-Tier Persistent Living Memory DB
+├── data/                         # Persistent Application Databases & Cache
+│   ├── memory.db                 # SQLite Knowledge Graph, Habits & Milestones
+│   └── agent_state.json          # Agent Town & Persona Persistence
+├── electron/                     # Desktop Application Core
+│   ├── main.js                   # Electron Main Process & Lifecycle Manager
+│   └── splash.html               # Holographic Boot Splash Screen
+├── logs/                         # Desktop Launcher & Runtime Logs
+│   └── desktop_launcher.log     # Background GUI Launch Logs
+├── plugins/                      # Extensible Circuit Plugins (e.g. Weather Expert)
+├── services/                     # Specialized Microservices
+│   ├── llm_gateway.py            # Multi-Model AI Gateway (Gemini, Claude, FreeLLM)
+│   └── tts_engine.py             # Natural Expressive TTS (ElevenLabs, Edge-TTS)
+├── tools/                        # Autonomous Tool Libraries
+│   ├── adb_bridge.py             # Android Debug Bridge Automation
+│   └── system_tools.py           # Linux OS Kernel & File System Tools
+├── ui/                           # Frontend Command Center Interface
 │   ├── static/
-│   │   ├── assets/          # High-Res Arc Reactor Icons (PNG & SVG)
-│   │   ├── css/style.css    # Sci-Fi Cyberpunk HUD Stylesheet
-│   │   └── js/              # Modular ES6 JavaScript Architecture
+│   │   ├── assets/               # High-Res Arc Reactor Icons (PNG & SVG)
+│   │   ├── css/style.css         # Sci-Fi Cyberpunk HUD Stylesheet
+│   │   └── js/                   # Modular ES6 JavaScript Architecture
 │   │       ├── modules/
-│   │       │   ├── agent_town.js     # 2D Canvas Living Simulation Engine
-│   │       │   ├── chat_terminal.js  # Persona Streaming Chat & Badges
-│   │       │   ├── websocket.js      # WebSocket Pipeline & Intent Router
-│   │       │   └── telemetry.js      # System Metrics & Circular Gauges
-│   │       └── dashboard.js          # Main UI Initializer
+│   │       │   ├── agent_town.js         # 2D Canvas Living Simulation Engine
+│   │       │   ├── chat_terminal.js      # Persona Streaming Chat & Badges
+│   │       │   ├── circuit_modals.js     # Living Memory Notebook & Dialogs
+│   │       │   ├── layout_manager.js     # Radial Gauges & Telemetry HUD
+│   │       │   ├── voice_assistant.js    # Mic Telemetry & Audio Reactive Halo
+│   │       │   ├── websocket.js          # WebSocket Pipeline & Intent Router
+│   │       │   └── state.js              # Central State Store & Audio FX
+│   │       └── dashboard.js              # Fault-Tolerant Modular Initializer
 │   └── templates/
-│       └── dashboard.html   # Command Center HTML Template
-├── jarvis-ai.desktop        # Linux FreeDesktop Application Shortcut
-├── package.json             # Desktop App Dependencies & Build Scripts
-├── requirements.txt         # Python Backend Dependencies
-├── run_desktop.sh           # One-Click Executable Desktop Launcher
-└── server.py                # FastAPI Web & WebSocket Server
+│       └── dashboard.html        # Command Center HTML Template
+├── install_desktop_icon.sh       # 1-Click Desktop & App Menu Installer
+├── jarvis-ai.desktop             # Linux FreeDesktop Application Shortcut
+├── package.json                  # Desktop App Dependencies & Build Scripts
+├── requirements.txt              # Python Backend Dependencies
+├── run_desktop.sh                # Enhanced GUI-Ready Desktop Launcher
+└── server.py                     # FastAPI Web & WebSocket Server
 ```
 
 ---
@@ -175,13 +239,27 @@ Jarvis AI/
    npm install
    ```
 
-4. **Configure Environment Variables**:
+4. **Install 1-Click Desktop Launcher & Icon**:
+
+   ```bash
+   ./install_desktop_icon.sh
+   ```
+
+   _This automatically registers Jarvis AI on your **Desktop Screen** and in the **Ubuntu Applications Menu**._
+
+5. **Configure Environment Variables**:
    Create a `.env` file in the root directory:
 
    ```env
    # LLM API Keys (At least one required for full reasoning)
    GEMINI_API_KEY=your_gemini_api_key_here
    ANTHROPIC_API_KEY=your_anthropic_api_key_here
+
+   # Ultra-Realistic Human Voice (ElevenLabs Neural Voice for Stonic)
+   ELEVENLABS_API_KEY=your_elevenlabs_key_here
+   STONIC_VOICE_ID=0mLOQqwA3kovxF1ID7z6        # Primary Stonic Voice
+   STONIC_ALT_VOICE_ID=jqcCZkN6Knx8BJ5TBdYR    # Alternate Expressive Voice
+   STONIC_VOICE_3_ID=jdrqQ2ZMWENd1cuRByWG      # Companion Expressive Voice 3
 
    # Optional Settings
    PORT=8000
@@ -192,9 +270,13 @@ Jarvis AI/
 
 ## 🖥️ Running the Application
 
-### Option A: As a Standalone Desktop App (Recommended)
+### Option A: From Desktop Icon (Recommended - Zero Terminal!)
 
-Run the desktop launcher:
+- Double-click the **"Jarvis AI Command Center"** icon on your Desktop.
+- Or press **Super (Windows) key**, type **"Jarvis"**, and press Enter.
+- _Tip: Right-click the icon in Ubuntu Dock and select **"Add to Favorites"** for permanent 1-click access!_
+
+### Option B: From Terminal
 
 ```bash
 ./run_desktop.sh
@@ -202,29 +284,27 @@ Run the desktop launcher:
 npm start
 ```
 
-_Or simply double-click the **"Jarvis AI"** shortcut on your Ubuntu Desktop!_
+### Option C: In Headless / Web Browser Mode
 
-### Option B: In Headless / Web Browser Mode
-
-Start only the Python backend:
+Start the Python backend:
 
 ```bash
 source venv/bin/activate
 python server.py
 ```
 
-Then open your browser and navigate to:
-
-```
-http://127.0.0.1:8000/
-```
+Then navigate to `http://127.0.0.1:8000/` in your browser.
 
 ---
 
-## ⌨️ Example Commands
+## ⌨️ Example Commands & Interactions
 
-You can interact via the **Chat Input**, the **Spotlight Palette (`Ctrl + K`)**, or voice:
+You can interact via **Voice (Mic)**, **Chat Input**, or **Spotlight Palette (`Ctrl + K`)**:
 
+- **Stonic AI Companion**:
+  - _"Stonic, mera naam Abdullah hai aur main Lahore me AI develop karta hoon"_ (Absorbed directly into memory)
+  - _"Stonic, meri routine aur habits kya hain?"_
+  - _"Stonic, aaj mera mood thora thaka hua hai, kuch pyari baat karo"_
 - **Agent Addressing**:
   - `"Bob, check CPU load and list top processes"`
   - `"Carol, unlock my phone and check battery status"`
@@ -240,7 +320,7 @@ You can interact via the **Chat Input**, the **Spotlight Palette (`Ctrl + K`)**,
   - `"unlock phone"`
   - `"send whatsapp to +923001234567 saying Meeting in 10 minutes"`
 - **Global Intel**:
-  - `"weather in Karachi"`
+  - `"weather in Lahore"`
   - `"where is the ISS right now?"`
   - `"search web for quantum computing breakthroughs"`
 
@@ -252,17 +332,17 @@ You can interact via the **Chat Input**, the **Spotlight Palette (`Ctrl + K`)**,
 | ---------------------- | ------------------------------------------------------ |
 | **`Ctrl + Alt + J`**   | Global Summon / Hide Jarvis Window anywhere on desktop |
 | **`Ctrl + K`**         | Open Spotlight Command Palette                         |
-| **`F11`**              | Toggle Fullscreen Command Center mode                  |
-| **`Ctrl + R`**         | Reload Interface                                       |
-| **`Ctrl + Shift + I`** | Toggle Developer DevTools                              |
+| **`F12`**              | Open Developer DevTools Inspector                      |
+| **`Ctrl + Shift + R`** | Instant Hard Reload Interface & Clear Cache            |
+| **`F11`**              | Toggle Fullscreen Command Center Mode                  |
 
 ---
 
 ## 🛡️ Privacy & Security
 
-- **Local Execution**: Tools, ADB commands, shell processes, and memory SQLite databases run strictly on your local machine.
+- **Local Execution**: Tools, ADB commands, shell processes, and SQLite 5-Tier Memory databases run strictly on your local machine.
 - **Protected Environment**: Environment variables and API keys in `.env` are protected by `.gitignore` and never committed or broadcasted.
-- **Process Boundaries**: All shell commands executed by Bob or system tools require explicit local execution permissions.
+- **Local SQLite DB**: Bio-data and memory entries are stored safely on your machine in `data/memory.db`.
 
 ---
 

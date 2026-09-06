@@ -12,8 +12,41 @@ class TTSEngine:
     VOICE_PRESETS = {
         "stonic": {
             "edge": "en-US-JennyNeural",  # Crisp, intelligent, natural female AI
-            "elevenlabs_id": "EXAVITQu4vr4xnSDxMaL",  # Sarah (Ultra-expressive, warm, natural emotional female)
+            "elevenlabs_id": os.environ.get("STONIC_VOICE_ID", "0mLOQqwA3kovxF1ID7z6"),  # Primary Stonic Voice ID
+            "elevenlabs_pool": [
+                os.environ.get("STONIC_VOICE_ID", "0mLOQqwA3kovxF1ID7z6"),
+                os.environ.get("STONIC_ALT_VOICE_ID", "jqcCZkN6Knx8BJ5TBdYR"),
+                os.environ.get("STONIC_VOICE_3_ID", "jdrqQ2ZMWENd1cuRByWG")
+            ],
             "openai_voice": "nova",  # Warm, bright female
+            "browser_lang": "en-US",
+            "pitch": 1.12,
+            "rate": 1.05,
+            "preferred_voices": ["Google US English Female", "Microsoft Jenny Online (Natural)", "Samantha", "Victoria", "en-US"]
+        },
+        "stonic_alt": {
+            "edge": "en-US-JennyNeural",
+            "elevenlabs_id": os.environ.get("STONIC_ALT_VOICE_ID", "jqcCZkN6Knx8BJ5TBdYR"),  # Voice 2
+            "elevenlabs_pool": [
+                os.environ.get("STONIC_ALT_VOICE_ID", "jqcCZkN6Knx8BJ5TBdYR"),
+                os.environ.get("STONIC_VOICE_3_ID", "jdrqQ2ZMWENd1cuRByWG"),
+                os.environ.get("STONIC_VOICE_ID", "0mLOQqwA3kovxF1ID7z6")
+            ],
+            "openai_voice": "nova",
+            "browser_lang": "en-US",
+            "pitch": 1.12,
+            "rate": 1.05,
+            "preferred_voices": ["Google US English Female", "Microsoft Jenny Online (Natural)", "Samantha", "Victoria", "en-US"]
+        },
+        "stonic_v3": {
+            "edge": "en-US-JennyNeural",
+            "elevenlabs_id": os.environ.get("STONIC_VOICE_3_ID", "jdrqQ2ZMWENd1cuRByWG"),  # Voice 3
+            "elevenlabs_pool": [
+                os.environ.get("STONIC_VOICE_3_ID", "jdrqQ2ZMWENd1cuRByWG"),
+                os.environ.get("STONIC_VOICE_ID", "0mLOQqwA3kovxF1ID7z6"),
+                os.environ.get("STONIC_ALT_VOICE_ID", "jqcCZkN6Knx8BJ5TBdYR")
+            ],
+            "openai_voice": "nova",
             "browser_lang": "en-US",
             "pitch": 1.12,
             "rate": 1.05,
@@ -65,13 +98,18 @@ class TTSEngine:
             "preferred_voices": ["Google UK English Male", "Microsoft Eric Online (Natural)", "en-GB"]
         },
         "urdu": {
-            "edge": "ur-PK-AsadNeural",
-            "elevenlabs_id": "ErXwobaYiN019PkySvjV", # Antoni
-            "openai_voice": "echo",
+            "edge": "ur-PK-UzmaNeural", # Sweet, natural female Urdu voice
+            "elevenlabs_id": os.environ.get("STONIC_VOICE_ID", "0mLOQqwA3kovxF1ID7z6"), # Primary Stonic Voice ID
+            "elevenlabs_pool": [
+                os.environ.get("STONIC_VOICE_ID", "0mLOQqwA3kovxF1ID7z6"),
+                os.environ.get("STONIC_ALT_VOICE_ID", "jqcCZkN6Knx8BJ5TBdYR"),
+                os.environ.get("STONIC_VOICE_3_ID", "jdrqQ2ZMWENd1cuRByWG")
+            ],
+            "openai_voice": "nova",
             "browser_lang": "ur-PK",
-            "pitch": 1.0,
-            "rate": 1.0,
-            "preferred_voices": ["Google اردو", "Urdu"]
+            "pitch": 1.05,
+            "rate": 1.02,
+            "preferred_voices": ["Microsoft Uzma Online (Natural)", "Google اردو", "Urdu"]
         },
         "female": {
             "edge": "en-US-JennyNeural",
@@ -110,12 +148,35 @@ class TTSEngine:
         if is_urdu:
             preset = cls.VOICE_PRESETS["urdu"]
 
-        elevenlabs_key = os.environ.get("ELEVENLABS_API_KEY", "").strip()
+        elevenlabs_key = os.environ.get("ELEVENLABS_API_KEY", "").strip() or os.environ.get("ELEVEN_API_KEY", "").strip()
         openai_key = os.environ.get("OPENAI_API_KEY", "").strip()
 
-        # 1. Try ElevenLabs if configured
+        # 1. Try ElevenLabs if configured (with automatic multi-voice failover pool)
         if elevenlabs_key:
-            audio_base64 = await cls._call_elevenlabs(text, preset["elevenlabs_id"], elevenlabs_key, emotion=emo_key)
+            voice_pool = preset.get("elevenlabs_pool")
+            if not voice_pool:
+                voice_pool = [preset.get("elevenlabs_id")] if preset.get("elevenlabs_id") else []
+
+            audio_base64 = None
+            for idx, vid in enumerate(voice_pool):
+                if not vid:
+                    continue
+                audio_base64 = await cls._call_elevenlabs(text, vid, elevenlabs_key, emotion=emo_key)
+                if audio_base64:
+                    if idx > 0:
+                        print(f"✓ Voice fallback successful using alternate voice #{idx + 1} ({vid})")
+                    return {
+                        "success": True,
+                        "provider": "elevenlabs",
+                        "voice_id": vid,
+                        "audio_base64": audio_base64,
+                        "mime_type": "audio/mpeg",
+                        "emotion": emotion
+                    }
+                else:
+                    if idx < len(voice_pool) - 1:
+                        print(f"Voice '{vid}' unavailable, attempting next voice in pool: '{voice_pool[idx + 1]}'...")
+
             if audio_base64:
                 return {
                     "success": True,
@@ -219,12 +280,14 @@ class TTSEngine:
                     "use_speaker_boost": True
                 }
             }
-            async with httpx.AsyncClient(timeout=10.0) as client:
+            async with httpx.AsyncClient(timeout=12.0) as client:
                 res = await client.post(url, json=payload, headers=headers)
                 if res.status_code == 200:
                     return base64.b64encode(res.content).decode('utf-8')
+                else:
+                    print(f"ElevenLabs TTS returned status {res.status_code} for voice {voice_id}: {res.text[:150]}")
         except Exception as e:
-            print(f"ElevenLabs TTS error: {e}")
+            print(f"ElevenLabs TTS error for voice {voice_id}: {e}")
         return None
 
     @staticmethod

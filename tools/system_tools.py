@@ -62,8 +62,9 @@ def capture_screen(output_path="/tmp/jarvis_screen.png"):
         res = run_shell_command(cmd)
         if res.get("success") and os.path.exists(output_path):
             with open(output_path, "rb") as f:
-                b64 = base64.b64encode(f.read()).decode('utf-8')
-            return {"success": True, "path": output_path, "base64": b64, "output": f"Screen captured to {output_path}"}
+                img_bytes = f.read()
+            b64 = base64.b64encode(img_bytes).decode('utf-8')
+            return {"success": True, "path": output_path, "bytes": img_bytes, "base64": b64, "output": f"Screen captured to {output_path}"}
         return {"success": False, "output": res.get("output", "Screenshot command failed.")}
     except Exception as e:
         return {"success": False, "output": str(e)}

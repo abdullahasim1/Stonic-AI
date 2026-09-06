@@ -14,11 +14,7 @@ import {
   initConsoleTabs,
   initAgentSwitcher,
 } from "./modules/chat_terminal.js";
-import {
-  connectWS,
-  sendCommand,
-  syncCircuits,
-} from "./modules/websocket.js";
+import { connectWS, sendCommand, syncCircuits } from "./modules/websocket.js";
 import {
   drawMindCircuits,
   initCoreVisualizer,
@@ -54,10 +50,8 @@ import {
   initCommandPalette,
   openCommandPalette,
 } from "./modules/command_palette.js";
-import {
-  initThemeAndAccessibility,
-  applyTheme,
-} from "./modules/theme.js";
+import { initThemeAndAccessibility, applyTheme } from "./modules/theme.js";
+import { initLayoutManager } from "./modules/layout_manager.js";
 
 const COMMAND_SUGGESTIONS = [
   "system info",
@@ -115,14 +109,19 @@ function showToast(message, type = "info") {
     document.body.appendChild(container);
   }
 
-  const toast = document.createElement("div");
   const bgColors = {
     success: "#10b981",
     error: "#ef4444",
     info: "#3b82f6",
     warning: "#f59e0b",
+    memory:
+      "linear-gradient(135deg, rgba(2, 132, 199, 0.95), rgba(13, 148, 136, 0.95))",
   };
-  toast.style.cssText = `background:${bgColors[type] || bgColors.info};color:#fff;padding:12px 20px;border-radius:8px;box-shadow:0 4px 12px rgba(0,0,0,0.3);font-family:system-ui,sans-serif;font-size:14px;min-width:250px;max-width:350px;animation:slideInRight 0.3s ease-out;cursor:pointer;transition:opacity 0.3s,transform 0.3s;`;
+  const borderStyle =
+    type === "memory"
+      ? "border: 1px solid #38bdf8; box-shadow: 0 0 16px rgba(56, 189, 248, 0.4);"
+      : "box-shadow: 0 4px 12px rgba(0,0,0,0.3);";
+  toast.style.cssText = `background:${bgColors[type] || bgColors.info};color:#fff;padding:12px 20px;border-radius:8px;${borderStyle}font-family:system-ui,sans-serif;font-size:13px;font-weight:500;min-width:260px;max-width:420px;animation:slideInRight 0.3s ease-out;cursor:pointer;transition:opacity 0.3s,transform 0.3s;`;
   toast.textContent = message;
   toast.title = "Click to dismiss";
 
@@ -530,6 +529,15 @@ function init() {
   );
 
   addStyles();
+  const safeRun = (name, fn) => {
+    try {
+      fn();
+    } catch (err) {
+      console.error(`[Init Warning] ${name} initialization failed:`, err);
+    }
+  };
+
+  safeRun("Styles", addStyles);
 
   const callbacks = {
     onSpeakVoice: speakVoice,
@@ -543,58 +551,89 @@ function init() {
   };
 
   // 1. Core State & Theme
-  initThemeAndAccessibility();
+  safeRun("Theme & Accessibility", initThemeAndAccessibility);
 
   // 2. Real-time WebSocket Connectivity
-  connectWS(callbacks);
+  safeRun("WebSocket Connectivity", () => connectWS(callbacks));
 
   // 3. Voice Assistant & Exact HUD Mockup
-  initCoreVisualizer();
-  drawMindCircuits();
-  initSpeechRecognition((cmd, targetAgent, audioTelemetry) => {
-    sendCommand(cmd, callbacks, targetAgent, audioTelemetry);
+  safeRun("Core Visualizer", initCoreVisualizer);
+  safeRun("Mind Circuits", drawMindCircuits);
+  safeRun("Speech Recognition", () => {
+    initSpeechRecognition((cmd, targetAgent, audioTelemetry) => {
+      sendCommand(cmd, callbacks, targetAgent, audioTelemetry);
+    });
   });
 
   // 4. 3D Headquarters & Satellite Earth
-  initAgentTown();
-  initGlobe();
+  safeRun("Agent Town", initAgentTown);
+  safeRun("3D Globe", initGlobe);
 
   // 5. Collaborative Canvas & Execution Tools
-  initWhiteboard();
-  initCodeRunner(triggerTownSpeech);
-  initCommunicationHub((cmd) => sendCommand(cmd, callbacks));
-  initMediaLink((cmd) => sendCommand(cmd, callbacks));
+  safeRun("Whiteboard", initWhiteboard);
+  safeRun("Code Runner", () => initCodeRunner(triggerTownSpeech));
+  safeRun("Comm Hub", () =>
+    initCommunicationHub((cmd) => sendCommand(cmd, callbacks)),
+  );
+  safeRun("Media Link", () =>
+    initMediaLink((cmd) => sendCommand(cmd, callbacks)),
+  );
 
   // 6. Analytics, Reports & Task Monitoring
-  initAnalyticsDashboard();
-  initReportsGenerator();
-  setupProcessManager();
-  setupCircuitModals((cmd) => sendCommand(cmd, callbacks), syncCircuits);
+  safeRun("Analytics", initAnalyticsDashboard);
+  safeRun("Reports", initReportsGenerator);
+  safeRun("Process Manager", setupProcessManager);
+  safeRun("Circuit Modals", () =>
+    setupCircuitModals((cmd) => sendCommand(cmd, callbacks), syncCircuits),
+  );
 
   // 7. UI Enhancements
-  initLiveClock();
-  initThemeToggle();
-  initOnlineStatus();
-  initAgentBadgeClicks();
-  initCommandAutocomplete();
-  initEmojiPicker();
-  initKeyboardShortcuts();
+  safeRun("Live Clock", initLiveClock);
+  safeRun("Theme Toggle", initThemeToggle);
+  safeRun("Online Status", initOnlineStatus);
+  safeRun("Agent Badges", initAgentBadgeClicks);
+  safeRun("Command Autocomplete", initCommandAutocomplete);
+  safeRun("Emoji Picker", initEmojiPicker);
+  safeRun("Keyboard Shortcuts", initKeyboardShortcuts);
 
   // Next-Gen Sci-Fi Systems (v5.0)
-  initCommandPalette(sendCommand);
-  initTelemetryGauges();
-  setupFullscreenPanels();
-  setupSFXToggle();
-  setupAgentMissionDrawerHandlers(sendCommand);
+  safeRun("Command Palette", () => initCommandPalette(sendCommand));
+  safeRun("Telemetry Gauges", initTelemetryGauges);
+  safeRun("Fullscreen Panels", setupFullscreenPanels);
+  safeRun("SFX Toggle", setupSFXToggle);
+  safeRun("Mission Drawer", () => setupAgentMissionDrawerHandlers(sendCommand));
 
   document
     .getElementById("btn-open-palette")
     ?.addEventListener("click", openCommandPalette);
 
+  // Next-Gen Sci-Fi Cockpit Modes & Dynamic Telemetry
+  safeRun("Layout Manager", initLayoutManager);
+
+  // Top Titlebar Quick Omnibar Actions
+  document
+    .getElementById("btn-open-palette-tb")
+    ?.addEventListener("click", openCommandPalette);
+  document
+    .getElementById("btn-open-memory-tb")
+    ?.addEventListener("click", () => {
+      renderMemoryItems();
+      const m = document.getElementById("modal-memory");
+      if (m) m.style.display = "flex";
+    });
+  document
+    .getElementById("btn-open-whiteboard-tb")
+    ?.addEventListener("click", () => {
+      const m = document.getElementById("modal-whiteboard");
+      if (m) m.style.display = "flex";
+    });
+
   // 8. Console Dual-Tab System & Dedicated Agent Switcher
-  initConsoleTabs();
-  initAgentSwitcher((prompt, agent) => {
-    sendCommand(prompt, callbacks, agent);
+  safeRun("Console Tabs", initConsoleTabs);
+  safeRun("Agent Switcher", () => {
+    initAgentSwitcher((prompt, agent) => {
+      sendCommand(prompt, callbacks, agent);
+    });
   });
 
   // 9. Command Input & Voice Event Handlers (Voice Tab - Stonic Core)

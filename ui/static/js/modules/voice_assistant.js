@@ -15,12 +15,19 @@ let recognition = null;
 let currentEmotionKey = "CALM";
 let particleRandomWeights = null;
 
+const createColor = (hex) =>
+  typeof THREE !== "undefined" ? new THREE.Color(hex) : hex;
+
 export const EMOTION_PALETTES = {
   CALM: {
     primary: new THREE.Color(0x06b6d4),
     secondary: new THREE.Color(0x0284c7),
     highlight: new THREE.Color(0xe0f2fe),
     nebula: new THREE.Color(0x083344),
+    primary: createColor(0x06b6d4),
+    secondary: createColor(0x0284c7),
+    highlight: createColor(0xe0f2fe),
+    nebula: createColor(0x083344),
     speed: 1.0,
     ringColor: "#06b6d4",
   },
@@ -29,6 +36,10 @@ export const EMOTION_PALETTES = {
     secondary: new THREE.Color(0xf59e0b),
     highlight: new THREE.Color(0xfef08a),
     nebula: new THREE.Color(0x064e3b),
+    primary: createColor(0x10b981),
+    secondary: createColor(0xf59e0b),
+    highlight: createColor(0xfef08a),
+    nebula: createColor(0x064e3b),
     speed: 1.25,
     ringColor: "#10b981",
   },
@@ -37,6 +48,10 @@ export const EMOTION_PALETTES = {
     secondary: new THREE.Color(0xf43f5e),
     highlight: new THREE.Color(0xfce7f3),
     nebula: new THREE.Color(0x4c0519),
+    primary: createColor(0xec4899),
+    secondary: createColor(0xf43f5e),
+    highlight: createColor(0xfce7f3),
+    nebula: createColor(0x4c0519),
     speed: 0.85,
     ringColor: "#ec4899",
   },
@@ -45,6 +60,10 @@ export const EMOTION_PALETTES = {
     secondary: new THREE.Color(0x6366f1),
     highlight: new THREE.Color(0xccfbf1),
     nebula: new THREE.Color(0x0c2d48),
+    primary: createColor(0x38bdf8),
+    secondary: createColor(0x6366f1),
+    highlight: createColor(0xccfbf1),
+    nebula: createColor(0x0c2d48),
     speed: 1.15,
     ringColor: "#38bdf8",
   },
@@ -53,6 +72,10 @@ export const EMOTION_PALETTES = {
     secondary: new THREE.Color(0xf97316),
     highlight: new THREE.Color(0xffedd5),
     nebula: new THREE.Color(0x450a0a),
+    primary: createColor(0xef4444),
+    secondary: createColor(0xf97316),
+    highlight: createColor(0xffedd5),
+    nebula: createColor(0x450a0a),
     speed: 1.75,
     ringColor: "#ef4444",
   },
@@ -61,6 +84,10 @@ export const EMOTION_PALETTES = {
     secondary: new THREE.Color(0xa855f7),
     highlight: new THREE.Color(0xfae8ff),
     nebula: new THREE.Color(0x3b0764),
+    primary: createColor(0xd946ef),
+    secondary: createColor(0xa855f7),
+    highlight: createColor(0xfae8ff),
+    nebula: createColor(0x3b0764),
     speed: 1.3,
     ringColor: "#d946ef",
   },
@@ -660,23 +687,50 @@ export function initSpeechRecognition(onCommand) {
         onCommand(trimmed, targetAgent, telemetry);
       }
 
-      updateAgentState("STANDBY");
+      updateAgentState("THINKING");
+      // Temporarily pause mic while AI generates and speaks response
+      try {
+        recognition.stop();
+      } catch (e) {}
+      state.isListening = false;
       updateVoiceButtonUI(false);
     }
   };
 
-  recognition.onerror = () => {
+  recognition.onerror = (event) => {
+    if (isDuplexConversationActive && event && event.error === "no-speech") {
+      // Normal pause in conversation; don't terminate continuous duplex loop
+      return;
+    }
     state.isListening = false;
-    updateVoiceButtonUI(false);
-    updateAgentState("STANDBY");
-    showLiveVoiceTranscription("", true);
+    if (!isDuplexConversationActive) {
+      updateVoiceButtonUI(false);
+      updateAgentState("STANDBY");
+      showLiveVoiceTranscription("", true);
+    }
   };
 
   recognition.onend = () => {
     state.isListening = false;
-    updateVoiceButtonUI(false);
-    if (state.currentAgentState === "LISTENING") {
-      updateAgentState("STANDBY");
+    if (isDuplexConversationActive && state.currentAgentState === "LISTENING") {
+      // Hands-free loop: keep mic listening for user response
+      setTimeout(() => {
+        if (
+          isDuplexConversationActive &&
+          !state.isListening &&
+          state.currentAgentState === "LISTENING"
+        ) {
+          try {
+            recognition.start();
+            state.isListening = true;
+          } catch (e) {}
+        }
+      }, 250);
+    } else if (!isDuplexConversationActive) {
+      updateVoiceButtonUI(false);
+      if (state.currentAgentState === "LISTENING") {
+        updateAgentState("STANDBY");
+      }
     }
   };
 }
@@ -684,15 +738,23 @@ export function initSpeechRecognition(onCommand) {
 export function toggleVoiceInput() {
   stopAnyActiveSpeech();
   if (!recognition) return;
-  if (state.isListening) {
+  if (state.isListening || isDuplexConversationActive) {
     isDuplexConversationActive = false;
-    recognition.stop();
+    state.isListening = false;
+    try {
+      recognition.stop();
+    } catch (e) {}
+    updateVoiceButtonUI(false);
+    updateAgentState("STANDBY");
   } else {
     isDuplexConversationActive = true;
     setupMicTelemetry();
     playSciFiSound("activate");
+    updateVoiceButtonUI(true);
+    updateAgentState("LISTENING");
     try {
       recognition.start();
+      state.isListening = true;
     } catch (e) {
       console.warn("Speech recognition already active:", e);
     }
@@ -705,25 +767,31 @@ function updateVoiceButtonUI(listening) {
   const agentVoiceToggle = document.getElementById("agent-voice-input-btn");
 
   if (startAiBtn) {
-    if (listening) {
+    if (isDuplexConversationActive) {
       startAiBtn.classList.add("recording");
+      startAiBtn.classList.add("ai-active-pulse");
+      startAiBtn.innerHTML = `<span><i class="fas fa-stop-circle"></i> STOP AI</span>`;
       startAiBtn.style.borderColor = "#00e5ff";
       startAiBtn.style.color = "#00e5ff";
+      startAiBtn.style.boxShadow = "0 0 20px rgba(0, 229, 255, 0.6)";
     } else {
       startAiBtn.classList.remove("recording");
+      startAiBtn.classList.remove("ai-active-pulse");
+      startAiBtn.innerHTML = `<span><i class="fas fa-power-off"></i> START AI</span>`;
       startAiBtn.style.borderColor = "#ff2a4b";
       startAiBtn.style.color = "#ff2a4b";
+      startAiBtn.style.boxShadow = "";
     }
   }
   if (voiceToggle) {
-    if (listening) {
+    if (isDuplexConversationActive || listening) {
       voiceToggle.classList.add("recording");
     } else {
       voiceToggle.classList.remove("recording");
     }
   }
   if (agentVoiceToggle) {
-    if (listening) {
+    if (isDuplexConversationActive || listening) {
       agentVoiceToggle.classList.add("recording");
     } else {
       agentVoiceToggle.classList.remove("recording");
@@ -788,10 +856,13 @@ export async function speakVoice(
                 if (recognition) {
                   try {
                     recognition.start();
-                  } catch (e) {}
+                    state.isListening = true;
+                  } catch (e) {
+                    console.warn("Speech recognition start warning:", e);
+                  }
                 }
               }
-            }, 350);
+            }, 300);
           }
         };
         audio.onended = handlePlaybackFinished;
@@ -847,10 +918,13 @@ function fallbackBrowserTTS(
           if (recognition) {
             try {
               recognition.start();
-            } catch (e) {}
+              state.isListening = true;
+            } catch (e) {
+              console.warn("Speech recognition start warning:", e);
+            }
           }
         }
-      }, 350);
+      }, 300);
     }
   };
   utterance.onend = handlePlaybackFinished;
@@ -957,21 +1031,22 @@ function fallbackBrowserTTS(
   window.speechSynthesis.speak(utterance);
 }
 
-export function startAiWithGreeting(customGreeting = null) {
+export async function startAiWithGreeting(customGreeting = null) {
   stopAnyActiveSpeech();
 
-  // If already listening or duplex mode active, stop listening (toggle off)
-  if (state.isListening || isDuplexConversationActive) {
+  // If already active in continuous duplex conversation, user clicked "STOP AI" -> Stop completely
+  if (isDuplexConversationActive || state.isListening) {
+    isDuplexConversationActive = false;
+    state.isListening = false;
     if (recognition) {
       try {
         recognition.stop();
       } catch (e) {}
     }
-    isDuplexConversationActive = false;
-    state.isListening = false;
     updateVoiceButtonUI(false);
     updateAgentState("STANDBY");
-    showLiveVoiceTranscription("", true);
+    showLiveVoiceTranscription("Stonic standby. Click START AI anytime.", true);
+    playSciFiSound("deactivate");
     return;
   }
 
@@ -982,41 +1057,72 @@ export function startAiWithGreeting(customGreeting = null) {
   }
 
   isDuplexConversationActive = true;
+  updateVoiceButtonUI(true);
   setupMicTelemetry();
 
-  const greeting =
-    customGreeting ||
-    "Hey! Stonic yahan hai. Kahiye, aaj kaisa mood hai aapka?";
+  let greeting = customGreeting;
+  let emotionName = "Happy";
+
+  if (!greeting) {
+    try {
+      const res = await fetch("/api/stonic/greeting");
+      if (res.ok) {
+        const data = await res.json();
+        if (data.greeting) {
+          greeting = data.greeting;
+          if (data.emotion) emotionName = data.emotion;
+        }
+      }
+    } catch (e) {
+      console.warn("Failed to fetch dynamic greeting, using time fallback:", e);
+    }
+  }
+
+  if (!greeting) {
+    const hour = new Date().getHours();
+    if (hour >= 22 || hour < 5) {
+      greeting =
+        "Assalam-o-Alaikum! Lagta hai aaj bhi late-night session on hai! Kaisi chal rahi hai raat?";
+      emotionName = "Calm";
+    } else if (hour < 12) {
+      greeting =
+        "Good morning! Umeed hai aapki neend achi rahi hogi. Aaj kis task pe kaam karein?";
+      emotionName = "Happy";
+    } else {
+      greeting =
+        "Assalam-o-Alaikum! Main yahin hoon aapke sath. Kahiye, kaisa mood hai aapka?";
+      emotionName = "Happy";
+    }
+  }
 
   const initialEmotion = {
-    emotion: "Happy",
-    color: "#10b981",
+    emotion: emotionName,
+    color:
+      emotionName === "Calm"
+        ? "#06b6d4"
+        : emotionName === "Empathetic"
+          ? "#ec4899"
+          : "#10b981",
     rate: 1.05,
     pitch: 1.18,
-    icon: "fa-smile-beam",
-    desc: "Positive high-energy state",
+    icon: emotionName === "Calm" ? "fa-feather" : "fa-smile-beam",
+    desc: "Spontaneous living companion state",
   };
-  updateCoreEmotion("Happy");
+  updateCoreEmotion(emotionName);
   updateEmotionIndicator(initialEmotion);
 
   // Append greeting message into Stonic's clean terminal stream
-  appendChatMessage("STONIC AI", greeting, "msg-jarvis", "STONIC");
+  appendChatMessage("Stonic", greeting, "msg-jarvis", "STONIC");
 
   // Show voice waveform feedback
   showLiveVoiceTranscription("Stonic speaking...", false);
   updateAgentState("EXECUTING");
 
-  const startAiBtn = document.getElementById("start-ai-btn");
-  if (startAiBtn) {
-    startAiBtn.classList.add("recording");
-    startAiBtn.style.borderColor = "#10b981";
-    startAiBtn.style.color = "#10b981";
-  }
-
-  // Stonic speaks first in her sweet girl voice with Happy emotion!
+  // Stonic speaks first in her sweet girl voice with dynamic emotion!
   speakVoice(
     greeting,
     "STONIC",
+    null,
     () => {
       // When she finishes speaking, activate microphone so user can speak back
       if (isDuplexConversationActive) {
@@ -1028,6 +1134,7 @@ export function startAiWithGreeting(customGreeting = null) {
         if (recognition) {
           try {
             recognition.start();
+            state.isListening = true;
           } catch (e) {
             console.warn("Speech recognition start warning:", e);
           }
