@@ -419,25 +419,43 @@ function showSwipeFeedback(parent, x1, y1, x2, y2) {
 async function captureScreenVision() {
   const screenVisionImg = document.getElementById("screen-vision-img");
   try {
-    const res = await fetch("/api/screen/capture");
-    const data = await res.json();
-    if (data.success && data.base64 && screenVisionImg) {
-      screenVisionImg.src = `data:image/png;base64,${data.base64}`;
-      playSciFiSound("activate");
-      appendChatMessage(
-        "SYSTEM",
-        "Desktop screen captured. Ready for multimodal analysis.",
-        "msg-system",
+    playSciFiSound("activate");
+    if (typeof window.showToast === "function") {
+      window.showToast(
+        "👁️ Inspecting screen with Multimodal Vision...",
+        "info",
       );
+    }
+    appendChatMessage(
+      "SYSTEM",
+      "🔍 Stonic is inspecting the desktop screen for open windows, code, and errors...",
+      "msg-system",
+    );
+
+    const res = await fetch("/api/screen/inspect", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        instruction:
+          "Identify active windows, pinpoint any errors or bugs, and give direct solution.",
+      }),
+    });
+    const data = await res.json();
+    if (data.success && data.analysis) {
+      playSciFiSound("response");
+      appendChatMessage("STONIC", data.analysis, "msg-jarvis", "STONIC");
+      if (typeof window.showToast === "function") {
+        window.showToast("Screen inspection complete", "success");
+      }
     } else {
       appendChatMessage(
         "SYSTEM",
-        "Screen vision: " + (data.output || "Captured"),
+        "Screen analysis note: " + (data.error || "Unable to inspect"),
         "msg-system",
       );
     }
   } catch (e) {
-    appendChatMessage("SYSTEM", "Screen capture failed: " + e, "msg-system");
+    appendChatMessage("SYSTEM", "Screen vision error: " + e, "msg-system");
   }
 }
 

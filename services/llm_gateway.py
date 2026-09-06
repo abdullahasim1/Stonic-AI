@@ -26,6 +26,7 @@ class LLMGateway:
         self.free_llm_api_key = os.environ.get("FREE_LLM_API_KEY", "").strip()
         self.free_llm_base_url = os.environ.get("FREE_LLM_BASE_URL", "").strip()
         self.free_llm_model = os.environ.get("FREE_LLM_MODEL", "auto").strip() or "auto"
+        self._freellm_last_failed = 0.0
 
     def _init_gemini_client(self):
         self.gemini_client = None
@@ -43,11 +44,16 @@ class LLMGateway:
                 print(f"Gemini client initialization error in LLMGateway: {e}")
                 self.gemini_client = None
 
+    async def generate(self, prompt: str, temperature: float = 0.7, max_retries: int = 3) -> Optional[str]:
+        """Convenience alias for generate_content."""
+        return await self.generate_content(prompt, temperature=temperature, max_retries=max_retries)
+
     async def generate_content(self, prompt: str, temperature: float = 0.7, max_retries: int = 3) -> Optional[str]:
         """Call LLM with multi-provider fallback (FreeLLM -> Groq -> Gemini -> OpenAI)."""
+        now = time.time()
         for retry in range(max_retries):
             # 1. FreeLLMAPI / Custom OpenAI-Compatible Proxy (User-provided)
-            if self.free_llm_api_key or self.free_llm_base_url:
+            if (self.free_llm_api_key or self.free_llm_base_url) and (now - self._freellm_last_failed > 60.0):
                 base_url = self.free_llm_base_url.rstrip("/") if self.free_llm_base_url else "http://127.0.0.1:3001/v1"
                 if "localhost:3001" in base_url:
                     base_url = base_url.replace("localhost:3001", "127.0.0.1:3001")
@@ -56,7 +62,8 @@ class LLMGateway:
                 if self.free_llm_api_key:
                     headers["Authorization"] = f"Bearer {self.free_llm_api_key}"
                 try:
-                    async with httpx.AsyncClient(timeout=httpx.Timeout(read=40.0, connect=3.0, write=5.0, pool=5.0)) as client:
+                    # Keep connect timeout snappy (0.8s) so dead local ports don't block user chat
+                    async with httpx.AsyncClient(timeout=httpx.Timeout(read=40.0, connect=0.8, write=5.0, pool=5.0)) as client:
                         res = await client.post(
                             endpoint,
                             headers=headers,
@@ -73,8 +80,10 @@ class LLMGateway:
                             return content.strip()
                     else:
                         print(f"FreeLLMAPI returned HTTP {res.status_code}: {res.text[:150]}")
+                        self._freellm_last_failed = time.time()
                 except Exception as e:
-                    print(f"FreeLLMAPI notice: {e}, falling back to next provider.")
+                    self._freellm_last_failed = time.time()
+                    print(f"FreeLLMAPI notice: {e}, caching unreachable for 60s & falling back.")
 
             # 2. Groq Cloud (Ultra fast <200ms latency if key provided)
             if self.groq_api_key:
@@ -131,6 +140,58 @@ class LLMGateway:
                         return data["choices"][0]["message"]["content"].strip()
                 except Exception as e:
                     print(f"OpenAI API notice: {e}, no more fallbacks.")
+
+        return None
+
+    async def generate_vision(self, prompt: str, image_bytes: bytes, mime_type: str = "image/png") -> Optional[str]:
+        """Multimodal Vision inference using Gemini 2.0 / 1.5 Flash, with OpenAI GPT-4o-mini fallback."""
+        # 1. Google Gemini Multimodal Vision
+        if self.gemini_client:
+            try:
+                from google.genai import types
+                part = types.Part.from_bytes(data=image_bytes, mime_type=mime_type)
+                for model in self.gemini_models:
+                    try:
+                        response = self.gemini_client.models.generate_content(
+                            model=model,
+                            contents=[prompt, part]
+                        )
+                        if response and response.text:
+                            return response.text.strip()
+                    except Exception as e:
+                        print(f"Gemini vision model {model} failed: {e}")
+                        continue
+            except Exception as e:
+                print(f"Gemini vision setup error: {e}")
+
+        # 2. OpenAI GPT-4o-mini Vision Fallback
+        if self.openai_api_key:
+            import base64
+            b64_img = base64.b64encode(image_bytes).decode('utf-8')
+            try:
+                async with httpx.AsyncClient(timeout=20.0) as client:
+                    res = await client.post(
+                        "https://api.openai.com/v1/chat/completions",
+                        headers={"Authorization": f"Bearer {self.openai_api_key}", "Content-Type": "application/json"},
+                        json={
+                            "model": "gpt-4o-mini",
+                            "messages": [
+                                {
+                                    "role": "user",
+                                    "content": [
+                                        {"type": "text", "text": prompt},
+                                        {"type": "image_url", "image_url": {"url": f"data:{mime_type};base64,{b64_img}"}}
+                                    ]
+                                }
+                            ],
+                            "max_tokens": 1000
+                        },
+                    )
+                if res.status_code == 200:
+                    data = res.json()
+                    return data["choices"][0]["message"]["content"].strip()
+            except Exception as e:
+                print(f"OpenAI vision fallback error: {e}")
 
         return None
 

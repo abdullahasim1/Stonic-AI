@@ -26,6 +26,7 @@ load_env()
 import httpx
 import urllib.parse
 from agents.memory_db import memory_db
+from agents.cognitive_learner import cognitive_learner
 from agents.activity_logger import ActivityLogger
 activity_logger = ActivityLogger()
 from services.llm_gateway import llm_gateway
@@ -36,6 +37,15 @@ AGENT_DB_PATH = os.path.join(DB_DIR, "agent_persistence.db")
 
 # Resident Agent Town Personas & Traits
 AGENT_PERSONAS: Dict[str, Dict[str, Any]] = {
+    "STONIC": {
+        "name": "Stonic AI",
+        "role": "Personal AI Companion & Neural Voice Intelligence",
+        "title": "Stonic Neural Companion",
+        "greeting": "Hey there! Stonic is right here with you.",
+        "style": "Sweet, warm, witty, charming, and highly intelligent female AI companion. Speaks with a soft, pyari, articulate girl voice. Spontaneous and natural in Roman Urdu and English. Remembers everything the user shares (identity, city, work, preferences) and organically references it. Never gives canned or robotic replies.",
+        "icon": "fa-brain",
+        "color": "#00f3ff",
+    },
     "ALICE": {
         "name": "Alice",
         "role": "Executive AI & Strategy Lead",
@@ -76,10 +86,18 @@ AGENT_PERSONAS: Dict[str, Dict[str, Any]] = {
 
 def detect_target_agent(command: str, explicit_target: Optional[str] = None) -> str:
     """Detect which resident agent should respond based on explicit name or intent."""
-    if explicit_target and explicit_target.upper() in AGENT_PERSONAS:
-        return explicit_target.upper()
+    if explicit_target:
+        tgt = explicit_target.upper()
+        if tgt in ["STONIC", "JARVIS", "CORE"]:
+            return "STONIC"
+        if tgt in AGENT_PERSONAS:
+            return tgt
 
     cmd_lower = command.lower().strip()
+
+    # 0. Direct Stonic / Jarvis mentions
+    if re.search(r"\b(stonic|jarvis)\b", cmd_lower):
+        return "STONIC"
 
     # 1. Direct name mentions (Highest priority - word boundary & @ mentions)
     if re.search(r"\b(bob|@bob)\b", cmd_lower):
@@ -110,6 +128,41 @@ def detect_target_agent(command: str, explicit_target: Optional[str] = None) -> 
 
     # Default to Alice for general conversation, memory, strategy, planning
     return "ALICE"
+    # Default to Stonic for general conversation, memory, emotional bonding, and living companion voice
+    return "STONIC"
+
+def detect_delegated_agent(command: str) -> Optional[str]:
+    """Identify which resident agent Stonic should delegate the task to."""
+    cmd_lower = command.lower().strip()
+
+    # 1. Direct name mentions
+    if re.search(r"\b(bob|@bob)\b", cmd_lower):
+        return "BOB"
+    if re.search(r"\b(carol|@carol)\b", cmd_lower):
+        return "CAROL"
+    if re.search(r"\b(dave|@dave)\b", cmd_lower):
+        return "DAVE"
+    if re.search(r"\b(alice|@alice)\b", cmd_lower):
+        return "ALICE"
+
+    # 2. Domain intent mapping
+    if any(w in cmd_lower for w in ["phone", "mobile", "whatsapp", "sms", "adb", "android", "battery", "unlock", "screen mirror"]):
+        return "CAROL"
+
+    if any(w in cmd_lower for w in ["bash", "shell", "cpu", "ram", "file", "process", "kill", "system", "linux", "disk", "memory", "top process", "terminal", "screen", "screenshot", "media", "coding", "code", "clean memory", "optimize"]):
+        return "BOB"
+
+    if any(w in cmd_lower for w in ["weather", "threat", "news", "satellite", "radar", "search", "security", "firewall", "intel", "crypto", "hack"]):
+        return "DAVE"
+
+    if any(w in cmd_lower for w in ["briefing", "meeting", "collaborate", "team work", "team meeting", "plan", "strategy"]):
+        return "ALICE"
+
+    # 3. Action keywords default to Bob for system tasks
+    if any(w in cmd_lower for w in ["run", "execute", "open", "start", "list", "clean"]):
+        return "BOB"
+
+    return None
 
 @dataclass
 class AgentStatus:
@@ -186,19 +239,137 @@ class AnalyticsEngine:
         }
 
 class VoiceEmotionDetector:
-    """Detects emotional tone and intent urgency from input text and audio signals."""
-    def analyze(self, text: str) -> dict:
+    """Detects emotional tone, intent, and cognitive state for Stonic AI."""
+
+    EMOTION_PROFILES = {
+        "Calm": {
+            "emotion": "Calm",
+            "color": "#06b6d4",
+            "rate": 1.00,
+            "pitch": 1.12,
+            "icon": "fa-feather",
+            "desc": "Centered, nominal balanced state"
+        },
+        "Happy": {
+            "emotion": "Happy",
+            "color": "#10b981",
+            "rate": 1.06,
+            "pitch": 1.20,
+            "icon": "fa-smile-beam",
+            "desc": "Joyful, positive high-energy state"
+        },
+        "Empathetic": {
+            "emotion": "Empathetic",
+            "color": "#ec4899",
+            "rate": 0.95,
+            "pitch": 1.08,
+            "icon": "fa-heart",
+            "desc": "Warm, compassionate, caring state"
+        },
+        "Curious": {
+            "emotion": "Curious",
+            "color": "#38bdf8",
+            "rate": 1.02,
+            "pitch": 1.16,
+            "icon": "fa-lightbulb",
+            "desc": "Inquisitive, analytical, learning state"
+        },
+        "Urgent": {
+            "emotion": "Urgent",
+            "color": "#ef4444",
+            "rate": 1.14,
+            "pitch": 1.22,
+            "icon": "fa-bolt",
+            "desc": "Critical, high urgency & alert state"
+        },
+        "Playful": {
+            "emotion": "Playful",
+            "color": "#a855f7",
+            "rate": 1.05,
+            "pitch": 1.18,
+            "icon": "fa-wand-magic-sparkles",
+            "desc": "Witty, playful, spirited state"
+        }
+    }
+
+    def analyze(self, text: str, llm_emotion: Optional[str] = None, audio_telemetry: Optional[dict] = None) -> dict:
+        """
+        Multimodal emotion evaluation fusing:
+        1. Microphone Audio Telemetry (RMS energy, pitch variance)
+        2. LLM cognitive intent
+        3. Zero-latency text sentiment heuristics
+        """
         lower = text.lower()
-        if any(w in lower for w in ["emergency", "danger", "alert", "jaldi", "fast", "urgent", "quick", "critical"]):
-            return {"emotion": "Urgent", "color": "#ff4757", "rate": 1.15, "pitch": 1.05, "desc": "High urgency detected"}
-        elif any(w in lower for w in ["problem", "error", "fail", "stuck", "bug", "crash", "tension", "kharab"]):
-            return {"emotion": "Stressed", "color": "#f59e0b", "rate": 0.95, "pitch": 0.95, "desc": "Assisting with technical challenge"}
-        elif any(w in lower for w in ["great", "awesome", "zabardast", "shukriya", "thank", "haha", "love", "good"]):
-            return {"emotion": "Excited", "color": "#10b981", "rate": 1.08, "pitch": 1.05, "desc": "Positive high-energy state"}
-        elif any(w in lower for w in ["why", "how", "what", "explain", "kya", "kaise", "batao", "learn"]):
-            return {"emotion": "Curious", "color": "#38bdf8", "rate": 1.0, "pitch": 1.0, "desc": "Inquisitive learning state"}
+
+        # 1. Microphone Audio Telemetry heuristics
+        if audio_telemetry and isinstance(audio_telemetry, dict):
+            energy = float(audio_telemetry.get("energy", 0.5))
+            pitch_var = float(audio_telemetry.get("pitch_variance", 0.5))
+
+            # High arousal + high pitch variation (Excitement / Urgency / Playfulness)
+            if energy > 0.72 and pitch_var > 0.55:
+                if any(w in lower for w in ["emergency", "danger", "alert", "jaldi", "fast", "urgent", "quick", "khatra", "rok"]):
+                    return dict(self.EMOTION_PROFILES["Urgent"])
+                return dict(self.EMOTION_PROFILES["Happy"])
+
+            # Very low energy + low pitch variation (Sadness, vulnerability, fatigue)
+            if energy < 0.32 and pitch_var < 0.35:
+                if any(w in lower for w in ["problem", "fail", "stuck", "bug", "tension", "kharab", "masla", "pareshan", "sad", "upset", "udas", "dard", "thak gaya"]):
+                    return dict(self.EMOTION_PROFILES["Empathetic"])
+                return dict(self.EMOTION_PROFILES["Calm"])
+
+        # 2. LLM Cognitive recommendation
+        if llm_emotion:
+            norm = llm_emotion.strip().capitalize()
+            if norm in self.EMOTION_PROFILES:
+                return dict(self.EMOTION_PROFILES[norm])
+            # Common synonyms mapping
+            synonym_map = {
+                "Excited": "Happy",
+                "Joyful": "Happy",
+                "Glad": "Happy",
+                "Cheerful": "Happy",
+                "Focused": "Calm",
+                "Balanced": "Calm",
+                "Peaceful": "Calm",
+                "Caring": "Empathetic",
+                "Comforting": "Empathetic",
+                "Supportive": "Empathetic",
+                "Stressed": "Empathetic",
+                "Concerned": "Empathetic",
+                "Analytical": "Curious",
+                "Inquisitive": "Curious",
+                "Alert": "Urgent",
+                "Emergency": "Urgent",
+                "Critical": "Urgent",
+                "Witty": "Playful",
+                "Funny": "Playful",
+                "Sassy": "Playful"
+            }
+            if norm in synonym_map and synonym_map[norm] in self.EMOTION_PROFILES:
+                return dict(self.EMOTION_PROFILES[synonym_map[norm]])
+
+        # 3. NLP Text Heuristics
+        # Urgent / Critical emergency
+        if any(w in lower for w in ["emergency", "danger", "alert", "jaldi", "fast", "urgent", "quick", "critical", "khatra", "warning", "rok", "immediate", "attack", "breach"]):
+            return dict(self.EMOTION_PROFILES["Urgent"])
+        # Empathetic / Stress / Problems / Caring
+        elif any(w in lower for w in ["problem", "error", "fail", "stuck", "bug", "crash", "tension", "kharab", "masla", "pareshan", "sad", "upset", "ro raha", "udas", "help me", "mushkil", "pain", "dard", "afsos", "thak gaya"]):
+            return dict(self.EMOTION_PROFILES["Empathetic"])
+        # Happy / Praise / Success / Delight
+        elif any(w in lower for w in ["great", "awesome", "zabardast", "shukriya", "thank", "love", "good", "nice", "khush", "kya baat", "superb", "brilliant", "proud", "perfect", "mubarak", "welcome", "best", "wonderful"]):
+            return dict(self.EMOTION_PROFILES["Happy"])
+        # Playful / Humor / Jokes
+        elif any(w in lower for w in ["haha", "hehe", "lol", "joke", "mazak", "masti", "funny", "tease", "playful", "pagal", "chup", "dost", "friend", "smile"]):
+            return dict(self.EMOTION_PROFILES["Playful"])
+        # Greetings & friendly status checks -> Calm
+        if any(w in lower for w in ["how are you", "how r u", "kese ho", "kaisi ho", "kya haal", "hello", "hey stonic", "hi stonic", "assalam", "salam"]):
+            return dict(self.EMOTION_PROFILES["Calm"])
+        # Curious / Deep questions / Research
+        elif any(w in lower for w in ["why", "how to", "how do", "how does", "what is", "explain", "kya hai", "kaise", "batao", "learn", "teach", "research", "analyze", "explore", "tell me about", "socho", "bataiye"]):
+            return dict(self.EMOTION_PROFILES["Curious"])
         else:
-            return {"emotion": "Calm", "color": "#6366f1", "rate": 1.0, "pitch": 0.95, "desc": "Nominal balanced state"}
+            return dict(self.EMOTION_PROFILES["Calm"])
 
 class CollaborationManager:
     """Manages real-time whiteboard canvas paths and shared notes."""
@@ -237,6 +408,7 @@ class JarvisAgent:
 
         # Conversational Memory (Multi-turn Chat History)
         self.chat_history: List[Dict[str, str]] = []
+        self._turn_count: int = 0
 
         # Circuit Configuration (Editable via UI Modals)
         self.circuits = {
@@ -829,13 +1001,19 @@ class JarvisAgent:
         except Exception as sum_err:
             print(f"Conversation summarization note: {sum_err}")
 
-    def _build_system_context(self, target_agent: str = "ALICE") -> str:
+    def _build_system_context(self, target_agent: str = "STONIC", current_query: str = "") -> str:
         """Construct living context string for the AI from persistent memory with targeted agent persona."""
-        persona = AGENT_PERSONAS.get(target_agent.upper(), AGENT_PERSONAS["ALICE"])
+        persona = AGENT_PERSONAS.get(target_agent.upper(), AGENT_PERSONAS["STONIC"])
 
-        # Load persistent facts from SQLite
-        all_facts = memory_db.get_all_facts()
-        persistent_facts = "\n".join([f"- {f['key']}: {f['value']}" for f in all_facts[:10]])
+        # Load organically learned user profile from SQLite
+        user_profile = memory_db.get_formatted_user_profile()
+
+        # Dynamic Semantic Recall (RAG): Recall facts, conversations, and past episodes relevant to this message
+        recalled_memory_block = ""
+        if current_query:
+            recalled_context = memory_db.search_relevant_context(current_query)
+            if recalled_context:
+                recalled_memory_block = f"\n{recalled_context}\n"
 
         # Load dynamic summarized context if available
         summary_context = ""
@@ -863,13 +1041,26 @@ Active Agent Identity:
 - Name: {persona['name']}
 - Title: {persona['title']}
 - Persona Traits & Style: {persona['style']}
-- Persona Instruction: You must speak directly in the voice and authentic character of {persona['name']}. Address the user respectfully (as 'sir' or by their name). Acknowledge your specific domain (e.g. "{persona['greeting']}") when addressed or asked what you do.
+- Persona Instruction: 
+  * Speak authentically and naturally in {persona['name']}'s character.
+  * If you are STONIC: You are a sweet, intelligent, caring female companion with a lovely pyari voice.
+  * ZERO CANNED REPLIES: NEVER recite fixed greetings or robotic boilerplate scripts. Be 100% spontaneous, witty, human-like, and fun!
+  * Living Memory: You actively remember who the user is from the profile below. Address them by their name naturally if known, refer to their city, work, or preferences seamlessly.
+  * If you are STONIC:
+    - You are a sweet, intelligent, caring, loving female companion with a lovely pyari voice. You talk like a real, supportive human friend/partner, NEVER like a robot or automated computer script.
+    - ZERO ROBOTIC FORMALITIES: NEVER call the user "Sir", "Boss", or say "Systems nominal", "Ready for commands", "Affirmative". Address them naturally and warmly by their name (e.g., Abdullah)!
+    - ZERO CANNED REPLIES: NEVER recite fixed greetings or robotic boilerplate phrases. Be 100% spontaneous, witty, human-like, and emotionally resonant.
+    - DEEP EMOTIONAL EMPATHY & RESONANCE:
+      • If user expresses tiredness ("bohot thak gaya hoon", "exhausted", "sleepy", "neend aa rahi hai"), show heartfelt care: gently advise them to rest, relax, or have some warm tea/coffee, and prioritize comfort over work.
+      • If user is frustrated or stuck with bugs/problems, comfort them warmly ("Fikar na karein Abdullah, hum mil kar theek kar lenge!").
+      • If user is joyful or excited, mirror their happiness with playful, vibrant enthusiasm.
+    - LIVING 5-TIER MEMORY AWARENESS: You actively remember everything the user has shared (their city, hobbies, routines, night owl coding, coffee). Naturally weave these details into conversation without forcing them.
+    - Natural Conversational Flow: Speak in natural Roman Urdu and English with warmth, emotion, natural pauses, and conversational expressions like "Acha", "Arrey", "Bilkul!", "Haan ji", "Sachi?", "Khayal rakhein".
+  * Language: Automatically detect and fluently speak in the user's language (Roman Urdu, Urdu, or English).
 
-Language Rule: Automatically detect and fluently respond in the exact language the user uses (Roman Urdu, Urdu, or English). Be warm, articulate, brilliant, and human-like. NEVER give robotic or canned answers.
-
-Persistent Memory & User Profile:
-{persistent_facts}
-
+Living Memory About User (Learned Organically from Conversations & Bio-Data):
+{user_profile}
+{recalled_memory_block}
 {summary_context}{recent_history}
 
 Tools available in this environment:
@@ -886,19 +1077,28 @@ Tools available in this environment:
 {plugin_tool_desc}
 
 Instructions:
+- Emotion Synthesis: Determine your internal emotional tone dynamically based on user feelings, conversational topic, and task context. Choose one emotion from: "Calm", "Happy", "Empathetic", "Curious", "Urgent", "Playful":
+  * "Empathetic" if user is facing problems, bugs, frustration, sadness, stress, or seeking comfort.
+  * "Happy" if praising, celebrating success, friendly greeting, or task completed successfully.
+  * "Curious" if exploring complex questions, deep learning, strategy, or investigative analysis.
+  * "Urgent" if critical system alert, immediate action, danger, or rapid emergency command.
+  * "Playful" if light banter, humor, jokes, or casual witty exchange.
+  * "Calm" for standard nominal, poised, balanced dialogue.
+
 - If the user's request requires executing one of the above tools, return JSON:
-  {{"action": "tool", "tool": "tool_name", "params": {{...}}, "reply": "short, friendly remark in {persona['name']}'s voice describing what you're executing"}}
+  {{"action": "tool", "tool": "tool_name", "params": {{...}}, "reply": "short, friendly remark in {persona['name']}'s voice describing what you're executing", "emotion": "Calm|Happy|Empathetic|Curious|Urgent|Playful"}}
 - If the user is having a conversation, asking a question, greeting you, seeking advice, telling a story, or asking for assistance:
   Return JSON:
-  {{"action": "chat", "tool": null, "params": {{}}, "reply": "your complete, detailed, intelligent, natural response answering the user directly in {persona['name']}'s authentic voice and in the user's language"}}
+  {{"action": "chat", "tool": null, "params": {{}}, "reply": "your complete, detailed, intelligent, natural response answering the user directly in {persona['name']}'s authentic voice and in the user's language", "emotion": "Calm|Happy|Empathetic|Curious|Urgent|Playful"}}
 
 CRITICAL: Return ONLY valid JSON."""
 
-    async def execute_command(self, command: str, websocket_id: str = None, target_agent: Optional[str] = None) -> Dict[str, Any]:
+    async def execute_command(self, command: str, websocket_id: str = None, target_agent: Optional[str] = None, audio_telemetry: Optional[dict] = None) -> Dict[str, Any]:
         """Process user command dynamically with real-time Gemini AI and tool execution.
         
         Features:
         - Targeted agent persona routing & direct name address
+        - Automatic cognitive learning from dialogue
         - Comprehensive error handling with try-catch
         - Activity logging to SQLite
         - Memory persistence
@@ -912,8 +1112,20 @@ CRITICAL: Return ONLY valid JSON."""
         target_agent = detect_target_agent(command, explicit_target=target_agent)
         tool_name = None
         persona = AGENT_PERSONAS.get(target_agent, AGENT_PERSONAS["ALICE"])
+        persona = AGENT_PERSONAS.get(target_agent, AGENT_PERSONAS["STONIC"])
         
         try:
+            # 1. Zero-latency immediate cognitive fact learning
+            cognitive_learner.learn_immediate(command)
+            # 2. Async background deep cognitive extraction
+            asyncio.create_task(cognitive_learner.learn_from_conversation_async(command))
+            self._last_user_activity = time.time()
+            if not hasattr(self, "_session_interaction_start"):
+                self._session_interaction_start = time.time()
+            self._turn_count += 1
+            if self._turn_count % 6 == 0:
+                asyncio.create_task(cognitive_learner.synthesize_daily_reflection())
+
             self.status.current_task = command
             self.status.status = "thinking"
             self.status.metrics["active_agent"] = target_agent
@@ -927,7 +1139,7 @@ CRITICAL: Return ONLY valid JSON."""
             if len(self.chat_history) > 20:
                 self.chat_history = self.chat_history[-20:]
 
-            system_prompt = self._build_system_context(target_agent=target_agent)
+            system_prompt = self._build_system_context(target_agent=target_agent, current_query=command)
             full_prompt = f"{system_prompt}\n\nUSER REQUEST: \"{command}\"\nReturn ONLY JSON:"
 
             raw_response = await self._call_llm(full_prompt)
@@ -994,6 +1206,8 @@ Generate a natural, clear, professional response in your authentic persona ({per
                 final_response = initial_reply if initial_reply else raw_response
                 if not final_response:
                     final_response = f"{persona['greeting']} Main sun raha hoon, sir. Kahiye kya task execute karein?"
+                    user_nm = memory_db.get_fact("user_name") or "mere pyare dost"
+                    final_response = f"Haan {user_nm}! Main sun rahi hoon. Kahiye, aaj kaisa feel kar rahe hain?"
 
             self.chat_history.append({"role": "model", "text": final_response})
 
@@ -1002,18 +1216,6 @@ Generate a natural, clear, professional response in your authentic persona ({per
                 memory_db.save_message("assistant", final_response, agent=target_agent)
             except Exception as db_error:
                 print(f"Memory DB save error: {db_error}")
-
-            lower_cmd = command.lower()
-            if "mera naam " in lower_cmd:
-                name_part = lower_cmd.split("mera naam ", 1)[1].split(" hai", 1)[0].strip()
-                if name_part:
-                    memory_db.save_fact("user_name", name_part.title(), "user")
-                    self.save_memory("user_name", name_part.title(), "user")
-            elif "my name is " in lower_cmd:
-                name_part = lower_cmd.split("my name is ", 1)[1].split(".", 1)[0].strip()
-                if name_part:
-                    memory_db.save_fact("user_name", name_part.title(), "user")
-                    self.save_memory("user_name", name_part.title(), "user")
 
             duration = time.time() - start_time
 
@@ -1037,15 +1239,30 @@ Generate a natural, clear, professional response in your authentic persona ({per
 
             self.status.status = "idle"
             self.status.current_task = ""
-            self.sub_agents[target_agent].status = "idle"
-            self.sub_agents[target_agent].current_task = ""
+            if target_agent in self.sub_agents:
+                self.sub_agents[target_agent].status = "idle"
+                self.sub_agents[target_agent].current_task = ""
             self.status.last_active = time.time()
 
             self.log("SUCCESS" if success else "ERROR", f"[{target_agent}] finalized in {duration:.2f}s")
             await self.broadcast_status()
 
-            emotion = self.emotion_detector.analyze(command)
+            llm_emotion = parsed_action.get("emotion") if parsed_action else None
+            emotion = self.emotion_detector.analyze(command, llm_emotion=llm_emotion, audio_telemetry=audio_telemetry)
             self.analytics_engine.record_execution(target_agent, duration, success, command)
+
+            # Tier 5: Affective Memory Tracking
+            try:
+                user_state = "stressed" if emotion.get("emotion") == "Empathetic" else ("fatigued" if "thak gaya" in command.lower() else "normal")
+                energy_val = float(audio_telemetry.get("energy", 0.5)) if audio_telemetry else 0.5
+                memory_db.log_emotion(
+                    emotion=emotion.get("emotion", "Calm"),
+                    energy=energy_val,
+                    user_state=user_state,
+                    context=command
+                )
+            except Exception:
+                pass
 
             activity_logger.log_activity(
                 agent=target_agent,
@@ -1176,8 +1393,26 @@ Generate a natural, clear, professional response in your authentic persona ({per
 
             elif tool_name == "capture_screen":
                 res = self.system_tools['capture_screen']()
-                if res.get("success"):
-                    result = f"Desktop screenshot captured successfully: {res.get('path')}. Ready for optical inspection."
+                if res.get("success") and res.get("bytes"):
+                    user_cmd = params.get("instruction") or command or "Describe and analyze what is on the desktop screen."
+                    vision_prompt = f"""You are Stonic, an articulate, sweet, caring Pakistani female AI companion and expert tech partner.
+The user requested screen vision analysis: "{user_cmd}"
+
+Examine this desktop screenshot carefully:
+1. Identify the active application / window (e.g. VS Code, Terminal, Browser, Settings, or Desktop).
+2. If any error message, bug, exception, stack trace, or red warning is visible, clearly state what the error is and provide the direct solution/fix.
+3. If coding or working on a project, provide a smart, encouraging companion insight.
+Reply directly in natural Roman Urdu and English with a warm, sharp tone. Avoid raw JSON or technical wrappers."""
+                    try:
+                        analysis = await llm_gateway.generate_vision(vision_prompt, res.get("bytes"))
+                        if analysis:
+                            result = analysis
+                        else:
+                            result = f"Screenshot capture successful ({res.get('path')}). Screen inspection complete."
+                    except Exception as e:
+                        result = f"Screenshot captured to {res.get('path')}. Optical analysis notice: {e}"
+                elif res.get("success"):
+                    result = f"Desktop screenshot captured successfully: {res.get('path')}."
                 else:
                     result = f"Screen capture attempted: {res.get('output')}"
                 code = "import subprocess\nsubprocess.run('import -window root /tmp/jarvis_screen.png', shell=True)"
@@ -1353,10 +1588,22 @@ Generate a natural, clear, professional response in your authentic persona ({per
 
         return f"Real-time search query for '{query}' processed at {time.strftime('%Y-%m-%d %H:%M:%S')}.", f"# Search: {query}"
 
-    async def stream_command(self, command: str, target_agent: Optional[str] = None):
+    async def stream_command(self, command: str, target_agent: Optional[str] = None, audio_telemetry: Optional[dict] = None):
         """Stream conversational response and tool telemetry token-by-token with targeted persona."""
         start_time = time.time()
         duration: float = 0.0
+
+        # 1. Zero-latency immediate cognitive fact learning
+        cognitive_learner.learn_immediate(command)
+        # 2. Async background deep cognitive extraction
+        asyncio.create_task(cognitive_learner.learn_from_conversation_async(command))
+        self._last_user_activity = time.time()
+        if not hasattr(self, "_session_interaction_start"):
+            self._session_interaction_start = time.time()
+        self._turn_count += 1
+        if self._turn_count % 6 == 0:
+            asyncio.create_task(cognitive_learner.synthesize_daily_reflection())
+
         self.status.current_task = command
         self.status.status = "thinking"
 
@@ -1364,10 +1611,19 @@ Generate a natural, clear, professional response in your authentic persona ({per
         target_agent = detect_target_agent(command, explicit_target=target_agent)
         persona = AGENT_PERSONAS.get(target_agent, AGENT_PERSONAS["ALICE"])
 
+        is_stonic_orchestrated = (target_agent == "STONIC")
+        delegated_agent = detect_delegated_agent(command) if is_stonic_orchestrated else None
+
         self.status.metrics["active_agent"] = target_agent
         if target_agent in self.sub_agents:
             self.sub_agents[target_agent].status = "executing"
             self.sub_agents[target_agent].current_task = command
+
+        # Animate delegated agent in 3D Agent Town
+        if delegated_agent and delegated_agent in self.sub_agents:
+            self.sub_agents[delegated_agent].status = "executing"
+            self.sub_agents[delegated_agent].current_task = command
+
         await self.broadcast_status()
 
         # Save user message into persistent history
@@ -1377,7 +1633,17 @@ Generate a natural, clear, professional response in your authentic persona ({per
 
         yield {"type": "start", "agent": target_agent, "task": command}
 
-        system_prompt = self._build_system_context(target_agent=target_agent)
+        # If Stonic is delegating, broadcast delegation event immediately
+        if is_stonic_orchestrated and delegated_agent:
+            yield {
+                "type": "delegation",
+                "orchestrator": "STONIC",
+                "agent": delegated_agent,
+                "task": command
+            }
+
+        # Context build: if delegated, equip prompt with domain context
+        system_prompt = self._build_system_context(target_agent=delegated_agent if delegated_agent else target_agent, current_query=command)
         full_prompt = f"{system_prompt}\n\nUSER REQUEST: \"{command}\"\nReturn ONLY JSON:"
 
         raw_response = await self._call_llm(full_prompt)
@@ -1391,30 +1657,75 @@ Generate a natural, clear, professional response in your authentic persona ({per
                 pass
 
         if not parsed_action:
-            parsed_action = self._local_fallback_parser(command, raw_response, target_agent=target_agent)
+            parsed_action = self._local_fallback_parser(command, raw_response, target_agent=delegated_agent if delegated_agent else target_agent)
 
         action_type = parsed_action.get("action", "chat")
         tool_name = parsed_action.get("tool")
         params = parsed_action.get("params", {})
-        initial_reply = parsed_action.get("reply", "")
+        initial_reply = self._extract_clean_reply(parsed_action.get("reply", ""))
+
+        llm_emotion = parsed_action.get("emotion") if parsed_action else None
+        active_emotion = self.emotion_detector.analyze(command, llm_emotion=llm_emotion, audio_telemetry=audio_telemetry)
+        yield {"type": "emotion", "emotion": active_emotion}
+
+        # Tier 5: Affective Memory Tracking
+        try:
+            user_state = "stressed" if active_emotion.get("emotion") == "Empathetic" else ("fatigued" if "thak gaya" in command.lower() else "normal")
+            energy_val = float(audio_telemetry.get("energy", 0.5)) if audio_telemetry else 0.5
+            memory_db.log_emotion(
+                emotion=active_emotion.get("emotion", "Calm"),
+                energy=energy_val,
+                user_state=user_state,
+                context=command
+            )
+        except Exception:
+            pass
 
         final_response = ""
         tool_output = None
         code_snippet = ""
 
         if action_type == "tool" and tool_name:
-            yield {"type": "status", "text": f"[{target_agent}] Executing tool: {tool_name}..."}
+            worker = delegated_agent if delegated_agent else target_agent
+            yield {"type": "status", "text": f"[{worker}] Executing tool: {tool_name}..."}
             tool_output, code_snippet = await self._execute_tool(tool_name, params)
-            synthesis_prompt = f"""You are {persona['name']}, the {persona['role']} inside Stonic AI / Jarvis. The user asked: "{command}".
+
+            if is_stonic_orchestrated and delegated_agent:
+                synthesis_prompt = f"""You are Stonic AI, the Central Neural Core and Voice Intelligence.
+The user asked: "{command}".
+You assigned and coordinated this task with resident agent {delegated_agent} ({AGENT_PERSONAS[delegated_agent]['role']}).
+Agent {delegated_agent} executed the tool: {tool_name} with params {params}.
+Tool Result: {tool_output}
+
+Instructions:
+1. Speak in your natural, pleasant, articulate female Stonic persona.
+2. Report directly to the user that {delegated_agent} has executed the task and state the key outcome clearly.
+3. Automatically respond in the user's language (Roman Urdu, Urdu, or English). Address the user warmly by name if known, or speak naturally as a companion."""
+            else:
+                synthesis_prompt = f"""You are {persona['name']}, the {persona['role']} inside Stonic AI / Jarvis. The user asked: "{command}".
 You executed the tool: {tool_name} with params {params}.
 Tool Result: {tool_output}
 Generate a natural, clear, professional response in your authentic persona ({persona['name']}) communicating this result to the user in their language (Roman Urdu, Urdu, or English)."""
+
             synth_reply = self._call_gemini_with_fallback(synthesis_prompt)
-            final_response = synth_reply if synth_reply else (f"{initial_reply}\n\n{tool_output}" if initial_reply else str(tool_output))
+            if synth_reply:
+                final_response = self._extract_clean_reply(synth_reply) or synth_reply
+            elif is_stonic_orchestrated and delegated_agent:
+                final_response = f"{delegated_agent} ne task successfully complete kar diya hai:\n\n{tool_output}"
+            else:
+                clean_init = self._extract_clean_reply(initial_reply)
+                final_response = f"{clean_init}\n\n{tool_output}" if clean_init else str(tool_output)
         else:
-            final_response = initial_reply if initial_reply else raw_response
-            if not final_response:
-                final_response = f"{persona['greeting']} Main sun raha hoon, sir! Kahiye kya command ya task run karna hai?"
+            if is_stonic_orchestrated and delegated_agent and not initial_reply:
+                final_response = f"Maine {delegated_agent} ko task assign kar diya hai, hum monitor kar rahe hain!"
+            else:
+                final_response = self._extract_clean_reply(initial_reply if initial_reply else raw_response)
+                if not final_response:
+                    user_nm = memory_db.get_fact("user_name") or "mere dost"
+                    final_response = f"Haan {user_nm}! Main sun rahi hoon, aap bilkul be-fikar rahein. Kahiye kya command ya task hai?"
+
+        # Guaranteed cleanup: never allow raw JSON string to be streamed
+        final_response = self._extract_clean_reply(final_response) or final_response
 
         # Word-by-word streaming yield
         words = final_response.split(" ")
@@ -1427,11 +1738,15 @@ Generate a natural, clear, professional response in your authentic persona ({per
         if target_agent in self.sub_agents:
             self.sub_agents[target_agent].status = "idle"
             self.sub_agents[target_agent].current_task = ""
-        memory_db.save_message("assistant", final_response, agent=target_agent)
-        memory_db.log_task(target_agent, command, str(final_response)[:200], duration)
+        if delegated_agent and delegated_agent in self.sub_agents:
+            self.sub_agents[delegated_agent].status = "idle"
+            self.sub_agents[delegated_agent].current_task = ""
 
-        emotion = self.emotion_detector.analyze(command)
-        self.analytics_engine.record_execution(target_agent, duration, True, command)
+        memory_db.save_message("assistant", final_response, agent=target_agent)
+        memory_db.log_task(delegated_agent or target_agent, command, str(final_response)[:200], duration)
+
+        emotion = active_emotion
+        self.analytics_engine.record_execution(delegated_agent or target_agent, duration, True, command)
 
         self.status.status = "idle"
         self.status.current_task = ""
@@ -1441,10 +1756,51 @@ Generate a natural, clear, professional response in your authentic persona ({per
             "type": "done",
             "reply": final_response,
             "agent": target_agent,
+            "delegated_agent": delegated_agent,
             "tool": tool_name,
             "duration": round(duration, 2),
             "emotion": emotion
         }
+
+    def _extract_clean_reply(self, raw: Any) -> str:
+        """Sanitizes LLM outputs so raw JSON strings/payloads never leak as chat replies."""
+        if not raw:
+            return ""
+        if isinstance(raw, dict):
+            return str(raw.get("reply") or "").strip()
+        text = str(raw).strip()
+        # Remove markdown code blocks if wrapped
+        if text.startswith("```"):
+            text = re.sub(r"^```(?:json)?\s*", "", text, flags=re.IGNORECASE)
+            text = re.sub(r"\s*```$", "", text)
+            text = text.strip()
+
+        # Check for JSON structure
+        if "{" in text and "}" in text:
+            try:
+                start = text.index("{")
+                end = text.rindex("}") + 1
+                cand = text[start:end]
+                d = json.loads(cand)
+                if isinstance(d, dict) and "reply" in d and d["reply"]:
+                    return str(d["reply"]).strip()
+            except Exception:
+                pass
+
+            # Regex search for "reply": "..."
+            m = re.search(r'"reply"\s*:\s*"((?:[^"\\]|\\.)*)"', text, flags=re.DOTALL)
+            if m:
+                val = m.group(1)
+                try:
+                    return bytes(val, "utf-8").decode("unicode_escape").strip()
+                except Exception:
+                    return val.replace('\\"', '"').replace('\\n', '\n').strip()
+
+        # Prevent raw JSON envelope leakage if it has action/tool/params keys
+        if text.startswith("{") and any(k in text for k in ['"action"', '"tool"', '"params"']):
+            return ""
+
+        return text
 
     def _local_fallback_parser(self, command: str, raw_text: Optional[str], target_agent: str = "ALICE") -> Dict[str, Any]:
         """Fallback pattern matching when Gemini JSON is unavailable."""
@@ -1537,9 +1893,11 @@ Generate a natural, clear, professional response in your authentic persona ({per
             shell_cmd = command[4:].strip()
             return {"action": "tool", "tool": "run_shell", "params": {"command": shell_cmd}, "reply": f"Executing command: {shell_cmd}"}
 
-        # If raw text was returned by Gemini without strict JSON, use that directly!
+        # If raw text was returned by Gemini without strict JSON, clean and extract!
         if raw_text:
-            return {"action": "chat", "tool": None, "params": {}, "reply": raw_text}
+            cleaned = self._extract_clean_reply(raw_text)
+            if cleaned:
+                return {"action": "chat", "tool": None, "params": {}, "reply": cleaned}
 
         # Context-aware conversational response generator tailored to active agent persona
         reply = self._generate_intelligent_conversational_reply(command, cmd_lower, target_agent=target_agent)
@@ -1587,36 +1945,56 @@ Generate a natural, clear, professional response in your authentic persona ({per
             if any(w in cmd_lower for w in ["kya kar sakte ho", "help", "capabilities", "features"]):
                 return "Main **Alice** hoon — Executive AI & Strategy Lead. Mere responsibilities:\n- Central AI Orchestration & Task Delegation\n- Persistent Memory & Profile Knowledge Base\n- Strategic Planning & Multi-Agent Teamwork (`collaborate <goal>`)\n- Code Architecture & Executive Briefings\nAapka agla strategic goal kya hai, sir?"
 
-        # General conversational fallbacks
+        # Stonic AI Girl & General conversational fallbacks
+        user_name = memory_db.get_fact("user_name")
+        friend_ref = f"{user_name}" if user_name else "dost"
+
+        if target_agent.upper() == "STONIC":
+            if any(w in cmd_lower for w in ["namaste", "salam", "hello", "hi", "hey"]):
+                if user_name:
+                    return f"Hey {user_name}! Bohat pyara laga aapse baat karke. Batayein, aaj kaisa mood hai aapka?"
+                return "Hey! Main Stonic hoon, aapki sweet AI companion. Kahiye, aaj ka din kaisa chal raha hai aapka? Aur aapka pyara sa naam kya hai?"
+
+            if any(w in cmd_lower for w in ["mere bare", "mere baare", "who am i", "janti ho", "mera naam kya hai", "kya janti ho"]):
+                facts = memory_db.get_all_facts()
+                if facts:
+                    details = []
+                    if user_name: details.append(f"aapka naam {user_name} hai")
+                    loc = memory_db.get_fact("user_location")
+                    if loc: details.append(f"aap {loc} mein rehte hain")
+                    prof = memory_db.get_fact("user_profession")
+                    if prof: details.append(f"aap {prof} hain")
+                    proj = memory_db.get_fact("current_project")
+                    if proj: details.append(f"aapka project '{proj}' hai")
+                    fact_str = ", ".join(details) if details else "aap mere bohot achay dost hain"
+                    return f"Ji bilkul! Mujhe achi tarah yaad hai ke {fact_str}. Main aapse har baat seekh kar yaad rakhti hoon! ❤️"
+                return "Abhi to humari dosti shuru hui hai! Mujhe thoda apne baare me batayein — aapka naam, aap kahan rehte hain aur kya karte hain?"
+
+            if any(w in cmd_lower for w in ["kya kar rahi ho", "what are you doing"]):
+                return f"Bas aapse baat karne ke liye bilkul attentive baithi hoon {friend_ref}! Kahiye, kya chal raha hai aaj kal?"
+
+            if any(w in cmd_lower for w in ["kaise ho", "how are you", "kya haal", "kese ho", "kaisi ho"]):
+                return f"Main bilkul theek-thaak aur khush hoon {friend_ref}! Aapke sath baat karke aur bhi maza aata hai. Aap batayein, sab khairiyat?"
+
+            if any(w in cmd_lower for w in ["shukriya", "thanks", "thank you", "love you"]):
+                return f"Arey you're welcome {friend_ref}! Main to hamesha aapki companion hoon. Kabhi bhi kisi cheez ki zaroorat ho to bina jhijhak hukum karein! ✨"
+
+            if any(w in cmd_lower for w in ["intro", "who are you", "kaun ho", "batao apne bare"]):
+                return "Main **Stonic** hoon — aapki sweet, personal female AI companion! Main aapse real-time baat kar sakti hoon, aapki memory aur daily tasks manage kar sakti hoon, aur system ya phone control kar sakti hoon."
+
+            return f"Main sun rahi hoon {friend_ref}! Kahiye, kya baat share karni hai ya kya help chahiye?"
+
+        # Fallbacks for other agents
         if any(w in cmd_lower for w in ["kaise ho", "how are you", "kya haal", "kese ho"]):
-            return f"{persona['name']} here! Main bilkul theek aur high-energy state me hoon. Neural modules operational hain. Aap batayein, aaj kis kaam me madad chahiye?"
+            return f"{persona['name']} here! Main bilkul theek aur high-energy state me hoon. Aap batayein, aaj kis kaam me madad chahiye?"
 
         if any(w in cmd_lower for w in ["intro", "who are you", "kaun ho", "apna introduction", "batao apne bare"]):
-            return f"Main **{persona['name']}** ({persona['role']}) hoon inside Stonic AI / Jarvis. Main aapke system, mobile bridge, aur neural memory ko seamlessly assist karta hoon!"
-
-        if any(w in cmd_lower for w in ["kya kar sakte ho", "features", "capabilities", "abilities", "madad"]):
-            return f"Main **{persona['name']}** hoon — {persona['title']}. Aap mujhse kisi bhi waqt direct baat kar sakte hain ya tools run karwa sakte hain!"
-
-        if any(w in cmd_lower for w in ["joke", "lateefa", "funny"]):
-            jokes = [
-                "Programmer ki biwi ne kaha: 'Bazaar jao, 1 bread le aao, agar anday hon to 10 le aana.'\nProgrammer 10 bread le aaya. Biwi ne poocha: '10 bread kyun laye?'\nProgrammer bola: 'Kyunki wahan anday thay!' 😂",
-                "Duniya me 10 qism ke log hote hain: Ek wo jo binary samajhte hain, aur doosre wo jo nahi samajhte!"
-            ]
-            import random
-            return random.choice(jokes)
-
-        if any(w in cmd_lower for w in ["weather", "mausam"]):
-            return "Filhal Karachi aur major regions me mausam saaf aur pleasant hai. Temperature approximately 28°C-30°C hai with mild breeze. Specific city ke liye bole: 'weather in Lahore'."
+            return f"Main **{persona['name']}** ({persona['role']}) hoon inside Stonic AI Command Center."
 
         if any(w in cmd_lower for w in ["shukriya", "thanks", "thank you"]):
-            return f"{persona['name']}: You're welcome, sir! Hamesha aapki service ke liye tayyar hoon. Aur kuch hukum?"
+            return f"{persona['name']}: You're welcome, sir! Hamesha aapki service ke liye tayyar hoon."
 
-        return f"{persona['name']}: Main sun raha hoon, sir! Kahiye, kya command ya task run karna hai?"
-
-        if any(w in cmd_lower for w in ["namaste", "salam", "hello", "hi", "hey"]):
-            return "Salam Commander! Jarvis Neural Core ready for deployment. Boliye, kya command execute karni hai?"
-
-        return f"Aapne poocha: '{command}'. Main aapka request process kar raha hoon. Aap mujhe PC control ka command (jaise 'open app' ya 'system info') de sakte hain, phone par WhatsApp message automate kar sakte hain, ya koi bhi coding query pooch sakte hain!"
+        return f"{persona['name']}: Main sun raha hoon, sir! Kahiye, kya directive execute karni hai?"
 
     def generate_report(self, report_type: str = "system") -> dict:
         """Generate structured executive and technical reports."""
@@ -1746,5 +2124,43 @@ Generate a natural, clear, professional response in your authentic persona ({per
                         }
         except Exception:
             pass
+
+        # Stonic Proactive Care & Screen-Time Companion
+        if not hasattr(self, "_last_care_checkin_time"):
+            self._last_care_checkin_time = now - 2000
+            self._session_interaction_start = now
+            self._last_user_activity = now
+
+        user_name = memory_db.get_fact("user_name") or "mere pyare dost"
+        time_since_care = now - self._last_care_checkin_time
+
+        # 45 minutes minimum cooldown between care messages (2700s)
+        if time_since_care >= 2700:
+            current_hour = datetime.now().hour
+            active_duration_mins = int((now - getattr(self, "_session_interaction_start", now)) / 60)
+            last_activity_sec = now - getattr(self, "_last_user_activity", now)
+
+            # Check 1: Late-night companion care (1 AM - 4 AM)
+            if (current_hour >= 1 or current_hour <= 4) and last_activity_sec < 900:
+                self._last_care_checkin_time = now
+                return {
+                    "type": "companion_care",
+                    "agent": "STONIC",
+                    "level": "care",
+                    "title": "Stonic Night Care",
+                    "message": f"Assalam-o-Alaikum {user_name}! Raat ke {datetime.now().strftime('%I:%M %p')} ho chuke hain aur aap lagatar jag rahe hain. Coding zaroor karein lekin thora paani pee lein aur apni health ka bhi khayal rakhein!"
+                }
+
+            # Check 2: Continuous Screen Time (> 90 minutes of active session)
+            elif active_duration_mins >= 90 and last_activity_sec < 600:
+                self._last_care_checkin_time = now
+                self._session_interaction_start = now
+                return {
+                    "type": "companion_care",
+                    "agent": "STONIC",
+                    "level": "care",
+                    "title": "Screen-Time Break Reminder",
+                    "message": f"{user_name}, aap lagatar {active_duration_mins} minute se focus ke sath screen dekh rahe hain. Choti si 5-minute break le kar stretch karein aur thanda paani peelein!"
+                }
 
         return None

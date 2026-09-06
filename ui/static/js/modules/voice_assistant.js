@@ -3,10 +3,95 @@
 // =========================================================
 
 import { state, playSciFiSound, stopAnyActiveSpeech } from "./state.js";
-import { updateAgentState } from "./chat_terminal.js";
+import {
+  updateAgentState,
+  showLiveVoiceTranscription,
+  appendChatMessage,
+  updateEmotionIndicator,
+} from "./chat_terminal.js";
 
-let coreScene, coreCamera, coreRenderer, coreParticles;
+let coreScene, coreCamera, coreRenderer, coreParticles, coreNebulaMesh;
 let recognition = null;
+let currentEmotionKey = "CALM";
+let particleRandomWeights = null;
+
+const createColor = (hex) =>
+  typeof THREE !== "undefined" ? new THREE.Color(hex) : hex;
+
+export const EMOTION_PALETTES = {
+  CALM: {
+    primary: new THREE.Color(0x06b6d4),
+    secondary: new THREE.Color(0x0284c7),
+    highlight: new THREE.Color(0xe0f2fe),
+    nebula: new THREE.Color(0x083344),
+    primary: createColor(0x06b6d4),
+    secondary: createColor(0x0284c7),
+    highlight: createColor(0xe0f2fe),
+    nebula: createColor(0x083344),
+    speed: 1.0,
+    ringColor: "#06b6d4",
+  },
+  HAPPY: {
+    primary: new THREE.Color(0x10b981),
+    secondary: new THREE.Color(0xf59e0b),
+    highlight: new THREE.Color(0xfef08a),
+    nebula: new THREE.Color(0x064e3b),
+    primary: createColor(0x10b981),
+    secondary: createColor(0xf59e0b),
+    highlight: createColor(0xfef08a),
+    nebula: createColor(0x064e3b),
+    speed: 1.25,
+    ringColor: "#10b981",
+  },
+  EMPATHETIC: {
+    primary: new THREE.Color(0xec4899),
+    secondary: new THREE.Color(0xf43f5e),
+    highlight: new THREE.Color(0xfce7f3),
+    nebula: new THREE.Color(0x4c0519),
+    primary: createColor(0xec4899),
+    secondary: createColor(0xf43f5e),
+    highlight: createColor(0xfce7f3),
+    nebula: createColor(0x4c0519),
+    speed: 0.85,
+    ringColor: "#ec4899",
+  },
+  CURIOUS: {
+    primary: new THREE.Color(0x38bdf8),
+    secondary: new THREE.Color(0x6366f1),
+    highlight: new THREE.Color(0xccfbf1),
+    nebula: new THREE.Color(0x0c2d48),
+    primary: createColor(0x38bdf8),
+    secondary: createColor(0x6366f1),
+    highlight: createColor(0xccfbf1),
+    nebula: createColor(0x0c2d48),
+    speed: 1.15,
+    ringColor: "#38bdf8",
+  },
+  URGENT: {
+    primary: new THREE.Color(0xef4444),
+    secondary: new THREE.Color(0xf97316),
+    highlight: new THREE.Color(0xffedd5),
+    nebula: new THREE.Color(0x450a0a),
+    primary: createColor(0xef4444),
+    secondary: createColor(0xf97316),
+    highlight: createColor(0xffedd5),
+    nebula: createColor(0x450a0a),
+    speed: 1.75,
+    ringColor: "#ef4444",
+  },
+  PLAYFUL: {
+    primary: new THREE.Color(0xd946ef),
+    secondary: new THREE.Color(0xa855f7),
+    highlight: new THREE.Color(0xfae8ff),
+    nebula: new THREE.Color(0x3b0764),
+    primary: createColor(0xd946ef),
+    secondary: createColor(0xa855f7),
+    highlight: createColor(0xfae8ff),
+    nebula: createColor(0x3b0764),
+    speed: 1.3,
+    ringColor: "#d946ef",
+  },
+};
 
 // =========================================================
 // 1. EXACT 45-DEGREE SCI-FI CIRCUIT TRACES & CHAMBER POLYGON
@@ -234,9 +319,7 @@ export function initCoreVisualizer() {
   const geometry = new THREE.BufferGeometry();
   const positions = new Float32Array(particleCount * 3);
   const colors = new Float32Array(particleCount * 3);
-  const cWhite = new THREE.Color(0xf8fafc);
-  const cRed = new THREE.Color(0xd9233f);
-  const cSilver = new THREE.Color(0x94a3b8);
+  particleRandomWeights = new Float32Array(particleCount);
 
   for (let i = 0; i < particleCount; i++) {
     const u = Math.random();
@@ -254,11 +337,10 @@ export function initCoreVisualizer() {
     positions[i * 3 + 1] = y;
     positions[i * 3 + 2] = z;
 
-    const rnd = Math.random();
-    const color = rnd > 0.65 ? cWhite : rnd > 0.3 ? cSilver : cRed;
-    colors[i * 3] = color.r;
-    colors[i * 3 + 1] = color.g;
-    colors[i * 3 + 2] = color.b;
+    particleRandomWeights[i] = Math.random();
+    colors[i * 3] = 0.02;
+    colors[i * 3 + 1] = 0.71;
+    colors[i * 3 + 2] = 0.83;
   }
 
   geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
@@ -275,19 +357,62 @@ export function initCoreVisualizer() {
   coreParticles = new THREE.Points(geometry, material);
   coreScene.add(coreParticles);
 
-  // Warm crimson ambient nebula core
+  // Dynamic ambient nebula core
   const innerGeom = new THREE.SphereGeometry(22, 24, 24);
   const innerMat = new THREE.MeshBasicMaterial({
-    color: 0x4a0a14,
+    color: 0x083344,
     transparent: true,
-    opacity: 0.45,
+    opacity: 0.5,
     blending: THREE.AdditiveBlending,
   });
-  const innerCore = new THREE.Mesh(innerGeom, innerMat);
-  coreScene.add(innerCore);
+  coreNebulaMesh = new THREE.Mesh(innerGeom, innerMat);
+  coreScene.add(coreNebulaMesh);
 
+  updateCoreEmotion("Calm", true);
   animateCore();
 }
+
+export function updateCoreEmotion(emotionName, immediate = false) {
+  if (!emotionName) return;
+  const key = (
+    typeof emotionName === "string"
+      ? emotionName
+      : emotionName.emotion || "CALM"
+  ).toUpperCase();
+  const palette = EMOTION_PALETTES[key] || EMOTION_PALETTES["CALM"];
+  currentEmotionKey = key;
+
+  // Update holographic arc rings if present
+  const arcRings = document.querySelectorAll(".arc-ring");
+  arcRings.forEach((ring) => {
+    ring.style.borderColor = palette.ringColor;
+  });
+
+  if (!coreParticles) return;
+  const colorAttr = coreParticles.geometry.attributes.color;
+  if (!colorAttr) return;
+
+  if (immediate && particleRandomWeights) {
+    const colors = colorAttr.array;
+    for (let i = 0; i < particleRandomWeights.length; i++) {
+      const rnd = particleRandomWeights[i];
+      const targetC =
+        rnd > 0.65
+          ? palette.highlight
+          : rnd > 0.3
+            ? palette.secondary
+            : palette.primary;
+      colors[i * 3] = targetC.r;
+      colors[i * 3 + 1] = targetC.g;
+      colors[i * 3 + 2] = targetC.b;
+    }
+    colorAttr.needsUpdate = true;
+    if (coreNebulaMesh) {
+      coreNebulaMesh.material.color.copy(palette.nebula);
+    }
+  }
+}
+window._updateCoreEmotion = updateCoreEmotion;
 
 let audioContext = null;
 let audioAnalyser = null;
@@ -322,6 +447,47 @@ function animateCore() {
   requestAnimationFrame(animateCore);
   if (!coreParticles || !coreRenderer || !coreScene || !coreCamera) return;
 
+  const palette =
+    EMOTION_PALETTES[currentEmotionKey] || EMOTION_PALETTES["CALM"];
+
+  // Real-time smooth particle color morphing toward active emotion palette
+  if (coreParticles && particleRandomWeights) {
+    const colorAttr = coreParticles.geometry.attributes.color;
+    if (colorAttr) {
+      const colors = colorAttr.array;
+      let needsUpdate = false;
+      const lerpRate = 0.05;
+      for (let i = 0; i < particleRandomWeights.length; i++) {
+        const rnd = particleRandomWeights[i];
+        const targetC =
+          rnd > 0.65
+            ? palette.highlight
+            : rnd > 0.3
+              ? palette.secondary
+              : palette.primary;
+        const idx = i * 3;
+        const dr = targetC.r - colors[idx];
+        const dg = targetC.g - colors[idx + 1];
+        const db = targetC.b - colors[idx + 2];
+        if (
+          Math.abs(dr) > 0.003 ||
+          Math.abs(dg) > 0.003 ||
+          Math.abs(db) > 0.003
+        ) {
+          colors[idx] += dr * lerpRate;
+          colors[idx + 1] += dg * lerpRate;
+          colors[idx + 2] += db * lerpRate;
+          needsUpdate = true;
+        }
+      }
+      if (needsUpdate) colorAttr.needsUpdate = true;
+    }
+  }
+
+  if (coreNebulaMesh) {
+    coreNebulaMesh.material.color.lerp(palette.nebula, 0.05);
+  }
+
   // Real voice frequency amplitude
   let voicePulse = 0;
   if (audioAnalyser && audioDataArray) {
@@ -336,119 +502,235 @@ function animateCore() {
   const pulseScale = 1.0 + voicePulse * 0.75;
   coreParticles.scale.set(pulseScale, pulseScale, pulseScale);
 
+  const speedMult = palette.speed || 1.0;
   if (state.currentAgentState === "THINKING") {
-    coreParticles.rotation.y += 0.04 + voicePulse * 0.05;
-    coreParticles.rotation.x += 0.02;
+    coreParticles.rotation.y += (0.04 + voicePulse * 0.05) * speedMult;
+    coreParticles.rotation.x += 0.02 * speedMult;
   } else if (state.currentAgentState === "EXECUTING") {
-    coreParticles.rotation.y += 0.02 + voicePulse * 0.04;
+    coreParticles.rotation.y += (0.02 + voicePulse * 0.04) * speedMult;
   } else {
-    coreParticles.rotation.y += 0.005 + voicePulse * 0.02;
+    coreParticles.rotation.y += (0.005 + voicePulse * 0.02) * speedMult;
   }
 
   coreRenderer.render(coreScene, coreCamera);
 }
 
 // =========================================================
-// 3. SPEECH RECOGNITION & VOICE INPUT
+// 3. SPEECH RECOGNITION & VOICE INPUT (DUPLEX & MIC SENSING)
 // =========================================================
+let isDuplexConversationActive = false;
+let micAudioContext = null;
+let micAnalyser = null;
+let micDataArray = null;
+
+export async function setupMicTelemetry() {
+  if (micAnalyser) return;
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    micAudioContext = new (window.AudioContext || window.webkitAudioContext)();
+    const source = micAudioContext.createMediaStreamSource(stream);
+    micAnalyser = micAudioContext.createAnalyser();
+    micAnalyser.fftSize = 256;
+    source.connect(micAnalyser);
+    micDataArray = new Uint8Array(micAnalyser.frequencyBinCount);
+  } catch (e) {
+    console.warn("Mic audio telemetry not available:", e);
+  }
+}
+
+export function getMicTelemetry() {
+  if (!micAnalyser || !micDataArray) {
+    return { energy: 0.5, pitch_variance: 0.5 };
+  }
+  micAnalyser.getByteFrequencyData(micDataArray);
+  let sum = 0;
+  let nonZeroCount = 0;
+  for (let i = 0; i < micDataArray.length; i++) {
+    sum += micDataArray[i];
+    if (micDataArray[i] > 12) nonZeroCount++;
+  }
+  const avg = sum / micDataArray.length;
+  const normalizedEnergy = Math.min(1.0, Math.max(0.1, avg / 128.0));
+  const pitchVar = Math.min(
+    1.0,
+    Math.max(0.1, nonZeroCount / micDataArray.length),
+  );
+  return {
+    energy: Number(normalizedEnergy.toFixed(2)),
+    pitch_variance: Number(pitchVar.toFixed(2)),
+  };
+}
+
 export function initSpeechRecognition(onCommand) {
   const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SpeechRec) return;
 
   recognition = new SpeechRec();
   recognition.continuous = false;
-  recognition.interimResults = false;
+  recognition.interimResults = true;
   recognition.lang = "en-US";
 
   recognition.onstart = () => {
     state.isListening = true;
     updateVoiceButtonUI(true);
     updateAgentState("LISTENING");
+    showLiveVoiceTranscription("Listening...", false);
   };
 
   recognition.onresult = (event) => {
-    const transcript = event.results[0][0].transcript;
-    const lowerTranscript = transcript.toLowerCase().trim();
+    let interimTranscript = "";
+    let finalTranscript = "";
 
-    // --- WAKER WORD DETECTION ---
-    // If system is already active, process normal commands
-    if (state.wakeWordActive) {
-      // Clear any previous wake word timeout
-      if (state.wakeWordTimeout) {
-        clearTimeout(state.wakeWordTimeout);
-        state.wakeWordTimeout = null;
+    for (let i = event.resultIndex; i < event.results.length; ++i) {
+      if (event.results[i].isFinal) {
+        finalTranscript += event.results[i][0].transcript;
+      } else {
+        interimTranscript += event.results[i][0].transcript;
       }
-      // Process as normal command
-      if (onCommand) {
-        onCommand(transcript);
+    }
+
+    const isAgentsTab = state.activeConsoleTab === "agents";
+    const activeInput = isAgentsTab
+      ? document.getElementById("command-input-box-agents")
+      : document.getElementById("command-input-box");
+
+    // Real-time live display as the user speaks into microphone
+    if (interimTranscript) {
+      showLiveVoiceTranscription(interimTranscript, false);
+      if (activeInput) {
+        activeInput.value = interimTranscript;
       }
-      // Reset wake word state after processing
-      state.wakeWordActive = false;
-    } else {
-      // Wake word detection: listen for "Hey Jarvis"
+    }
+
+    // When final speech result is confirmed
+    if (finalTranscript) {
+      const trimmed = finalTranscript.trim();
+      const lowerTranscript = trimmed.toLowerCase();
+
+      // Show final cyan badge briefly
+      showLiveVoiceTranscription(trimmed, true);
+      if (activeInput) {
+        activeInput.value = trimmed;
+      }
+
+      // Check if user commanded to pause/stop listening
       if (
-        lowerTranscript.includes("hey jarvis") ||
-        lowerTranscript.includes("hello jarvis")
+        [
+          "stop",
+          "pause",
+          "chup",
+          "ruko",
+          "bye",
+          "band karo",
+          "stop listening",
+          "chup ho jao",
+        ].includes(lowerTranscript)
       ) {
-        // Activate the system
+        isDuplexConversationActive = false;
+        stopAnyActiveSpeech();
+        if (recognition) {
+          try {
+            recognition.stop();
+          } catch (e) {}
+        }
+        state.isListening = false;
+        updateAgentState("STANDBY");
+        updateVoiceButtonUI(false);
+        showLiveVoiceTranscription("Voice Standby", true);
+        return;
+      }
+
+      // Check for wake word invocation
+      if (
+        !state.wakeWordActive &&
+        (lowerTranscript === "hey jarvis" ||
+          lowerTranscript === "hello jarvis" ||
+          lowerTranscript === "hey stonic" ||
+          lowerTranscript === "hello stonic")
+      ) {
+        isDuplexConversationActive = true;
+        setupMicTelemetry();
         state.wakeWordActive = true;
         updateAgentState("LISTENING");
         updateVoiceButtonUI(true);
         playSciFiSound("activate");
+        showLiveVoiceTranscription(
+          "Stonic listening... speak your command",
+          false,
+        );
 
-        // Show visual feedback
-        const startAiBtn = document.getElementById("start-ai-btn");
-        if (startAiBtn) {
-          startAiBtn.classList.add("listening");
-        }
-
-        // Auto-dismiss wake word after 2 seconds if no command
         state.wakeWordTimeout = setTimeout(() => {
           state.wakeWordActive = false;
           updateAgentState("STANDBY");
           updateVoiceButtonUI(false);
-          const startAiBtn2 = document.getElementById("start-ai-btn");
-          if (startAiBtn2) {
-            startAiBtn2.classList.remove("listening");
-          }
+          showLiveVoiceTranscription("", true);
           state.wakeWordTimeout = null;
-        }, 2000);
-
-        // Don't send the wake word text as a command
+        }, 5000);
         return;
       }
 
-      // If wake word not detected and system not active, ignore
-      if (!state.wakeWordActive) {
-        return;
-      }
+      // Resolve destination agent based on tab and command
+      const targetAgent = isAgentsTab
+        ? state.selectedAgent || "ALICE"
+        : "STONIC";
 
-      // Process as normal command (system was activated via wake word)
-      if (onCommand) {
-        onCommand(transcript);
-      }
-      // Reset wake word state after processing
-      state.wakeWordActive = false;
       if (state.wakeWordTimeout) {
         clearTimeout(state.wakeWordTimeout);
         state.wakeWordTimeout = null;
       }
-      updateAgentState("STANDBY");
+      state.wakeWordActive = false;
+
+      // Extract real-time audio telemetry (energy & pitch variance)
+      const telemetry = getMicTelemetry();
+
+      if (onCommand) {
+        onCommand(trimmed, targetAgent, telemetry);
+      }
+
+      updateAgentState("THINKING");
+      // Temporarily pause mic while AI generates and speaks response
+      try {
+        recognition.stop();
+      } catch (e) {}
+      state.isListening = false;
       updateVoiceButtonUI(false);
     }
   };
 
-  recognition.onerror = () => {
+  recognition.onerror = (event) => {
+    if (isDuplexConversationActive && event && event.error === "no-speech") {
+      // Normal pause in conversation; don't terminate continuous duplex loop
+      return;
+    }
     state.isListening = false;
-    updateVoiceButtonUI(false);
-    updateAgentState("STANDBY");
+    if (!isDuplexConversationActive) {
+      updateVoiceButtonUI(false);
+      updateAgentState("STANDBY");
+      showLiveVoiceTranscription("", true);
+    }
   };
 
   recognition.onend = () => {
     state.isListening = false;
-    updateVoiceButtonUI(false);
-    if (state.currentAgentState === "LISTENING") {
-      updateAgentState("STANDBY");
+    if (isDuplexConversationActive && state.currentAgentState === "LISTENING") {
+      // Hands-free loop: keep mic listening for user response
+      setTimeout(() => {
+        if (
+          isDuplexConversationActive &&
+          !state.isListening &&
+          state.currentAgentState === "LISTENING"
+        ) {
+          try {
+            recognition.start();
+            state.isListening = true;
+          } catch (e) {}
+        }
+      }, 250);
+    } else if (!isDuplexConversationActive) {
+      updateVoiceButtonUI(false);
+      if (state.currentAgentState === "LISTENING") {
+        updateAgentState("STANDBY");
+      }
     }
   };
 }
@@ -456,33 +738,63 @@ export function initSpeechRecognition(onCommand) {
 export function toggleVoiceInput() {
   stopAnyActiveSpeech();
   if (!recognition) return;
-  if (state.isListening) {
-    recognition.stop();
+  if (state.isListening || isDuplexConversationActive) {
+    isDuplexConversationActive = false;
+    state.isListening = false;
+    try {
+      recognition.stop();
+    } catch (e) {}
+    updateVoiceButtonUI(false);
+    updateAgentState("STANDBY");
   } else {
+    isDuplexConversationActive = true;
+    setupMicTelemetry();
     playSciFiSound("activate");
-    recognition.start();
+    updateVoiceButtonUI(true);
+    updateAgentState("LISTENING");
+    try {
+      recognition.start();
+      state.isListening = true;
+    } catch (e) {
+      console.warn("Speech recognition already active:", e);
+    }
   }
 }
 
 function updateVoiceButtonUI(listening) {
   const startAiBtn = document.getElementById("start-ai-btn");
   const voiceToggle = document.getElementById("voice-input-toggle");
+  const agentVoiceToggle = document.getElementById("agent-voice-input-btn");
+
   if (startAiBtn) {
-    if (listening) {
+    if (isDuplexConversationActive) {
       startAiBtn.classList.add("recording");
+      startAiBtn.classList.add("ai-active-pulse");
+      startAiBtn.innerHTML = `<span><i class="fas fa-stop-circle"></i> STOP AI</span>`;
       startAiBtn.style.borderColor = "#00e5ff";
       startAiBtn.style.color = "#00e5ff";
+      startAiBtn.style.boxShadow = "0 0 20px rgba(0, 229, 255, 0.6)";
     } else {
       startAiBtn.classList.remove("recording");
+      startAiBtn.classList.remove("ai-active-pulse");
+      startAiBtn.innerHTML = `<span><i class="fas fa-power-off"></i> START AI</span>`;
       startAiBtn.style.borderColor = "#ff2a4b";
       startAiBtn.style.color = "#ff2a4b";
+      startAiBtn.style.boxShadow = "";
     }
   }
   if (voiceToggle) {
-    if (listening) {
+    if (isDuplexConversationActive || listening) {
       voiceToggle.classList.add("recording");
     } else {
       voiceToggle.classList.remove("recording");
+    }
+  }
+  if (agentVoiceToggle) {
+    if (isDuplexConversationActive || listening) {
+      agentVoiceToggle.classList.add("recording");
+    } else {
+      agentVoiceToggle.classList.remove("recording");
     }
   }
 }
@@ -490,11 +802,27 @@ function updateVoiceButtonUI(listening) {
 // =========================================================
 // 4. NEURAL TEXT-TO-SPEECH
 // =========================================================
-export async function speakVoice(text, agent = "ALICE") {
-  if (!text) return;
+export async function speakVoice(
+  text,
+  agent = "STONIC",
+  onEnd = null,
+  emotion = null,
+) {
+  if (!text) {
+    if (onEnd) onEnd();
+    return;
+  }
   stopAnyActiveSpeech();
 
-  const agentKey = (agent || "ALICE").toUpperCase();
+  const agentKey = (agent || "STONIC").toUpperCase();
+  const emoKey =
+    typeof emotion === "string"
+      ? emotion
+      : emotion?.emotion || state.currentEmotion?.emotion || "Calm";
+
+  if (agentKey === "STONIC") {
+    updateCoreEmotion(emoKey);
+  }
 
   // Try Neural TTS API endpoint
   try {
@@ -505,6 +833,7 @@ export async function speakVoice(text, agent = "ALICE") {
         text: text,
         voice: agentKey.toLowerCase(),
         agent: agentKey,
+        emotion: emoKey,
       }),
     });
 
@@ -515,8 +844,31 @@ export async function speakVoice(text, agent = "ALICE") {
         const audio = new Audio(audioUrl);
         state.activeNeuralAudio = audio;
         getAudioAnalyser(audio);
+        const handlePlaybackFinished = () => {
+          if (onEnd) onEnd();
+          if (isDuplexConversationActive && agentKey === "STONIC") {
+            setTimeout(() => {
+              if (isDuplexConversationActive && !state.isListening) {
+                updateAgentState("LISTENING");
+                playSciFiSound("activate");
+                showLiveVoiceTranscription("Listening to you...", false);
+                updateVoiceButtonUI(true);
+                if (recognition) {
+                  try {
+                    recognition.start();
+                    state.isListening = true;
+                  } catch (e) {
+                    console.warn("Speech recognition start warning:", e);
+                  }
+                }
+              }
+            }, 300);
+          }
+        };
+        audio.onended = handlePlaybackFinished;
+        audio.onerror = handlePlaybackFinished;
         audio.play().catch(() => {
-          fallbackBrowserTTS(text, agentKey);
+          fallbackBrowserTTS(text, agentKey, null, onEnd, emoKey);
         });
         return;
       } else if (data.speech_params) {
@@ -524,27 +876,89 @@ export async function speakVoice(text, agent = "ALICE") {
           data.speech_params.text,
           agentKey,
           data.speech_params,
+          onEnd,
+          emoKey,
         );
         return;
       }
     }
   } catch (e) {}
 
-  fallbackBrowserTTS(text, agentKey);
+  fallbackBrowserTTS(text, agentKey, null, onEnd, emoKey);
 }
 
-function fallbackBrowserTTS(text, agent = "ALICE", params = null) {
-  if (!window.speechSynthesis) return;
+function fallbackBrowserTTS(
+  text,
+  agent = "STONIC",
+  params = null,
+  onEnd = null,
+  emotion = null,
+) {
+  if (!window.speechSynthesis) {
+    if (onEnd) onEnd();
+    return;
+  }
   const clean = text.replace(/[*#`_]/g, "");
   const utterance = new SpeechSynthesisUtterance(clean);
 
-  const agentKey = (agent || "ALICE").toUpperCase();
+  const agentKey = (agent || "STONIC").toUpperCase();
   const voices = window.speechSynthesis.getVoices
     ? window.speechSynthesis.getVoices()
     : [];
 
+  const handlePlaybackFinished = () => {
+    if (onEnd) onEnd();
+    if (isDuplexConversationActive && agentKey === "STONIC") {
+      setTimeout(() => {
+        if (isDuplexConversationActive && !state.isListening) {
+          updateAgentState("LISTENING");
+          playSciFiSound("activate");
+          showLiveVoiceTranscription("Listening to you...", false);
+          updateVoiceButtonUI(true);
+          if (recognition) {
+            try {
+              recognition.start();
+              state.isListening = true;
+            } catch (e) {
+              console.warn("Speech recognition start warning:", e);
+            }
+          }
+        }
+      }, 300);
+    }
+  };
+  utterance.onend = handlePlaybackFinished;
+  utterance.onerror = handlePlaybackFinished;
+
   // Persona pitch and rate defaults
-  if (agentKey === "BOB") {
+  if (agentKey === "STONIC") {
+    // Dynamic emotion modulation for Stonic
+    const normEmo = (
+      emotion ||
+      state.currentEmotion?.emotion ||
+      "Calm"
+    ).toUpperCase();
+    if (normEmo === "HAPPY") {
+      utterance.pitch = 1.2;
+      utterance.rate = 1.06;
+    } else if (normEmo === "EMPATHETIC") {
+      utterance.pitch = 1.08;
+      utterance.rate = 0.95;
+    } else if (normEmo === "CURIOUS") {
+      utterance.pitch = 1.16;
+      utterance.rate = 1.02;
+    } else if (normEmo === "URGENT") {
+      utterance.pitch = 1.22;
+      utterance.rate = 1.14;
+    } else if (normEmo === "PLAYFUL") {
+      utterance.pitch = 1.18;
+      utterance.rate = 1.05;
+    } else {
+      // CALM
+      utterance.pitch = 1.12;
+      utterance.rate = 1.0;
+    }
+  } else if (agentKey === "BOB") {
     utterance.pitch = 0.94;
     utterance.rate = 1.1;
   } else if (agentKey === "CAROL") {
@@ -564,7 +978,21 @@ function fallbackBrowserTTS(text, agent = "ALICE", params = null) {
 
   if (voices && voices.length > 0) {
     let matchedVoice = null;
-    if (agentKey === "ALICE") {
+    if (agentKey === "STONIC") {
+      matchedVoice = voices.find(
+        (v) =>
+          v.name.includes("Samantha") ||
+          v.name.includes("Victoria") ||
+          v.name.includes("Jenny") ||
+          v.name.includes("Aria") ||
+          v.name.includes("Zira") ||
+          v.name.includes("Sonia") ||
+          v.name.includes("Google UK English Female") ||
+          v.name.includes("Google US English Female") ||
+          (v.name.includes("Female") &&
+            (v.lang.includes("en-US") || v.lang.includes("en-GB"))),
+      );
+    } else if (agentKey === "ALICE") {
       matchedVoice = voices.find(
         (v) =>
           v.lang.includes("en-GB") ||
@@ -601,4 +1029,118 @@ function fallbackBrowserTTS(text, agent = "ALICE", params = null) {
   }
 
   window.speechSynthesis.speak(utterance);
+}
+
+export async function startAiWithGreeting(customGreeting = null) {
+  stopAnyActiveSpeech();
+
+  // If already active in continuous duplex conversation, user clicked "STOP AI" -> Stop completely
+  if (isDuplexConversationActive || state.isListening) {
+    isDuplexConversationActive = false;
+    state.isListening = false;
+    if (recognition) {
+      try {
+        recognition.stop();
+      } catch (e) {}
+    }
+    updateVoiceButtonUI(false);
+    updateAgentState("STANDBY");
+    showLiveVoiceTranscription("Stonic standby. Click START AI anytime.", true);
+    playSciFiSound("deactivate");
+    return;
+  }
+
+  // Ensure Voice / Stonic Core tab is active
+  const tabVoiceBtn = document.getElementById("tab-btn-voice");
+  if (tabVoiceBtn && !tabVoiceBtn.classList.contains("active")) {
+    tabVoiceBtn.click();
+  }
+
+  isDuplexConversationActive = true;
+  updateVoiceButtonUI(true);
+  setupMicTelemetry();
+
+  let greeting = customGreeting;
+  let emotionName = "Happy";
+
+  if (!greeting) {
+    try {
+      const res = await fetch("/api/stonic/greeting");
+      if (res.ok) {
+        const data = await res.json();
+        if (data.greeting) {
+          greeting = data.greeting;
+          if (data.emotion) emotionName = data.emotion;
+        }
+      }
+    } catch (e) {
+      console.warn("Failed to fetch dynamic greeting, using time fallback:", e);
+    }
+  }
+
+  if (!greeting) {
+    const hour = new Date().getHours();
+    if (hour >= 22 || hour < 5) {
+      greeting =
+        "Assalam-o-Alaikum! Lagta hai aaj bhi late-night session on hai! Kaisi chal rahi hai raat?";
+      emotionName = "Calm";
+    } else if (hour < 12) {
+      greeting =
+        "Good morning! Umeed hai aapki neend achi rahi hogi. Aaj kis task pe kaam karein?";
+      emotionName = "Happy";
+    } else {
+      greeting =
+        "Assalam-o-Alaikum! Main yahin hoon aapke sath. Kahiye, kaisa mood hai aapka?";
+      emotionName = "Happy";
+    }
+  }
+
+  const initialEmotion = {
+    emotion: emotionName,
+    color:
+      emotionName === "Calm"
+        ? "#06b6d4"
+        : emotionName === "Empathetic"
+          ? "#ec4899"
+          : "#10b981",
+    rate: 1.05,
+    pitch: 1.18,
+    icon: emotionName === "Calm" ? "fa-feather" : "fa-smile-beam",
+    desc: "Spontaneous living companion state",
+  };
+  updateCoreEmotion(emotionName);
+  updateEmotionIndicator(initialEmotion);
+
+  // Append greeting message into Stonic's clean terminal stream
+  appendChatMessage("Stonic", greeting, "msg-jarvis", "STONIC");
+
+  // Show voice waveform feedback
+  showLiveVoiceTranscription("Stonic speaking...", false);
+  updateAgentState("EXECUTING");
+
+  // Stonic speaks first in her sweet girl voice with dynamic emotion!
+  speakVoice(
+    greeting,
+    "STONIC",
+    null,
+    () => {
+      // When she finishes speaking, activate microphone so user can speak back
+      if (isDuplexConversationActive) {
+        updateAgentState("LISTENING");
+        playSciFiSound("activate");
+        showLiveVoiceTranscription("Listening to you...", false);
+        updateVoiceButtonUI(true);
+
+        if (recognition) {
+          try {
+            recognition.start();
+            state.isListening = true;
+          } catch (e) {
+            console.warn("Speech recognition start warning:", e);
+          }
+        }
+      }
+    },
+    initialEmotion,
+  );
 }

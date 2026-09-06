@@ -2,7 +2,7 @@
 // WEBSOCKET MODULE (websocket.js)
 // =========================================================
 
-import { state, clientId, playSciFiSound } from "./state.js";
+import { state, clientId, playSciFiSound, extractCleanMessage } from "./state.js";
 import {
   appendChatMessage,
   startStreamMessage,
@@ -11,12 +11,13 @@ import {
   updateAgentState,
   updateEmotionIndicator,
   updateCodeInspector,
+  showLiveVoiceTranscription,
 } from "./chat_terminal.js";
 import {
   updateAgentRealTimeStatus,
   triggerAgentTaskSprint,
   triggerAgentVictory,
-} from "./agent_town.js?v=5.0";
+} from "./agent_town.js";
 
 let ws = null;
 const messageQueue = [];
@@ -30,11 +31,7 @@ export function connectWS(callbacks = {}) {
   ws = new WebSocket(`${protocol}//${window.location.host}/ws/${clientId}`);
 
   ws.onopen = () => {
-    appendChatMessage(
-      "SYSTEM",
-      "Neural link synchronized. Autonomous OS Online with Modular Component Engine.",
-      "msg-system",
-    );
+    // Keep console stream clean and uncluttered upon connection
 
     // Flush any commands queued while disconnected
     if (messageQueue.length > 0) {
@@ -45,7 +42,7 @@ export function connectWS(callbacks = {}) {
       );
       while (messageQueue.length > 0) {
         const item = messageQueue.shift();
-        sendCommand(item.command, item.callbacks);
+        sendCommand(item.command, item.callbacks, item.explicitTarget);
       }
     }
   };
@@ -132,32 +129,84 @@ export function handleServerMessage(data, callbacks = {}) {
       if (valNodes)
         valNodes.textContent = `${Object.keys(subAgents).length} / 4`;
     }
+  } else if (data.type === "agent_delegation") {
+    playSciFiSound("activate");
+    // Animate living agent to desk in 3D Agent Town
+    triggerAgentTaskSprint(data.agent, data.task);
+    if (callbacks.onTownSpeech) {
+      callbacks.onTownSpeech(
+        data.agent,
+        `Stonic assigned: ${data.task.substring(0, 45)}...`,
+      );
+    }
+
+    // Post delegation directive card to the Agents tab stream
+    appendChatMessage(
+      data.agent,
+      `⚡ **[MISSION DELEGATED BY STONIC]**\nAssigned Directive: *"${data.task}"*\n⚙️ Running task execution in background...`,
+      "msg-jarvis",
+      data.agent,
+    );
+
+    // Show live feedback banner on Voice tab
+    showLiveVoiceTranscription(
+      `Stonic delegated task to ${data.agent}...`,
+      false,
+    );
   } else if (data.type === "stream_start") {
-    startStreamMessage(data.agent || "ALICE");
+    const streamAgent =
+      data.agent ||
+      (state.activeConsoleTab === "agents"
+        ? state.selectedAgent || "ALICE"
+        : "STONIC");
+    startStreamMessage(streamAgent);
   } else if (data.type === "stream_token") {
     appendStreamToken(data.delta);
+  } else if (data.type === "emotion" && data.emotion) {
+    updateEmotionIndicator(data.emotion);
   } else if (data.type === "command_response") {
-    if (chatTyping) chatTyping.style.display = "none";
+    const chatTypingVoice = document.getElementById("chat-typing");
+    const chatTypingAgents = document.getElementById("chat-typing-agents");
+    if (chatTypingVoice) chatTypingVoice.style.display = "none";
+    if (chatTypingAgents) chatTypingAgents.style.display = "none";
+
     playSciFiSound("response");
-    const targetAgent = data.agent || "ALICE";
-    finishStreamMessage(data.response, targetAgent);
+    const targetAgent =
+      data.agent ||
+      (state.activeConsoleTab === "agents"
+        ? state.selectedAgent || "ALICE"
+        : "STONIC");
+    const cleanText = extractCleanMessage(data.response);
+    finishStreamMessage(cleanText, targetAgent);
+
+    if (data.delegated_agent) {
+      triggerAgentVictory(data.delegated_agent);
+      // Post victory & completion summary to the delegated agent's stream
+      appendChatMessage(
+        data.delegated_agent,
+        `✅ **[TASK COMPLETED & REPORTED TO STONIC]**\nFinished: *${data.command || "directive"}*\nTool: \`${data.tool || "automated"}\` (Duration: ${data.duration || 0}s)`,
+        "msg-jarvis",
+        data.delegated_agent,
+      );
+    } else {
+      triggerAgentVictory(targetAgent);
+    }
 
     if (data.emotion) {
       updateEmotionIndicator(data.emotion);
     }
 
     if (callbacks.onSpeakVoice) {
-      callbacks.onSpeakVoice(data.response, targetAgent);
+      callbacks.onSpeakVoice(cleanText, targetAgent, null, data.emotion);
     }
 
     if (data.execution) {
       updateCodeInspector(data.execution);
     }
 
-    triggerAgentVictory(targetAgent);
     if (callbacks.onTownSpeech) {
       callbacks.onTownSpeech(
-        targetAgent,
+        data.delegated_agent || targetAgent,
         data.response.substring(0, 55) +
           (data.response.length > 55 ? "..." : ""),
       );
@@ -176,70 +225,93 @@ export function handleServerMessage(data, callbacks = {}) {
         data.message.substring(0, 55) + "...",
       );
     }
+  } else if (data.type === "companion_care") {
+    playSciFiSound("activate");
+    if (typeof window.showToast === "function") {
+      window.showToast(`🌸 ${data.message}`, "memory");
+    }
+    appendChatMessage(
+      "STONIC",
+      `🌸 **[STONIC COMPANION CARE]**\n${data.message}`,
+      "msg-jarvis",
+      "STONIC"
+    );
+    if (callbacks.onSpeakVoice) {
+      callbacks.onSpeakVoice(data.message, "STONIC", null, "Caring");
+    }
+    if (callbacks.onTownSpeech) {
+      callbacks.onTownSpeech("STONIC", data.message.substring(0, 55) + "...");
+    }
   } else if (data.type === "circuits_updated") {
     state.circuitsData = data.circuits;
     if (callbacks.onCircuitsUpdated) callbacks.onCircuitsUpdated(data.circuits);
+  } else if (data.type === "memory_learned") {
+    playSciFiSound("activate");
+    const fact = data.fact || {};
+    const key = (fact.key || "Fact").replace(/[_-]/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+    const val = fact.value || "";
+    const cat = fact.category ? fact.category.replace(/[_-]/g, " ").toUpperCase() : "FACT";
+
+    if (typeof window.showToast === "function") {
+      window.showToast(`🧠 Stonic ne yaad rakh liya [${cat}]: ${key} ➔ "${val}"`, "memory");
+    }
+
+    if (typeof window.renderMemoryItems === "function") {
+      window.renderMemoryItems();
+    }
   } else if (data.type === "whiteboard_draw" && callbacks.onWhiteboardDraw) {
     callbacks.onWhiteboardDraw(data);
   }
 }
 
-export function sendCommand(text, callbacks = {}) {
+export function sendCommand(
+  text,
+  callbacks = {},
+  explicitTarget = null,
+  audioTelemetry = null,
+) {
   if (!text || !text.trim()) return;
   const cmd = text.trim();
   const lower = cmd.toLowerCase();
 
-  // 1. Direct Agent name addressing takes highest routing priority!
-  let routedAgent = "ALICE";
-  if (/\b(bob|@bob)\b/i.test(cmd)) {
-    routedAgent = "BOB";
-  } else if (/\b(carol|@carol)\b/i.test(cmd)) {
-    routedAgent = "CAROL";
-  } else if (/\b(dave|@dave)\b/i.test(cmd)) {
-    routedAgent = "DAVE";
-  } else if (/\b(alice|@alice)\b/i.test(cmd)) {
-    routedAgent = "ALICE";
-  } else if (
-    lower.includes("phone") ||
-    lower.includes("unlock") ||
-    lower.includes("whatsapp") ||
-    lower.includes("sms") ||
-    lower.includes("adb") ||
-    lower.includes("android")
-  ) {
-    routedAgent = "CAROL";
-  } else if (
-    lower.includes("system") ||
-    lower.includes("run") ||
-    lower.includes("media") ||
-    lower.includes("process") ||
-    lower.includes("screen") ||
-    lower.includes("linux") ||
-    lower.includes("bash") ||
-    lower.includes("ram") ||
-    lower.includes("cpu")
-  ) {
-    routedAgent = "BOB";
-  } else if (
-    lower.includes("weather") ||
-    lower.includes("cyber") ||
-    lower.includes("threat") ||
-    lower.includes("iss") ||
-    lower.includes("security") ||
-    lower.includes("intel")
-  ) {
-    routedAgent = "DAVE";
+  let routedAgent = "STONIC";
+  if (explicitTarget) {
+    routedAgent = explicitTarget.toUpperCase();
+  } else if (state.activeConsoleTab === "agents") {
+    if (/\b(bob|@bob)\b/i.test(cmd)) {
+      routedAgent = "BOB";
+    } else if (/\b(carol|@carol)\b/i.test(cmd)) {
+      routedAgent = "CAROL";
+    } else if (/\b(dave|@dave)\b/i.test(cmd)) {
+      routedAgent = "DAVE";
+    } else if (/\b(alice|@alice)\b/i.test(cmd)) {
+      routedAgent = "ALICE";
+    } else {
+      routedAgent = (state.selectedAgent || "ALICE").toUpperCase();
+    }
   } else {
-    routedAgent = "ALICE";
+    // Voice / Stonic tab: 1-on-1 direct channel with Stonic Core
+    if (/\b(bob|@bob)\b/i.test(cmd)) {
+      routedAgent = "BOB";
+    } else if (/\b(carol|@carol)\b/i.test(cmd)) {
+      routedAgent = "CAROL";
+    } else if (/\b(dave|@dave)\b/i.test(cmd)) {
+      routedAgent = "DAVE";
+    } else if (/\b(alice|@alice)\b/i.test(cmd)) {
+      routedAgent = "ALICE";
+    } else {
+      routedAgent = "STONIC";
+    }
   }
 
   if (!ws || ws.readyState !== WebSocket.OPEN) {
-    messageQueue.push({ command: cmd, callbacks });
-    appendChatMessage("USER", cmd, "msg-user");
+    messageQueue.push({ command: cmd, callbacks, explicitTarget: routedAgent });
+    appendChatMessage("USER", cmd, "msg-user", routedAgent);
     appendChatMessage(
       "SYSTEM",
       `⚠️ Neural link reconnecting. Command buffered for [${routedAgent}] (will auto-dispatch upon connect).`,
       "msg-system",
+      routedAgent,
     );
     if (!ws || ws.readyState === WebSocket.CLOSED) {
       connectWS(callbacks);
@@ -248,17 +320,24 @@ export function sendCommand(text, callbacks = {}) {
   }
 
   playSciFiSound("activate");
-  appendChatMessage("USER", cmd, "msg-user");
-  const chatTyping = document.getElementById("chat-typing");
-  if (chatTyping) chatTyping.style.display = "flex";
+  appendChatMessage("USER", cmd, "msg-user", routedAgent);
 
-  ws.send(
-    JSON.stringify({
-      type: "command",
-      command: cmd,
-      target_agent: routedAgent,
-    }),
-  );
+  const activeTyping =
+    routedAgent === "STONIC"
+      ? document.getElementById("chat-typing")
+      : document.getElementById("chat-typing-agents") ||
+        document.getElementById("chat-typing");
+  if (activeTyping) activeTyping.style.display = "flex";
+
+  const wsPayload = {
+    type: "command",
+    command: cmd,
+    target_agent: routedAgent,
+  };
+  if (audioTelemetry) {
+    wsPayload.audio_telemetry = audioTelemetry;
+  }
+  ws.send(JSON.stringify(wsPayload));
   updateAgentState("THINKING");
 
   if (routedAgent === "CAROL") {
@@ -273,9 +352,14 @@ export function sendCommand(text, callbacks = {}) {
     if (callbacks.onTownSpeech) {
       callbacks.onTownSpeech("DAVE", "Scanning global intelligence radar...");
     }
-  } else {
+  } else if (routedAgent === "ALICE") {
     if (callbacks.onTownSpeech) {
       callbacks.onTownSpeech("ALICE", "Processing strategic intent...");
+    }
+  } else {
+    // STONIC Core
+    if (callbacks.onTownSpeech) {
+      callbacks.onTownSpeech("STONIC", "Stonic Core AI processing request...");
     }
   }
 
@@ -283,7 +367,7 @@ export function sendCommand(text, callbacks = {}) {
     if (callbacks.onTeamCollaboration) callbacks.onTeamCollaboration(cmd);
   }
 
-  // Trigger immediate living agent physical sprint to desk!
+  // Trigger living agent physical sprint to desk
   triggerAgentTaskSprint(routedAgent, cmd);
 }
 

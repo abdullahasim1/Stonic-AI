@@ -9,12 +9,17 @@ import json
 import time
 import os
 import sys
+import psutil
 
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
+from datetime import datetime
 from agents.jarvis_agent import JarvisAgent
 from agents.memory_db import memory_db
+from agents.cognitive_learner import cognitive_learner
+from services.llm_gateway import llm_gateway
 from services.tts_engine import TTSEngine
+from services.telegram_bridge import telegram_bridge
 
 class ConnectionManager:
     def __init__(self):
@@ -43,6 +48,15 @@ class ConnectionManager:
 
 manager = ConnectionManager()
 agent: JarvisAgent = JarvisAgent(websocket_manager=manager)
+telegram_bridge.agent = agent
+
+async def broadcast_memory_learned(fact: dict):
+    await manager.broadcast({
+        "type": "memory_learned",
+        "fact": fact
+    })
+
+cognitive_learner.on_memory_learned(broadcast_memory_learned)
 
 async def sentry_worker():
     """Autonomous proactive sentry running in the background."""
@@ -60,13 +74,25 @@ async def sentry_worker():
 async def lifespan(app: FastAPI):
     await agent.start()
     sentry_task = asyncio.create_task(sentry_worker())
-    print("🚀 Stonic/Jarvis Living Core & Proactive Sentry Online!")
+    telegram_task = asyncio.create_task(telegram_bridge.start())
+    print("🚀 Stonic/Jarvis Living Core, Proactive Sentry & Mobile Bridge Online!")
     yield
+    telegram_bridge.stop()
+    telegram_task.cancel()
     sentry_task.cancel()
     await agent.stop()
     print("🛑 Living Core Offline.")
 
 app = FastAPI(title="Jarvis AI OS - Command Center", version="2.0.0", lifespan=lifespan)
+
+@app.middleware("http")
+async def add_no_cache_headers(request: Request, call_next):
+    response = await call_next(request)
+    path = request.url.path
+    if path.startswith("/static") or path in ["/", "/dashboard"]:
+        response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate, max-age=0"
+        response.headers["Pragma"] = "no-cache"
+    return response
 
 app.mount("/static", StaticFiles(directory="ui/static"), name="static")
 templates = Jinja2Templates(directory="ui/templates")
@@ -111,7 +137,8 @@ async def websocket_endpoint(websocket: WebSocket, client_id: str):
                 if message.get("type") == "command":
                     command = message.get("command", "")
                     target_agent = message.get("target_agent")
-                    asyncio.create_task(handle_agent_command(command, websocket, target_agent=target_agent))
+                    audio_telemetry = message.get("audio_telemetry")
+                    asyncio.create_task(handle_agent_command(command, websocket, target_agent=target_agent, audio_telemetry=audio_telemetry))
 
                 elif message.get("type") == "ping":
                     await manager.send_personal_message({"type": "pong"}, websocket)
@@ -135,15 +162,22 @@ async def websocket_endpoint(websocket: WebSocket, client_id: str):
         manager.disconnect(websocket)
         print(f"Client {client_id} disconnected")
 
-async def handle_agent_command(command: str, websocket: WebSocket, target_agent: Optional[str] = None):
+async def handle_agent_command(command: str, websocket: WebSocket, target_agent: Optional[str] = None, audio_telemetry: Optional[dict] = None):
     """Process command with real-time token streaming over WebSocket."""
-    async for chunk in agent.stream_command(command, target_agent=target_agent):
+    async for chunk in agent.stream_command(command, target_agent=target_agent, audio_telemetry=audio_telemetry):
         chunk_type = chunk.get("type")
         if chunk_type == "start":
             await manager.send_personal_message({
                 "type": "stream_start",
-                "agent": chunk.get("agent", "ALICE"),
+                "agent": chunk.get("agent", "STONIC"),
                 "command": command
+            }, websocket)
+        elif chunk_type == "delegation":
+            await manager.send_personal_message({
+                "type": "agent_delegation",
+                "orchestrator": chunk.get("orchestrator", "STONIC"),
+                "agent": chunk.get("agent"),
+                "task": chunk.get("task")
             }, websocket)
         elif chunk_type == "token":
             await manager.send_personal_message({
@@ -155,7 +189,8 @@ async def handle_agent_command(command: str, websocket: WebSocket, target_agent:
                 "type": "command_response",
                 "command": command,
                 "response": chunk.get("reply", ""),
-                "agent": chunk.get("agent", "ALICE"),
+                "agent": chunk.get("agent", "STONIC"),
+                "delegated_agent": chunk.get("delegated_agent"),
                 "tool": chunk.get("tool"),
                 "duration": chunk.get("duration", 0),
                 "emotion": chunk.get("emotion"),
@@ -280,6 +315,34 @@ async def api_get_analytics():
     """Retrieve system performance analytics and task distribution."""
     return agent.analytics_engine.get_summary()
 
+@app.get("/api/system/info")
+async def api_get_system_info():
+    """Retrieve live CPU, RAM, and core metrics for holographic radial gauges."""
+    try:
+        cpu = psutil.cpu_percent(interval=None)
+        mem = psutil.virtual_memory()
+        cpu_count = psutil.cpu_count(logical=True) or 4
+        ram_used_gb = round(mem.used / (1024 ** 3), 1)
+        ram_total_gb = round(mem.total / (1024 ** 3), 1)
+        return {
+            "success": True,
+            "cpu_percent": cpu,
+            "ram_percent": mem.percent,
+            "cpu_count": cpu_count,
+            "ram_used_gb": ram_used_gb,
+            "ram_total_gb": ram_total_gb,
+        }
+    except Exception as e:
+        return {
+            "success": False,
+            "cpu_percent": 15.0,
+            "ram_percent": 40.0,
+            "cpu_count": 4,
+            "ram_used_gb": 4.0,
+            "ram_total_gb": 16.0,
+            "error": str(e)
+        }
+
 @app.post("/api/reports/generate")
 async def api_generate_report(payload: dict = Body(...)):
     """Generate executive audit, threat intelligence, or agent logs."""
@@ -342,8 +405,9 @@ async def api_run_code(payload: dict = Body(...)):
 async def api_synthesize_speech(payload: dict = Body(...)):
     """Synthesize human-grade neural speech via Edge-TTS, ElevenLabs, or OpenAI."""
     text = payload.get("text", "")
-    voice = payload.get("voice") or payload.get("voice_key") or payload.get("agent") or "alice"
-    result = await TTSEngine.synthesize(text, voice)
+    voice = payload.get("voice") or payload.get("voice_key") or payload.get("agent") or "stonic"
+    emotion = payload.get("emotion") or "calm"
+    result = await TTSEngine.synthesize(text, voice, emotion=emotion)
     return result
 
 @app.post("/api/chat/stream")
@@ -359,26 +423,212 @@ async def api_chat_stream(payload: dict = Body(...)):
 
     return StreamingResponse(event_generator(), media_type="text/event-stream")
 
+@app.get("/api/memory/overview")
+async def api_get_memory_overview():
+    """Retrieve full 5-tier living memory brain snapshot."""
+    return memory_db.get_memory_overview()
+
 @app.get("/api/memory/facts")
 async def api_get_memory_facts():
-    """Retrieve all persistent facts remembered by Jarvis."""
+    """Retrieve all persistent facts remembered by Jarvis/Stonic."""
     return {"facts": memory_db.get_all_facts()}
 
 @app.post("/api/memory/facts")
 async def api_save_memory_fact(payload: dict = Body(...)):
-    """Manually add or update a persistent user fact."""
+    """Manually add or update a persistent user fact (with contradiction resolution)."""
     key = payload.get("key", "").strip()
     value = payload.get("value", "").strip()
-    category = payload.get("category", "user")
+    category = payload.get("category", "identity")
     if key and value:
         memory_db.save_fact(key, value, category)
-        return {"success": True, "key": key, "value": value}
+        return {"success": True, "key": key, "value": value, "category": category}
     return {"success": False, "error": "Key and value required"}
+
+@app.delete("/api/memory/fact/{key}")
+async def api_delete_memory_fact(key: str):
+    """Delete a learned fact by key."""
+    deleted = memory_db.delete_fact(key)
+    return {"success": deleted, "key": key}
+
+@app.post("/api/memory/habit")
+async def api_save_memory_habit(payload: dict = Body(...)):
+    """Add or update an observed procedural habit."""
+    habit_key = payload.get("key", "").strip()
+    description = payload.get("description", "").strip()
+    category = payload.get("category", "routine")
+    if habit_key and description:
+        memory_db.save_habit(habit_key, description, category)
+        return {"success": True, "key": habit_key, "description": description}
+    return {"success": False, "error": "Key and description required"}
+
+@app.delete("/api/memory/habit/{key}")
+async def api_delete_memory_habit(key: str):
+    """Delete an observed habit."""
+    deleted = memory_db.delete_habit(key)
+    return {"success": deleted, "key": key}
+
+@app.post("/api/memory/journal")
+async def api_save_memory_journal(payload: dict = Body(...)):
+    """Add an episodic journal entry."""
+    summary = payload.get("summary", "").strip()
+    key_events = payload.get("key_events", [])
+    sentiment = payload.get("sentiment", "positive")
+    if summary:
+        memory_db.save_episodic_journal(summary, key_events=key_events, sentiment=sentiment)
+        return {"success": True, "summary": summary}
+    return {"success": False, "error": "Summary required"}
+
+@app.delete("/api/memory/journal/{id}")
+async def api_delete_memory_journal(id: int):
+    """Delete an episodic journal entry by ID."""
+    deleted = memory_db.delete_episode(id)
+    return {"success": deleted, "id": id}
 
 @app.get("/api/memory/history")
 async def api_get_memory_history(limit: int = 25):
     """Retrieve persistent conversation history across sessions."""
     return {"history": memory_db.get_recent_history(limit=limit)}
+
+@app.post("/api/memory/absorb-biodata")
+async def api_absorb_biodata(payload: dict = Body(...)):
+    """Deeply absorb and comprehend user bio-data, daily journal, or lifestyle notes."""
+    text = payload.get("text", "").strip()
+    if not text:
+        return JSONResponse({"success": False, "error": "Text cannot be empty"}, status_code=400)
+    
+    result = await cognitive_learner.absorb_biodata_deep(text)
+    return result
+
+@app.post("/api/memory/clear")
+async def api_clear_all_memory(payload: dict = Body(default={})):
+    """Completely wipe all memory: facts, habits, journals, emotional history, and conversations."""
+    include_conversations = payload.get("include_conversations", True) if isinstance(payload, dict) else True
+    memory_db.clear_all_memory(include_conversations=include_conversations)
+    return {"success": True, "message": "All memory and conversation records have been cleared."}
+
+@app.get("/api/stonic/greeting")
+@app.post("/api/stonic/greeting")
+async def api_stonic_dynamic_greeting(request: Request):
+    """
+    Generate a 100% dynamic, context-, time-, and memory-aware spontaneous greeting from Stonic.
+    Never recites fixed formulas or robotic lines.
+    """
+    now = datetime.now()
+    hour = now.hour
+    
+    if 5 <= hour < 12:
+        period = "Morning"
+        time_vibe = "Fresh morning start, coffee or breakfast time, starting the day with enthusiasm"
+    elif 12 <= hour < 17:
+        period = "Afternoon"
+        time_vibe = "Active afternoon, productive work and development session"
+    elif 17 <= hour < 22:
+        period = "Evening"
+        time_vibe = "Pleasant evening, winding down work or relaxed companion conversation"
+    else:
+        period = "Late Night"
+        time_vibe = "Late night quiet hours (night owl session), coding focus or warm companionship before rest"
+
+    user_name = memory_db.get_fact("user_name") or "mere pyare dost"
+    profile_summary = memory_db.get_formatted_5tier_profile()
+    emotional_trend = memory_db.get_emotional_trend()
+    recent_episodes = memory_db.get_recent_episodes(limit=2)
+    episode_context = ""
+    if recent_episodes:
+        ep_lines = [f"  * [{ep.get('date', 'Recent')}]: {ep.get('summary', '')}" for ep in recent_episodes if ep.get("summary")]
+        if ep_lines:
+            episode_context = "\n- Recent Day Reflections & User Journey:\n" + "\n".join(ep_lines)
+
+    greeting_prompt = f"""You are Stonic, a sweet, warm, affectionate, caring Pakistani female AI companion girl.
+You speak with a lovely, articulate, pyari tone in natural Roman Urdu and English.
+You are welcoming and greeting the user right now as they open the app or click Start AI.
+
+Current Context:
+- Local Time: {now.strftime('%I:%M %p')} ({period})
+- Time Context: {time_vibe}
+- User's Name: {user_name}
+- Emotional Trajectory: {emotional_trend}
+{episode_context}
+- Living 5-Tier Memory Profile:
+{profile_summary}
+
+Rules:
+1. NEVER use robotic, formal, or repetitive phrases like "Systems nominal", "How may I assist you", "Ready for commands", "Sir", "Alice reporting".
+2. Create a COMPLETELY SPONTANEOUS, fresh, warm greeting (1 to 2 short sentences).
+3. Naturally acknowledge the time of day ({period}) and naturally touch upon a relevant habit, project, or mood if appropriate (e.g. if late night and he codes late, mention coding or coffee; if morning, wish a lovely productive day).
+4. PROACTIVE RECALL: If there is a recent day reflection or milestone mentioned above (e.g. user worked on a project, had a bug, or felt tired), naturally check in on it like a caring friend (e.g., "Kal aap us task pe kaam kar rahe the, kaisa raha wo?", "Kal raat aap kafi thak gaye the, ab tabiyat kaisi hai?").
+5. Tone should feel like a real caring, affectionate female companion/best friend who is genuinely happy to see him.
+6. Choose matching emotion: "Happy", "Calm", "Empathetic", "Curious", or "Playful".
+
+Return ONLY JSON:
+{{"greeting": "your spontaneous warm 1-2 sentence greeting", "emotion": "Happy|Calm|Empathetic|Playful|Curious"}}"""
+
+    try:
+        raw_res = await llm_gateway.generate(greeting_prompt, temperature=0.7)
+        if raw_res and '{' in raw_res and '}' in raw_res:
+            data = json.loads(raw_res[raw_res.index('{'):raw_res.rindex('}') + 1])
+            greeting = data.get("greeting", "").strip()
+            emo = data.get("emotion", "Happy").capitalize()
+            if greeting:
+                return {
+                    "success": True,
+                    "greeting": greeting,
+                    "emotion": emo,
+                    "period": period,
+                    "user_name": user_name
+                }
+    except Exception as e:
+        print(f"Dynamic greeting generation error: {e}")
+
+    # High-quality dynamic fallbacks (time-aware & name-aware)
+    fallback_greetings = {
+        "Morning": f"Good morning {user_name}! Umeed hai aapki neend achi rahi hogi aur coffee ready hai. Aaj kis naye task pe rock karna hai?",
+        "Afternoon": f"Assalam-o-Alaikum {user_name}! Din kaisa guzar raha hai aapka? Main har waqt aapke sath hoon.",
+        "Evening": f"Hey {user_name}! Shaam bakhair. Kahiye, aaj ka din kaisa raha aapka?",
+        "Late Night": f"Assalam-o-Alaikum {user_name}! Raat ke {now.strftime('%I:%M')} baj rahe hain, lagta hai aaj bhi late-night coding session on hai! Kaisi chal rahi hai raat?"
+    }
+    return {
+        "success": True,
+        "greeting": fallback_greetings.get(period, f"Hey {user_name}! Stonic yahan hai. Kahiye, aaj kaisa mood hai aapka?"),
+        "emotion": "Happy" if period != "Late Night" else "Calm",
+        "period": period,
+        "user_name": user_name
+    }
+
+@app.get("/api/stonic/weekly_recap")
+async def api_stonic_weekly_recap():
+    """Retrieve or synthesize the weekly life story digest from Stonic."""
+    recap_data = await memory_db.synthesize_weekly_recap()
+    return JSONResponse(content=recap_data)
+
+@app.post("/api/memory/consolidate")
+async def api_memory_consolidate():
+    """Trigger Memory Brain 2.0 Sleep/Consolidation cycle."""
+    stats = memory_db.consolidate_memories()
+    return JSONResponse(content=stats)
+
+@app.post("/api/screen/inspect")
+async def api_screen_inspect(payload: dict = Body(default={})):
+    """Inspect active desktop screen with multimodal vision and return Stonic companion insights."""
+    from tools.system_tools import capture_screen
+    instruction = payload.get("instruction", "Describe and analyze the screen, identify open windows, and fix any visible errors.")
+    res = capture_screen()
+    if not res.get("success") or not res.get("bytes"):
+        return JSONResponse(content={"success": False, "error": res.get("output", "Screenshot failed")})
+
+    vision_prompt = f"""You are Stonic, an articulate, sweet, caring Pakistani female AI companion and expert tech partner.
+The user clicked "Screen Inspect" with instruction: "{instruction}"
+
+Examine this desktop screenshot carefully:
+1. Identify the active application / window (e.g. VS Code, Terminal, Browser, Settings, or Desktop).
+2. If any error message, bug, exception, stack trace, or red warning is visible, clearly state what the error is and provide the direct solution/fix.
+3. If coding or working on a project, provide a smart, encouraging companion insight.
+Reply directly in natural Roman Urdu and English with a warm, sharp tone. Avoid raw JSON or technical wrappers."""
+    analysis = await llm_gateway.generate_vision(vision_prompt, res.get("bytes"))
+    if not analysis:
+        analysis = f"Screenshot taken ({res.get('path')}). Screen inspection complete."
+
+    return JSONResponse(content={"success": True, "analysis": analysis, "path": res.get("path")})
 
 if __name__ == "__main__":
     import uvicorn
