@@ -808,6 +808,7 @@ export async function speakVoice(
   onEnd = null,
   emotion = null,
   syncController = null,
+  speechText = null,
 ) {
   // Normalize parameters
   const callback =
@@ -853,6 +854,7 @@ export async function speakVoice(
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         text: text,
+        speech_text: speechText || null,
         voice: agentKey.toLowerCase(),
         agent: agentKey,
         emotion: emoKey,

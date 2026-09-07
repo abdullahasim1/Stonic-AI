@@ -200,7 +200,7 @@ export function handleServerMessage(data, callbacks = {}) {
     }
 
     if (callbacks.onSpeakVoice) {
-      callbacks.onSpeakVoice(cleanText, targetAgent, null, data.emotion);
+      callbacks.onSpeakVoice(cleanText, targetAgent, null, data.emotion, null, data.speech_text);
     }
 
     if (data.execution) {

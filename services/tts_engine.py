@@ -244,12 +244,49 @@ class TTSEngine:
         'madad': 'مدد', 'hazir': 'حاضر', 'haal': 'حال', 'khariat': 'خیریت', 'kheriat': 'خیریت',
         'sath': 'ساتھ', 'liye': 'لیے', 'yahan': 'یہاں', 'idhar': 'ادھر', 'wahan': 'وہاں',
         'udhar': 'ادھر', 'naam': 'نام', 'rest': 'آرام', 'aaram': 'آرام',
+        'tabiyat': 'طبیعت', 'tabiat': 'طبیعت', 'kheriat': 'خیریت', 'khairiat': 'خیریت',
+        'mehnat': 'محنت', 'zindagi': 'زندگی', 'mashwara': 'مشورہ', 'muskura': 'مسکرا',
+        'muskurahat': 'مسکراہٹ', 'befikar': 'بے فکر', 'befikr': 'بے فکر', 'tasalli': 'تسلی',
+        'honsla': 'حوصلہ', 'hausla': 'حوصلہ', 'umeed': 'امید', 'shuru': 'شروع',
+        'khatam': 'ختم', 'intezar': 'انتظار', 'intizar': 'انتظار', 'zarurat': 'ضرورت',
+        'zaroorat': 'ضرورت', 'wajah': 'وجہ', 'waja': 'وجہ', 'qadam': 'قدم',
+        'jawab': 'جواب', 'sawal': 'سوال', 'sukoon': 'سکون', 'chain': 'چین',
+        'chota': 'چھوٹا', 'choti': 'چھوٹی', 'chote': 'چھوٹے', 'bara': 'بڑا',
+        'bari': 'بڑی', 'bare': 'بڑے', 'rasta': 'راستہ', 'raasta': 'راستہ',
 
         # Particles & Fillers
         'haan': 'ہاں', 'han': 'ہاں', 'ji': 'جی', 'jee': 'جی', 'nahi': 'نہیں', 'ni': 'نہیں',
         'na': 'نہ', 'bhi': 'بھی', 'hi': 'ہی', 'ka': 'کا', 'ki': 'کی', 'ke': 'کے', 'ko': 'کو',
         'se': 'سے', 'pe': 'پہ', 'tak': 'تک', 'arrey': 'ارے', 'sachi': 'سچی'
     }
+
+    PHONETIC_LEXICON = {
+        r'\bStonic\b': 'سٹونک',
+        r'\bstonic\b': 'سٹونک',
+        r'\bstonick\b': 'سٹونک',
+        r'\bAI\b': 'اے آئی',
+        r'\bai\b': 'اے آئی',
+        r'\bAbdullah\b': 'عبداللہ',
+        r'\babdullah\b': 'عبداللہ',
+        r'\bPython\b': 'پائتھن',
+        r'\bpython\b': 'پائتھن',
+        r'\bGitHub\b': 'گٹ ہب',
+        r'\bgithub\b': 'گٹ ہب',
+        r'\bAPI\b': 'اے پی آئی',
+        r'\bapi\b': 'اے پی آئی',
+        r'\bExpertsCloud\b': 'ایکسپرٹس کلاؤڈ',
+        r'\bFastAPI\b': 'فاسٹ اے پی آئی'
+    }
+
+    @classmethod
+    def apply_phonetic_lexicon(cls, text: str) -> str:
+        """Applies exact Urdu phonetic pronunciations to technical terms and names."""
+        if not text:
+            return ""
+        result = text
+        for pattern, replacement in cls.PHONETIC_LEXICON.items():
+            result = re.sub(pattern, replacement, result, flags=re.IGNORECASE)
+        return result
 
     PHONETIC_PAIRS = [
         ('kh', 'کھ'), ('sh', 'ش'), ('ch', 'چ'), ('th', 'تھ'), ('ph', 'پھ'),
@@ -333,10 +370,11 @@ class TTSEngine:
         return "english"
 
     @classmethod
-    async def synthesize(cls, text: str, voice_key: str = "stonic", emotion: str = "calm") -> Dict[str, Any]:
-        """Synthesizes speech using available neural TTS providers with emotion prosody."""
-        text = text.strip()
-        if not text:
+    async def synthesize(cls, text: str, voice_key: str = "stonic", emotion: str = "calm", speech_text: Optional[str] = None) -> Dict[str, Any]:
+        """Synthesizes speech using available neural TTS providers with emotion prosody and dual-channel support."""
+        text = (text or "").strip()
+        speech_text = (speech_text or "").strip() if speech_text else None
+        if not text and not speech_text:
             return {"success": False, "error": "Empty text"}
 
         voice_lower = voice_key.lower()
@@ -345,8 +383,10 @@ class TTSEngine:
         prosody = cls.EMOTION_PROSODY.get(emo_key, cls.EMOTION_PROSODY["calm"])
 
         # Intelligent accent routing: Pure Urdu (ur-PK-UzmaNeural) vs Pure English (en-US)
-        detected_lang = cls.detect_language(text)
-        is_urdu_spoken = (detected_lang == "urdu")
+        has_arabic_in_speech = bool(speech_text and any('\u0600' <= char <= '\u06FF' for char in speech_text))
+        has_arabic_in_text = bool(any('\u0600' <= char <= '\u06FF' for char in text))
+        detected_lang = cls.detect_language(speech_text if speech_text else text)
+        is_urdu_spoken = has_arabic_in_speech or has_arabic_in_text or (detected_lang == "urdu")
 
         if is_urdu_spoken:
             # Switch to pure Pakistani Urdu voice preset
@@ -361,8 +401,19 @@ class TTSEngine:
             try:
                 import edge_tts
                 edge_voice = preset["edge"]  # "ur-PK-UzmaNeural"
-                # Transliterate Roman Urdu into authentic Urdu script so Edge-TTS pronounces it with 100% natural Pakistani accent
-                spoken_text = cls.to_urdu_script(text)
+                
+                # Priority 1: Use authentic LLM-generated speech_text if present
+                if speech_text:
+                    spoken_text = speech_text
+                    if not any('\u0600' <= c <= '\u06FF' for c in spoken_text):
+                        spoken_text = cls.to_urdu_script(spoken_text)
+                else:
+                    # Priority 2: Fallback transliteration of Roman Urdu text
+                    spoken_text = cls.to_urdu_script(text)
+
+                # Priority 3: Apply exact phonetic lexicon replacements (names, tech words)
+                spoken_text = cls.apply_phonetic_lexicon(spoken_text)
+
                 communicate = edge_tts.Communicate(
                     spoken_text,
                     edge_voice,
@@ -387,6 +438,9 @@ class TTSEngine:
             except Exception as edge_err:
                 print(f"Edge-TTS Urdu voice attempt: {edge_err}")
 
+        # Target text for English synthesis
+        target_text = speech_text if speech_text else text
+
         # 1. Try ElevenLabs for English if configured (with automatic multi-voice failover pool)
         if elevenlabs_key and not is_urdu_spoken:
             voice_pool = preset.get("elevenlabs_pool")
@@ -397,7 +451,7 @@ class TTSEngine:
             for idx, vid in enumerate(voice_pool):
                 if not vid or vid in cls._failed_voice_ids:
                     continue
-                audio_base64 = await cls._call_elevenlabs(text, vid, elevenlabs_key, emotion=emo_key)
+                audio_base64 = await cls._call_elevenlabs(target_text, vid, elevenlabs_key, emotion=emo_key)
                 if audio_base64:
                     if idx > 0:
                         print(f"✓ Voice fallback successful using alternate voice #{idx + 1} ({vid})")
@@ -424,7 +478,7 @@ class TTSEngine:
 
         # 2. Try OpenAI TTS if configured
         if openai_key:
-            audio_base64 = await cls._call_openai_tts(text, preset["openai_voice"], openai_key)
+            audio_base64 = await cls._call_openai_tts(target_text, preset["openai_voice"], openai_key)
             if audio_base64:
                 return {
                     "success": True,
@@ -438,7 +492,7 @@ class TTSEngine:
         try:
             import edge_tts
             edge_voice = preset["edge"]
-            edge_text = cls.to_urdu_script(text) if is_urdu_spoken else text
+            edge_text = cls.to_urdu_script(target_text) if is_urdu_spoken else target_text
             communicate = edge_tts.Communicate(
                 edge_text,
                 edge_voice,

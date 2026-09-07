@@ -194,6 +194,7 @@ async def handle_agent_command(command: str, websocket: WebSocket, target_agent:
                 "type": "command_response",
                 "command": command,
                 "response": chunk.get("reply", ""),
+                "speech_text": chunk.get("speech_text"),
                 "agent": chunk.get("agent", "STONIC"),
                 "delegated_agent": chunk.get("delegated_agent"),
                 "tool": chunk.get("tool"),
@@ -410,9 +411,10 @@ async def api_run_code(payload: dict = Body(...)):
 async def api_synthesize_speech(payload: dict = Body(...)):
     """Synthesize human-grade neural speech via Edge-TTS, ElevenLabs, or OpenAI."""
     text = payload.get("text", "")
+    speech_text = payload.get("speech_text")
     voice = payload.get("voice") or payload.get("voice_key") or payload.get("agent") or "stonic"
     emotion = payload.get("emotion") or "calm"
-    result = await TTSEngine.synthesize(text, voice, emotion=emotion)
+    result = await TTSEngine.synthesize(text, voice, emotion=emotion, speech_text=speech_text)
     return result
 
 @app.post("/api/chat/stream")

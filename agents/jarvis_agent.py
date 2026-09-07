@@ -1115,11 +1115,17 @@ Instructions:
   * "Playful" if light banter, humor, jokes, or casual witty exchange.
   * "Calm" for standard nominal, poised, balanced dialogue.
 
+- Output Schema (DUAL-CHANNEL ARCHITECTURE):
+  Every response MUST contain both "reply" (for screen display) and "speech_text" (for voice synthesis):
+  1. "reply": Short, natural, warm message in the user's preferred conversational script (Roman Urdu or English) to display on the chat UI.
+  2. "speech_text": Text for the speech engine. If "reply" is in Urdu/Roman Urdu, provide 100% authentic, grammatically correct Urdu script (حروفِ تہجی / اردو رسم الخط) so the Pakistani female voice pronounces every word smoothly without breaking or stuttering. If "reply" is in English, provide natural English text.
+  3. "emotion": One of Calm, Happy, Empathetic, Curious, Urgent, Playful.
+
 - If the user's request requires executing one of the above tools, return JSON:
-  {{"action": "tool", "tool": "tool_name", "params": {{...}}, "reply": "short, friendly remark in {persona['name']}'s voice describing what you're executing", "emotion": "Calm|Happy|Empathetic|Curious|Urgent|Playful"}}
+  {{"action": "tool", "tool": "tool_name", "params": {{...}}, "reply": "short, friendly remark in {persona['name']}'s voice describing what you're executing", "speech_text": "corresponding authentic Urdu script (حروفِ تہجی) or English for voice", "emotion": "Calm|Happy|Empathetic|Curious|Urgent|Playful"}}
 - If the user is having a conversation, asking a question, greeting you, seeking advice, telling a story, or asking for assistance:
   Return JSON:
-  {{"action": "chat", "tool": null, "params": {{}}, "reply": "your complete, detailed, intelligent, natural response answering the user directly in {persona['name']}'s authentic voice and in the user's language", "emotion": "Calm|Happy|Empathetic|Curious|Urgent|Playful"}}
+  {{"action": "chat", "tool": null, "params": {{}}, "reply": "natural Roman Urdu or English response for screen display", "speech_text": "corresponding authentic Urdu Nastaliq script (حروفِ تہجی) for voice (or English if replying in English)", "emotion": "Calm|Happy|Empathetic|Curious|Urgent|Playful"}}
 
 CRITICAL: Return ONLY valid JSON."""
 
@@ -1195,6 +1201,7 @@ CRITICAL: Return ONLY valid JSON."""
             tool_name = parsed_action.get("tool")
             params = parsed_action.get("params", {})
             initial_reply = parsed_action.get("reply", "")
+            speech_text = parsed_action.get("speech_text")
 
             # If tool executed shifts agent domain and no explicit name was provided, adjust target agent
             if not any(re.search(rf"\b({name}|@{name})\b", command.lower()) for name in ["bob", "carol", "dave", "alice"]):
@@ -1224,11 +1231,22 @@ CRITICAL: Return ONLY valid JSON."""
                     synthesis_prompt = f"""You are {persona['name']}, the {persona['role']} inside Stonic AI / Jarvis. The user asked: "{command}".
 You executed the tool: {tool_name} with params {params}.
 Tool Result: {tool_output}
-Generate a natural, clear, professional response in your authentic persona ({persona['name']}) communicating this result to the user in their language (Roman Urdu, Urdu, or English)."""
+Generate a natural, clear, professional response in your authentic persona ({persona['name']}) communicating this result to the user in their language (Roman Urdu, Urdu, or English).
+Return JSON with two keys:
+{{"reply": "short response in user language for UI", "speech_text": "corresponding authentic Urdu script (حروفِ تہجی) for voice (or English if English)"}}"""
                     
                     synth_reply = await self._call_llm(synthesis_prompt)
                     if synth_reply:
-                        final_response = synth_reply
+                        if "{" in synth_reply and "}" in synth_reply:
+                            try:
+                                sj = json.loads(synth_reply[synth_reply.index("{"):synth_reply.rindex("}")+1])
+                                final_response = sj.get("reply") or self._extract_clean_reply(synth_reply)
+                                if sj.get("speech_text"):
+                                    speech_text = sj.get("speech_text")
+                            except Exception:
+                                final_response = self._extract_clean_reply(synth_reply) or synth_reply
+                        else:
+                            final_response = self._extract_clean_reply(synth_reply) or synth_reply
                     else:
                         final_response = f"{initial_reply}\n\n{tool_output}" if initial_reply else str(tool_output)
                 except Exception as tool_error:
@@ -1311,6 +1329,7 @@ Generate a natural, clear, professional response in your authentic persona ({per
 
             return {
                 "response": final_response,
+                "speech_text": speech_text,
                 "agent": target_agent,
                 "tool": tool_name,
                 "duration": round(duration, 2),
@@ -1703,6 +1722,7 @@ Reply directly in natural Roman Urdu and English with a warm, sharp tone. Avoid 
         tool_name = parsed_action.get("tool")
         params = parsed_action.get("params", {})
         initial_reply = self._extract_clean_reply(parsed_action.get("reply", ""))
+        speech_text = parsed_action.get("speech_text")
 
         llm_emotion = parsed_action.get("emotion") if parsed_action else None
         active_emotion = self.emotion_detector.analyze(command, llm_emotion=llm_emotion, audio_telemetry=audio_telemetry)
@@ -1741,16 +1761,29 @@ Instructions:
 1. Speak in your natural, pleasant, articulate female Stonic persona.
 2. Report directly to the user that {delegated_agent} has executed the task and state the key outcome clearly.
 3. Automatically respond in the user's language (Roman Urdu, Urdu, or English). Address the user warmly by name if known, or speak naturally as a companion.
-4. Keep the spoken response crisp, concise, and natural (1 to 3 short sentences, under 45 words max)."""
+4. Keep the spoken response crisp, concise, and natural (1 to 3 short sentences, under 45 words max).
+Return JSON with two keys:
+{{"reply": "short response in Roman Urdu or English for UI", "speech_text": "corresponding authentic Urdu script (حروفِ تہجی) for voice (or English if English)"}}"""
             else:
                 synthesis_prompt = f"""You are {persona['name']}, the {persona['role']} inside Stonic AI / Jarvis. The user asked: "{command}".
 You executed the tool: {tool_name} with params {params}.
 Tool Result: {tool_output}
-Generate a natural, clear, professional response in your authentic persona ({persona['name']}) communicating this result to the user in their language (Roman Urdu, Urdu, or English)."""
+Generate a natural, clear, professional response in your authentic persona ({persona['name']}) communicating this result to the user in their language (Roman Urdu, Urdu, or English).
+Return JSON with two keys:
+{{"reply": "short response in Roman Urdu or English for UI", "speech_text": "corresponding authentic Urdu script (حروفِ تہجی) for voice (or English if English)"}}"""
 
             synth_reply = await self._call_llm(synthesis_prompt)
             if synth_reply:
-                final_response = self._extract_clean_reply(synth_reply) or synth_reply
+                if "{" in synth_reply and "}" in synth_reply:
+                    try:
+                        sj = json.loads(synth_reply[synth_reply.index("{"):synth_reply.rindex("}")+1])
+                        final_response = sj.get("reply") or self._extract_clean_reply(synth_reply)
+                        if sj.get("speech_text"):
+                            speech_text = sj.get("speech_text")
+                    except Exception:
+                        final_response = self._extract_clean_reply(synth_reply) or synth_reply
+                else:
+                    final_response = self._extract_clean_reply(synth_reply) or synth_reply
             elif is_stonic_orchestrated and delegated_agent:
                 final_response = f"{delegated_agent} ne task successfully complete kar diya hai:\n\n{tool_output}"
             else:
@@ -1796,6 +1829,7 @@ Generate a natural, clear, professional response in your authentic persona ({per
         yield {
             "type": "done",
             "reply": final_response,
+            "speech_text": speech_text,
             "agent": target_agent,
             "delegated_agent": delegated_agent,
             "tool": tool_name,
