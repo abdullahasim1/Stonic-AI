@@ -107,7 +107,7 @@ class TTSEngine:
             "preferred_voices": ["Google UK English Male", "Microsoft Eric Online (Natural)", "en-GB"]
         },
         "urdu": {
-            "edge": "ur-PK-UzmaNeural", # Sweet, natural female Urdu voice
+            "edge": os.environ.get("STONIC_URDU_EDGE_VOICE", "hi-IN-SwaraNeural"), # Soft, sweet, emotional companion voice (Swara) or formal Pakistani (ur-PK-UzmaNeural)
             "elevenlabs_id": os.environ.get("STONIC_URDU_VOICE_ID", "WUgmmuDCpFXQ4z0NUUYX"), # Aisha (Sweet Expressive Companion)
             "elevenlabs_pool": [
                 os.environ.get("STONIC_URDU_VOICE_ID", "WUgmmuDCpFXQ4z0NUUYX"), # Aisha (Urdu/Hindi)
@@ -121,7 +121,7 @@ class TTSEngine:
             "browser_lang": "ur-PK",
             "pitch": 1.05,
             "rate": 1.02,
-            "preferred_voices": ["Microsoft Uzma Online (Natural)", "Google اردو", "Urdu"]
+            "preferred_voices": ["Microsoft Swara Online (Natural)", "Microsoft Uzma Online (Natural)", "Google اردو", "Urdu"]
         },
         "female": {
             "edge": "en-US-JennyNeural",
@@ -321,6 +321,19 @@ class TTSEngine:
         return res
 
     @classmethod
+    def clean_text_for_speech(cls, text: str) -> str:
+        """Removes emojis, markdown markup, asterisks, and excess whitespace so TTS sounds completely natural and emotional."""
+        if not text:
+            return ""
+        # Remove emojis (Dingbats, Emoticons, Supplemental Symbols, Variation Selectors)
+        t = re.sub(r'[\U00010000-\U0010ffff]|[\u2600-\u27bf]|[\ufe00-\ufe0f]', '', text)
+        # Remove markdown symbols (*, _, ~, #, `, >, brackets)
+        t = re.sub(r'[*_~#`>\[\]\(\)]', ' ', t)
+        # Collapse whitespace
+        t = re.sub(r'\s+', ' ', t).strip()
+        return t
+
+    @classmethod
     def to_urdu_script(cls, text: str) -> str:
         """Converts Roman Urdu or mixed text to authentic Urdu Nastaliq/Arabic script for 100% natural pronunciation in ur-PK-UzmaNeural."""
         if not text:
@@ -416,28 +429,48 @@ class TTSEngine:
                             "emotion": emotion
                         }
 
-            # 2. Direct native Edge-TTS Pakistani Urdu female voice (ur-PK-UzmaNeural)
+            # 2. Native Edge-TTS Soft Companion / Urdu Voice (Swara or Uzma)
             try:
                 import edge_tts
-                edge_voice = preset["edge"]  # "ur-PK-UzmaNeural"
+                edge_voice = os.environ.get("STONIC_URDU_EDGE_VOICE") or preset.get("edge", "hi-IN-SwaraNeural")
                 
-                # Priority 1: Use authentic LLM-generated speech_text if present
-                if speech_text:
-                    spoken_text = speech_text
-                    if not any('\u0600' <= c <= '\u06FF' for c in spoken_text):
-                        spoken_text = cls.to_urdu_script(spoken_text)
-                else:
-                    # Priority 2: Fallback transliteration of Roman Urdu text
-                    spoken_text = cls.to_urdu_script(text)
+                if edge_voice.startswith("hi-"):
+                    # Swara Companion soft emotional prosody tuning (gentle, tender, companion pace)
+                    swara_prosody = {
+                        "calm": {"rate": "-4%", "pitch": "+3Hz"},
+                        "happy": {"rate": "+0%", "pitch": "+5Hz"},
+                        "empathetic": {"rate": "-6%", "pitch": "+2Hz"},
+                        "curious": {"rate": "-2%", "pitch": "+4Hz"},
+                        "playful": {"rate": "+2%", "pitch": "+4Hz"},
+                        "urgent": {"rate": "+8%", "pitch": "+6Hz"},
+                    }.get(emo_key, {"rate": "-4%", "pitch": "+3Hz"})
+                    edge_rate = swara_prosody["rate"]
+                    edge_pitch = swara_prosody["pitch"]
 
-                # Priority 3: Apply exact phonetic lexicon replacements (names, tech words)
-                spoken_text = cls.apply_phonetic_lexicon(spoken_text)
+                    # For Swara, speak clean Roman Urdu text with natural warmth
+                    spoken_text = cls.clean_text_for_speech(text if text else (speech_text or ""))
+                    accent_desc = "Soft Companion (Sweet Expressive Natural)"
+                else:
+                    edge_rate = prosody["edge_rate"]
+                    edge_pitch = prosody["edge_pitch"]
+                    # Priority 1: Use authentic LLM-generated speech_text if present
+                    if speech_text:
+                        spoken_text = speech_text
+                        if not any('\u0600' <= c <= '\u06FF' for c in spoken_text):
+                            spoken_text = cls.to_urdu_script(spoken_text)
+                    else:
+                        # Priority 2: Fallback transliteration of Roman Urdu text
+                        spoken_text = cls.to_urdu_script(text)
+
+                    # Priority 3: Apply exact phonetic lexicon replacements (names, tech words)
+                    spoken_text = cls.apply_phonetic_lexicon(spoken_text)
+                    accent_desc = "Pakistani Urdu (Authentic)"
 
                 communicate = edge_tts.Communicate(
                     spoken_text,
                     edge_voice,
-                    rate=prosody["edge_rate"],
-                    pitch=prosody["edge_pitch"]
+                    rate=edge_rate,
+                    pitch=edge_pitch
                 )
                 buffer = io.BytesIO()
                 async for chunk in communicate.stream():
@@ -448,8 +481,8 @@ class TTSEngine:
                     return {
                         "success": True,
                         "provider": "edge-tts",
-                        "voice": "ur-PK-UzmaNeural",
-                        "accent": "Pakistani Urdu (Authentic)",
+                        "voice": edge_voice,
+                        "accent": accent_desc,
                         "audio_base64": base64.b64encode(audio_bytes).decode('utf-8'),
                         "mime_type": "audio/mpeg",
                         "emotion": emotion
@@ -511,7 +544,9 @@ class TTSEngine:
         try:
             import edge_tts
             edge_voice = preset["edge"]
-            edge_text = cls.to_urdu_script(target_text) if is_urdu_spoken else target_text
+            edge_text = cls.clean_text_for_speech(target_text)
+            if is_urdu_spoken and not edge_voice.startswith("hi-"):
+                edge_text = cls.to_urdu_script(edge_text)
             communicate = edge_tts.Communicate(
                 edge_text,
                 edge_voice,
@@ -527,6 +562,7 @@ class TTSEngine:
                 return {
                     "success": True,
                     "provider": "edge-tts",
+                    "voice": edge_voice,
                     "audio_base64": base64.b64encode(audio_bytes).decode('utf-8'),
                     "mime_type": "audio/mpeg",
                     "emotion": emotion

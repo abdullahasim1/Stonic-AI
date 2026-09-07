@@ -127,8 +127,6 @@ def detect_target_agent(command: str, explicit_target: Optional[str] = None) -> 
     if any(w in cmd_lower for w in ["briefing", "meeting", "collaborate", "team work", "plan", "strategy"]):
         return "ALICE"
 
-    # Default to Alice for general conversation, memory, strategy, planning
-    return "ALICE"
     # Default to Stonic for general conversation, memory, emotional bonding, and living companion voice
     return "STONIC"
 
