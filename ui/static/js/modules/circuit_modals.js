@@ -21,7 +21,6 @@ export function setupCircuitModals(onSendCommand, onSyncCircuits) {
   document.getElementById("pill-memory")?.addEventListener("click", () => {
     renderMemoryItems();
     document.getElementById("modal-memory").style.display = "flex";
-    setTimeout(() => document.getElementById("biodata-input")?.focus(), 100);
   });
 
   document.getElementById("pill-skills")?.addEventListener("click", () => {
@@ -77,40 +76,13 @@ export function setupCircuitModals(onSendCommand, onSyncCircuits) {
       renderMemoryItems();
     });
 
-  // 🔒 AES-256 Offline Vault Backup Button
-  const exportVaultBtn = document.getElementById("btn-export-vault");
-  if (exportVaultBtn) {
-    exportVaultBtn.addEventListener("click", async () => {
-      playSciFiSound("activate");
-      exportVaultBtn.disabled = true;
-      exportVaultBtn.innerHTML = `<i class="fas fa-spinner fa-spin"></i> Encrypting...`;
-      try {
-        const res = await fetch("/api/memory/vault/export", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({}),
-        });
-        const data = await res.json();
-        if (data.success) {
-          playSciFiSound("response");
-          showToast(`🔒 AES-256 Vault Backup Created! (${data.filename}, ${data.size_kb} KB)`, "success");
-        } else {
-          showToast(`Vault backup failed: ${data.error}`, "error");
-        }
-      } catch (err) {
-        showToast(`Vault backup error: ${err.message}`, "error");
-      } finally {
-        exportVaultBtn.disabled = false;
-        exportVaultBtn.innerHTML = `<i class="fas fa-shield-alt"></i> Vault Backup`;
-      }
-    });
-  }
-
   // Clear All Memory Button (Clean Slate)
   const clearAllBtn = document.getElementById("btn-clear-all-memory");
   if (clearAllBtn) {
     clearAllBtn.addEventListener("click", async () => {
-      const confirmWipe = window.confirm("Kya aap Stonic ki tamam notebook aur memories khali (clean slate) karna chahte hain?");
+      const confirmWipe = window.confirm(
+        "Kya aap Stonic ki tamam notebook aur memories khali (clean slate) karna chahte hain?",
+      );
       if (!confirmWipe) return;
       playSciFiSound("deactivate");
       clearAllBtn.disabled = true;
@@ -123,7 +95,10 @@ export function setupCircuitModals(onSendCommand, onSyncCircuits) {
         });
         const data = await res.json();
         if (data.success) {
-          showToast("Stonic ki notebook mukammal khali kar di gayi hai (Clean Slate)!", "success");
+          showToast(
+            "Stonic ki notebook mukammal khali kar di gayi hai (Clean Slate)!",
+            "success",
+          );
           renderMemoryItems();
         } else {
           showToast("Memory wipe error", "error");
@@ -133,34 +108,6 @@ export function setupCircuitModals(onSendCommand, onSyncCircuits) {
       } finally {
         clearAllBtn.disabled = false;
         clearAllBtn.innerHTML = `<i class="fas fa-trash-alt"></i> Clear All`;
-      }
-    });
-  }
-
-  const weeklyRecapBtn = document.getElementById("btn-weekly-recap");
-  if (weeklyRecapBtn) {
-    weeklyRecapBtn.addEventListener("click", () => {
-      openWeeklyStoryModal();
-    });
-  }
-
-  const consolidateBtn = document.getElementById("btn-consolidate-memory");
-  if (consolidateBtn) {
-    consolidateBtn.addEventListener("click", async () => {
-      playSciFiSound("activate");
-      consolidateBtn.disabled = true;
-      consolidateBtn.innerHTML = `<i class="fas fa-spinner fa-spin"></i> Consolidating...`;
-      try {
-        const res = await fetch("/api/memory/consolidate", { method: "POST" });
-        const data = await res.json();
-        playSciFiSound("response");
-        showToast(`🌙 Sleep Consolidation complete! ${data.decayed_count || 0} facts decayed, ${data.core_memories || 0} Core Memories active.`, "memory");
-        renderMemoryItems();
-      } catch (err) {
-        showToast(`Consolidation error: ${err.message}`, "error");
-      } finally {
-        consolidateBtn.disabled = false;
-        consolidateBtn.innerHTML = `<i class="fas fa-moon"></i> Sleep Consolidation`;
       }
     });
   }
@@ -454,16 +401,13 @@ export async function renderMemoryItems() {
     const data = await res.json();
 
     const facts = data.facts || [];
-    const relationships = data.relationships || [];
-    const techStacks = data.tech_stacks || [];
-    const dislikes = data.dislikes || [];
     const episodes = data.episodes || [];
     const habits = data.habits || [];
     const trend = data.emotional_trend || "Attuned";
     const total =
       data.total_memories !== undefined
         ? data.total_memories
-        : facts.length + relationships.length + techStacks.length + dislikes.length + habits.length + episodes.length;
+        : facts.length + habits.length + episodes.length;
 
     // Update Header Stats
     const countEl = document.getElementById("mem-count-total");
@@ -477,7 +421,7 @@ export async function renderMemoryItems() {
     listEl.innerHTML = "";
 
     const hasAnyMemory =
-      facts.length > 0 || relationships.length > 0 || techStacks.length > 0 || dislikes.length > 0 || habits.length > 0 || episodes.length > 0;
+      facts.length > 0 || habits.length > 0 || episodes.length > 0;
 
     if (!hasAnyMemory) {
       listEl.innerHTML = `
@@ -512,112 +456,15 @@ export async function renderMemoryItems() {
         const conflictHtml = f.conflict_note
           ? `<span class="memory-update-badge" title="Contradiction resolved"><i class="fas fa-history"></i> ${escapeAndFormatHtml(f.conflict_note)}</span>`
           : "";
-        const coreHtml = f.is_core
-          ? `<span class="memory-core-badge" title="Permanent Core Memory"><i class="fas fa-star"></i> Core</span>`
-          : "";
 
         row.innerHTML = `
           <span class="memory-bullet text-cyan">•</span>
           <div class="memory-row-body">
             <span class="memory-field-label">${escapeAndFormatHtml(formatKeyLabel(f.key))}:</span>
             <span class="memory-field-value">${escapeAndFormatHtml(f.value)}</span>
-            ${coreHtml}
             ${conflictHtml}
           </div>
           <button class="memory-del-btn" title="Delete this fact" data-type="fact" data-key="${escapeAndFormatHtml(f.key)}">✕</button>
-        `;
-        itemsContainer.appendChild(row);
-      });
-      listEl.appendChild(sec);
-    }
-
-    // 2. People & Relationships (Social Graph)
-    if (relationships.length > 0) {
-      const sec = document.createElement("div");
-      sec.className = "memory-notebook-section";
-      sec.innerHTML = `
-        <div class="memory-section-title">
-          <i class="fas fa-users text-pink"></i>
-          <span>People &amp; Relationships (Social Graph)</span>
-          <span class="memory-section-count">${relationships.length}</span>
-        </div>
-        <div class="memory-section-items"></div>
-      `;
-      const itemsContainer = sec.querySelector(".memory-section-items");
-
-      relationships.forEach((r) => {
-        const row = document.createElement("div");
-        row.className = "memory-text-row";
-        row.innerHTML = `
-          <span class="memory-bullet text-pink">•</span>
-          <div class="memory-row-body">
-            <span class="memory-field-label">${escapeAndFormatHtml(formatKeyLabel(r.key))}:</span>
-            <span class="memory-field-value">${escapeAndFormatHtml(r.value)}</span>
-            <span class="memory-relation-badge"><i class="fas fa-user-friends"></i> Network</span>
-          </div>
-          <button class="memory-del-btn" title="Delete relationship" data-type="fact" data-key="${escapeAndFormatHtml(r.key)}">✕</button>
-        `;
-        itemsContainer.appendChild(row);
-      });
-      listEl.appendChild(sec);
-    }
-
-    // 3. Tech Stack & Dev Arsenal
-    if (techStacks.length > 0) {
-      const sec = document.createElement("div");
-      sec.className = "memory-notebook-section";
-      sec.innerHTML = `
-        <div class="memory-section-title">
-          <i class="fas fa-laptop-code text-cyan"></i>
-          <span>Tech Stack &amp; Dev Arsenal</span>
-          <span class="memory-section-count">${techStacks.length}</span>
-        </div>
-        <div class="memory-section-items"></div>
-      `;
-      const itemsContainer = sec.querySelector(".memory-section-items");
-
-      techStacks.forEach((t) => {
-        const row = document.createElement("div");
-        row.className = "memory-text-row";
-        row.innerHTML = `
-          <span class="memory-bullet text-cyan">•</span>
-          <div class="memory-row-body">
-            <span class="memory-field-label">${escapeAndFormatHtml(formatKeyLabel(t.key))}:</span>
-            <span class="memory-field-value">${escapeAndFormatHtml(t.value)}</span>
-            <span class="memory-tech-badge"><i class="fas fa-code"></i> Tech</span>
-          </div>
-          <button class="memory-del-btn" title="Delete tech stack" data-type="fact" data-key="${escapeAndFormatHtml(t.key)}">✕</button>
-        `;
-        itemsContainer.appendChild(row);
-      });
-      listEl.appendChild(sec);
-    }
-
-    // 4. Dislikes & Avoidances
-    if (dislikes.length > 0) {
-      const sec = document.createElement("div");
-      sec.className = "memory-notebook-section";
-      sec.innerHTML = `
-        <div class="memory-section-title">
-          <i class="fas fa-ban text-rose"></i>
-          <span>Dislikes &amp; Things to Avoid</span>
-          <span class="memory-section-count">${dislikes.length}</span>
-        </div>
-        <div class="memory-section-items"></div>
-      `;
-      const itemsContainer = sec.querySelector(".memory-section-items");
-
-      dislikes.forEach((d) => {
-        const row = document.createElement("div");
-        row.className = "memory-text-row";
-        row.innerHTML = `
-          <span class="memory-bullet text-rose">•</span>
-          <div class="memory-row-body">
-            <span class="memory-field-label">${escapeAndFormatHtml(formatKeyLabel(d.key))}:</span>
-            <span class="memory-field-value">${escapeAndFormatHtml(d.value)}</span>
-            <span class="memory-dislike-badge"><i class="fas fa-thumbs-down"></i> Avoid</span>
-          </div>
-          <button class="memory-del-btn" title="Delete dislike" data-type="fact" data-key="${escapeAndFormatHtml(d.key)}">✕</button>
         `;
         itemsContainer.appendChild(row);
       });
@@ -690,36 +537,6 @@ export async function renderMemoryItems() {
       listEl.appendChild(sec);
     }
 
-    // 7. Memory Brain 2.0: Associative Knowledge Graph Connections
-    const entityLinks = data.entity_links || [];
-    if (entityLinks.length > 0) {
-      const sec = document.createElement("div");
-      sec.className = "memory-notebook-section";
-      sec.innerHTML = `
-        <div class="memory-section-title">
-          <i class="fas fa-project-diagram text-purple"></i>
-          <span>Associative Knowledge Graph Links</span>
-          <span class="memory-section-count">${entityLinks.length}</span>
-        </div>
-        <div class="memory-section-items"></div>
-      `;
-      const itemsContainer = sec.querySelector(".memory-section-items");
-      entityLinks.forEach((l) => {
-        const row = document.createElement("div");
-        row.className = "memory-text-row";
-        row.innerHTML = `
-          <span class="memory-bullet text-purple">•</span>
-          <div class="memory-row-body">
-            <span class="memory-field-label">${escapeAndFormatHtml(formatKeyLabel(l.source_key))}</span>
-            <span class="memory-relation-badge" style="margin: 0 4px;"><i class="fas fa-arrow-right"></i> ${escapeAndFormatHtml(l.relation_type)}</span>
-            <span class="memory-field-value">${escapeAndFormatHtml(formatKeyLabel(l.target_key))}</span>
-          </div>
-        `;
-        itemsContainer.appendChild(row);
-      });
-      listEl.appendChild(sec);
-    }
-
     // Attach delete listeners
     listEl.querySelectorAll(".memory-del-btn").forEach((btn) => {
       btn.addEventListener("click", async (e) => {
@@ -759,61 +576,6 @@ export async function renderMemoryItems() {
     listEl.innerHTML = `<div style="color:var(--neon-red); font-size: 11px; padding: 12px; text-align: center;">Neural memory connection issue: ${escapeAndFormatHtml(err.message)}</div>`;
   }
 }
-window.renderMemoryItems = renderMemoryItems;
-
-export async function openWeeklyStoryModal() {
-  const modal = document.getElementById("modal-weekly-story");
-  const body = document.getElementById("weekly-story-body");
-  if (!modal || !body) return;
-
-  modal.style.display = "flex";
-  playSciFiSound("activate");
-  body.innerHTML = `
-    <div style="text-align: center; color: var(--text-muted); padding: 32px 0;">
-      <i class="fas fa-spinner fa-spin fa-2x text-purple"></i>
-      <div style="margin-top: 12px; font-size: 13px;">Stonic is synthesizing your weekly life journey &amp; technical achievements...</div>
-    </div>
-  `;
-
-  try {
-    const res = await fetch("/api/stonic/weekly_recap");
-    const data = await res.json();
-    playSciFiSound("response");
-
-    const highlightsHtml = (data.highlights || [])
-      .map((h) => `<li style="margin-bottom: 6px;"><i class="fas fa-check-circle text-purple" style="margin-right: 6px;"></i> ${escapeAndFormatHtml(h)}</li>`)
-      .join("");
-
-    body.innerHTML = `
-      <div style="background: rgba(168, 85, 247, 0.08); border: 1px solid rgba(168, 85, 247, 0.25); border-radius: 8px; padding: 14px; margin-bottom: 16px;">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-          <span style="font-family: var(--font-heading); font-size: 12px; font-weight: 700; color: #c084fc;">
-            <i class="fas fa-calendar-check"></i> ${escapeAndFormatHtml(data.period || "Past 7 Days")}
-          </span>
-          <span class="memory-count-badge" style="color: #c084fc; border-color: rgba(192, 132, 252, 0.4); background: rgba(168, 85, 247, 0.15);">
-            <i class="fas fa-heart"></i> ${escapeAndFormatHtml(data.focus_sentiment || "Steady & Focused")}
-          </span>
-        </div>
-        <div style="font-size: 13px; color: #f1f5f9; white-space: pre-line; line-height: 1.6;">
-          ${escapeAndFormatHtml(data.recap || "")}
-        </div>
-      </div>
-      ${
-        data.highlights && data.highlights.length > 0
-          ? `<div style="font-family: var(--font-heading); font-size: 11px; font-weight: 700; color: var(--text-primary); margin-bottom: 8px;">
-               <i class="fas fa-star text-amber"></i> KEY WEEKLY HIGHLIGHTS:
-             </div>
-             <ul style="list-style: none; padding: 0; margin: 0; font-size: 12px; color: #cbd5e1;">
-               ${highlightsHtml}
-             </ul>`
-          : ""
-      }
-    `;
-  } catch (err) {
-    body.innerHTML = `<div style="color: var(--neon-red); text-align: center; padding: 20px;">Recap synthesis error: ${escapeAndFormatHtml(err.message)}</div>`;
-  }
-}
-window.openWeeklyStoryModal = openWeeklyStoryModal;
 
 export function renderSkillsMatrix() {
   const listEl = document.getElementById("skills-matrix-list");
