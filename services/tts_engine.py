@@ -48,8 +48,9 @@ class TTSEngine:
         },
         "stonic_v3": {
             "edge": "en-US-JennyNeural",
-            "elevenlabs_id": os.environ.get("STONIC_VOICE_3_ID", "jdrqQ2ZMWENd1cuRByWG"),  # Voice 3
+            "elevenlabs_id": os.environ.get("STONIC_ENGLISH_VOICE_ID", os.environ.get("STONIC_VOICE_3_ID", "jdrqQ2ZMWENd1cuRByWG")),  # Katie (Soft Whispering ASMR)
             "elevenlabs_pool": [
+                os.environ.get("STONIC_ENGLISH_VOICE_ID", "jdrqQ2ZMWENd1cuRByWG"),  # Katie (ASMR Soft Whisper)
                 os.environ.get("STONIC_VOICE_3_ID", "jdrqQ2ZMWENd1cuRByWG"),
                 os.environ.get("STONIC_VOICE_ID", "0mLOQqwA3kovxF1ID7z6"),
                 os.environ.get("STONIC_ALT_VOICE_ID", "jqcCZkN6Knx8BJ5TBdYR")
@@ -107,8 +108,9 @@ class TTSEngine:
         },
         "urdu": {
             "edge": "ur-PK-UzmaNeural", # Sweet, natural female Urdu voice
-            "elevenlabs_id": os.environ.get("STONIC_VOICE_ID", "0mLOQqwA3kovxF1ID7z6"), # Primary Stonic Voice ID
+            "elevenlabs_id": os.environ.get("STONIC_URDU_VOICE_ID", "WUgmmuDCpFXQ4z0NUUYX"), # Aisha (Sweet Expressive Companion)
             "elevenlabs_pool": [
+                os.environ.get("STONIC_URDU_VOICE_ID", "WUgmmuDCpFXQ4z0NUUYX"), # Aisha (Urdu/Hindi)
                 os.environ.get("STONIC_VOICE_ID", "0mLOQqwA3kovxF1ID7z6"),
                 os.environ.get("STONIC_ALT_VOICE_ID", "jqcCZkN6Knx8BJ5TBdYR"),
                 os.environ.get("STONIC_VOICE_3_ID", "jdrqQ2ZMWENd1cuRByWG"),
@@ -395,9 +397,26 @@ class TTSEngine:
         elevenlabs_key = os.environ.get("ELEVENLABS_API_KEY", "").strip() or os.environ.get("ELEVEN_API_KEY", "").strip()
         openai_key = os.environ.get("OPENAI_API_KEY", "").strip()
 
-        # When speaking Urdu/Roman Urdu, avoid English ElevenLabs voices to ensure 0% foreign American accent
+        # When speaking Urdu/Roman Urdu:
         if is_urdu_spoken:
-            # Directly use Edge-TTS native Pakistani Urdu female voice (ur-PK-UzmaNeural)
+            # 1. Try ElevenLabs Aisha (WUgmmuDCpFXQ4z0NUUYX) if configured and account has paid access
+            if elevenlabs_key:
+                aisha_voice = preset.get("elevenlabs_id") or os.environ.get("STONIC_URDU_VOICE_ID", "WUgmmuDCpFXQ4z0NUUYX")
+                if aisha_voice not in cls._failed_voice_ids:
+                    urdu_eleven_text = text if text else (speech_text or "")
+                    audio_base64 = await cls._call_elevenlabs(urdu_eleven_text, aisha_voice, elevenlabs_key, emotion=emo_key)
+                    if audio_base64:
+                        return {
+                            "success": True,
+                            "provider": "elevenlabs",
+                            "voice_id": aisha_voice,
+                            "voice_name": "Aisha (Urdu/Hindi Companion)",
+                            "audio_base64": audio_base64,
+                            "mime_type": "audio/mpeg",
+                            "emotion": emotion
+                        }
+
+            # 2. Direct native Edge-TTS Pakistani Urdu female voice (ur-PK-UzmaNeural)
             try:
                 import edge_tts
                 edge_voice = preset["edge"]  # "ur-PK-UzmaNeural"
