@@ -31,4 +31,4 @@ package-lock.json
 data/vaults/
 data/*.enc
 data/ingestor_state.json
-
+scratch/

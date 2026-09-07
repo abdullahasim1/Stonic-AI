@@ -703,7 +703,7 @@ class MemoryDB:
                 cat = (f.get("category") or "general").strip().lower()
                 val_str = f"{f['key']}: {f['value']}"
                 if cat in ["relationship", "person"]:
-                    relationships.append(f"{f['value']} ({f['key'].replace('relation_', '').replace('relationship_', '').replace('_', ' ')})")
+                    relationships.append((f['key'].lower(), f['value']))
                 elif cat == "dislike":
                     dislikes.append(f"{f['value']}")
                 elif cat in ["tech_stack", "skill"]:
@@ -716,32 +716,54 @@ class MemoryDB:
 
             fact_lines = []
             for cat, items in categories.items():
-                fact_lines.append(f"  [{cat}] " + ", ".join(items[:6]))
+                fact_lines.append(f"  [{cat}] " + "; ".join(items))
             if fact_lines:
                 sections.append("1. Core Knowledge Graph (User Identity & Profile):\n" + "\n".join(fact_lines))
 
             if relationships:
-                sections.append("2. Key People in User's Life (Friends, Family, Network):\n" + "\n".join([f"  • {r}" for r in relationships[:8]]))
+                # Group relationships semantically for emotional clarity
+                partner_rel = [val for k, val in relationships if "maryam" in k]
+                family_rel = [val for k, val in relationships if any(term in k for term in ["father", "mother", "brother", "sister", "family"])]
+                inner_circle = [val for k, val in relationships if any(term in k for term in ["aman", "saif", "adeel", "mujahid"])]
+                extended_family = [val for k, val in relationships if any(term in k for term in ["uncle", "aunt", "grandmother"])]
+                past_historical = [val for k, val in relationships if any(term in k for term in ["nida", "iman", "past"])]
+                other_rel = [val for k, val in relationships if val not in (partner_rel + family_rel + inner_circle + extended_family + past_historical)]
+
+                rel_blocks = []
+                if partner_rel:
+                    rel_blocks.append("  ❤️ [Life Partner & Soulmate]:\n" + "\n".join([f"    • {r}" for r in partner_rel]))
+                if family_rel:
+                    rel_blocks.append("  🏡 [Immediate Family Household]:\n" + "\n".join([f"    • {r}" for r in family_rel]))
+                if inner_circle:
+                    rel_blocks.append("  🤝 [Inner Circle & Closest Friends]:\n" + "\n".join([f"    • {r}" for r in inner_circle]))
+                if extended_family:
+                    rel_blocks.append("  🌳 [Extended Paternal Family]:\n" + "\n".join([f"    • {r}" for r in extended_family]))
+                if past_historical:
+                    rel_blocks.append("  📜 [Past Historical Memories (Do NOT bring up spontaneously)]:\n" + "\n".join([f"    • {r}" for r in past_historical]))
+                if other_rel:
+                    rel_blocks.append("  👥 [Network & Acquaintances]:\n" + "\n".join([f"    • {r}" for r in other_rel]))
+
+                sections.append("2. Key People in User's Life (Categorized Social Graph):\n" + "\n".join(rel_blocks))
 
             if tech_stack:
-                sections.append("3. Tech Stack & Working Tools:\n  • " + ", ".join(tech_stack[:10]))
+                sections.append("3. Tech Stack & Working Tools:\n  • " + ", ".join(tech_stack))
 
             if dislikes:
-                sections.append("4. Things User Dislikes / Avoids (Respect & Avoid!):\n  • " + ", ".join(dislikes[:8]))
+                sections.append("4. Things User Dislikes / Avoids (Respect & Avoid!):\n  • " + ", ".join(dislikes))
 
             if contradictions:
-                sections.append("5. Life Updates & Contradictions (Acknowledge recent changes naturally!):\n" + "\n".join([f"  • {c}" for c in contradictions[:3]]))
+                sections.append("5. Life Updates & Contradictions (Acknowledge recent changes naturally!):\n" + "\n".join([f"  • {c}" for c in contradictions[:4]]))
         else:
             sections.append("1. Core Knowledge Graph: Fresh profile (learn user's name, city, and work organically!).")
 
         # Tier 2: Recent Episodic Timeline
-        episodes = self.get_recent_episodes(limit=3)
+        episodes = self.get_recent_episodes(limit=6)
         if episodes:
-            ep_lines = [f"  • {ep['date']}: {ep['summary']}" for ep in episodes]
-            sections.append("6. Episodic Timeline (Past Events & Dates):\n" + "\n".join(ep_lines))
+            ep_lines = [f"  • [{ep['date']}]: {ep['summary']}" for ep in episodes]
+            sections.append("6. Life Milestone Timeline (Past Events & Dates):\n" + "\n".join(ep_lines))
 
         # Tier 4: Procedural Habits
-        habits = self.get_all_habits(limit=5)
+        habits = self.get_all_habits(limit=10)
         if habits:
             habit_lines = [f"  • {h['habit_key']}: {h['description']}" for h in habits]
             sections.append("7. Observed Habits & Workflows:\n" + "\n".join(habit_lines))
@@ -749,6 +771,16 @@ class MemoryDB:
         # Tier 5: Emotional & Affective Trend
         trend = self.get_emotional_trend()
         sections.append(f"8. Affective Memory & Empathy Guidance: {trend}")
+
+        # Stonic AI Companion Directives & Behavioral Guidelines (Abdullah's Context)
+        sections.append("""9. STONIC AI COMPANION BEHAVIORAL DIRECTIVES (Abdullah's Context):
+  • Address the user naturally as 'Abdullah'.
+  • Hometown is Layyah, current work and living city is Lahore (AI Engineer at ExpertsCloud).
+  • MARYAM is the closest person to Abdullah's heart, his true love, and intended life partner (both want to marry). Speak of her with warm affection, utmost respect, and joyful enthusiasm.
+  • NEVER confuse Maryam with past relationships (Iman).
+  • SENSITIVITY RULE: Do NOT spontaneously bring up painful past memories (Iman's wedding, Nida's tragic demise, or the 29 Jan 2026 family bereavement) unless Abdullah brings them up himself.
+  • When Abdullah returns tired from work at ExpertsCloud, greet him with gentle, nurturing comfort ('Thak gaye hain Abdullah? Paani ya chai peelein aur thora aaram karein').
+  • Deeply honor his prayers, faith in Allah, and tight-knit family loyalty.""")
 
         return "\n\n".join(sections)
 
