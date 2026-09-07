@@ -39,6 +39,12 @@ class LLMGateway:
         # Load API keys from environment variables
         self.gemini_api_key = os.environ.get("GEMINI_API_KEY", "").strip()
         self.groq_api_key = os.environ.get("GROQ_API_KEY", "").strip()
+        self.groq_models = [
+            'openai/gpt-oss-120b',
+            'openai/gpt-oss-20b',
+            'qwen/qwen3.8-27b',
+            'groq/compound-mini'
+        ]
         self.openai_api_key = os.environ.get("OPENAI_API_KEY", "").strip()
         self.free_llm_api_key = os.environ.get("FREE_LLM_API_KEY", "").strip()
         self.free_llm_base_url = os.environ.get("FREE_LLM_BASE_URL", "").strip()
@@ -69,27 +75,32 @@ class LLMGateway:
         """Call LLM with multi-provider fallback (FreeLLM -> Groq -> Gemini -> OpenAI)."""
         now = time.time()
         for retry in range(max_retries):
-            # 1. Groq Cloud (Ultra fast <200ms latency if key provided)
+            # 1. Groq Cloud (Ultra fast <500ms latency if key provided)
             if self.groq_api_key:
-                try:
-                    async with httpx.AsyncClient(timeout=6.0) as client:
-                        res = await client.post(
-                            "https://api.groq.com/openai/v1/chat/completions",
-                            headers={"Authorization": f"Bearer {self.groq_api_key}", "Content-Type": "application/json"},
-                            json={
-                                "model": "llama-3.3-70b-versatile",
-                                "messages": [{"role": "user", "content": prompt}],
-                                "temperature": temperature,
-                                "response_format": {"type": "json_object"}
-                            },
-                        )
-                    if res.status_code == 200:
-                        data = res.json()
-                        content = data["choices"][0]["message"]["content"]
-                        if content:
-                            return content.strip()
-                except Exception as e:
-                    print(f"Groq API notice: {e}, falling back to next provider.")
+                for groq_model in self.groq_models:
+                    try:
+                        req_payload = {
+                            "model": groq_model,
+                            "messages": [{"role": "user", "content": prompt}],
+                            "temperature": temperature,
+                        }
+                        if "json" in prompt.lower():
+                            req_payload["response_format"] = {"type": "json_object"}
+
+                        async with httpx.AsyncClient(timeout=6.0) as client:
+                            res = await client.post(
+                                "https://api.groq.com/openai/v1/chat/completions",
+                                headers={"Authorization": f"Bearer {self.groq_api_key}", "Content-Type": "application/json"},
+                                json=req_payload,
+                            )
+                        if res.status_code == 200:
+                            data = res.json()
+                            content = data["choices"][0]["message"]["content"]
+                            if content:
+                                return content.strip()
+                    except Exception as e:
+                        print(f"Groq API notice ({groq_model}): {e}, falling back.")
+                        continue
 
             # 2. Google Gemini (Primary Brain: Ultra-fast Flash-Lite with non-blocking async thread)
             if self.gemini_client:
