@@ -9,6 +9,7 @@ from typing import Dict, Any, Optional
 class TTSEngine:
     """Multi-Provider Neural Text-to-Speech Engine."""
 
+    _failed_voice_ids = set()
     VOICE_PRESETS = {
         "stonic": {
             "edge": "en-US-JennyNeural",  # Crisp, intelligent, natural female AI
@@ -16,7 +17,10 @@ class TTSEngine:
             "elevenlabs_pool": [
                 os.environ.get("STONIC_VOICE_ID", "0mLOQqwA3kovxF1ID7z6"),
                 os.environ.get("STONIC_ALT_VOICE_ID", "jqcCZkN6Knx8BJ5TBdYR"),
-                os.environ.get("STONIC_VOICE_3_ID", "jdrqQ2ZMWENd1cuRByWG")
+                os.environ.get("STONIC_VOICE_3_ID", "jdrqQ2ZMWENd1cuRByWG"),
+                "21m00Tcm4TlvDq8ikWAM", # Rachel (Official Free Default)
+                "EXAVITQu4vr4xnSDxMaL", # Bella (Official Free Default)
+                "FGY2WhTYpPnrIDTdsKH5"  # Laura (Official Free Default)
             ],
             "openai_voice": "nova",  # Warm, bright female
             "browser_lang": "en-US",
@@ -164,7 +168,7 @@ class TTSEngine:
 
             audio_base64 = None
             for idx, vid in enumerate(voice_pool):
-                if not vid:
+                if not vid or vid in cls._failed_voice_ids:
                     continue
                 audio_base64 = await cls._call_elevenlabs(text, vid, elevenlabs_key, emotion=emo_key)
                 if audio_base64:
@@ -252,8 +256,8 @@ class TTSEngine:
             }
         }
 
-    @staticmethod
-    async def _call_elevenlabs(text: str, voice_id: str, api_key: str, emotion: str = "calm") -> Optional[str]:
+    @classmethod
+    async def _call_elevenlabs(cls, text: str, voice_id: str, api_key: str, emotion: str = "calm") -> Optional[str]:
         try:
             url = f"https://api.elevenlabs.io/v1/text-to-speech/{voice_id}"
             headers = {
@@ -290,7 +294,8 @@ class TTSEngine:
                 if res.status_code == 200:
                     return base64.b64encode(res.content).decode('utf-8')
                 elif res.status_code == 402:
-                    print(f"ElevenLabs notice: Voice '{voice_id}' requires paid plan (402). Attempting next voice or neural fallback...")
+                    cls._failed_voice_ids.add(voice_id)
+                    print(f"ElevenLabs notice: Voice '{voice_id}' requires paid plan (402). Cached as unavailable.")
                 else:
                     print(f"ElevenLabs TTS returned status {res.status_code} for voice {voice_id}: {res.text[:150]}")
         except Exception as e:

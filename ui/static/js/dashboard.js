@@ -121,6 +121,7 @@ function showToast(message, type = "info") {
     type === "memory"
       ? "border: 1px solid #38bdf8; box-shadow: 0 0 16px rgba(56, 189, 248, 0.4);"
       : "box-shadow: 0 4px 12px rgba(0,0,0,0.3);";
+  const toast = document.createElement("div");
   toast.style.cssText = `background:${bgColors[type] || bgColors.info};color:#fff;padding:12px 20px;border-radius:8px;${borderStyle}font-family:system-ui,sans-serif;font-size:13px;font-weight:500;min-width:260px;max-width:420px;animation:slideInRight 0.3s ease-out;cursor:pointer;transition:opacity 0.3s,transform 0.3s;`;
   toast.textContent = message;
   toast.title = "Click to dismiss";
