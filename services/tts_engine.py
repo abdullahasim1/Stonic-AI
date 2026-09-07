@@ -410,22 +410,6 @@ class TTSEngine:
 
         elevenlabs_key = os.environ.get("ELEVENLABS_API_KEY", "").strip() or os.environ.get("ELEVEN_API_KEY", "").strip()
         openai_key = os.environ.get("OPENAI_API_KEY", "").strip()
-        cloned_tts_url = os.environ.get("CLONED_TTS_URL", "").strip()
-
-        # Priority 0: Zero-Shot Voice Cloning GPU Endpoint (Aisha Colab / HuggingFace / Local GPU)
-        if cloned_tts_url:
-            clean_prompt = cls.clean_text_for_speech(text if text else (speech_text or ""))
-            cloned_audio_b64 = await cls._call_cloned_tts(clean_prompt, cloned_tts_url, emotion=emo_key)
-            if cloned_audio_b64:
-                return {
-                    "success": True,
-                    "provider": "voice-cloning-gpu",
-                    "voice": "aisha_sweet_companion",
-                    "voice_name": "Aisha (F5-TTS Cloned Companion)",
-                    "audio_base64": cloned_audio_b64,
-                    "mime_type": "audio/wav",
-                    "emotion": emotion
-                }
 
         # When speaking Urdu/Roman Urdu:
         if is_urdu_spoken:
@@ -676,52 +660,3 @@ class TTSEngine:
         except Exception as e:
             print(f"OpenAI TTS error: {e}")
         return None
-
-    @classmethod
-    async def _call_cloned_tts(cls, text: str, url: str, emotion: str = "calm") -> Optional[str]:
-        """Calls external zero-shot voice cloning endpoint (Google Colab / Gradio / RunPod / HuggingFace)."""
-        if not url or not url.strip():
-            return None
-        clean_url = url.strip().rstrip('/')
-
-        # 1. Gradio SSE Endpoint Handling (Google Colab / HuggingFace Spaces)
-        if "gradio.live" in clean_url or "hf.space" in clean_url or not (clean_url.endswith("/api/tts") or clean_url.endswith("/synthesize")):
-            try:
-                gradio_call_url = f"{clean_url}/gradio_api/call/gr_speak"
-                async with httpx.AsyncClient(timeout=30.0) as client:
-                    call_res = await client.post(gradio_call_url, json={"data": [text[:1000]]})
-                    if call_res.status_code == 200:
-                        event_id = call_res.json().get("event_id")
-                        if event_id:
-                            event_url = f"{clean_url}/gradio_api/call/gr_speak/{event_id}"
-                            async with client.stream("GET", event_url, timeout=30.0) as stream_res:
-                                async for line in stream_res.aiter_lines():
-                                    if line.startswith("data:"):
-                                        data_str = line[5:].strip()
-                                        try:
-                                            payload = json.loads(data_str)
-                                            if isinstance(payload, list) and len(payload) > 0:
-                                                file_info = payload[0]
-                                                audio_url = file_info.get("url") if isinstance(file_info, dict) else None
-                                                if audio_url:
-                                                    audio_res = await client.get(audio_url)
-                                                    if audio_res.status_code == 200:
-                                                        return base64.b64encode(audio_res.content).decode('utf-8')
-                                        except Exception:
-                                            continue
-            except Exception as ge:
-                print(f"Gradio cloned TTS notice (falling back): {ge}")
-
-        # 2. Standard FastAPI / REST Endpoint Handling
-        endpoint = clean_url if clean_url.endswith('/api/tts') or clean_url.endswith('/synthesize') else f"{clean_url}/api/tts"
-        try:
-            async with httpx.AsyncClient(timeout=8.0) as client:
-                res = await client.post(endpoint, json={"text": text[:2000], "emotion": emotion})
-                if res.status_code == 200:
-                    data = res.json()
-                    return data.get("audio_base64")
-        except Exception as e:
-            print(f"Cloned TTS notice (server unreachable or timed out, auto-falling back): {e}")
-        return None
-
-
