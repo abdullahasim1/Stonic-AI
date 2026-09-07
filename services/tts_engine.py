@@ -409,6 +409,22 @@ class TTSEngine:
 
         elevenlabs_key = os.environ.get("ELEVENLABS_API_KEY", "").strip() or os.environ.get("ELEVEN_API_KEY", "").strip()
         openai_key = os.environ.get("OPENAI_API_KEY", "").strip()
+        cloned_tts_url = os.environ.get("CLONED_TTS_URL", "").strip()
+
+        # Priority 0: Zero-Shot Voice Cloning GPU Endpoint (Aisha Colab / HuggingFace / Local GPU)
+        if cloned_tts_url:
+            clean_prompt = cls.clean_text_for_speech(text if text else (speech_text or ""))
+            cloned_audio_b64 = await cls._call_cloned_tts(clean_prompt, cloned_tts_url, emotion=emo_key)
+            if cloned_audio_b64:
+                return {
+                    "success": True,
+                    "provider": "voice-cloning-gpu",
+                    "voice": "aisha_sweet_companion",
+                    "voice_name": "Aisha (F5-TTS Cloned Companion)",
+                    "audio_base64": cloned_audio_b64,
+                    "mime_type": "audio/wav",
+                    "emotion": emotion
+                }
 
         # When speaking Urdu/Roman Urdu:
         if is_urdu_spoken:
@@ -659,4 +675,24 @@ class TTSEngine:
         except Exception as e:
             print(f"OpenAI TTS error: {e}")
         return None
+
+    @classmethod
+    async def _call_cloned_tts(cls, text: str, url: str, emotion: str = "calm") -> Optional[str]:
+        """Calls external zero-shot voice cloning endpoint (Google Colab / RunPod / HuggingFace)."""
+        if not url or not url.strip():
+            return None
+        clean_url = url.strip().rstrip('/')
+        endpoint = clean_url if clean_url.endswith('/api/tts') or clean_url.endswith('/synthesize') else f"{clean_url}/api/tts"
+        try:
+            async with httpx.AsyncClient(timeout=4.5) as client:
+                res = await client.post(endpoint, json={"text": text[:2000], "emotion": emotion})
+                if res.status_code == 200:
+                    data = res.json()
+                    return data.get("audio_base64")
+                else:
+                    print(f"Cloned TTS endpoint ({endpoint}) returned status {res.status_code}")
+        except Exception as e:
+            print(f"Cloned TTS notice (server unreachable or timed out, auto-falling back): {e}")
+        return None
+
 
