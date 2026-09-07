@@ -6,12 +6,32 @@ import asyncio
 import httpx
 import re
 import json
+import wave
 from typing import Dict, Any, Optional
 
 class TTSEngine:
     """Multi-Provider Neural Text-to-Speech Engine."""
 
     _failed_voice_ids = set()
+
+    @classmethod
+    def _ensure_env_loaded(cls):
+        """Ensures .env variables are loaded into os.environ if not already present."""
+        if not os.environ.get("GEMINI_API_KEY"):
+            try:
+                from pathlib import Path
+                env_path = Path(__file__).resolve().parent.parent / '.env'
+                if env_path.exists():
+                    with open(env_path, 'r', encoding='utf-8') as f:
+                        for line in f:
+                            line = line.strip()
+                            if '=' in line and not line.startswith('#'):
+                                k, v = line.split('=', 1)
+                                k, v = k.strip(), v.strip()
+                                if k and k not in os.environ:
+                                    os.environ[k] = v
+            except Exception:
+                pass
     VOICE_PRESETS = {
         "stonic": {
             "edge": "en-US-JennyNeural",  # Crisp, intelligent, natural female AI
@@ -408,8 +428,34 @@ class TTSEngine:
             # Switch to pure Pakistani Urdu voice preset
             preset = cls.VOICE_PRESETS["urdu"]
 
+        cls._ensure_env_loaded()
         elevenlabs_key = os.environ.get("ELEVENLABS_API_KEY", "").strip() or os.environ.get("ELEVEN_API_KEY", "").strip()
         openai_key = os.environ.get("OPENAI_API_KEY", "").strip()
+        gemini_api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+        provider_pref = os.environ.get("STONIC_TTS_PROVIDER", "gemini").lower().strip()
+
+        # 0. Primary Choice: Google Gemini Live Native Audio (Real-time, Warm Companion Voice)
+        if provider_pref == "gemini" and gemini_api_key:
+            gemini_voice = os.environ.get("GEMINI_TTS_VOICE", "Kore").strip()
+            clean_prompt = cls.clean_text_for_speech(text if text else (speech_text or ""))
+            gemini_audio_b64 = await cls._call_gemini_live_tts(
+                clean_prompt,
+                gemini_api_key,
+                voice_name=gemini_voice,
+                emotion=emo_key,
+                is_urdu=is_urdu_spoken
+            )
+            if gemini_audio_b64:
+                return {
+                    "success": True,
+                    "provider": "gemini-live-audio",
+                    "voice": gemini_voice,
+                    "voice_name": f"Gemini {gemini_voice} (Natural Companion Voice)",
+                    "audio_base64": gemini_audio_b64,
+                    "mime_type": "audio/wav",
+                    "emotion": emotion
+                }
+            print("Gemini Live TTS unavailable or timed out. Falling back to next available provider...")
 
         # When speaking Urdu/Roman Urdu:
         if is_urdu_spoken:
@@ -430,7 +476,29 @@ class TTSEngine:
                             "emotion": emotion
                         }
 
-            # 2. Native Edge-TTS Soft Companion / Urdu Voice (Swara or Uzma)
+            # 2. Try Gemini Live fallback if elevenlabs failed but gemini_api_key is available
+            if provider_pref == "elevenlabs" and gemini_api_key:
+                gemini_voice = os.environ.get("GEMINI_TTS_VOICE", "Kore").strip()
+                clean_prompt = cls.clean_text_for_speech(text if text else (speech_text or ""))
+                gemini_audio_b64 = await cls._call_gemini_live_tts(
+                    clean_prompt,
+                    gemini_api_key,
+                    voice_name=gemini_voice,
+                    emotion=emo_key,
+                    is_urdu=True
+                )
+                if gemini_audio_b64:
+                    return {
+                        "success": True,
+                        "provider": "gemini-live-audio",
+                        "voice": gemini_voice,
+                        "voice_name": f"Gemini {gemini_voice} (Natural Companion Voice)",
+                        "audio_base64": gemini_audio_b64,
+                        "mime_type": "audio/wav",
+                        "emotion": emotion
+                    }
+
+            # 3. Native Edge-TTS Soft Companion / Urdu Voice (Swara or Uzma)
             try:
                 import edge_tts
                 edge_voice = os.environ.get("STONIC_URDU_EDGE_VOICE") or preset.get("edge", "hi-IN-SwaraNeural")
@@ -541,7 +609,29 @@ class TTSEngine:
                     "emotion": emotion
                 }
 
-        # 3. Try Edge-TTS via python library if available with dynamic pitch & rate prosody
+        # 3. Try Gemini Live fallback if elevenlabs failed but gemini_api_key is available
+        if provider_pref == "elevenlabs" and gemini_api_key and not is_urdu_spoken:
+            gemini_voice = os.environ.get("GEMINI_TTS_VOICE", "Kore").strip()
+            clean_prompt = cls.clean_text_for_speech(target_text)
+            gemini_audio_b64 = await cls._call_gemini_live_tts(
+                clean_prompt,
+                gemini_api_key,
+                voice_name=gemini_voice,
+                emotion=emo_key,
+                is_urdu=False
+            )
+            if gemini_audio_b64:
+                return {
+                    "success": True,
+                    "provider": "gemini-live-audio",
+                    "voice": gemini_voice,
+                    "voice_name": f"Gemini {gemini_voice} (Natural Companion Voice)",
+                    "audio_base64": gemini_audio_b64,
+                    "mime_type": "audio/wav",
+                    "emotion": emotion
+                }
+
+        # 4. Try Edge-TTS via python library if available with dynamic pitch & rate prosody
         try:
             import edge_tts
             edge_voice = preset["edge"]
@@ -659,4 +749,77 @@ class TTSEngine:
                     return base64.b64encode(res.content).decode('utf-8')
         except Exception as e:
             print(f"OpenAI TTS error: {e}")
+        return None
+
+    @classmethod
+    async def _call_gemini_live_tts(cls, text: str, api_key: str, voice_name: str = "Kore", emotion: str = "calm", is_urdu: bool = True) -> Optional[str]:
+        """Calls Google Gemini Live Native Audio API via google-genai SDK to generate high-fidelity companion audio."""
+        if not text or not text.strip() or not api_key:
+            return None
+        try:
+            from google import genai
+            from google.genai import types
+
+            client = genai.Client(api_key=api_key)
+            model = "gemini-2.5-flash-native-audio-preview-12-2025"
+
+            # Map emotion to tone instruction
+            tone_desc = {
+                "happy": "bright, cheerful, smiling and sweet",
+                "empathetic": "very soft, caring, comforting and tender",
+                "playful": "bubbly, friendly and warm",
+                "calm": "soft, gentle, affectionate and relaxed",
+                "urgent": "focused and brisk"
+            }.get(emotion.lower(), "soft, gentle, affectionate companion")
+
+            lang_desc = "Urdu/Hindi" if is_urdu else "English"
+            sys_prompt = (
+                f"You are a pure text-to-speech engine. Read the user text word for word with an authentic, "
+                f"{tone_desc} tone in {lang_desc}. Do not reply, converse, or add any words of your own."
+            )
+
+            config = types.LiveConnectConfig(
+                response_modalities=["AUDIO"],
+                speech_config=types.SpeechConfig(
+                    voice_config=types.VoiceConfig(
+                        prebuilt_voice_config=types.PrebuiltVoiceConfig(
+                            voice_name=voice_name
+                        )
+                    )
+                ),
+                system_instruction=types.Content(
+                    parts=[types.Part.from_text(text=sys_prompt)]
+                )
+            )
+
+            chunks = bytearray()
+
+            async def _connect_and_stream():
+                async with client.aio.live.connect(model=model, config=config) as session:
+                    await session.send_client_content(
+                        turns={"role": "user", "parts": [{"text": text.strip()[:1000]}]},
+                        turn_complete=True
+                    )
+                    async for resp in session.receive():
+                        if resp.server_content and resp.server_content.model_turn:
+                            for part in resp.server_content.model_turn.parts:
+                                if part.inline_data and part.inline_data.data:
+                                    chunks.extend(part.inline_data.data)
+                        if resp.server_content and resp.server_content.turn_complete:
+                            break
+
+            await asyncio.wait_for(_connect_and_stream(), timeout=15.0)
+
+            if chunks:
+                buf = io.BytesIO()
+                with wave.open(buf, "wb") as wf:
+                    wf.setnchannels(1)
+                    wf.setsampwidth(2)
+                    wf.setframerate(24000)
+                    wf.writeframes(chunks)
+                wav_bytes = buf.getvalue()
+                return base64.b64encode(wav_bytes).decode('utf-8')
+        except Exception as e:
+            err_msg = str(e) or type(e).__name__
+            print(f"Gemini Live TTS attempt notice (falling back): {err_msg}")
         return None
