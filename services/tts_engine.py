@@ -30,7 +30,10 @@ class TTSEngine:
             "elevenlabs_pool": [
                 os.environ.get("STONIC_ALT_VOICE_ID", "jqcCZkN6Knx8BJ5TBdYR"),
                 os.environ.get("STONIC_VOICE_3_ID", "jdrqQ2ZMWENd1cuRByWG"),
-                os.environ.get("STONIC_VOICE_ID", "0mLOQqwA3kovxF1ID7z6")
+                os.environ.get("STONIC_VOICE_ID", "0mLOQqwA3kovxF1ID7z6"),
+                "21m00Tcm4TlvDq8ikWAM", # Rachel (Official Free Default)
+                "EXAVITQu4vr4xnSDxMaL", # Bella (Official Free Default)
+                "FGY2WhTYpPnrIDTdsKH5"  # Laura (Official Free Default)
             ],
             "openai_voice": "nova",
             "browser_lang": "en-US",
@@ -103,7 +106,9 @@ class TTSEngine:
             "elevenlabs_pool": [
                 os.environ.get("STONIC_VOICE_ID", "0mLOQqwA3kovxF1ID7z6"),
                 os.environ.get("STONIC_ALT_VOICE_ID", "jqcCZkN6Knx8BJ5TBdYR"),
-                os.environ.get("STONIC_VOICE_3_ID", "jdrqQ2ZMWENd1cuRByWG")
+                os.environ.get("STONIC_VOICE_3_ID", "jdrqQ2ZMWENd1cuRByWG"),
+                "21m00Tcm4TlvDq8ikWAM", # Rachel (Official Free Default)
+                "EXAVITQu4vr4xnSDxMaL"  # Bella (Official Free Default)
             ],
             "openai_voice": "nova",
             "browser_lang": "ur-PK",
@@ -284,6 +289,8 @@ class TTSEngine:
                 res = await client.post(url, json=payload, headers=headers)
                 if res.status_code == 200:
                     return base64.b64encode(res.content).decode('utf-8')
+                elif res.status_code == 402:
+                    print(f"ElevenLabs notice: Voice '{voice_id}' requires paid plan (402). Attempting next voice or neural fallback...")
                 else:
                     print(f"ElevenLabs TTS returned status {res.status_code} for voice {voice_id}: {res.text[:150]}")
         except Exception as e:
