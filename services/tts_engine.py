@@ -109,10 +109,9 @@ class TTSEngine:
         },
         "urdu": {
             "edge": os.environ.get("STONIC_URDU_EDGE_VOICE", "hi-IN-SwaraNeural"), # Soft, sweet, emotional companion voice (Swara) or formal Pakistani (ur-PK-UzmaNeural)
-            "elevenlabs_id": os.environ.get("STONIC_URDU_VOICE_ID", "cqPsTxydVrkuhUjcoxup"), # Riya Rao (Affectionate & Quietly Emotional Companion)
+            "elevenlabs_id": os.environ.get("STONIC_URDU_VOICE_ID", "WUgmmuDCpFXQ4z0NUUYX"), # Aisha (Sweet Expressive Companion)
             "elevenlabs_pool": [
-                os.environ.get("STONIC_URDU_VOICE_ID", "cqPsTxydVrkuhUjcoxup"), # Riya Rao (Romantic/Emotional Companion)
-                "WUgmmuDCpFXQ4z0NUUYX", # Aisha (Sweet Expressive Companion)
+                os.environ.get("STONIC_URDU_VOICE_ID", "WUgmmuDCpFXQ4z0NUUYX"), # Aisha (Urdu/Hindi)
                 os.environ.get("STONIC_VOICE_ID", "0mLOQqwA3kovxF1ID7z6"),
                 os.environ.get("STONIC_ALT_VOICE_ID", "jqcCZkN6Knx8BJ5TBdYR"),
                 os.environ.get("STONIC_VOICE_3_ID", "jdrqQ2ZMWENd1cuRByWG"),
@@ -416,17 +415,16 @@ class TTSEngine:
         if is_urdu_spoken:
             # 1. Try ElevenLabs Aisha (WUgmmuDCpFXQ4z0NUUYX) if configured and account has paid access
             if elevenlabs_key:
-                primary_voice = preset.get("elevenlabs_id") or os.environ.get("STONIC_URDU_VOICE_ID", "cqPsTxydVrkuhUjcoxup")
+                primary_voice = preset.get("elevenlabs_id") or os.environ.get("STONIC_URDU_VOICE_ID", "WUgmmuDCpFXQ4z0NUUYX")
                 if primary_voice not in cls._failed_voice_ids:
                     urdu_eleven_text = text if text else (speech_text or "")
                     audio_base64 = await cls._call_elevenlabs(urdu_eleven_text, primary_voice, elevenlabs_key, emotion=emo_key)
                     if audio_base64:
-                        vname = "Riya Rao (Affectionate Companion)" if primary_voice == "cqPsTxydVrkuhUjcoxup" else "Aisha (Expressive Companion)"
                         return {
                             "success": True,
                             "provider": "elevenlabs",
                             "voice_id": primary_voice,
-                            "voice_name": vname,
+                            "voice_name": "Aisha (Sweet Expressive Companion)",
                             "audio_base64": audio_base64,
                             "mime_type": "audio/mpeg",
                             "emotion": emotion
