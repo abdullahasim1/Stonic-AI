@@ -5,6 +5,7 @@ import uuid
 import asyncio
 import httpx
 import re
+import json
 from typing import Dict, Any, Optional
 
 class TTSEngine:
@@ -678,19 +679,47 @@ class TTSEngine:
 
     @classmethod
     async def _call_cloned_tts(cls, text: str, url: str, emotion: str = "calm") -> Optional[str]:
-        """Calls external zero-shot voice cloning endpoint (Google Colab / RunPod / HuggingFace)."""
+        """Calls external zero-shot voice cloning endpoint (Google Colab / Gradio / RunPod / HuggingFace)."""
         if not url or not url.strip():
             return None
         clean_url = url.strip().rstrip('/')
+
+        # 1. Gradio SSE Endpoint Handling (Google Colab / HuggingFace Spaces)
+        if "gradio.live" in clean_url or "hf.space" in clean_url or not (clean_url.endswith("/api/tts") or clean_url.endswith("/synthesize")):
+            try:
+                gradio_call_url = f"{clean_url}/gradio_api/call/gr_speak"
+                async with httpx.AsyncClient(timeout=30.0) as client:
+                    call_res = await client.post(gradio_call_url, json={"data": [text[:1000]]})
+                    if call_res.status_code == 200:
+                        event_id = call_res.json().get("event_id")
+                        if event_id:
+                            event_url = f"{clean_url}/gradio_api/call/gr_speak/{event_id}"
+                            async with client.stream("GET", event_url, timeout=30.0) as stream_res:
+                                async for line in stream_res.aiter_lines():
+                                    if line.startswith("data:"):
+                                        data_str = line[5:].strip()
+                                        try:
+                                            payload = json.loads(data_str)
+                                            if isinstance(payload, list) and len(payload) > 0:
+                                                file_info = payload[0]
+                                                audio_url = file_info.get("url") if isinstance(file_info, dict) else None
+                                                if audio_url:
+                                                    audio_res = await client.get(audio_url)
+                                                    if audio_res.status_code == 200:
+                                                        return base64.b64encode(audio_res.content).decode('utf-8')
+                                        except Exception:
+                                            continue
+            except Exception as ge:
+                print(f"Gradio cloned TTS notice (falling back): {ge}")
+
+        # 2. Standard FastAPI / REST Endpoint Handling
         endpoint = clean_url if clean_url.endswith('/api/tts') or clean_url.endswith('/synthesize') else f"{clean_url}/api/tts"
         try:
-            async with httpx.AsyncClient(timeout=4.5) as client:
+            async with httpx.AsyncClient(timeout=8.0) as client:
                 res = await client.post(endpoint, json={"text": text[:2000], "emotion": emotion})
                 if res.status_code == 200:
                     data = res.json()
                     return data.get("audio_base64")
-                else:
-                    print(f"Cloned TTS endpoint ({endpoint}) returned status {res.status_code}")
         except Exception as e:
             print(f"Cloned TTS notice (server unreachable or timed out, auto-falling back): {e}")
         return None
