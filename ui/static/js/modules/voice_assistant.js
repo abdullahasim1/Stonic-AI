@@ -807,18 +807,38 @@ export async function speakVoice(
   agent = "STONIC",
   onEnd = null,
   emotion = null,
+  syncController = null,
 ) {
+  // Normalize parameters
+  const callback =
+    typeof onEnd === "function"
+      ? onEnd
+      : typeof emotion === "function"
+        ? emotion
+        : null;
+  const emoParam =
+    typeof emotion === "string" || (emotion && emotion.emotion)
+      ? emotion
+      : typeof onEnd === "string"
+        ? onEnd
+        : null;
+  const sync =
+    syncController ||
+    (onEnd && typeof onEnd.revealWordByWord === "function" ? onEnd : null) ||
+    (emotion && typeof emotion.revealWordByWord === "function" ? emotion : null);
+
   if (!text) {
-    if (onEnd) onEnd();
+    if (sync) sync.revealAll();
+    if (callback) callback();
     return;
   }
   stopAnyActiveSpeech();
 
   const agentKey = (agent || "STONIC").toUpperCase();
   const emoKey =
-    typeof emotion === "string"
-      ? emotion
-      : emotion?.emotion || state.currentEmotion?.emotion || "Calm";
+    typeof emoParam === "string"
+      ? emoParam
+      : emoParam?.emotion || state.currentEmotion?.emotion || "Calm";
 
   if (agentKey === "STONIC") {
     updateCoreEmotion(emoKey);
@@ -844,8 +864,21 @@ export async function speakVoice(
         const audio = new Audio(audioUrl);
         state.activeNeuralAudio = audio;
         getAudioAnalyser(audio);
+
+        audio.onplay = () => {
+          if (sync) {
+            const wordCount = text.split(/\s+/).filter(Boolean).length;
+            const durationMs =
+              audio.duration && !isNaN(audio.duration) && audio.duration > 0
+                ? audio.duration * 1000
+                : wordCount * 220;
+            sync.revealWordByWord(durationMs);
+          }
+        };
+
         const handlePlaybackFinished = () => {
-          if (onEnd) onEnd();
+          if (sync) sync.revealAll();
+          if (callback) callback();
           if (isDuplexConversationActive && agentKey === "STONIC") {
             setTimeout(() => {
               if (isDuplexConversationActive && !state.isListening) {
@@ -866,9 +899,12 @@ export async function speakVoice(
           }
         };
         audio.onended = handlePlaybackFinished;
-        audio.onerror = handlePlaybackFinished;
+        audio.onerror = () => {
+          if (sync) sync.revealAll();
+          handlePlaybackFinished();
+        };
         audio.play().catch(() => {
-          fallbackBrowserTTS(text, agentKey, null, onEnd, emoKey);
+          fallbackBrowserTTS(text, agentKey, null, callback, emoKey, sync);
         });
         return;
       } else if (data.speech_params) {
@@ -876,15 +912,16 @@ export async function speakVoice(
           data.speech_params.text,
           agentKey,
           data.speech_params,
-          onEnd,
+          callback,
           emoKey,
+          sync,
         );
         return;
       }
     }
   } catch (e) {}
 
-  fallbackBrowserTTS(text, agentKey, null, onEnd, emoKey);
+  fallbackBrowserTTS(text, agentKey, null, callback, emoKey, sync);
 }
 
 function fallbackBrowserTTS(
@@ -893,8 +930,10 @@ function fallbackBrowserTTS(
   params = null,
   onEnd = null,
   emotion = null,
+  syncController = null,
 ) {
   if (!window.speechSynthesis) {
+    if (syncController) syncController.revealAll();
     if (onEnd) onEnd();
     return;
   }
@@ -907,7 +946,16 @@ function fallbackBrowserTTS(
     ? window.speechSynthesis.getVoices()
     : [];
 
+  utterance.onstart = () => {
+    if (syncController) {
+      const wordCount = clean.split(/\s+/).filter(Boolean).length;
+      const durationMs = wordCount * 220;
+      syncController.revealWordByWord(durationMs);
+    }
+  };
+
   const handlePlaybackFinished = () => {
+    if (syncController) syncController.revealAll();
     if (onEnd) onEnd();
     if (isDuplexConversationActive && agentKey === "STONIC") {
       setTimeout(() => {
@@ -929,7 +977,10 @@ function fallbackBrowserTTS(
     }
   };
   utterance.onend = handlePlaybackFinished;
-  utterance.onerror = handlePlaybackFinished;
+  utterance.onerror = () => {
+    if (syncController) syncController.revealAll();
+    handlePlaybackFinished();
+  };
 
   // Persona pitch and rate defaults
   if (agentKey === "STONIC") {

@@ -406,18 +406,24 @@ export function appendChatMessage(
   lastMessageTime = now.getTime();
 }
 
+let activeSpeechSyncController = null;
+
 export function startStreamMessage(agent = "STONIC") {
   const activeTyping = getActiveTypingIndicator();
   if (activeTyping) activeTyping.style.display = "none";
+
+  // Finalize any previous pending speech sync
+  if (activeSpeechSyncController) {
+    activeSpeechSyncController.revealAll();
+    activeSpeechSyncController = null;
+  }
 
   const targetStream = getTargetStream(agent);
   if (!targetStream) return;
 
   const theme = getAgentTheme(agent);
-  const displayName =
-    theme.name === "STONIC AI" || theme.name === "STONIC"
-      ? "Stonic"
-      : theme.name;
+  const isStonic = theme.name === "STONIC AI" || theme.name === "STONIC";
+  const displayName = isStonic ? "Stonic" : theme.name;
   const timeStr = new Date().toLocaleTimeString([], {
     hour: "2-digit",
     minute: "2-digit",
@@ -428,6 +434,11 @@ export function startStreamMessage(agent = "STONIC") {
   msgCard.className = `chat-msg msg-jarvis streaming-bubble ${theme.badgeClass}`;
   msgCard.dataset.senderKey = `AGENT_${theme.name}`;
   msgCard.setAttribute("data-agent", theme.name);
+
+  const initialContent = isStonic
+    ? `<span class="speech-sync-indicator"><i class="fas fa-wave-square pulse" style="color:var(--neon-cyan); margin-right:8px;"></i><span>Stonic is formulating speech...</span></span>`
+    : "";
+
   msgCard.innerHTML = `
     <div class="msg-avatar" style="border-color: ${theme.color}; color: ${theme.color}; box-shadow: 0 0 10px ${theme.color}40;">
       <i class="fas ${theme.icon}"></i>
@@ -437,7 +448,7 @@ export function startStreamMessage(agent = "STONIC") {
         <span style="color: ${theme.color}; font-weight: 700;">${displayName}</span>
         <span class="msg-time" style="margin-left: auto;">${timeStr}</span>
       </div>
-      <div class="msg-text stream-text"></div>
+      <div class="msg-text stream-text">${initialContent}</div>
     </div>
   `;
   targetStream.appendChild(msgCard);
@@ -451,6 +462,23 @@ export function startStreamMessage(agent = "STONIC") {
 
 export function appendStreamToken(delta) {
   if (state.currentStreamingContentEl) {
+    const isStonic =
+      state.currentStreamingAgent === "STONIC" ||
+      state.currentStreamingAgent === "STONIC AI";
+
+    if (isStonic) {
+      // Keep speech formulation indicator visible; prevent dumping raw text before audio plays
+      if (!state.currentStreamingContentEl.querySelector(".speech-sync-indicator")) {
+        state.currentStreamingContentEl.innerHTML = `
+          <span class="speech-sync-indicator">
+            <i class="fas fa-wave-square pulse" style="color:var(--neon-cyan); margin-right:8px;"></i>
+            <span>Stonic is formulating speech...</span>
+          </span>
+        `;
+      }
+      return;
+    }
+
     state.currentStreamingContentEl.textContent += delta;
     // Realtime guard against raw JSON token streaming
     const cur = state.currentStreamingContentEl.textContent.trim();
@@ -504,6 +532,157 @@ export function finishStreamMessage(fullResponse, agent = null) {
     );
   }
   updateAgentState("STANDBY");
+}
+
+export function setupSpeechSyncMessage(fullResponse, agent = "STONIC") {
+  const activeTyping = getActiveTypingIndicator();
+  if (activeTyping) activeTyping.style.display = "none";
+
+  if (activeSpeechSyncController) {
+    activeSpeechSyncController.revealAll();
+    activeSpeechSyncController = null;
+  }
+
+  const resolvedAgent =
+    agent ||
+    state.currentStreamingAgent ||
+    (state.activeConsoleTab === "agents"
+      ? state.selectedAgent || "ALICE"
+      : "STONIC");
+
+  const cleanResponse = extractCleanMessage(fullResponse);
+  const targetStream = getTargetStream(resolvedAgent);
+
+  let msgCard = state.currentStreamingMsgEl;
+  let contentEl = state.currentStreamingContentEl;
+
+  if (!msgCard || !contentEl) {
+    const theme = getAgentTheme(resolvedAgent);
+    const displayName =
+      theme.name === "STONIC AI" || theme.name === "STONIC"
+        ? "Stonic"
+        : theme.name;
+    const timeStr = new Date().toLocaleTimeString([], {
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+    });
+
+    msgCard = document.createElement("div");
+    msgCard.className = `chat-msg msg-jarvis streaming-bubble ${theme.badgeClass}`;
+    msgCard.dataset.senderKey = `AGENT_${theme.name}`;
+    msgCard.setAttribute("data-agent", theme.name);
+    msgCard.innerHTML = `
+      <div class="msg-avatar" style="border-color: ${theme.color}; color: ${theme.color}; box-shadow: 0 0 10px ${theme.color}40;">
+        <i class="fas ${theme.icon}"></i>
+      </div>
+      <div class="msg-body">
+        <div class="msg-header">
+          <span style="color: ${theme.color}; font-weight: 700;">${displayName}</span>
+          <span class="msg-time" style="margin-left: auto;">${timeStr}</span>
+        </div>
+        <div class="msg-text stream-text"></div>
+      </div>
+    `;
+    if (targetStream) {
+      targetStream.appendChild(msgCard);
+      targetStream.scrollTop = targetStream.scrollHeight;
+    }
+    contentEl = msgCard.querySelector(".stream-text");
+  }
+
+  // Show preparing voice indicator
+  if (contentEl) {
+    contentEl.innerHTML = `
+      <span class="speech-sync-indicator">
+        <i class="fas fa-wave-square pulse" style="color:var(--neon-cyan); margin-right:6px;"></i>
+        <span>Preparing voice response...</span>
+      </span>
+    `;
+  }
+
+  const words = cleanResponse.split(/(\s+)/);
+  let currentWordIdx = 0;
+  let intervalId = null;
+  let isRevealed = false;
+
+  const revealAll = () => {
+    if (isRevealed) return;
+    isRevealed = true;
+    if (intervalId) {
+      clearInterval(intervalId);
+      intervalId = null;
+    }
+    if (contentEl) {
+      contentEl.innerHTML = escapeAndFormatHtml(cleanResponse);
+    }
+    if (msgCard) {
+      msgCard.classList.remove("streaming-bubble");
+    }
+    state.currentStreamingMsgEl = null;
+    state.currentStreamingContentEl = null;
+    state.currentStreamingStream = null;
+    lastSender = `AGENT_${resolvedAgent}`;
+    lastMessageTime = Date.now();
+    updateAgentState("STANDBY");
+    if (targetStream) {
+      targetStream.scrollTop = targetStream.scrollHeight;
+    }
+    if (activeSpeechSyncController === controller) {
+      activeSpeechSyncController = null;
+    }
+  };
+
+  // Safety fallback after 12s in case audio fails or is blocked
+  const safetyTimer = setTimeout(() => {
+    revealAll();
+  }, 12000);
+
+  const revealWordByWord = (durationMs) => {
+    if (isRevealed) return;
+    clearTimeout(safetyTimer);
+    if (contentEl) {
+      contentEl.innerHTML = '<span class="speech-cursor"></span>';
+    }
+
+    const tokenCount = Math.max(1, words.filter((w) => w.trim().length > 0).length);
+    const targetDuration =
+      durationMs && !isNaN(durationMs) && durationMs > 500
+        ? durationMs
+        : tokenCount * 220;
+    const intervalMs = Math.max(
+      35,
+      Math.min(260, Math.round(targetDuration / Math.max(1, words.length))),
+    );
+
+    let displayedText = "";
+    intervalId = setInterval(() => {
+      if (currentWordIdx >= words.length) {
+        clearInterval(intervalId);
+        intervalId = null;
+        revealAll();
+        return;
+      }
+      displayedText += words[currentWordIdx];
+      currentWordIdx++;
+      if (contentEl) {
+        contentEl.innerHTML =
+          escapeAndFormatHtml(displayedText) +
+          '<span class="speech-cursor"></span>';
+        if (targetStream) {
+          targetStream.scrollTop = targetStream.scrollHeight;
+        }
+      }
+    }, intervalMs);
+  };
+
+  const controller = {
+    revealWordByWord,
+    revealAll,
+  };
+
+  activeSpeechSyncController = controller;
+  return controller;
 }
 
 export function updateAgentState(status) {

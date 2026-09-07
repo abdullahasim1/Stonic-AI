@@ -8,6 +8,7 @@ import {
   startStreamMessage,
   appendStreamToken,
   finishStreamMessage,
+  setupSpeechSyncMessage,
   updateAgentState,
   updateEmotionIndicator,
   updateCodeInspector,
@@ -177,7 +178,15 @@ export function handleServerMessage(data, callbacks = {}) {
         ? state.selectedAgent || "ALICE"
         : "STONIC");
     const cleanText = extractCleanMessage(data.response);
-    finishStreamMessage(cleanText, targetAgent);
+
+    const isStonic = targetAgent === "STONIC" || targetAgent === "STONIC AI";
+    let syncController = null;
+
+    if (isStonic && callbacks.onSpeakVoice) {
+      syncController = setupSpeechSyncMessage(cleanText, targetAgent);
+    } else {
+      finishStreamMessage(cleanText, targetAgent);
+    }
 
     if (data.delegated_agent) {
       triggerAgentVictory(data.delegated_agent);
@@ -197,7 +206,9 @@ export function handleServerMessage(data, callbacks = {}) {
     }
 
     if (callbacks.onSpeakVoice) {
-      callbacks.onSpeakVoice(cleanText, targetAgent, null, data.emotion);
+      callbacks.onSpeakVoice(cleanText, targetAgent, null, data.emotion, syncController);
+    } else if (syncController) {
+      syncController.revealAll();
     }
 
     if (data.execution) {
