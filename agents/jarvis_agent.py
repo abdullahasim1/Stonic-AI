@@ -1663,7 +1663,7 @@ Reply directly in natural Roman Urdu and English with a warm, sharp tone. Avoid 
 
         # Save user message into persistent history
         self.chat_history.append({"role": "user", "text": command})
-        await self._check_and_summarize_history()
+        asyncio.create_task(self._check_and_summarize_history())
         memory_db.save_message("user", command, agent="USER")
 
         yield {"type": "start", "agent": target_agent, "task": command}
@@ -1748,7 +1748,7 @@ You executed the tool: {tool_name} with params {params}.
 Tool Result: {tool_output}
 Generate a natural, clear, professional response in your authentic persona ({persona['name']}) communicating this result to the user in their language (Roman Urdu, Urdu, or English)."""
 
-            synth_reply = self._call_gemini_with_fallback(synthesis_prompt)
+            synth_reply = await self._call_llm(synthesis_prompt)
             if synth_reply:
                 final_response = self._extract_clean_reply(synth_reply) or synth_reply
             elif is_stonic_orchestrated and delegated_agent:
@@ -1773,7 +1773,7 @@ Generate a natural, clear, professional response in your authentic persona ({per
         for i, word in enumerate(words):
             chunk = word + (" " if i < len(words) - 1 else "")
             yield {"type": "token", "delta": chunk}
-            await asyncio.sleep(0.015)
+            await asyncio.sleep(0.002)
 
         duration = time.time() - start_time
         if target_agent in self.sub_agents:

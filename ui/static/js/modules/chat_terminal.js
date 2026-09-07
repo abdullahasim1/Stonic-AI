@@ -435,9 +435,7 @@ export function startStreamMessage(agent = "STONIC") {
   msgCard.dataset.senderKey = `AGENT_${theme.name}`;
   msgCard.setAttribute("data-agent", theme.name);
 
-  const initialContent = isStonic
-    ? `<span class="speech-sync-indicator"><i class="fas fa-wave-square pulse" style="color:var(--neon-cyan); margin-right:8px;"></i><span>Stonic is formulating speech...</span></span>`
-    : "";
+  const initialContent = `<span class="speech-cursor"></span>`;
 
   msgCard.innerHTML = `
     <div class="msg-avatar" style="border-color: ${theme.color}; color: ${theme.color}; box-shadow: 0 0 10px ${theme.color}40;">
@@ -462,23 +460,12 @@ export function startStreamMessage(agent = "STONIC") {
 
 export function appendStreamToken(delta) {
   if (state.currentStreamingContentEl) {
-    const isStonic =
-      state.currentStreamingAgent === "STONIC" ||
-      state.currentStreamingAgent === "STONIC AI";
-
-    if (isStonic) {
-      // Keep speech formulation indicator visible; prevent dumping raw text before audio plays
-      if (
-        !state.currentStreamingContentEl.querySelector(".speech-sync-indicator")
-      ) {
-        state.currentStreamingContentEl.innerHTML = `
-          <span class="speech-sync-indicator">
-            <i class="fas fa-wave-square pulse" style="color:var(--neon-cyan); margin-right:8px;"></i>
-            <span>Stonic is formulating speech...</span>
-          </span>
-        `;
-      }
-      return;
+    // If the streaming element still contains initial cursor or indicator, clear it
+    const placeholder = state.currentStreamingContentEl.querySelector(
+      ".speech-cursor, .speech-sync-indicator",
+    );
+    if (placeholder) {
+      placeholder.remove();
     }
 
     state.currentStreamingContentEl.textContent += delta;

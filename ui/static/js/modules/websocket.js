@@ -180,13 +180,7 @@ export function handleServerMessage(data, callbacks = {}) {
     const cleanText = extractCleanMessage(data.response);
 
     const isStonic = targetAgent === "STONIC" || targetAgent === "STONIC AI";
-    let syncController = null;
-
-    if (isStonic && callbacks.onSpeakVoice) {
-      syncController = setupSpeechSyncMessage(cleanText, targetAgent);
-    } else {
-      finishStreamMessage(cleanText, targetAgent);
-    }
+    finishStreamMessage(cleanText, targetAgent);
 
     if (data.delegated_agent) {
       triggerAgentVictory(data.delegated_agent);
@@ -206,9 +200,7 @@ export function handleServerMessage(data, callbacks = {}) {
     }
 
     if (callbacks.onSpeakVoice) {
-      callbacks.onSpeakVoice(cleanText, targetAgent, null, data.emotion, syncController);
-    } else if (syncController) {
-      syncController.revealAll();
+      callbacks.onSpeakVoice(cleanText, targetAgent, null, data.emotion);
     }
 
     if (data.execution) {

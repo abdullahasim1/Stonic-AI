@@ -180,11 +180,28 @@ class MemoryDB:
             """)
             conn.commit()
 
+    _embedding_cache: Dict[str, List[float]] = {}
+
     def _get_embedding(self, text: str) -> Optional[List[float]]:
-        """Generate an embedding for the given text using local or Gemini models with bulletproof error handling."""
+        """Generate an embedding for the given text using local or Gemini models with fast-path caching."""
+        cache_key = text.strip().lower()
+        if cache_key in self._embedding_cache:
+            return self._embedding_cache[cache_key]
+
+        # Fast-path for conversational greetings: skip 500ms network embedding API call
+        greetings = {
+            "hi", "hello", "salam", "assalam", "assalamoalaikum", "walaikum", "kese", 
+            "kaisa", "kaise", "theek", "hey", "sunao", "kya", "haal", "aoa", "stonic", "jarvis", "ho", "aap", "tum"
+        }
+        clean_words = {re.sub(r'[^a-zA-Z0-9]', '', w) for w in cache_key.split() if w}
+        clean_words.discard('')
+        if (clean_words and clean_words.issubset(greetings)) or len(cache_key) < 5:
+            return None
+
+        emb = None
         if _local_embeddings_available and _sentence_model:
             try:
-                return _sentence_model.encode(text).tolist()
+                emb = _sentence_model.encode(text).tolist()
             except Exception as e:
                 print(f"Local embedding error: {e}")
         elif _gemini_embeddings_available and _gemini_client:
@@ -192,26 +209,41 @@ class MemoryDB:
                 if hasattr(_gemini_client, "models") and hasattr(_gemini_client.models, "embed_content"):
                     res = _gemini_client.models.embed_content(model="text-embedding-004", contents=text)
                     if hasattr(res, "embedding") and hasattr(res.embedding, "values"):
-                        return list(res.embedding.values)
+                        emb = list(res.embedding.values)
                     elif hasattr(res, "embeddings") and len(res.embeddings) > 0:
-                        return list(res.embeddings[0].values)
+                        emb = list(res.embeddings[0].values)
                 elif hasattr(_gemini_client, "embed_content"):
                     response = _gemini_client.embed_content(model="embedding-001", content=text)
                     if isinstance(response, dict) and "embedding" in response:
-                        return response["embedding"]
+                        emb = response["embedding"]
                     elif hasattr(response, "embedding"):
-                        return response.embedding
-            except Exception as e:
-                # Silently handle offline/sandbox/network limits without crashing memory operations
+                        emb = response.embedding
+            except Exception:
                 pass
-        return None
+
+        if emb:
+            if len(self._embedding_cache) > 1500:
+                self._embedding_cache.clear()
+            self._embedding_cache[cache_key] = emb
+        return emb
+
+    @staticmethod
+    def _clean_str(val: Any) -> str:
+        if val is None:
+            return ""
+        s = str(val)
+        try:
+            return s.encode('utf-16', 'surrogatepass').decode('utf-16', 'replace')
+        except Exception:
+            return s
 
     # ---- CONVERSATION METHODS ----
     def save_message(self, role: str, message: str, agent: str = "JARVIS", session_id: str = "default"):
+        clean_msg = self._clean_str(message)
         with self._get_conn() as conn:
             conn.cursor().execute(
                 "INSERT INTO conversations (session_id, role, message, agent, timestamp) VALUES (?, ?, ?, ?, ?)",
-                (session_id, role, message, agent, time.time())
+                (session_id, role, clean_msg, agent, time.time())
             )
             conn.commit()
 
@@ -1072,10 +1104,12 @@ Return ONLY JSON:
 
     # ---- TASK LOGGING ----
     def log_task(self, agent: str, command: str, result: str, duration: float):
+        clean_cmd = self._clean_str(command)
+        clean_res = self._clean_str(result)
         with self._get_conn() as conn:
             conn.cursor().execute(
                 "INSERT INTO task_history (agent, command, result, duration, timestamp) VALUES (?, ?, ?, ?, ?)",
-                (agent, command, result, duration, time.time())
+                (agent, clean_cmd, clean_res, duration, time.time())
             )
             conn.commit()
 
