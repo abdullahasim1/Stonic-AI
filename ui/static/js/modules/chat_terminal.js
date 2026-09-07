@@ -468,7 +468,9 @@ export function appendStreamToken(delta) {
 
     if (isStonic) {
       // Keep speech formulation indicator visible; prevent dumping raw text before audio plays
-      if (!state.currentStreamingContentEl.querySelector(".speech-sync-indicator")) {
+      if (
+        !state.currentStreamingContentEl.querySelector(".speech-sync-indicator")
+      ) {
         state.currentStreamingContentEl.innerHTML = `
           <span class="speech-sync-indicator">
             <i class="fas fa-wave-square pulse" style="color:var(--neon-cyan); margin-right:8px;"></i>
@@ -645,7 +647,10 @@ export function setupSpeechSyncMessage(fullResponse, agent = "STONIC") {
       contentEl.innerHTML = '<span class="speech-cursor"></span>';
     }
 
-    const tokenCount = Math.max(1, words.filter((w) => w.trim().length > 0).length);
+    const tokenCount = Math.max(
+      1,
+      words.filter((w) => w.trim().length > 0).length,
+    );
     const targetDuration =
       durationMs && !isNaN(durationMs) && durationMs > 500
         ? durationMs

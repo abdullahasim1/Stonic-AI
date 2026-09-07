@@ -140,6 +140,31 @@ class TTSEngine:
         "playful": {"edge_rate": "+5%", "edge_pitch": "+8Hz", "pitch": 1.18, "rate": 1.05}
     }
 
+    ROMAN_URDU_MARKERS = {
+        'aap', 'ap', 'main', 'mein', 'hum', 'kya', 'kiya', 'kaise', 'kaisa', 'kaisi',
+        'hoon', 'hun', 'hai', 'hain', 'theek', 'thik', 'bohat', 'bht', 'acha', 'achhi',
+        'accha', 'shukriya', 'salam', 'ji', 'jee', 'karein', 'karo', 'raha', 'rahi',
+        'rahe', 'bilkul', 'fikar', 'fikr', 'dost', 'bhai', 'sunao', 'sunayein', 'yeh',
+        'ye', 'woh', 'wo', 'ko', 'se', 'par', 'pe', 'bhi', 'nahi', 'ni', 'na', 'aur',
+        'or', 'kuch', 'kxh', 'ab', 'abhi', 'kare', 'karen', 'krna', 'kr', 'wala', 'wali',
+        'wale', 'hoga', 'hogi', 'honge', 'chahiye', 'krte', 'krti', 'bol', 'bolti', 'bolte',
+        'baat', 'bat', 'khayal', 'rakhein', 'kren', 'humein', 'apka', 'apki', 'apke', 'mera',
+        'meri', 'mere', 'tum', 'tumhara', 'tumhari'
+    }
+
+    @classmethod
+    def detect_language(cls, text: str) -> str:
+        """Detects whether text is Urdu (Arabic script or Roman Urdu) vs Pure English."""
+        if any('\u0600' <= char <= '\u06FF' for char in text):
+            return "urdu"
+        words = [w.strip('.,!?;:\"\'()[]{}').lower() for w in text.split()]
+        if not words:
+            return "english"
+        matches = [w for w in words if w in cls.ROMAN_URDU_MARKERS]
+        if len(matches) >= 2 or (len(words) > 0 and (len(matches) / len(words)) >= 0.15):
+            return "urdu"
+        return "english"
+
     @classmethod
     async def synthesize(cls, text: str, voice_key: str = "stonic", emotion: str = "calm") -> Dict[str, Any]:
         """Synthesizes speech using available neural TTS providers with emotion prosody."""
@@ -152,16 +177,49 @@ class TTSEngine:
         emo_key = (emotion or "calm").lower()
         prosody = cls.EMOTION_PROSODY.get(emo_key, cls.EMOTION_PROSODY["calm"])
 
-        # Detect Urdu characters
-        is_urdu = any('\u0600' <= char <= '\u06FF' for char in text)
-        if is_urdu:
+        # Intelligent accent routing: Pure Urdu (ur-PK-UzmaNeural) vs Pure English (en-US)
+        detected_lang = cls.detect_language(text)
+        is_urdu_spoken = (detected_lang == "urdu")
+
+        if is_urdu_spoken:
+            # Switch to pure Pakistani Urdu voice preset
             preset = cls.VOICE_PRESETS["urdu"]
 
         elevenlabs_key = os.environ.get("ELEVENLABS_API_KEY", "").strip() or os.environ.get("ELEVEN_API_KEY", "").strip()
         openai_key = os.environ.get("OPENAI_API_KEY", "").strip()
 
-        # 1. Try ElevenLabs if configured (with automatic multi-voice failover pool)
-        if elevenlabs_key:
+        # When speaking Urdu/Roman Urdu, avoid English ElevenLabs voices to ensure 0% foreign American accent
+        if is_urdu_spoken:
+            # Directly use Edge-TTS native Pakistani Urdu female voice (ur-PK-UzmaNeural)
+            try:
+                import edge_tts
+                edge_voice = preset["edge"]  # "ur-PK-UzmaNeural"
+                communicate = edge_tts.Communicate(
+                    text,
+                    edge_voice,
+                    rate=prosody["edge_rate"],
+                    pitch=prosody["edge_pitch"]
+                )
+                buffer = io.BytesIO()
+                async for chunk in communicate.stream():
+                    if chunk["type"] == "audio":
+                        buffer.write(chunk["data"])
+                audio_bytes = buffer.getvalue()
+                if audio_bytes:
+                    return {
+                        "success": True,
+                        "provider": "edge-tts",
+                        "voice": "ur-PK-UzmaNeural",
+                        "accent": "Pakistani Urdu (Authentic)",
+                        "audio_base64": base64.b64encode(audio_bytes).decode('utf-8'),
+                        "mime_type": "audio/mpeg",
+                        "emotion": emotion
+                    }
+            except Exception as edge_err:
+                print(f"Edge-TTS Urdu voice attempt: {edge_err}")
+
+        # 1. Try ElevenLabs for English if configured (with automatic multi-voice failover pool)
+        if elevenlabs_key and not is_urdu_spoken:
             voice_pool = preset.get("elevenlabs_pool")
             if not voice_pool:
                 voice_pool = [preset.get("elevenlabs_id")] if preset.get("elevenlabs_id") else []

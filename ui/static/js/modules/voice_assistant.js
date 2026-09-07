@@ -825,7 +825,9 @@ export async function speakVoice(
   const sync =
     syncController ||
     (onEnd && typeof onEnd.revealWordByWord === "function" ? onEnd : null) ||
-    (emotion && typeof emotion.revealWordByWord === "function" ? emotion : null);
+    (emotion && typeof emotion.revealWordByWord === "function"
+      ? emotion
+      : null);
 
   if (!text) {
     if (sync) sync.revealAll();
@@ -1031,19 +1033,38 @@ function fallbackBrowserTTS(
   if (voices && voices.length > 0) {
     let matchedVoice = null;
     if (agentKey === "STONIC") {
-      matchedVoice = voices.find(
-        (v) =>
-          v.name.includes("Samantha") ||
-          v.name.includes("Victoria") ||
-          v.name.includes("Jenny") ||
-          v.name.includes("Aria") ||
-          v.name.includes("Zira") ||
-          v.name.includes("Sonia") ||
-          v.name.includes("Google UK English Female") ||
-          v.name.includes("Google US English Female") ||
-          (v.name.includes("Female") &&
-            (v.lang.includes("en-US") || v.lang.includes("en-GB"))),
-      );
+      const isUrdu =
+        /[\u0600-\u06FF]/.test(clean) ||
+        /\b(aap|ap|main|mein|theek|thik|kya|kiya|kaisa|kaise|hoon|hun|hai|hain|bilkul|fikar|fikr|dost|bhai|salam|acha|achhi|shukriya|humein|apka|apki|apke|mera|meri|mere)\b/i.test(
+          clean,
+        );
+
+      if (isUrdu) {
+        matchedVoice = voices.find(
+          (v) =>
+            v.lang.includes("ur") ||
+            v.name.includes("Urdu") ||
+            v.name.includes("Uzma") ||
+            v.name.includes("Asad") ||
+            v.name.includes("Google اردو"),
+        );
+      }
+
+      if (!matchedVoice) {
+        matchedVoice = voices.find(
+          (v) =>
+            v.name.includes("Samantha") ||
+            v.name.includes("Victoria") ||
+            v.name.includes("Jenny") ||
+            v.name.includes("Aria") ||
+            v.name.includes("Zira") ||
+            v.name.includes("Sonia") ||
+            v.name.includes("Google UK English Female") ||
+            v.name.includes("Google US English Female") ||
+            (v.name.includes("Female") &&
+              (v.lang.includes("en-US") || v.lang.includes("en-GB"))),
+        );
+      }
     } else if (agentKey === "ALICE") {
       matchedVoice = voices.find(
         (v) =>
