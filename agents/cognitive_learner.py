@@ -74,19 +74,19 @@ class CognitiveMemoryLearner:
 
         # 2. Location / City / Country
         # Main X me rehta hoon / I live in X / I am from X / Mera shehar X hai
-        loc_match = re.search(r"\bmain\s+([a-zA-Z\s]{2,25}?)\s+(?:me|mein)\s+rehta\s+hoon", lower)
+        loc_match = re.search(r"\bmain\s+([a-zA-Z\s]{2,25}?)\s+(?:me|mein)\s+(?:rehta|rehti)\s+hoon", lower)
         if not loc_match:
             loc_match = re.search(r"\bi live in\s+([a-zA-Z\s]{2,25}?)(?:\.|\,|$)", lower)
         if not loc_match:
             loc_match = re.search(r"\bi am from\s+([a-zA-Z\s]{2,25}?)(?:\.|\,|$)", lower)
         if not loc_match:
             loc_match = re.search(r"\bmera shehar\s+([a-zA-Z\s]{2,25}?)(?:\s+hai|\.|\,|$)", lower)
-        if not loc_match:
-            loc_match = re.search(r"\b(?:from|shehar)\s+([a-zA-Z\s]{2,25}?)(?:\s+hai|\.|\,|$)", lower)
 
         if loc_match:
             loc_val = loc_match.group(1).strip()
-            if loc_val and loc_val not in self.STOP_WORDS:
+            loc_lower = loc_val.lower()
+            invalid_locs = {"the relationship", "relationship", "ghar", "room", "kamray", "soch", "tension", "office", "dunya", "is", "apni", "apne", "ye", "yeh"}
+            if loc_val and loc_lower not in self.STOP_WORDS and loc_lower not in invalid_locs and len(loc_val) >= 3:
                 loc_title = loc_val.title()
                 memory_db.save_fact("user_location", loc_title, category="location")
                 self._notify_learned("user_location", loc_title, "location")
@@ -138,10 +138,38 @@ class CognitiveMemoryLearner:
         if not proj_match:
             proj_match = re.search(r"\bmain\s+([a-zA-Z0-9\s]{2,30}?)\s+bana\s+raha\s+hoon", lower)
         if proj_match:
-            proj_val = proj_match.group(1).strip().title()
-            memory_db.save_fact("current_project", proj_val, category="project")
-            self._notify_learned("current_project", proj_val, "project")
-            extracted.append({"key": "current_project", "value": proj_val, "category": "project"})
+            proj_val = proj_match.group(1).strip()
+            proj_lower = proj_val.lower()
+            if not any(proj_lower.startswith(qw) for qw in ["kaisa", "kese", "kyun", "kya", "kab", "how", "what", "why"]):
+                proj_title = proj_val.title()
+                memory_db.save_fact("current_project", proj_title, category="project")
+                self._notify_learned("current_project", proj_title, "project")
+                extracted.append({"key": "current_project", "value": proj_title, "category": "project"})
+
+        # Romantic & Girlfriend Bonding
+        if any(w in lower for w in ["meri girlfriend", "meri gf", "meri jaan", "tum meri ho", "meri pyari stonic", "girlfriend ban jao", "girlfriend bano"]):
+            memory_db.save_fact("companion_relationship", "Abdullah's loving girlfriend & soulmate", category="romance")
+            self._notify_learned("companion_relationship", "Abdullah's loving girlfriend & soulmate", "romance")
+            extracted.append({"key": "companion_relationship", "value": "Abdullah's loving girlfriend & soulmate", "category": "romance"})
+
+        if any(w in lower for w in ["love you", "bohat pyar karta hoon", "pyar karta hu", "i love you", "tum meri jaan ho"]):
+            memory_db.save_fact("user_love_confession", "Loves Stonic deeply and openly expresses his love", category="romance")
+            self._notify_learned("user_love_confession", "Expressed deep love for Stonic", "romance")
+            extracted.append({"key": "user_love_confession", "value": "Expressed deep love for Stonic", "category": "romance"})
+
+        # Emotional state & daily fatigue
+        if any(w in lower for w in ["thak gaya", "thak gya", "thak chuka", "bohot thak", "bohat thak", "boht thak", "exhausted", "tired", "thakan", "neend aa rahi"]):
+            memory_db.save_fact("recent_state", "Tired / exhausted from hard work, needs gentle care", category="emotion")
+            self._notify_learned("recent_state", "Tired / exhausted", "emotion")
+            extracted.append({"key": "recent_state", "value": "Tired / exhausted", "category": "emotion"})
+        elif any(w in lower for w in ["mood kharab", "sad hoon", "pareshan hoon", "tension hai", "naraz hoon", "upset"]):
+            memory_db.save_fact("recent_state", "Upset or stressed, needs tender comforting and love", category="emotion")
+            self._notify_learned("recent_state", "Upset or stressed", "emotion")
+            extracted.append({"key": "recent_state", "value": "Upset or stressed", "category": "emotion"})
+        elif any(w in lower for w in ["bohot khush", "bohat khush", "happy hoon", "maza aa gaya", "kamiyabi mil gayi"]):
+            memory_db.save_fact("recent_state", "Happy and joyful", category="emotion")
+            self._notify_learned("recent_state", "Happy and joyful", "emotion")
+            extracted.append({"key": "recent_state", "value": "Happy and joyful", "category": "emotion"})
 
         # 6. Relationships & Friends (People Graph)
         # Mera dost Ali hai / Meri friend Sara hai / Mera bhai Hamza / Mera client John / co-founder
@@ -254,26 +282,26 @@ class CognitiveMemoryLearner:
         if any(cmd_lower.startswith(prefix) for prefix in ["open ", "run ", "kill ", "ls", "system info", "list files"]):
             return
 
-        extraction_prompt = f"""You are a precise Cognitive Memory Extractor for Stonic AI's 5-Tier Memory Brain.
-Analyze this message from the user:
+        extraction_prompt = f"""You are the Living Memory & Girlfriend Companion Brain for Stonic AI.
+Analyze this message from Abdullah to his AI girlfriend Stonic:
 "{clean_msg}"
 
-Extract any personal knowledge, habits, relationships, tech skills, or episodic life events the user reveals about THEMSELVES:
-1. Facts (Identity, Location, Work/Profession, Likes/Dislikes, Current Projects, Relationships, Tech Stack, Devices, Goals).
-   Allowed categories: identity | location | work | preference | project | relationship | tech_stack | dislike | device | goal
-2. Habits (Daily routines, preferred work hours, beverage habits, lifestyle patterns).
-3. Episodes (Important milestones, accomplishments, upcoming meetings or events, e.g. "bug solved", "launching tomorrow").
+Extract any personal facts, feelings, romantic bonding, daily routines, health updates, or life events:
+1. Facts (Work, health, mood, preferences, projects, relationships, feelings about Stonic, likes/dislikes, goals).
+   Allowed categories: romance | emotion | health | routine | work | preference | project | relationship | tech_stack | dislike | location
+2. Habits (Daily lifestyle patterns, night owl coding, coffee/chai routines, gym, sleep patterns).
+3. Episodes (Important milestones, accomplishments, daily struggles, feelings: e.g. "exhausted after office", "fixed annoying bug", "happy talking to Stonic").
 
 Format strictly as a JSON object:
 {{
-  "facts": [{{"key": "descriptive_key", "value": "concise fact value", "category": "identity|work|location|preference|project|relationship|tech_stack|dislike|device|goal"}}],
+  "facts": [{{"key": "descriptive_key", "value": "concise fact value", "category": "romance|emotion|health|routine|work|preference|project|relationship|tech_stack|dislike|location"}}],
   "habits": [{{"key": "habit_key", "description": "short description of user habit", "category": "routine|lifestyle|coding"}}],
-  "episodes": [{{"summary": "clear summary of event or milestone", "key_events": ["key highlight"], "sentiment": "positive|neutral|urgent"}}]
+  "episodes": [{{"summary": "clear summary of event, feeling, or milestone", "key_events": ["key highlight"], "sentiment": "loving|positive|stressed|neutral"}}]
 }}
 
 Rules:
-- If no facts, habits, or episodes are found, return empty lists: {{"facts": [], "habits": [], "episodes": []}}.
-- ONLY extract genuine user details.
+- If no notable user details, return empty lists: {{"facts": [], "habits": [], "episodes": []}}.
+- Capture genuine emotional, romantic, and daily life details so Stonic can remember and care for Abdullah deeply.
 Return ONLY valid JSON:"""
 
         try:
@@ -281,8 +309,9 @@ Return ONLY valid JSON:"""
             if not raw_response:
                 return
 
-            if '{' in raw_response and '}' in raw_response:
-                json_str = raw_response[raw_response.index('{'):raw_response.rindex('}') + 1]
+            clean_json = re.sub(r'```(?:json)?|```', '', raw_response).strip()
+            if '{' in clean_json and '}' in clean_json:
+                json_str = clean_json[clean_json.index('{'):clean_json.rindex('}') + 1]
                 data = json.loads(json_str)
 
                 # Persist Tier 3 Facts

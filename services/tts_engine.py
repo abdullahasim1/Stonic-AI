@@ -406,8 +406,10 @@ class TTSEngine:
         return "english"
 
     @classmethod
-    async def synthesize(cls, text: str, voice_key: str = "stonic", emotion: str = "calm", speech_text: Optional[str] = None) -> Dict[str, Any]:
+    async def synthesize(cls, text: str, voice_key: str = "stonic", emotion: str = "calm", speech_text: Optional[str] = None, voice: Optional[str] = None) -> Dict[str, Any]:
         """Synthesizes speech using available neural TTS providers with emotion prosody and dual-channel support."""
+        if voice:
+            voice_key = voice
         text = (text or "").strip()
         speech_text = (speech_text or "").strip() if speech_text else None
         if not text and not speech_text:

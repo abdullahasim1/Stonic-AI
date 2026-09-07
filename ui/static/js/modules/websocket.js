@@ -200,7 +200,18 @@ export function handleServerMessage(data, callbacks = {}) {
     }
 
     if (callbacks.onSpeakVoice) {
-      callbacks.onSpeakVoice(cleanText, targetAgent, null, data.emotion, null, data.speech_text);
+      const preloaded = data.audio_base64
+        ? { audio_base64: data.audio_base64, mime_type: data.mime_type }
+        : null;
+      callbacks.onSpeakVoice(
+        cleanText,
+        targetAgent,
+        null,
+        data.emotion,
+        null,
+        data.speech_text,
+        preloaded,
+      );
     }
 
     if (data.execution) {

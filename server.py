@@ -190,12 +190,36 @@ async def handle_agent_command(command: str, websocket: WebSocket, target_agent:
                 "delta": chunk.get("delta", "")
             }, websocket)
         elif chunk_type == "done":
+            reply_text = chunk.get("reply", "")
+            speech_text = chunk.get("speech_text")
+            agent_name = chunk.get("agent", "STONIC")
+            emotion_data = chunk.get("emotion")
+            emotion_str = emotion_data.get("emotion", "calm") if isinstance(emotion_data, dict) else (emotion_data or "calm")
+
+            audio_base64 = None
+            mime_type = "audio/mpeg"
+            if reply_text:
+                try:
+                    tts_res = await TTSEngine.synthesize(
+                        reply_text,
+                        voice=agent_name.lower(),
+                        emotion=emotion_str,
+                        speech_text=speech_text
+                    )
+                    if tts_res and tts_res.get("audio_base64"):
+                        audio_base64 = tts_res.get("audio_base64")
+                        mime_type = tts_res.get("mime_type", "audio/mpeg")
+                except Exception as tts_err:
+                    print(f"[Pipelined TTS Notice]: {tts_err}")
+
             await manager.send_personal_message({
                 "type": "command_response",
                 "command": command,
-                "response": chunk.get("reply", ""),
-                "speech_text": chunk.get("speech_text"),
-                "agent": chunk.get("agent", "STONIC"),
+                "response": reply_text,
+                "speech_text": speech_text,
+                "audio_base64": audio_base64,
+                "mime_type": mime_type,
+                "agent": agent_name,
                 "delegated_agent": chunk.get("delegated_agent"),
                 "tool": chunk.get("tool"),
                 "duration": chunk.get("duration", 0),

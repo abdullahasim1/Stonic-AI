@@ -809,20 +809,21 @@ export async function speakVoice(
   emotion = null,
   syncController = null,
   speechText = null,
+  preloadedAudio = null,
 ) {
   // Normalize parameters
   const callback =
     typeof onEnd === "function"
       ? onEnd
-      : typeof emotion === "function"
-        ? emotion
-        : null;
+    : typeof emotion === "function"
+      ? emotion
+      : null;
   const emoParam =
     typeof emotion === "string" || (emotion && emotion.emotion)
       ? emotion
-      : typeof onEnd === "string"
-        ? onEnd
-        : null;
+    : typeof onEnd === "string"
+      ? onEnd
+      : null;
   const sync =
     syncController ||
     (onEnd && typeof onEnd.revealWordByWord === "function" ? onEnd : null) ||
@@ -841,13 +842,66 @@ export async function speakVoice(
   const emoKey =
     typeof emoParam === "string"
       ? emoParam
-      : emoParam?.emotion || state.currentEmotion?.emotion || "Calm";
+    : emoParam?.emotion || state.currentEmotion?.emotion || "Calm";
 
   if (agentKey === "STONIC") {
     updateCoreEmotion(emoKey);
   }
 
-  // Try Neural TTS API endpoint
+  // 1. Instant Audio Pipeline: Play pre-synthesized audio delivered directly via WebSocket
+  if (preloadedAudio && preloadedAudio.audio_base64) {
+    try {
+      const audioUrl = `data:${preloadedAudio.mime_type || "audio/mpeg"};base64,${preloadedAudio.audio_base64}`;
+      const audio = new Audio(audioUrl);
+      state.activeNeuralAudio = audio;
+      getAudioAnalyser(audio);
+
+      audio.onplay = () => {
+        if (sync) {
+          const wordCount = text.split(/\s+/).filter(Boolean).length;
+          const durationMs =
+            audio.duration && !isNaN(audio.duration) && audio.duration > 0
+              ? audio.duration * 1000
+              : wordCount * 220;
+          sync.revealWordByWord(durationMs);
+        }
+      };
+
+      const handlePlaybackFinished = () => {
+        if (sync) sync.revealAll();
+        if (callback) callback();
+        if (isDuplexConversationActive && agentKey === "STONIC") {
+          setTimeout(() => {
+            if (isDuplexConversationActive && !state.isListening) {
+              updateAgentState("LISTENING");
+              playSciFiSound("activate");
+              showLiveVoiceTranscription("Listening to you...", false);
+              updateVoiceButtonUI(true);
+              if (recognition) {
+                try {
+                  recognition.start();
+                  state.isListening = true;
+                } catch (e) {
+                  console.warn("Speech recognition start warning:", e);
+                }
+              }
+            }
+          }, 300);
+        }
+      };
+      audio.onended = handlePlaybackFinished;
+      audio.onerror = () => {
+        if (sync) sync.revealAll();
+        handlePlaybackFinished();
+      };
+      await audio.play();
+      return;
+    } catch (instantErr) {
+      console.warn("[Instant Voice Pipeline] Direct playback notice, falling back to fetch:", instantErr);
+    }
+  }
+
+  // Fallback: Query Neural TTS API endpoint
   try {
     const res = await fetch("/api/voice/tts", {
       method: "POST",
