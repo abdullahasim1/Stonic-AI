@@ -437,7 +437,25 @@ class TTSEngine:
         # 0. Primary Choice: Google Gemini Live Native Audio (Real-time, Warm Companion Voice)
         if provider_pref == "gemini" and gemini_api_key:
             gemini_voice = os.environ.get("GEMINI_TTS_VOICE", "Kore").strip()
-            clean_prompt = cls.clean_text_for_speech(text if text else (speech_text or ""))
+            # Prioritize concise speech_text over full UI text
+            target_text = speech_text if speech_text else text
+            clean_prompt = cls.clean_text_for_speech(target_text)
+
+            # Keep voice responses conversational (< 55 words) to avoid streaming lag
+            words = clean_prompt.split()
+            if len(words) > 55:
+                sentences = re.split(r'(?<=[.!?؟\n])\s+', clean_prompt)
+                trimmed = []
+                curr_len = 0
+                for s in sentences:
+                    s_words = len(s.split())
+                    if curr_len + s_words <= 55 or not trimmed:
+                        trimmed.append(s)
+                        curr_len += s_words
+                    else:
+                        break
+                clean_prompt = " ".join(trimmed).strip() or " ".join(words[:50])
+
             gemini_audio_b64 = await cls._call_gemini_live_tts(
                 clean_prompt,
                 gemini_api_key,
@@ -463,7 +481,7 @@ class TTSEngine:
             if elevenlabs_key:
                 primary_voice = preset.get("elevenlabs_id") or os.environ.get("STONIC_URDU_VOICE_ID", "WUgmmuDCpFXQ4z0NUUYX")
                 if primary_voice not in cls._failed_voice_ids:
-                    urdu_eleven_text = text if text else (speech_text or "")
+                    urdu_eleven_text = speech_text if speech_text else text
                     audio_base64 = await cls._call_elevenlabs(urdu_eleven_text, primary_voice, elevenlabs_key, emotion=emo_key)
                     if audio_base64:
                         return {
@@ -479,7 +497,11 @@ class TTSEngine:
             # 2. Try Gemini Live fallback if elevenlabs failed but gemini_api_key is available
             if provider_pref == "elevenlabs" and gemini_api_key:
                 gemini_voice = os.environ.get("GEMINI_TTS_VOICE", "Kore").strip()
-                clean_prompt = cls.clean_text_for_speech(text if text else (speech_text or ""))
+                target_text = speech_text if speech_text else text
+                clean_prompt = cls.clean_text_for_speech(target_text)
+                words = clean_prompt.split()
+                if len(words) > 55:
+                    clean_prompt = " ".join(words[:50])
                 gemini_audio_b64 = await cls._call_gemini_live_tts(
                     clean_prompt,
                     gemini_api_key,
@@ -780,6 +802,7 @@ class TTSEngine:
 
             config = types.LiveConnectConfig(
                 response_modalities=["AUDIO"],
+                thinking_config=types.ThinkingConfig(thinking_budget=0),
                 speech_config=types.SpeechConfig(
                     voice_config=types.VoiceConfig(
                         prebuilt_voice_config=types.PrebuiltVoiceConfig(
@@ -808,7 +831,9 @@ class TTSEngine:
                         if resp.server_content and resp.server_content.turn_complete:
                             break
 
-            await asyncio.wait_for(_connect_and_stream(), timeout=15.0)
+            word_count = len(text.split())
+            stream_timeout = max(35.0, word_count * 1.8 + 15.0)
+            await asyncio.wait_for(_connect_and_stream(), timeout=stream_timeout)
 
             if chunks:
                 buf = io.BytesIO()
