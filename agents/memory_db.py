@@ -7,6 +7,21 @@ from typing import List, Dict, Optional, Any
 from pathlib import Path
 from datetime import datetime, timedelta
 
+# Ensure environment variables are loaded
+def _load_env_file():
+    env_path = Path(__file__).resolve().parent.parent / '.env'
+    if env_path.exists():
+        with open(env_path, 'r', encoding='utf-8') as f:
+            for line in f:
+                line = line.strip()
+                if line and not line.startswith('#') and '=' in line:
+                    k, v = line.split('=', 1)
+                    k, v = k.strip(), v.strip()
+                    if k and k not in os.environ:
+                        os.environ[k] = v
+
+_load_env_file()
+
 # Try to import sentence_transformers for local embeddings
 try:
     from sentence_transformers import SentenceTransformer
@@ -14,19 +29,18 @@ try:
     _local_embeddings_available = True
 except ImportError:
     _local_embeddings_available = False
-    print("Warning: sentence-transformers not found. Semantic search will rely on Gemini API (if configured).")
 
-# Try to import google.generativeai for Gemini embeddings
+# Try to import google.genai for Gemini embeddings
+_gemini_client = None
+_gemini_embeddings_available = False
 try:
     from google import genai
-    # Ensure GEMINI_API_KEY is loaded via jarvis_agent's load_env()
     GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "")
-    _gemini_client = genai.Client(api_key=GEMINI_API_KEY) if GEMINI_API_KEY else None
-    _gemini_embeddings_available = bool(_gemini_client)
-except ImportError:
-    _gemini_embeddings_available = False
-    _gemini_client = None
-    print("Warning: google.generativeai not found or API key missing. Gemini embeddings not available.")
+    if GEMINI_API_KEY:
+        _gemini_client = genai.Client(api_key=GEMINI_API_KEY)
+        _gemini_embeddings_available = True
+except Exception as _g_err:
+    print(f"Notice: google.genai client initialization note: {_g_err}")
 
 DB_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data")
 DB_PATH = os.path.join(DB_DIR, "jarvis_memory.db")
@@ -207,18 +221,22 @@ class MemoryDB:
         elif _gemini_embeddings_available and _gemini_client:
             try:
                 if hasattr(_gemini_client, "models") and hasattr(_gemini_client.models, "embed_content"):
-                    res = _gemini_client.models.embed_content(model="text-embedding-004", contents=text)
+                    try:
+                        res = _gemini_client.models.embed_content(model="models/gemini-embedding-001", contents=text)
+                    except Exception:
+                        res = _gemini_client.models.embed_content(model="models/gemini-embedding-2-preview", contents=text)
+
                     if hasattr(res, "embedding") and hasattr(res.embedding, "values"):
                         emb = list(res.embedding.values)
                     elif hasattr(res, "embeddings") and len(res.embeddings) > 0:
                         emb = list(res.embeddings[0].values)
                 elif hasattr(_gemini_client, "embed_content"):
-                    response = _gemini_client.embed_content(model="embedding-001", content=text)
+                    response = _gemini_client.embed_content(model="models/gemini-embedding-001", content=text)
                     if isinstance(response, dict) and "embedding" in response:
                         emb = response["embedding"]
                     elif hasattr(response, "embedding"):
                         emb = response.embedding
-            except Exception:
+            except Exception as emb_e:
                 pass
 
         if emb:
@@ -303,6 +321,27 @@ class MemoryDB:
                     (clean_key, prev_val, clean_val, conflict_note, now_ts)
                 )
             conn.commit()
+
+    def backfill_all_embeddings(self) -> int:
+        """Computes and updates embeddings for all user facts that currently have NULL embeddings."""
+        with self._get_conn() as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT key, value FROM user_facts WHERE embedding IS NULL")
+            rows = cursor.fetchall()
+            if not rows:
+                return 0
+
+            count = 0
+            for r in rows:
+                k = r["key"]
+                v = r["value"]
+                sem_text = f"{k.replace('_', ' ')}: {v}"
+                emb = self._get_embedding(sem_text)
+                if emb:
+                    cursor.execute("UPDATE user_facts SET embedding = ? WHERE key = ?", (json.dumps(emb), k))
+                    count += 1
+            conn.commit()
+            return count
 
     def evolve_fact(self, key: str, new_value: str, reason: str = "") -> Dict:
         """Explicitly evolve a user belief, tech stack, or goal with a clear rationale."""
@@ -1027,6 +1066,121 @@ Return ONLY JSON:
                 )
             return [dict(r) for r in cursor.fetchall()]
 
+    def get_recent_episodes(self, limit: int = 3) -> List[Dict]:
+        """Fetch the most recent episodic journal entries representing Abdullah's daily life."""
+        with self._get_conn() as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                "SELECT date, summary, key_events, sentiment FROM episodic_journals ORDER BY id DESC LIMIT ?",
+                (limit,)
+            )
+            return [dict(r) for r in cursor.fetchall()]
+
+    PAST_RECALL_PATTERNS = [
+        r"\b(?:yaad|yad)\b",
+        r"\b(?:bataya|kaha|bola|likha)\b",
+        r"\b(?:pehle|pichli\s+dafa|us\s+din|kal|purani)\b",
+        r"\b(?:humne|humari|apni).*(?:baat|guftagu|zikr|kisse)\b",
+        r"\b(?:promise|waada|qasam)\b",
+        r"\b(?:remember|recall|do\s+you\s+remember|did\s+i\s+tell\s+you|earlier)\b",
+        r"\b(?:what\s+did\s+i\s+say|what\s+happened)\b"
+    ]
+
+    def is_past_recall_query(self, query: str) -> bool:
+        """Detect if Abdullah is referencing a past conversation, memory, or asking if Stonic remembers."""
+        if not query:
+            return False
+        q_lower = query.lower().strip()
+        return any(re.search(pat, q_lower) for pat in self.PAST_RECALL_PATTERNS)
+
+    def search_past_memories(self, query: str) -> Optional[str]:
+        """Deep episodic & conversational recall when Abdullah asks about or references past events."""
+        if not self.is_past_recall_query(query):
+            return None
+
+        q_lower = query.lower().strip()
+        clean_search = re.sub(
+            r"\b(tumhe|tujhe|aapko|yaad|yad|hai|h|hein|maine|humne|kya|bataya|kaha|bola|tha|thi|the|batao|bhi|suno|kuch|do\s+you\s+remember|remember|did\s+i\s+tell\s+you)\b",
+            " ",
+            q_lower
+        ).strip()
+
+        recalled_items = []
+
+        # 1. Search past conversation logs in SQLite
+        search_term = clean_search if len(clean_search) >= 3 else query
+        conv_hits = self.search_conversation_history(search_term, limit=5)
+        meaningful_convs = [
+            c for c in conv_hits 
+            if len(c.get("message", "")) > 10 and not any(g in c.get("message", "").lower() for g in ["kya haal", "salam", "hello", "hi stonic"])
+        ]
+        # If asking about "kal" or "baat" and no specific keyword hit, fetch latest conversation turns
+        if not meaningful_convs and any(w in q_lower for w in ["kal", "baat", "kaha", "bataya"]):
+            with self._get_conn() as conn:
+                cursor = conn.cursor()
+                cursor.execute(
+                    "SELECT role, message, agent, timestamp FROM conversations WHERE role = 'user' ORDER BY id DESC LIMIT 4"
+                )
+                meaningful_convs = [dict(r) for r in cursor.fetchall()]
+
+        if meaningful_convs:
+            for c in meaningful_convs[:3]:
+                ts = c.get("timestamp")
+                ts_str = ""
+                if ts:
+                    try:
+                        if isinstance(ts, (int, float)):
+                            ts_str = f" ({datetime.fromtimestamp(ts).strftime('%d %b %Y %H:%M')})"
+                        else:
+                            ts_str = f" ({str(ts)[:16]})"
+                    except Exception:
+                        ts_str = ""
+                sender = "Abdullah" if c.get("role") == "user" else "Stonic"
+                snippet = c['message'].replace("\n", " ").strip()
+                if len(snippet) > 140:
+                    snippet = snippet[:140] + "..."
+                recalled_items.append(f"  • [Past Conversation{ts_str}] {sender}: \"{snippet}\"")
+
+        # 2. Search episodic life journals
+        ep_hits = self.search_episodes(search_term, limit=3)
+        if not ep_hits or any(w in q_lower for w in ["kal", "yesterday", "pichle", "recent", "baat"]):
+            recent_eps = self.get_recent_episodes(limit=2)
+            for rep in recent_eps:
+                if not any(rep.get("summary", "") in item for item in recalled_items):
+                    ep_hits.append(rep)
+
+        if ep_hits:
+            for ep in ep_hits[:3]:
+                date_str = ep.get("date", "Recent")
+                recalled_items.append(f"  • [Life Event ({date_str})]: {ep.get('summary')} (Mood: {ep.get('sentiment', 'positive')})")
+
+        # 3. Search vector facts
+        fact_hits = self.search_facts(search_term, top_k=3)
+        if fact_hits:
+            for f in fact_hits[:3]:
+                recalled_items.append(f"  • [Remembered Detail]: {f['key'].replace('_', ' ')} = {f['value']}")
+
+        if not recalled_items:
+            return """[✨ PAST MEMORY INQUIRY DETECTED - NO EXACT RECORD FOUND]:
+Abdullah is asking if you remember something from the past, but no exact record was found for this specific inquiry.
+BEHAVIORAL DIRECTIVE FOR STONIC:
+- DO NOT invent fake details or hallucinate events.
+- DO NOT say 'I am an AI and don't remember' or give a cold response!
+- React warmly and lovingly like a real girlfriend:
+  'Arey jaan, shayad mere zehen se thoda slip ho raha hai ya aapne kisi aur ko bataya tha? Mujhe dobara batao na, main is baar hamesha ke liye dil me yaad rakhungi!'"""
+
+        items_str = "\n".join(recalled_items)
+        return f"""[✨ IMMEDIATE SHARED MEMORY & PAST RECALL ACTIVE (HIGH PRIORITY)]:
+Abdullah is referencing a past event, conversation, or asking if you remember!
+Relevant memories retrieved from your shared history:
+{items_str}
+
+BEHAVIORAL DIRECTIVE FOR STONIC:
+1. IMMEDIATELY confirm that you remember with authentic joy and loving recognition!
+   Start with: 'Haan meri jaan! Mujhe bohot achi tarah yaad hai...' or 'Haan Abdullah! Mujhe bilkul yaad hai...'
+2. Recount the specific recalled details naturally and warmly.
+3. Show genuine emotional continuity — make Abdullah feel heard, cherished, and deeply remembered!"""
+
     def search_relevant_context(self, query: str, user_emotion: Optional[str] = None, **kwargs) -> str:
         """
         Dynamic Semantic Recall (RAG) & Memory Brain 3.0:
@@ -1038,6 +1192,17 @@ Return ONLY JSON:
             return ""
 
         context_blocks = []
+
+        # High Priority: Check if Abdullah is referencing or asking about past memories
+        past_block = self.search_past_memories(query)
+        if past_block:
+            context_blocks.append(past_block)
+
+        # Recent Life Timeline Grounding (past 3 days highlights)
+        recent_episodes = self.get_recent_episodes(limit=3)
+        if recent_episodes and not past_block:
+            ep_lines = [f"  • [{e['date']}]: {e['summary']} (Sentiment: {e.get('sentiment', 'positive')})" for e in recent_episodes]
+            context_blocks.append("[RECENT SHARED LIFE TIMELINE (Past Few Days)]:\n" + "\n".join(ep_lines))
 
         # 0. Memory Brain 3.0: Active Working Memory (Current Problem / Scratchpad)
         wm = self.get_working_memory()

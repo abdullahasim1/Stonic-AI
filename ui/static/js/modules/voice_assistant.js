@@ -815,15 +815,15 @@ export async function speakVoice(
   const callback =
     typeof onEnd === "function"
       ? onEnd
-    : typeof emotion === "function"
-      ? emotion
-      : null;
+      : typeof emotion === "function"
+        ? emotion
+        : null;
   const emoParam =
     typeof emotion === "string" || (emotion && emotion.emotion)
       ? emotion
-    : typeof onEnd === "string"
-      ? onEnd
-      : null;
+      : typeof onEnd === "string"
+        ? onEnd
+        : null;
   const sync =
     syncController ||
     (onEnd && typeof onEnd.revealWordByWord === "function" ? onEnd : null) ||
@@ -842,7 +842,7 @@ export async function speakVoice(
   const emoKey =
     typeof emoParam === "string"
       ? emoParam
-    : emoParam?.emotion || state.currentEmotion?.emotion || "Calm";
+      : emoParam?.emotion || state.currentEmotion?.emotion || "Calm";
 
   if (agentKey === "STONIC") {
     updateCoreEmotion(emoKey);
@@ -897,7 +897,10 @@ export async function speakVoice(
       await audio.play();
       return;
     } catch (instantErr) {
-      console.warn("[Instant Voice Pipeline] Direct playback notice, falling back to fetch:", instantErr);
+      console.warn(
+        "[Instant Voice Pipeline] Direct playback notice, falling back to fetch:",
+        instantErr,
+      );
     }
   }
 

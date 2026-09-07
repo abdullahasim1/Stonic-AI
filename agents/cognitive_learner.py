@@ -267,41 +267,48 @@ class CognitiveMemoryLearner:
 
         return extracted
 
-    async def learn_from_conversation_async(self, user_message: str):
+    async def learn_from_conversation_async(self, user_message: str, recent_context: Optional[List[Dict[str, str]]] = None):
         """
         Cognitive deep extraction using LLM in the background.
         Runs asynchronously without blocking response to identify nuanced personal facts,
-        habits, relationships, and episodic milestones across the 5-Tier brain.
+        habits, relationships, and episodic milestones across the 5-Tier brain with multi-turn awareness.
         """
         clean_msg = user_message.strip()
         words = clean_msg.split()
-        if len(words) < 3:
+        if len(words) < 2:
             return
 
         cmd_lower = clean_msg.lower()
         if any(cmd_lower.startswith(prefix) for prefix in ["open ", "run ", "kill ", "ls", "system info", "list files"]):
             return
 
+        context_str = ""
+        if recent_context:
+            context_str = "Immediate Conversation Context:\n" + "\n".join(
+                [f"  {turn.get('role', 'user').upper()}: \"{(turn.get('text') or turn.get('message') or '')[:160]}\"" for turn in recent_context]
+            ) + "\n\n"
+
         extraction_prompt = f"""You are the Living Memory & Girlfriend Companion Brain for Stonic AI.
-Analyze this message from Abdullah to his AI girlfriend Stonic:
+{context_str}Latest Message from Abdullah to his AI girlfriend Stonic:
 "{clean_msg}"
 
-Extract any personal facts, feelings, romantic bonding, daily routines, health updates, or life events:
+Extract any personal facts, feelings, romantic bonding, daily routines, health updates, stories, accomplishments, or life events:
 1. Facts (Work, health, mood, preferences, projects, relationships, feelings about Stonic, likes/dislikes, goals).
    Allowed categories: romance | emotion | health | routine | work | preference | project | relationship | tech_stack | dislike | location
 2. Habits (Daily lifestyle patterns, night owl coding, coffee/chai routines, gym, sleep patterns).
-3. Episodes (Important milestones, accomplishments, daily struggles, feelings: e.g. "exhausted after office", "fixed annoying bug", "happy talking to Stonic").
+3. Episodes (Daily experiences, milestones, struggles, what happened today: e.g. "meeting went well", "argued with manager", "ate biryani", "felt overwhelmed", "shared deep secret").
 
 Format strictly as a JSON object:
 {{
   "facts": [{{"key": "descriptive_key", "value": "concise fact value", "category": "romance|emotion|health|routine|work|preference|project|relationship|tech_stack|dislike|location"}}],
   "habits": [{{"key": "habit_key", "description": "short description of user habit", "category": "routine|lifestyle|coding"}}],
-  "episodes": [{{"summary": "clear summary of event, feeling, or milestone", "key_events": ["key highlight"], "sentiment": "loving|positive|stressed|neutral"}}]
+  "episodes": [{{"summary": "clear summary of event, feeling, or milestone in natural language", "key_events": ["key highlight"], "sentiment": "loving|positive|stressed|neutral"}}]
 }}
 
 Rules:
 - If no notable user details, return empty lists: {{"facts": [], "habits": [], "episodes": []}}.
-- Capture genuine emotional, romantic, and daily life details so Stonic can remember and care for Abdullah deeply.
+- Use the recent conversation context to resolve pronouns ("wo", "usne", "unka", "it", "they").
+- Capture genuine emotional, romantic, and daily life details so Stonic can remember and care for Abdullah deeply like a real human.
 Return ONLY valid JSON:"""
 
         try:
