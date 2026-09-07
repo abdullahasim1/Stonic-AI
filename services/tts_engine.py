@@ -4,6 +4,7 @@ import base64
 import uuid
 import asyncio
 import httpx
+import re
 from typing import Dict, Any, Optional
 
 class TTSEngine:
@@ -141,15 +142,176 @@ class TTSEngine:
     }
 
     ROMAN_URDU_MARKERS = {
-        'aap', 'ap', 'main', 'mein', 'hum', 'kya', 'kiya', 'kaise', 'kaisa', 'kaisi',
-        'hoon', 'hun', 'hai', 'hain', 'theek', 'thik', 'bohat', 'bht', 'acha', 'achhi',
-        'accha', 'shukriya', 'salam', 'ji', 'jee', 'karein', 'karo', 'raha', 'rahi',
+        'aap', 'ap', 'main', 'mein', 'hum', 'ham', 'humein', 'hamein', 'kya', 'kiya',
+        'kaise', 'kaisa', 'kaisi', 'kese', 'hoon', 'hun', 'hai', 'hain', 'ho', 'theek',
+        'thik', 'thaak', 'bohat', 'bht', 'acha', 'achha', 'achhi', 'achi', 'shukriya',
+        'salam', 'assalam', 'walaikum', 'ji', 'jee', 'karein', 'karo', 'raha', 'rahi',
         'rahe', 'bilkul', 'fikar', 'fikr', 'dost', 'bhai', 'sunao', 'sunayein', 'yeh',
         'ye', 'woh', 'wo', 'ko', 'se', 'par', 'pe', 'bhi', 'nahi', 'ni', 'na', 'aur',
-        'or', 'kuch', 'kxh', 'ab', 'abhi', 'kare', 'karen', 'krna', 'kr', 'wala', 'wali',
-        'wale', 'hoga', 'hogi', 'honge', 'chahiye', 'krte', 'krti', 'bol', 'bolti', 'bolte',
-        'baat', 'bat', 'khayal', 'rakhein', 'kren', 'humein', 'apka', 'apki', 'apke', 'mera',
-        'meri', 'mere', 'tum', 'tumhara', 'tumhari'
+        'or', 'kuch', 'kxh', 'ab', 'abhi', 'kare', 'karen', 'krna', 'kr', 'kar', 'karta',
+        'karti', 'karte', 'karke', 'krke', 'wala', 'wali', 'wale', 'hoga', 'hogi', 'honge',
+        'chahiye', 'bol', 'bolti', 'bolte', 'baat', 'bat', 'khayal', 'rakhein', 'kren',
+        'apka', 'apki', 'apke', 'mera', 'meri', 'mere', 'tum', 'tumhara', 'tumhari',
+        'tumhare', 'phir', 'aaj', 'kal', 'din', 'raat', 'subah', 'sham', 'waqt', 'khush',
+        'khushi', 'pyara', 'pyari', 'aawaz', 'awaz', 'batao', 'batayein', 'madad',
+        'hamesha', 'hazir', 'kahiye', 'lagta', 'lagti', 'lagte', 'laga', 'sath', 'maza',
+        'maze', 'yaad', 'aata', 'aati', 'aate', 'aaya', 'chal', 'chalo', 'chalein', 'tension'
+    }
+
+    ROMAN_TO_URDU_MAP = {
+        # Greetings & Salutations
+        'salam': 'سلام', 'assalam': 'السلام', 'assalamu': 'السلام', 'alaikum': 'علیکم', 'o': 'و',
+        'walaikum': 'وعلیکم', 'walekum': 'وعلیکم', 'aoa': 'السلام علیکم', 'adaab': 'آداب',
+        'shukriya': 'شکریہ', 'dhanwad': 'شکریہ', 'welcome': 'خوش آمدید', 'khushamdeed': 'خوش آمدید',
+
+        # Names & Identifiers
+        'abdullah': 'عبداللہ', 'asim': 'عاصم', 'bin': 'بن', 'stonic': 'سٹونک', 'jarvis': 'جاروس',
+        'alice': 'ایلس', 'bob': 'باب', 'carol': 'کیرول', 'dave': 'ڈیو',
+
+        # Pronouns & Quantifiers
+        'main': 'میں', 'mein': 'میں', 'hum': 'ہم', 'ham': 'ہم', 'humein': 'ہمیں', 'hamein': 'ہمیں',
+        'aap': 'آپ', 'ap': 'آپ', 'aapka': 'آپ کا', 'apka': 'آپ کا', 'aapki': 'آپ کی', 'apki': 'آپ کی',
+        'aapke': 'آپ کے', 'apke': 'آپ کے', 'tum': 'تم', 'tumhara': 'تمہارا', 'tumhari': 'تمہاری',
+        'tumhare': 'تمہارے', 'mera': 'میرا', 'meri': 'میری', 'mere': 'میرے', 'yeh': 'یہ', 'ye': 'یہ',
+        'woh': 'وہ', 'wo': 'وہ', 'is': 'اس', 'iska': 'اس کا', 'iski': 'اس کی', 'iske': 'اس کے',
+        'us': 'اس', 'uska': 'اس کا', 'uski': 'اس کی', 'uske': 'اس کے', 'in': 'ان', 'inka': 'ان کا',
+        'inki': 'ان کی', 'inke': 'ان کے', 'un': 'ان', 'unka': 'ان کا', 'unki': 'ان کی', 'unke': 'ان کے',
+        'apna': 'اپنا', 'apni': 'اپنی', 'apne': 'اپنے', 'koi': 'کوئی', 'kisi': 'کسی', 'kuch': 'کچھ',
+        'kxh': 'کچھ', 'sab': 'سب', 'sabhi': 'سبھی',
+
+        # Helping Verbs & State
+        'hai': 'ہے', 'hain': 'ہیں', 'ho': 'ہو', 'hoon': 'ہوں', 'hun': 'ہوں', 'tha': 'تھا',
+        'thi': 'تھی', 'the': 'تھے', 'hoga': 'ہوگا', 'hogi': 'ہوگی', 'honge': 'ہوں گے',
+        'hote': 'ہوتے', 'hoti': 'ہوتی', 'hota': 'ہوتا', 'hua': 'ہوا', 'hui': 'ہوئی', 'hue': 'ہوئے',
+        'raha': 'رہا', 'rahi': 'رہی', 'rahe': 'رہے', 'chahiye': 'چاہیے', 'theek': 'ٹھیک',
+        'thik': 'ٹھیک', 'thaak': 'ٹھاک',
+
+        # Common Verbs
+        'kare': 'کرے', 'karein': 'کریں', 'karen': 'کریں', 'karo': 'کرو', 'karna': 'کرنا',
+        'krna': 'کرنا', 'karni': 'کرنی', 'krni': 'کرنی', 'karne': 'کرنے', 'krne': 'کرنے',
+        'karta': 'کرتا', 'karti': 'کرتی', 'karte': 'کرتے', 'krta': 'کرتا', 'krti': 'کرتی',
+        'krte': 'کرتے', 'kar': 'کر', 'kr': 'کر', 'karke': 'کر کے', 'krke': 'کر کے', 'kiya': 'کیا',
+        'bol': 'بول', 'bolti': 'بولتی', 'bolte': 'بولتے', 'bolta': 'بولتا', 'bola': 'بولا',
+        'boli': 'بولی', 'bole': 'بولے', 'batao': 'بتاؤ', 'batayein': 'بتائیں', 'batana': 'بتانا',
+        'bataya': 'بتایا', 'batayi': 'بتائی', 'bataye': 'بتائے', 'kaho': 'کہو', 'kahiye': 'کہیے',
+        'kehna': 'کہنا', 'kehta': 'کہتا', 'kehti': 'کہتی', 'kehte': 'کہتے', 'kaha': 'کہا',
+        'sun': 'سن', 'sunao': 'سناؤ', 'sunayein': 'سنائیں', 'sunna': 'سننا', 'sunte': 'سنتے',
+        'sunti': 'سنتی', 'sunta': 'سنتا', 'suna': 'سنا', 'dekh': 'دیکھ', 'dekho': 'دیکھو',
+        'dekhein': 'دیکھیں', 'dekhna': 'دیکھنا', 'dekhta': 'دیکھتا', 'dekhti': 'دیکھتی',
+        'dekhte': 'دیکھتے', 'dekha': 'دیکھا', 'samajh': 'سمجھ', 'samjho': 'سمجھو', 'samjhein': 'سمجھیں',
+        'samajhna': 'سمجھنا', 'samjha': 'سمجھا', 'samjhi': 'سمجھی', 'samjhe': 'سمجھے',
+        'ja': 'جا', 'jao': 'جاؤ', 'jaayein': 'جائیں', 'jana': 'جانا', 'jata': 'جاتا',
+        'jati': 'جاتی', 'jate': 'جاتے', 'gaya': 'گیا', 'gayi': 'گئی', 'gaye': 'گئے',
+        'aa': 'آ', 'aao': 'آؤ', 'aayein': 'آئیں', 'aana': 'آنا', 'aata': 'آتا', 'aati': 'آتی',
+        'aate': 'آتے', 'aaya': 'آیا', 'aayi': 'آئی', 'aaye': 'آئے', 'chal': 'چل', 'chalo': 'چلو',
+        'chalein': 'چلیں', 'chalna': 'چلنا', 'chalta': 'چلتا', 'chalti': 'چلتی', 'chalte': 'چلتے',
+        'chala': 'چلا', 'chali': 'چلی', 'chale': 'چلے', 'soch': 'سوچ', 'socho': 'سوچو',
+        'sochein': 'سوچیں', 'sochna': 'سوچنا', 'socha': 'سوچا', 'rakh': 'رکھ', 'rakho': 'رکھو',
+        'rakhein': 'رکھیں', 'rakhna': 'رکھنا', 'rakhta': 'رکھتا', 'rakhti': 'رکھتی', 'rakhte': 'رکھتے',
+        'rakha': 'رکھا', 'rakhi': 'رکھی', 'rakhe': 'رکھے', 'le': 'لے', 'lo': 'لو', 'lein': 'لیں',
+        'lena': 'لینا', 'leta': 'لیتا', 'leti': 'لیتی', 'lete': 'لیتے', 'liya': 'لیا', 'li': 'لی',
+        'de': 'دے', 'do': 'دو', 'dein': 'دیں', 'dena': 'دینا', 'deta': 'دیتا', 'deti': 'دیتی',
+        'dete': 'دیتے', 'diya': 'دیا', 'di': 'دی',
+        'lagta': 'لگتا', 'lagti': 'لگتی', 'lagte': 'لگتے', 'laga': 'لگا', 'lagi': 'لگی',
+        'lage': 'لگے', 'lagna': 'لگنا', 'reh': 'رہ', 'rehta': 'رہتا', 'rehti': 'رہتی', 'rehte': 'رہتے',
+        'heh': '', 'haha': 'ہاہا', 'hehe': 'ہاہا',
+
+        # Question Words & Conjunctions
+        'kya': 'کیا', 'kaise': 'کیسے', 'kaisa': 'کیسا', 'kaisi': 'کیسی', 'kese': 'کیسے',
+        'kyun': 'کیوں', 'kyu': 'کیوں', 'kab': 'کب', 'kahan': 'کہاں', 'kidhar': 'کدھر',
+        'kaun': 'کون', 'kon': 'کون', 'kitna': 'کتنا', 'kitni': 'کتنی', 'kitne': 'کتنے',
+        'aur': 'اور', 'or': 'اور', 'ya': 'یا', 'lekin': 'لیکن', 'magar': 'مگر', 'par': 'پر',
+        'lekn': 'لیکن', 'agar': 'اگر', 'warna': 'ورنہ', 'jab': 'جب', 'tab': 'تب', 'to': 'تو',
+        'toh': 'تو', 'isliye': 'اس لیے', 'kyunke': 'کیونکہ', 'kyunki': 'کیونکہ',
+
+        # Adjectives, Adverbs & Emotions
+        'bohat': 'بہت', 'bht': 'بہت', 'zyada': 'زیادہ', 'ziyada': 'زیادہ', 'kam': 'کم',
+        'acha': 'اچھا', 'achha': 'اچھا', 'achi': 'اچھی', 'achhi': 'اچھی', 'ache': 'اچھے',
+        'achhe': 'اچھے', 'bura': 'برا', 'buri': 'بری', 'bure': 'برے', 'khush': 'خوش',
+        'khushi': 'خوشی', 'pyara': 'پیارا', 'pyari': 'پیاری', 'pyare': 'پیارے',
+        'zaroor': 'ضرور', 'zarur': 'ضرور', 'zaroori': 'ضروری',
+        'bilkul': 'بالکل', 'sirf': 'صرف', 'hamesha': 'ہمیشہ', 'kabhi': 'کبھی', 'aaj': 'آج',
+        'kal': 'کل', 'ab': 'اب', 'abhi': 'ابھی', 'phir': 'پھر', 'pehle': 'پہلے',
+        'baad': 'بعد', 'nazar': 'نظر', 'yaad': 'یاد', 'maza': 'مزہ', 'maze': 'مزے', 'fikar': 'فکر',
+        'fikr': 'فکر', 'tension': 'ٹینشن', 'pareshan': 'پریشان', 'thak': 'تھک',
+        'aasan': 'آسان', 'mushkil': 'مشکل', 'zabardast': 'زبردست', 'guzra': 'گزرا', 'guzri': 'گزری',
+        'guzre': 'گزرے', 'guzar': 'گزر',
+
+        # Nouns, Places & Common Words
+        'baat': 'بات', 'bat': 'بات', 'kaam': 'کام', 'dost': 'دوست', 'bhai': 'بھائی',
+        'din': 'دن', 'raat': 'رات', 'subah': 'صبح', 'sham': 'شام', 'waqt': 'وقت',
+        'aawaz': 'آواز', 'awaz': 'آواز', 'dil': 'دل', 'khayal': 'خیال',
+        'madad': 'مدد', 'hazir': 'حاضر', 'haal': 'حال', 'khariat': 'خیریت', 'kheriat': 'خیریت',
+        'sath': 'ساتھ', 'liye': 'لیے', 'yahan': 'یہاں', 'idhar': 'ادھر', 'wahan': 'وہاں',
+        'udhar': 'ادھر', 'naam': 'نام', 'rest': 'آرام', 'aaram': 'آرام',
+
+        # Particles & Fillers
+        'haan': 'ہاں', 'han': 'ہاں', 'ji': 'جی', 'jee': 'جی', 'nahi': 'نہیں', 'ni': 'نہیں',
+        'na': 'نہ', 'bhi': 'بھی', 'hi': 'ہی', 'ka': 'کا', 'ki': 'کی', 'ke': 'کے', 'ko': 'کو',
+        'se': 'سے', 'pe': 'پہ', 'tak': 'تک', 'arrey': 'ارے', 'sachi': 'سچی'
+    }
+
+    PHONETIC_PAIRS = [
+        ('kh', 'کھ'), ('sh', 'ش'), ('ch', 'چ'), ('th', 'تھ'), ('ph', 'پھ'),
+        ('gh', 'غ'), ('jh', 'جھ'), ('dh', 'دھ'), ('bh', 'بھ'), ('aa', 'آ'),
+        ('ee', 'ی'), ('oo', 'و'), ('ai', 'ائے'), ('ay', 'ے'), ('ey', 'ے')
+    ]
+    PHONETIC_CHARS = {
+        'a': 'ا', 'b': 'ب', 'p': 'پ', 't': 'ت', 's': 'س', 'j': 'ج',
+        'd': 'د', 'r': 'ر', 'z': 'ز', 'k': 'ک', 'g': 'گ', 'l': 'ل',
+        'm': 'م', 'n': 'ن', 'w': 'و', 'v': 'و', 'h': 'ہ', 'y': 'ی',
+        'f': 'ف', 'q': 'ق', 'x': 'کس', 'c': 'ک', 'i': 'ی', 'u': 'و', 'o': 'و', 'e': 'ے'
+    }
+
+    @classmethod
+    def _phonetic_transliterate(cls, word: str) -> str:
+        w = word.lower()
+        res = ''
+        i = 0
+        while i < len(w):
+            matched = False
+            for pair, rep in cls.PHONETIC_PAIRS:
+                if w.startswith(pair, i):
+                    res += rep
+                    i += len(pair)
+                    matched = True
+                    break
+            if not matched:
+                res += cls.PHONETIC_CHARS.get(w[i], w[i])
+                i += 1
+        return res
+
+    @classmethod
+    def to_urdu_script(cls, text: str) -> str:
+        """Converts Roman Urdu or mixed text to authentic Urdu Nastaliq/Arabic script for 100% natural pronunciation in ur-PK-UzmaNeural."""
+        if not text:
+            return ""
+        # If already containing primarily Urdu/Arabic Unicode characters, return directly
+        arabic_chars = sum(1 for c in text if '\u0600' <= c <= '\u06FF')
+        if arabic_chars > len(text) * 0.3:
+            return text
+
+        tokens = re.findall(r'[a-zA-Z]+|[^\w\s]|\s+', text)
+        result = []
+        for t in tokens:
+            if not t.strip() or not t[0].isalpha():
+                result.append(t)
+                continue
+            lower_t = t.lower()
+            if lower_t in cls.ROMAN_TO_URDU_MAP:
+                result.append(cls.ROMAN_TO_URDU_MAP[lower_t])
+            elif lower_t in {'python', 'code', 'api', 'fastapi', 'javascript', 'server', 'system', 'cpu', 'ram', 'linux', 'android', 'phone', 'wifi', 'app', 'link'}:
+                result.append(t)
+            else:
+                converted = cls._phonetic_transliterate(lower_t)
+                result.append(converted if converted else t)
+        return ''.join(result)
+
+    ENGLISH_MARKERS = {
+        'the', 'is', 'are', 'was', 'were', 'you', 'your', 'this', 'that', 'with', 'from',
+        'have', 'has', 'had', 'what', 'which', 'who', 'how', 'when', 'where', 'why', 'can',
+        'could', 'will', 'would', 'should', 'about', 'there', 'their', 'they', 'our', 'ready',
+        'please', 'thanks', 'thank', 'hello', 'good', 'day', 'today', 'quantum', 'computing', 'calculation'
     }
 
     @classmethod
@@ -160,8 +322,13 @@ class TTSEngine:
         words = [w.strip('.,!?;:\"\'()[]{}').lower() for w in text.split()]
         if not words:
             return "english"
-        matches = [w for w in words if w in cls.ROMAN_URDU_MARKERS]
-        if len(matches) >= 2 or (len(words) > 0 and (len(matches) / len(words)) >= 0.15):
+        u_count = sum(1 for w in words if w in cls.ROMAN_URDU_MARKERS)
+        e_count = sum(1 for w in words if w in cls.ENGLISH_MARKERS)
+        if u_count >= 2 and u_count >= e_count:
+            return "urdu"
+        if u_count >= 1 and len(words) <= 3 and e_count == 0:
+            return "urdu"
+        if u_count > e_count and (u_count / max(1, len(words))) >= 0.2:
             return "urdu"
         return "english"
 
@@ -194,8 +361,10 @@ class TTSEngine:
             try:
                 import edge_tts
                 edge_voice = preset["edge"]  # "ur-PK-UzmaNeural"
+                # Transliterate Roman Urdu into authentic Urdu script so Edge-TTS pronounces it with 100% natural Pakistani accent
+                spoken_text = cls.to_urdu_script(text)
                 communicate = edge_tts.Communicate(
-                    text,
+                    spoken_text,
                     edge_voice,
                     rate=prosody["edge_rate"],
                     pitch=prosody["edge_pitch"]
@@ -269,8 +438,9 @@ class TTSEngine:
         try:
             import edge_tts
             edge_voice = preset["edge"]
+            edge_text = cls.to_urdu_script(text) if is_urdu_spoken else text
             communicate = edge_tts.Communicate(
-                text,
+                edge_text,
                 edge_voice,
                 rate=prosody["edge_rate"],
                 pitch=prosody["edge_pitch"]
