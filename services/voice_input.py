@@ -3,14 +3,17 @@ services/voice_input.py
 =======================
 Voice Input Service — Speech to Text
 Allows user to speak instead of typing.
+Works on both Desktop and Mobile.
 """
 
 import subprocess
 import os
 import tempfile
 import json
+import threading
+import signal
 from pathlib import Path
-from typing import Dict, Optional
+from typing import Dict, Optional, Callable
 
 class VoiceInput:
     """Voice input service using various STT engines."""
@@ -18,6 +21,8 @@ class VoiceInput:
     def __init__(self):
         self.temp_dir = Path(tempfile.gettempdir()) / "jarvis_voice"
         self.temp_dir.mkdir(exist_ok=True)
+        self.listening = False
+        self.callback = None
 
     def record_audio(self, duration: int = 5, output_path: str = None) -> Dict:
         """Record audio from microphone."""
@@ -25,7 +30,7 @@ class VoiceInput:
             if not output_path:
                 output_path = str(self.temp_dir / "recording.wav")
 
-            # Try arecord (ALSA)
+            # Try arecord (ALSA - most common on Linux)
             result = subprocess.run(
                 ["arecord", "-d", str(duration), "-f", "S16_LE", "-r", "16000", "-c", "1", output_path],
                 capture_output=True, timeout=duration + 5
@@ -43,7 +48,16 @@ class VoiceInput:
             if result.returncode == 0 and os.path.exists(output_path):
                 return {"success": True, "path": output_path, "duration": duration}
 
-            return {"success": False, "error": "Could not record audio"}
+            # Try sox (Sound eXchange)
+            result = subprocess.run(
+                ["sox", "-d", "-r", "16000", "-c", "1", "-b", "16", output_path, "trim", "0", str(duration)],
+                capture_output=True, timeout=duration + 5
+            )
+
+            if result.returncode == 0 and os.path.exists(output_path):
+                return {"success": True, "path": output_path, "duration": duration}
+
+            return {"success": False, "error": "No recording tool available. Install: sudo apt install alsa-utils"}
         except Exception as e:
             return {"success": False, "error": str(e)}
 
@@ -191,6 +205,96 @@ class VoiceInput:
             engines["google"] = False
 
         return engines
+
+    # ==========================================
+    # DESKTOP SPECIFIC FEATURES
+    # ==========================================
+
+    def start_desktop_listener(self, callback: Callable, language: str = "ur") -> Dict:
+        """Start continuous voice listener for desktop."""
+        try:
+            import speech_recognition as sr
+
+            recognizer = sr.Recognizer()
+            mic = sr.Microphone()
+
+            # Adjust for ambient noise
+            with mic as source:
+                recognizer.adjust_for_ambient_noise(source, duration=1)
+
+            self.listening = True
+            self.callback = callback
+
+            def listen_loop():
+                print("[Voice] Desktop listener started. Say something...")
+                while self.listening:
+                    try:
+                        with mic as source:
+                            audio = recognizer.listen(source, timeout=5, phrase_time_limit=10)
+
+                        # Try Google STT
+                        lang_code = "ur-PK" if language == "ur" else "en-US"
+                        text = recognizer.recognize_google(audio, language=lang_code)
+                        print(f"[Voice] Heard: {text}")
+                        callback(text)
+
+                    except sr.WaitTimeoutError:
+                        continue
+                    except sr.UnknownValueError:
+                        continue
+                    except Exception as e:
+                        print(f"[Voice] Error: {e}")
+                        continue
+
+            thread = threading.Thread(target=listen_loop, daemon=True)
+            thread.start()
+
+            return {"success": True, "message": "Desktop voice listener started"}
+        except Exception as e:
+            return {"success": False, "error": str(e)}
+
+    def stop_desktop_listener(self) -> Dict:
+        """Stop continuous voice listener."""
+        self.listening = False
+        return {"success": True, "message": "Desktop voice listener stopped"}
+
+    def get_mic_status(self) -> Dict:
+        """Check if microphone is available."""
+        try:
+            import pyaudio
+            pa = pyaudio.PyAudio()
+            device_count = pa.get_device_count()
+            input_devices = []
+            for i in range(device_count):
+                info = pa.get_device_info_by_index(i)
+                if info.get("maxInputChannels", 0) > 0:
+                    input_devices.append({
+                        "index": i,
+                        "name": info.get("name", ""),
+                        "channels": info.get("maxInputChannels", 0)
+                    })
+            pa.terminate()
+            return {"success": True, "available": device_count > 0, "devices": input_devices}
+        except ImportError:
+            # Fallback - check with arecord
+            result = subprocess.run(["arecord", "-l"], capture_output=True, text=True)
+            return {"success": True, "available": "card" in result.stdout, "devices": result.stdout}
+        except Exception as e:
+            return {"success": False, "error": str(e)}
+
+    def test_mic(self) -> Dict:
+        """Test microphone by recording 2 seconds."""
+        try:
+            test_path = str(self.temp_dir / "test_mic.wav")
+            result = self.record_audio(duration=2, output_path=test_path)
+            if result.get("success"):
+                # Check file size
+                size = os.path.getsize(test_path)
+                os.remove(test_path)
+                return {"success": True, "mic_working": size > 1000, "file_size": size}
+            return {"success": False, "error": "Mic test failed"}
+        except Exception as e:
+            return {"success": False, "error": str(e)}
 
 
 # Singleton instance

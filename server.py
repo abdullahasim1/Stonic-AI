@@ -2060,6 +2060,37 @@ async def api_voice_listen(payload: dict = Body(...)):
     transcribe_result = voice_input.speech_to_text(record_result.get("path"), language)
     return JSONResponse(content=transcribe_result)
 
+@app.get("/api/voice/mic-status")
+async def api_voice_mic_status():
+    """Check microphone status."""
+    result = voice_input.get_mic_status()
+    return JSONResponse(content=result)
+
+@app.get("/api/voice/mic-test")
+async def api_voice_mic_test():
+    """Test microphone."""
+    result = voice_input.test_mic()
+    return JSONResponse(content=result)
+
+@app.post("/api/voice/start-listener")
+async def api_voice_start_listener(payload: dict = Body(...)):
+    """Start continuous voice listener."""
+    language = payload.get("language", "ur")
+
+    def callback(text):
+        # This will be called when voice is detected
+        # In real implementation, this would trigger the agent
+        pass
+
+    result = voice_input.start_desktop_listener(callback, language)
+    return JSONResponse(content=result)
+
+@app.post("/api/voice/stop-listener")
+async def api_voice_stop_listener():
+    """Stop continuous voice listener."""
+    result = voice_input.stop_desktop_listener()
+    return JSONResponse(content=result)
+
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run(app, host="0.0.0.0", port=8000)
