@@ -26,6 +26,8 @@ from services.chrono_daemon import chrono_daemon
 from services.network_bridge import network_bridge
 from services.screen_mirror import screen_mirror
 from services.notification_relay import notification_relay
+from services.camera_service import camera_service
+from services.screen_capture import screen_capture
 
 # ==========================================
 # SECURITY: API Key Authentication Middleware
@@ -1185,6 +1187,114 @@ async def api_relay_clear():
     """Clear notification history."""
     notification_relay.clear_history()
     return JSONResponse(content={"success": True})
+
+# ==========================================
+# CAMERA & SCREEN ACCESS ENDPOINTS
+# ==========================================
+
+@app.get("/api/camera/status")
+async def api_camera_status():
+    """Get camera service status."""
+    status = camera_service.get_status()
+    return JSONResponse(content=status)
+
+@app.get("/api/camera/info")
+async def api_camera_info():
+    """Get camera device info."""
+    info = camera_service.get_camera_info()
+    return JSONResponse(content=info)
+
+@app.post("/api/camera/capture")
+async def api_camera_capture():
+    """Capture single frame from webcam."""
+    result = camera_service.capture_frame()
+    return JSONResponse(content=result)
+
+@app.post("/api/camera/analyze")
+async def api_camera_analyze():
+    """Capture frame for Stonic analysis."""
+    result = camera_service.capture_for_analysis()
+    return JSONResponse(content=result)
+
+@app.post("/api/camera/detect-faces")
+async def api_camera_detect_faces():
+    """Detect faces in captured frame."""
+    result = camera_service.detect_faces()
+    return JSONResponse(content=result)
+
+@app.post("/api/camera/set")
+async def api_camera_set(payload: dict = Body(...)):
+    """Switch camera device."""
+    index = payload.get("index", 0)
+    result = camera_service.set_camera(index)
+    return JSONResponse(content=result)
+
+@app.get("/api/screen/status")
+async def api_screen_status():
+    """Get screen capture service status."""
+    status = screen_capture.get_status()
+    return JSONResponse(content=status)
+
+@app.get("/api/screen/info")
+async def api_screen_info():
+    """Get screen resolution and monitor info."""
+    info = screen_capture.get_screen_info()
+    return JSONResponse(content=info)
+
+@app.post("/api/screen/capture")
+async def api_screen_capture():
+    """Capture full desktop screenshot."""
+    result = screen_capture.capture_full_screen()
+    return JSONResponse(content=result)
+
+@app.post("/api/screen/capture-region")
+async def api_screen_capture_region(payload: dict = Body(...)):
+    """Capture specific screen region."""
+    x = payload.get("x", 0)
+    y = payload.get("y", 0)
+    width = payload.get("width", 800)
+    height = payload.get("height", 600)
+    result = screen_capture.capture_region(x, y, width, height)
+    return JSONResponse(content=result)
+
+@app.get("/api/screen/active-window")
+async def api_screen_active_window():
+    """Get active window title."""
+    title = screen_capture.get_active_window_title()
+    return JSONResponse(content={"title": title})
+
+@app.post("/api/screen/auto-capture")
+async def api_screen_auto_capture(payload: dict = Body(...)):
+    """Enable/disable auto screen capture."""
+    enabled = payload.get("enabled", False)
+    interval = payload.get("interval", 5.0)
+    result = screen_capture.set_auto_capture(enabled, interval)
+    return JSONResponse(content=result)
+
+@app.post("/api/stonic/see-screen")
+async def api_stonic_see_screen():
+    """Capture screen and send to Stonic for analysis."""
+    result = screen_capture.capture_full_screen()
+    if result["success"]:
+        return JSONResponse(content={
+            "success": True,
+            "frame": result["frame"],
+            "message": "Screen captured. Send to Gemini for analysis.",
+            "active_window": screen_capture.get_active_window_title(),
+        })
+    return JSONResponse(content=result)
+
+@app.post("/api/stonic/see-camera")
+async def api_stonic_see_camera():
+    """Capture camera and send to Stonic for analysis."""
+    result = camera_service.capture_for_analysis()
+    if result["success"]:
+        return JSONResponse(content={
+            "success": True,
+            "frame": result["frame"],
+            "message": "Camera captured. Send to Gemini for mood/face analysis.",
+        })
+    return JSONResponse(content=result)
 
 if __name__ == "__main__":
     import uvicorn
