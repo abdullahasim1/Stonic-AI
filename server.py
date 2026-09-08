@@ -24,6 +24,54 @@ from services.passive_ingestor import passive_ingestor
 from services.vault_manager import vault_manager
 from services.chrono_daemon import chrono_daemon
 
+# ==========================================
+# SECURITY: API Key Authentication Middleware
+# ==========================================
+JARVIS_API_KEY = os.environ.get("JARVIS_API_KEY", "").strip()
+
+# Endpoints that are ALWAYS public (no auth required)
+PUBLIC_ENDPOINTS = {
+    "/",
+    "/api/health",
+    "/api/status",
+    "/ws",
+}
+
+# Endpoints that REQUIRE auth when JARVIS_API_KEY is set
+PROTECTED_ENDPOINTS = {
+    "/api/code/run",
+    "/api/memory/clear",
+    "/api/memory/vault/export",
+    "/api/memory/vault/restore",
+}
+
+def is_auth_required(path: str) -> bool:
+    """Check if a path requires authentication."""
+    if not JARVIS_API_KEY:
+        return False
+    if path in PUBLIC_ENDPOINTS:
+        return False
+    if path.startswith("/ws"):
+        return False
+    # Dashboard static files are always public
+    if path.startswith("/static") or path.endswith(".html") or path.endswith(".js") or path.endswith(".css"):
+        return False
+    return True
+
+def verify_api_key(request) -> bool:
+    """Verify API key from header or query parameter."""
+    if not JARVIS_API_KEY:
+        return True
+    # Check X-API-Key header
+    api_key = request.headers.get("X-API-Key", "")
+    if api_key == JARVIS_API_KEY:
+        return True
+    # Check query parameter
+    api_key_param = request.query_params.get("api_key", "")
+    if api_key_param == JARVIS_API_KEY:
+        return True
+    return False
+
 class ConnectionManager:
     def __init__(self):
         self.active_connections: list[WebSocket] = []
@@ -80,6 +128,15 @@ async def lifespan(app: FastAPI):
     telegram_task = asyncio.create_task(telegram_bridge.start())
     ingestor_task = asyncio.create_task(passive_ingestor.start())
     chrono_task = asyncio.create_task(chrono_daemon.start())
+
+    # Auto-rebuild vector search index on startup
+    try:
+        from services.vector_search import get_hybrid_search
+        hs = get_hybrid_search()
+        hs.rebuild_index()
+    except Exception as e:
+        print(f"Vector search rebuild warning: {e}")
+
     print(" Stonic/Jarvis Living Core, Proactive Sentry, Mobile Bridge, Passive Ingestor & ChronoDaemon Online!")
     yield
     chrono_daemon.stop()
@@ -102,6 +159,17 @@ async def add_no_cache_headers(request: Request, call_next):
         response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate, max-age=0"
         response.headers["Pragma"] = "no-cache"
     return response
+
+@app.middleware("http")
+async def auth_middleware(request: Request, call_next):
+    """API key authentication middleware for sensitive endpoints."""
+    path = request.url.path
+    if is_auth_required(path) and not verify_api_key(request):
+        return JSONResponse(
+            content={"error": "Unauthorized", "message": "Valid X-API-Key header required"},
+            status_code=401
+        )
+    return await call_next(request)
 
 app.mount("/static", StaticFiles(directory="ui/static"), name="static")
 templates = Jinja2Templates(directory="ui/templates")
@@ -409,24 +477,42 @@ async def api_draft_email(payload: dict = Body(...)):
 
 @app.post("/api/code/run")
 async def api_run_code(payload: dict = Body(...)):
-    """Execute arbitrary Python or Shell script in the interactive editor."""
+    """Execute Python or Shell script with safety sandbox."""
     code = payload.get("code", "")
     lang = payload.get("lang", "python")
+
+    # SAFETY: Block dangerous shell commands
+    DANGEROUS_SHELL_PATTERNS = [
+        "rm -rf", "mkfs", "dd if=", "> /dev/", "chmod 777",
+        "wget ", "curl ", "nc ", "netcat", "/etc/passwd", "/etc/shadow",
+        "shutdown", "reboot", "halt", "init 0", "init 6",
+        "systemctl", "service ", "kill -9 1", "killall",
+    ]
+    code_lower = code.lower()
+    for pattern in DANGEROUS_SHELL_PATTERNS:
+        if pattern in code_lower:
+            return {"success": False, "output": f"Blocked: potentially dangerous command detected ('{pattern}')", "code": code, "lang": lang}
+
+    # SAFETY: Limit code length
+    if len(code) > 50000:
+        return {"success": False, "output": "Code too long (max 50,000 characters)", "code": code, "lang": lang}
+
     if lang == "python":
         import tempfile
         with tempfile.NamedTemporaryFile("w", suffix=".py", delete=False) as f:
             f.write(code)
             temp_path = f.name
-        res = agent.system_tools['run_shell_command'](f"python3 {temp_path}")
+        res = agent.system_tools['run_shell_command'](f"timeout 30 python3 {temp_path}")
         import os
         if os.path.exists(temp_path):
             os.remove(temp_path)
     else:
-        res = agent.system_tools['run_shell_command'](code)
+        # Shell: wrap in timeout to prevent infinite loops
+        res = agent.system_tools['run_shell_command'](f"timeout 30 bash -c '{code.replace(chr(39), chr(39)+chr(92)+chr(39)+chr(39))}'")
 
     return {
         "success": res.get("success", False),
-        "output": res.get("output", ""),
+        "output": res.get("output", "")[:5000],
         "code": code,
         "lang": lang
     }

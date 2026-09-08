@@ -219,75 +219,7 @@ def connect_wireless(ip_address, port=5555):
     res = run_adb(f"connect {clean_ip}:{port}")
     return res
 
-def read_notifications():
-    """Read recent notifications from connected phone."""
-    conn = check_connection()
-    if not conn["success"]:
-        return conn
-
-    cmd = "shell dumpsys notification --noredact"
-    res = run_adb(cmd)
-    if not res.get("success"):
-        return res
-
-    lines = res.get("output", "").splitlines()
-    notifs = []
-    for line in lines:
-        if "tickerText=" in line or "android.title=" in line or "android.text=" in line:
-            clean = line.strip()
-            if clean and clean not in notifs:
-                notifs.append(clean[:80])
-        if len(notifs) >= 6:
-            break
-
-    if notifs:
-        return {"success": True, "notifications": notifs, "output": "\n".join(notifs)}
-    return {"success": True, "notifications": ["No active notifications found."], "output": "No active notifications."}
-
-def read_sms(limit=5):
-    """Query recent incoming SMS messages via ADB content provider."""
-    conn = check_connection()
-    if not conn["success"]:
-        return conn
-
-    cmd = f"shell content query --uri content://sms/inbox --projection address,body,date --sort 'date DESC' 2>/dev/null"
-    res = run_adb(cmd)
-    if res.get("success") and res.get("output"):
-        return {"success": True, "output": res.get("output")}
-    return {"success": False, "output": "Could not access SMS content provider (permission required or no messages)."}
-
-def capture_phone_frame():
-    """Capture a single phone frame for real-time mirroring."""
-    try:
-        conn = check_connection()
-        if not conn.get("success"):
-            return {"success": False, "is_simulator": True, "output": "Device offline - using virtual stream."}
-
-        proc = subprocess.run("adb exec-out screencap -p", shell=True, capture_output=True, timeout=3)
-        if proc.returncode == 0 and proc.stdout:
-            b64 = base64.b64encode(proc.stdout).decode('utf-8')
-            return {"success": True, "is_simulator": False, "frame": f"data:image/png;base64,{b64}"}
-        return {"success": False, "is_simulator": True, "output": "Screencap failed"}
-    except Exception as e:
-        return {"success": False, "is_simulator": True, "output": str(e)}
-
-def send_touch_input(x_pct, y_pct):
-    """Send touch tap at percentage coordinates."""
-    conn = check_connection()
-    if not conn.get("success"):
-        return conn
-    w, h = get_screen_size()
-    real_x = int(w * float(x_pct))
-    real_y = int(h * float(y_pct))
-    return run_adb(f"shell input tap {real_x} {real_y}")
-
 def send_swipe_input(x1_pct, y1_pct, x2_pct, y2_pct, duration_ms=250):
-    """Send swipe gesture at percentage coordinates."""
-    conn = check_connection()
-    if not conn.get("success"):
-        return conn
-    w, h = get_screen_size()
-    rx1 = int(w * float(x1_pct))
     """Send swipe gesture at percentage coordinates."""
     conn = check_connection()
     if not conn.get("success"):

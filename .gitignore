@@ -1,5 +1,7 @@
 # Environment variables - NEVER commit!
 .env
+.env.*
+!.env.example
 
 # Python
 __pycache__/
@@ -9,6 +11,9 @@ venv/
 *.egg-info/
 dist/
 build/
+.pytest_cache/
+.coverage
+htmlcov/
 
 # IDE
 .vscode/
@@ -31,4 +36,11 @@ package-lock.json
 data/vaults/
 data/*.enc
 data/ingestor_state.json
+data/skill_registry.db
 scratch/
+
+# Builds
+dist/
+out/
+*.AppImage
+*.deb

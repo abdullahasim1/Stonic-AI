@@ -6,6 +6,8 @@ birthday reminders, late-night coding check-ins, and dream-like memory organizat
 
 import asyncio
 import time
+import shutil
+from pathlib import Path
 from datetime import datetime, timedelta
 from typing import Optional, Dict, Any, List
 
@@ -23,6 +25,7 @@ class ChronoDaemon:
         self._last_consolidation = 0
         self._last_spaced_repetition = 0
         self._last_health_check = 0
+        self._last_backup = 0
         self._proactive_callbacks: List = []
 
         # Intervals (seconds)
@@ -30,6 +33,12 @@ class ChronoDaemon:
         self.CONSOLIDATION_INTERVAL = 21600   # Every 6 hours (dream cycle)
         self.SPACED_REP_INTERVAL = 7200       # Every 2 hours
         self.HEALTH_CHECK_INTERVAL = 1800     # Every 30 minutes
+        self.BACKUP_INTERVAL = 86400          # Every 24 hours
+
+        # Data directory for backups
+        self._data_dir = Path(__file__).parent.parent / "data"
+        self._backup_dir = self._data_dir / "backups"
+        self._backup_dir.mkdir(exist_ok=True)
 
     def on_proactive_event(self, callback):
         """Register callback for proactive events (alerts, care messages)."""
@@ -84,6 +93,11 @@ class ChronoDaemon:
                     await self._check_memory_health()
                     self._last_health_check = now
 
+                # 5. Auto SQLite Backup (every 24 hours)
+                if now - self._last_backup >= self.BACKUP_INTERVAL:
+                    await self._backup_databases()
+                    self._last_backup = now
+
                 await asyncio.sleep(30)  # Check every 30 seconds
 
             except asyncio.CancelledError:
@@ -93,19 +107,49 @@ class ChronoDaemon:
                 await asyncio.sleep(60)
 
     async def _check_milestones(self):
-        """Check for upcoming and past milestones (birthdays, anniversaries, events)."""
+        """Check for upcoming and past milestones from memory DB."""
         try:
             from agents.memory_db import memory_db
 
             now = datetime.now()
-            today_str = now.strftime("%Y-%m-%d")
+            current_md = now.strftime("%m-%d")
 
-            # Check for known important dates from memory
-            important_dates = {
-                "02-20": {"event": "Abdullah's Birthday", "type": "birthday"},
-                "06-09": {"event": "Maryam's Birthday", "type": "birthday"},
-                "09-14": {"event": "Aman's China Return", "type": "milestone"},
-            }
+            # Load important dates from memory DB (user_facts with category='milestone')
+            important_dates = {}
+            try:
+                milestones = memory_db.get_facts_by_category("milestone")
+                for m in milestones:
+                    key = m.get("key", "")
+                    val = m.get("value", "")
+                    # Expect format like "birthday_abdullah": "02-20"
+                    if "-" in val and len(val) == 5:
+                        important_dates[val] = {"event": key.replace("_", " ").title(), "type": "milestone"}
+            except Exception:
+                pass
+
+            # Also check for birthday/anniversary facts
+            try:
+                birthday_facts = memory_db.get_facts_by_category("birthday")
+                for b in birthday_facts:
+                    val = b.get("value", "")
+                    if "-" in val and len(val) == 5:
+                        important_dates[val] = {"event": b.get("key", "").replace("_", " ").title(), "type": "birthday"}
+            except Exception:
+                pass
+
+            # Fallback: check core facts for date patterns
+            if not important_dates:
+                all_facts = memory_db.get_all_facts() or []
+                for f in all_facts:
+                    val = f.get("value", "")
+                    key = f.get("key", "")
+                    if isinstance(val, str) and "-" in val and len(val) == 5:
+                        try:
+                            month, day = val.split("-")
+                            if month.isdigit() and day.isdigit():
+                                important_dates[val] = {"event": key.replace("_", " ").title(), "type": "milestone"}
+                        except Exception:
+                            pass
 
             current_md = now.strftime("%m-%d")
 
@@ -201,6 +245,38 @@ class ChronoDaemon:
         except Exception as e:
             print(f"ChronoDaemon health check error: {e}")
 
+    async def _backup_databases(self):
+        """Auto-backup SQLite databases daily."""
+        try:
+            db_files = ["jarvis_memory.db", "agent_persistence.db", "skill_registry.db"]
+            timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+            backup_count = 0
+
+            for db_name in db_files:
+                src = self._data_dir / db_name
+                if src.exists():
+                    backup_name = f"{db_name}.{timestamp}.bak"
+                    dst = self._backup_dir / backup_name
+                    shutil.copy2(str(src), str(dst))
+                    backup_count += 1
+
+            # Keep only last 7 backups per database
+            for db_name in db_files:
+                backups = sorted(self._backup_dir.glob(f"{db_name}.*.bak"))
+                while len(backups) > 7:
+                    oldest = backups.pop(0)
+                    oldest.unlink(missing_ok=True)
+
+            if backup_count > 0:
+                await self._emit_event({
+                    "type": "backup_complete",
+                    "count": backup_count,
+                    "message": f"Auto-backup complete: {backup_count} databases backed up."
+                })
+
+        except Exception as e:
+            print(f"ChronoDaemon backup error: {e}")
+
     def get_status(self) -> Dict[str, Any]:
         """Return ChronoDaemon status."""
         return {
@@ -209,6 +285,7 @@ class ChronoDaemon:
             "last_consolidation": self._last_consolidation,
             "last_spaced_repetition": self._last_spaced_repetition,
             "last_health_check": self._last_health_check,
+            "last_backup": self._last_backup,
             "callbacks_registered": len(self._proactive_callbacks)
         }
 
