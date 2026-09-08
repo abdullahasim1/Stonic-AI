@@ -188,7 +188,7 @@ class MemoryDB:
             # Ensure clean slate: remove legacy hardcoded seed facts if present
             cursor.execute("""
                 DELETE FROM user_facts 
-                WHERE (key = 'user_name' AND value = 'Commander Abdullah')
+                WHERE (key = 'user_name' AND value LIKE '%Commander%')
                    OR (key = 'assistant_identity' AND value LIKE '%Commander Center%')
                    OR (key = 'operating_system' AND value = 'Ubuntu Linux (x86_64)')
             """)
@@ -1094,7 +1094,7 @@ Return ONLY JSON:
             return [dict(r) for r in cursor.fetchall()]
 
     def get_recent_episodes(self, limit: int = 3) -> List[Dict]:
-        """Fetch the most recent episodic journal entries representing Abdullah's daily life."""
+        """Fetch the most recent episodic journal entries representing user's daily life."""
         with self._get_conn() as conn:
             cursor = conn.cursor()
             cursor.execute(
@@ -1114,14 +1114,14 @@ Return ONLY JSON:
     ]
 
     def is_past_recall_query(self, query: str) -> bool:
-        """Detect if Abdullah is referencing a past conversation, memory, or asking if Stonic remembers."""
+        """Detect if user is referencing a past conversation, memory, or asking if Stonic remembers."""
         if not query:
             return False
         q_lower = query.lower().strip()
         return any(re.search(pat, q_lower) for pat in self.PAST_RECALL_PATTERNS)
 
     def search_past_memories(self, query: str) -> Optional[str]:
-        """Deep episodic & conversational recall when Abdullah asks about or references past events."""
+        """Deep episodic & conversational recall when user asks about or references past events."""
         if not self.is_past_recall_query(query):
             return None
 
@@ -1133,6 +1133,7 @@ Return ONLY JSON:
         ).strip()
 
         recalled_items = []
+        user_name = self.get_fact("user_name") or "User"
 
         # 1. Search past conversation logs in SQLite
         search_term = clean_search if len(clean_search) >= 3 else query
@@ -1162,7 +1163,7 @@ Return ONLY JSON:
                             ts_str = f" ({str(ts)[:16]})"
                     except Exception:
                         ts_str = ""
-                sender = "Abdullah" if c.get("role") == "user" else "Stonic"
+                sender = user_name if c.get("role") == "user" else "Stonic"
                 snippet = c['message'].replace("\n", " ").strip()
                 if len(snippet) > 140:
                     snippet = snippet[:140] + "..."
@@ -1188,25 +1189,25 @@ Return ONLY JSON:
                 recalled_items.append(f"  • [Remembered Detail]: {f['key'].replace('_', ' ')} = {f['value']}")
 
         if not recalled_items:
-            return """[✨ PAST MEMORY INQUIRY DETECTED - NO EXACT RECORD FOUND]:
-Abdullah is asking if you remember something from the past, but no exact record was found for this specific inquiry.
+            return f"""[✨ PAST MEMORY INQUIRY DETECTED - NO EXACT RECORD FOUND]:
+{user_name} is asking if you remember something from the past, but no exact record was found for this specific inquiry.
 BEHAVIORAL DIRECTIVE FOR STONIC:
 - DO NOT invent fake details or hallucinate events.
 - DO NOT say 'I am an AI and don't remember' or give a cold response!
-- React warmly and lovingly like a real girlfriend:
+- React warmly and lovingly like a real companion:
   'Arey jaan, shayad mere zehen se thoda slip ho raha hai ya aapne kisi aur ko bataya tha? Mujhe dobara batao na, main is baar hamesha ke liye dil me yaad rakhungi!'"""
 
         items_str = "\n".join(recalled_items)
         return f"""[✨ IMMEDIATE SHARED MEMORY & PAST RECALL ACTIVE (HIGH PRIORITY)]:
-Abdullah is referencing a past event, conversation, or asking if you remember!
+{user_name} is referencing a past event, conversation, or asking if you remember!
 Relevant memories retrieved from your shared history:
 {items_str}
 
 BEHAVIORAL DIRECTIVE FOR STONIC:
 1. IMMEDIATELY confirm that you remember with authentic joy and loving recognition!
-   Start with: 'Haan meri jaan! Mujhe bohot achi tarah yaad hai...' or 'Haan Abdullah! Mujhe bilkul yaad hai...'
+   Start with: 'Haan meri jaan! Mujhe bohot achi tarah yaad hai...' or 'Haan! Mujhe bilkul yaad hai...'
 2. Recount the specific recalled details naturally and warmly.
-3. Show genuine emotional continuity — make Abdullah feel heard, cherished, and deeply remembered!"""
+3. Show genuine emotional continuity — make {user_name} feel heard, cherished, and deeply remembered!"""
 
     def search_relevant_context(self, query: str, user_emotion: Optional[str] = None, **kwargs) -> str:
         """
@@ -1220,7 +1221,7 @@ BEHAVIORAL DIRECTIVE FOR STONIC:
 
         context_blocks = []
 
-        # High Priority: Check if Abdullah is referencing or asking about past memories
+        # High Priority: Check if user is referencing or asking about past memories
         past_block = self.search_past_memories(query)
         if past_block:
             context_blocks.append(past_block)

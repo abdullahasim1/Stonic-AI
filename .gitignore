@@ -37,6 +37,9 @@ data/vaults/
 data/*.enc
 data/ingestor_state.json
 data/skill_registry.db
+data/speaker_profile.json
+data/phone_connection.json
+data/agent_persistence.db
 scratch/
 
 # Personal Data - NEVER commit

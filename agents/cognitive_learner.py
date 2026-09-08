@@ -288,8 +288,9 @@ class CognitiveMemoryLearner:
                 [f"  {turn.get('role', 'user').upper()}: \"{(turn.get('text') or turn.get('message') or '')[:160]}\"" for turn in recent_context]
             ) + "\n\n"
 
-        extraction_prompt = f"""You are the Living Memory & Girlfriend Companion Brain for Stonic AI.
-{context_str}Latest Message from Abdullah to his AI girlfriend Stonic:
+        user_name = self.memory_db.get_fact("user_name") or "User"
+        extraction_prompt = f"""You are the Living Memory & Companion Brain for Stonic AI.
+{context_str}Latest Message from {user_name} to their AI companion Stonic:
 "{clean_msg}"
 
 Extract any personal facts, feelings, romantic bonding, daily routines, health updates, stories, accomplishments, or life events:
@@ -308,7 +309,7 @@ Format strictly as a JSON object:
 Rules:
 - If no notable user details, return empty lists: {{"facts": [], "habits": [], "episodes": []}}.
 - Use the recent conversation context to resolve pronouns ("wo", "usne", "unka", "it", "they").
-- Capture genuine emotional, romantic, and daily life details so Stonic can remember and care for Abdullah deeply like a real human.
+- Capture genuine emotional, romantic, and daily life details so Stonic can remember and care for {user_name} deeply like a real human.
 Return ONLY valid JSON:"""
 
         try:

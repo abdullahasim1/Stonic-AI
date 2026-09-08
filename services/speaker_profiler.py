@@ -2,16 +2,18 @@
 services/speaker_profiler.py
 ===========================
 Voice-Print & Acoustic Telemetry Speaker Disambiguation (Memory Brain 3.0).
-Differentiates between the primary user (Abdullah) and secondary guest speakers
+Differentiates between the primary user and secondary guest speakers
 (e.g., friends or colleagues) using acoustic telemetry and conversational cues.
 """
 
 import json
+import os
 import re
 from pathlib import Path
 from typing import Dict, Optional, Any
 
 PROFILE_FILE = Path("/home/abdullahasim/Jarvis AI/data/speaker_profile.json")
+USER_NAME = os.environ.get("USER_NAME", "User")
 
 class SpeakerProfiler:
     def __init__(self):
@@ -25,7 +27,7 @@ class SpeakerProfiler:
             except Exception:
                 pass
         return {
-            "owner_name": "Abdullah",
+            "owner_name": USER_NAME,
             "baseline_energy": 0.52,
             "baseline_pitch_var": 0.48,
             "sample_count": 10,
@@ -42,7 +44,7 @@ class SpeakerProfiler:
 
     def evaluate_speaker(self, telemetry_or_text: Any = None, text_or_telemetry: Any = None, telemetry: Optional[Dict] = None, text: Optional[str] = None) -> Dict:
         """
-        Evaluates whether the input originates from the primary user (Abdullah)
+        Evaluates whether the input originates from the primary user
         or a guest speaker based on verbal self-introduction and acoustic telemetry.
         """
         actual_telemetry = telemetry
@@ -88,7 +90,7 @@ class SpeakerProfiler:
             energy_diff = abs(energy - base_energy)
             pitch_diff = abs(pitch_var - base_pitch)
 
-            # Significant deviation from Abdullah's acoustic signature
+            # Significant deviation from primary user's acoustic signature
             if pitch_diff > 0.42 or energy_diff > 0.45:
                 return {
                     "is_guest": True,
@@ -108,7 +110,7 @@ class SpeakerProfiler:
         return {
             "is_guest": False,
             "is_primary_user": True,
-            "speaker_name": "Abdullah",
+            "speaker_name": self.profile.get("owner_name", USER_NAME),
             "confidence": 0.92,
             "reason": "Matches primary user acoustic baseline"
         }
@@ -119,12 +121,13 @@ class SpeakerProfiler:
             return ""
 
         guest_name = eval_result.get("speaker_name", "Guest")
+        owner_name = self.profile.get("owner_name", USER_NAME)
         return (
             f"\n[SPEAKER DIRECTIVE - GUEST DETECTED: {guest_name}]\n"
-            f"- You are currently interacting with a guest/visitor named '{guest_name}', not Abdullah.\n"
+            f"- You are currently interacting with a guest/visitor named '{guest_name}', not {owner_name}.\n"
             f"- Be courteous, polite, helpful, and hospitable in natural Roman Urdu and English.\n"
-            f"- DO NOT overwrite or modify Abdullah's personal bio-data, daily habits, or core preferences based on this guest's statements.\n"
-            f"- If the guest asks questions, answer helpfully while maintaining confidentiality of Abdullah's private notes.\n"
+            f"- DO NOT overwrite or modify {owner_name}'s personal bio-data, daily habits, or core preferences based on this guest's statements.\n"
+            f"- If the guest asks questions, answer helpfully while maintaining confidentiality of {owner_name}'s private notes.\n"
         )
 
     get_speaker_directive = format_speaker_prompt_directive

@@ -1128,7 +1128,7 @@ class JarvisAgent:
             if scr_status.get("available"):
                 vision_context += f"Screen: Available (active window: {scr_status.get('active_window', 'unknown')})\n"
             if vision_context:
-                vision_context = f"\nVision Capabilities:\n{vision_context}You can ask Abdullah 'Mujhe dekh sakte ho?' or 'Screen dekho' to activate camera/screen analysis.\n"
+                vision_context = f"\nVision Capabilities:\n{vision_context}You can ask 'Mujhe dekh sakte ho?' or 'Screen dekho' to activate camera/screen analysis.\n"
         except Exception:
             pass
 
@@ -2269,7 +2269,7 @@ Return JSON with two keys:
             return f"Main Stonic hoon — tumhari companion. Tumhari baatein yaad rakhti hoon, tumhara khayal rakhti hoon."
 
         # === Dynamic Memory-Driven Fallback ===
-        # Build response purely from what we know about Abdullah
+        # Build response purely from what we know about the user
         fallback_parts = []
         if current_project:
             fallback_parts.append(f"Tumhara project '{current_project}' kaisa chal raha hai")
