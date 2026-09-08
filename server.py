@@ -34,6 +34,7 @@ from services.desktop_automation import desktop
 from services.browser_automation import browser
 from services.auto_agent import auto_agent
 from services.voice_input import voice_input
+from services.api_integrations import gmail, calendar_api, whatsapp_business, spotify, weather, news, maps, telegram, notion, github
 
 # ==========================================
 # SECURITY: API Key Authentication Middleware
@@ -2089,6 +2090,282 @@ async def api_voice_start_listener(payload: dict = Body(...)):
 async def api_voice_stop_listener():
     """Stop continuous voice listener."""
     result = voice_input.stop_desktop_listener()
+    return JSONResponse(content=result)
+
+# ==========================================
+# 1. GMAIL API ENDPOINTS
+# ==========================================
+
+@app.get("/api/gmail/unread")
+async def api_gmail_unread():
+    """Get unread emails."""
+    result = gmail.get_unread_emails()
+    return JSONResponse(content=result)
+
+@app.post("/api/gmail/send")
+async def api_gmail_send(payload: dict = Body(...)):
+    """Send email."""
+    to = payload.get("to", "")
+    subject = payload.get("subject", "")
+    body = payload.get("body", "")
+    result = gmail.send_email(to, subject, body)
+    return JSONResponse(content=result)
+
+@app.post("/api/gmail/reply")
+async def api_gmail_reply(payload: dict = Body(...)):
+    """Reply to email."""
+    message_id = payload.get("message_id", "")
+    reply_body = payload.get("reply", "")
+    result = gmail.reply_to_email(message_id, reply_body)
+    return JSONResponse(content=result)
+
+# ==========================================
+# 2. GOOGLE CALENDAR API ENDPOINTS
+# ==========================================
+
+@app.get("/api/calendar/events")
+async def api_calendar_events():
+    """Get upcoming events."""
+    result = calendar_api.get_upcoming_events()
+    return JSONResponse(content=result)
+
+@app.post("/api/calendar/event/create")
+async def api_calendar_create(payload: dict = Body(...)):
+    """Create calendar event."""
+    summary = payload.get("summary", "")
+    start_time = payload.get("start_time", "")
+    end_time = payload.get("end_time", "")
+    description = payload.get("description", "")
+    location = payload.get("location", "")
+    result = calendar_api.create_event(summary, start_time, end_time, description, location)
+    return JSONResponse(content=result)
+
+@app.post("/api/calendar/event/delete")
+async def api_calendar_delete(payload: dict = Body(...)):
+    """Delete calendar event."""
+    event_id = payload.get("event_id", "")
+    result = calendar_api.delete_event(event_id)
+    return JSONResponse(content=result)
+
+# ==========================================
+# 3. WHATSAPP BUSINESS API ENDPOINTS
+# ==========================================
+
+@app.post("/api/whatsapp-business/send")
+async def api_whatsapp_business_send(payload: dict = Body(...)):
+    """Send WhatsApp message via Business API."""
+    to = payload.get("to", "")
+    message = payload.get("message", "")
+    result = whatsapp_business.send_message(to, message)
+    return JSONResponse(content=result)
+
+@app.post("/api/whatsapp-business/template")
+async def api_whatsapp_business_template(payload: dict = Body(...)):
+    """Send WhatsApp template message."""
+    to = payload.get("to", "")
+    template = payload.get("template", "")
+    result = whatsapp_business.send_template(to, template)
+    return JSONResponse(content=result)
+
+# ==========================================
+# 4. SPOTIFY API ENDPOINTS
+# ==========================================
+
+@app.get("/api/spotify/now-playing")
+async def api_spotify_now_playing():
+    """Get currently playing track."""
+    result = spotify.get_current_track()
+    return JSONResponse(content=result)
+
+@app.post("/api/spotify/play")
+async def api_spotify_play(payload: dict = Body(...)):
+    """Play music."""
+    query = payload.get("query", "")
+    result = spotify.play(query)
+    return JSONResponse(content=result)
+
+@app.post("/api/spotify/pause")
+async def api_spotify_pause():
+    """Pause playback."""
+    result = spotify.pause()
+    return JSONResponse(content=result)
+
+@app.post("/api/spotify/next")
+async def api_spotify_next():
+    """Next track."""
+    result = spotify.next_track()
+    return JSONResponse(content=result)
+
+@app.post("/api/spotify/previous")
+async def api_spotify_previous():
+    """Previous track."""
+    result = spotify.previous_track()
+    return JSONResponse(content=result)
+
+@app.post("/api/spotify/volume")
+async def api_spotify_volume(payload: dict = Body(...)):
+    """Set volume."""
+    volume = payload.get("volume", 50)
+    result = spotify.set_volume(volume)
+    return JSONResponse(content=result)
+
+@app.post("/api/spotify/search")
+async def api_spotify_search(payload: dict = Body(...)):
+    """Search Spotify."""
+    query = payload.get("query", "")
+    result = spotify.search(query)
+    return JSONResponse(content=result)
+
+# ==========================================
+# 5. WEATHER API ENDPOINTS
+# ==========================================
+
+@app.get("/api/weather/current")
+async def api_weather_current(city: str = "Lahore"):
+    """Get current weather."""
+    result = weather.get_current(city)
+    return JSONResponse(content=result)
+
+@app.get("/api/weather/forecast")
+async def api_weather_forecast(city: str = "Lahore", days: int = 5):
+    """Get weather forecast."""
+    result = weather.get_forecast(city, days)
+    return JSONResponse(content=result)
+
+# ==========================================
+# 6. NEWS API ENDPOINTS
+# ==========================================
+
+@app.get("/api/news/headlines")
+async def api_news_headlines(category: str = "general", country: str = "pk"):
+    """Get top headlines."""
+    result = news.get_headlines(country, category)
+    return JSONResponse(content=result)
+
+@app.post("/api/news/search")
+async def api_news_search(payload: dict = Body(...)):
+    """Search news."""
+    query = payload.get("query", "")
+    result = news.search(query)
+    return JSONResponse(content=result)
+
+# ==========================================
+# 7. GOOGLE MAPS API ENDPOINTS
+# ==========================================
+
+@app.post("/api/maps/directions")
+async def api_maps_directions(payload: dict = Body(...)):
+    """Get directions."""
+    origin = payload.get("origin", "")
+    destination = payload.get("destination", "")
+    result = maps.get_directions(origin, destination)
+    return JSONResponse(content=result)
+
+@app.post("/api/maps/geocode")
+async def api_maps_geocode(payload: dict = Body(...)):
+    """Get coordinates from address."""
+    address = payload.get("address", "")
+    result = maps.geocode(address)
+    return JSONResponse(content=result)
+
+@app.post("/api/maps/nearby")
+async def api_maps_nearby(payload: dict = Body(...)):
+    """Find nearby places."""
+    lat = payload.get("lat", 31.5204)
+    lng = payload.get("lng", 74.3587)
+    place_type = payload.get("type", "restaurant")
+    result = maps.nearby_places(lat, lng, place_type)
+    return JSONResponse(content=result)
+
+# ==========================================
+# 8. TELEGRAM BOT API ENDPOINTS
+# ==========================================
+
+@app.post("/api/telegram/send")
+async def api_telegram_send(payload: dict = Body(...)):
+    """Send Telegram message."""
+    message = payload.get("message", "")
+    chat_id = payload.get("chat_id", None)
+    result = telegram.send_message(message, chat_id)
+    return JSONResponse(content=result)
+
+@app.post("/api/telegram/notify")
+async def api_telegram_notify(payload: dict = Body(...)):
+    """Send Telegram notification."""
+    title = payload.get("title", "")
+    message = payload.get("message", "")
+    result = telegram.send_notification(title, message)
+    return JSONResponse(content=result)
+
+@app.get("/api/telegram/updates")
+async def api_telegram_updates():
+    """Get bot updates."""
+    result = telegram.get_updates()
+    return JSONResponse(content=result)
+
+# ==========================================
+# 9. NOTION API ENDPOINTS
+# ==========================================
+
+@app.post("/api/notion/search")
+async def api_notion_search(payload: dict = Body(...)):
+    """Search Notion pages."""
+    query = payload.get("query", "")
+    result = notion.search_pages(query)
+    return JSONResponse(content=result)
+
+@app.post("/api/notion/create")
+async def api_notion_create(payload: dict = Body(...)):
+    """Create Notion page."""
+    title = payload.get("title", "")
+    content = payload.get("content", "")
+    parent_id = payload.get("parent_id", None)
+    result = notion.create_page(title, content, parent_id)
+    return JSONResponse(content=result)
+
+@app.get("/api/notion/page/{page_id}")
+async def api_notion_page(page_id: str):
+    """Get Notion page."""
+    result = notion.get_page(page_id)
+    return JSONResponse(content=result)
+
+@app.post("/api/notion/append")
+async def api_notion_append(payload: dict = Body(...)):
+    """Append to Notion page."""
+    page_id = payload.get("page_id", "")
+    content = payload.get("content", "")
+    result = notion.append_block(page_id, content)
+    return JSONResponse(content=result)
+
+# ==========================================
+# 10. GITHUB API ENDPOINTS
+# ==========================================
+
+@app.get("/api/github/repos")
+async def api_github_repos():
+    """Get user repositories."""
+    result = github.get_repos()
+    return JSONResponse(content=result)
+
+@app.get("/api/github/issues/{repo}")
+async def api_github_issues(repo: str):
+    """Get repository issues."""
+    result = github.get_issues(repo)
+    return JSONResponse(content=result)
+
+@app.post("/api/github/issue/create")
+async def api_github_create_issue(payload: dict = Body(...)):
+    """Create GitHub issue."""
+    repo = payload.get("repo", "")
+    title = payload.get("title", "")
+    body = payload.get("body", "")
+    result = github.create_issue(repo, title, body)
+    return JSONResponse(content=result)
+
+@app.get("/api/github/pulls/{repo}")
+async def api_github_pulls(repo: str):
+    """Get pull requests."""
+    result = github.get_pull_requests(repo)
     return JSONResponse(content=result)
 
 if __name__ == "__main__":
