@@ -505,6 +505,72 @@ class NewsAPI:
         except Exception as e:
             return {"success": False, "error": str(e)}
 
+    def get_news_by_region(self, country_code: str, max_results: int = 8) -> Dict:
+        """Get news for a specific region/country."""
+        try:
+            response = httpx.get(
+                f"{self.base_url}/top-headlines",
+                params={
+                    "country": country_code,
+                    "apiKey": self.api_key,
+                    "pageSize": max_results
+                }
+            )
+            data = response.json()
+            articles = []
+            for article in data.get("articles", []):
+                articles.append({
+                    "title": article["title"],
+                    "description": article.get("description", ""),
+                    "url": article["url"],
+                    "source": article["source"]["name"],
+                    "published": article.get("publishedAt", ""),
+                    "image": article.get("urlToImage", "")
+                })
+            return {"success": True, "articles": articles, "count": len(articles), "region": country_code}
+        except Exception as e:
+            return {"success": False, "error": str(e)}
+
+    def get_world_news(self) -> Dict:
+        """Get world news from multiple regions for globe display."""
+        regions = {
+            "sudan": {"code": "sa", "name": "Sudan / Middle East", "color": "red"},
+            "middle_east": {"code": "ae", "name": "Middle East", "color": "yellow"},
+            "europe": {"code": "gb", "name": "Europe", "color": "red"},
+            "asia": {"code": "in", "name": "Asia", "color": "cyan"},
+            "americas": {"code": "us", "name": "Americas", "color": "green"},
+            "africa": {"code": "ng", "name": "Africa", "color": "orange"}
+        }
+
+        all_news = {}
+        total_count = 0
+
+        for region_key, region_info in regions.items():
+            try:
+                result = self.get_news_by_region(region_info["code"], max_results=5)
+                if result["success"]:
+                    all_news[region_key] = {
+                        "name": region_info["name"],
+                        "color": region_info["color"],
+                        "articles": result["articles"],
+                        "count": result["count"]
+                    }
+                    total_count += result["count"]
+            except Exception:
+                all_news[region_key] = {
+                    "name": region_info["name"],
+                    "color": region_info["color"],
+                    "articles": [],
+                    "count": 0
+                }
+
+        return {
+            "success": True,
+            "regions": all_news,
+            "total_count": total_count,
+            "timestamp": datetime.now().isoformat()
+        }
+
 news = NewsAPI()
 
 # ==========================================

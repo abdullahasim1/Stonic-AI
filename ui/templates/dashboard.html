@@ -453,6 +453,44 @@
                   >RADAR: 5 HOTSPOTS + 3 CYBER ARCS ACTIVE</span
                 >
               </div>
+
+              <!-- World News Overlay (shown in fullscreen) -->
+              <div class="news-overlay" id="news-overlay">
+                <div class="news-panel">
+                  <div class="news-header">
+                    <div class="news-title-row">
+                      <span class="hud-bullet bullet-red"></span>
+                      <h3>LIVE WORLD NEWS</h3>
+                    </div>
+                    <div class="news-controls">
+                      <span class="news-region-filter active" data-region="all">ALL</span>
+                      <span class="news-region-filter" data-region="sudan">Sudan</span>
+                      <span class="news-region-filter" data-region="middle_east">Mid East</span>
+                      <span class="news-region-filter" data-region="europe">Europe</span>
+                      <span class="news-region-filter" data-region="asia">Asia</span>
+                      <button class="news-refresh-btn" id="news-refresh" title="Refresh News">
+                        <i class="fas fa-sync-alt"></i>
+                      </button>
+                    </div>
+                  </div>
+                  <div class="news-feed" id="news-feed">
+                    <!-- Populated by JS -->
+                    <div class="news-loading">
+                      <i class="fas fa-satellite-dish"></i>
+                      <span>Scanning global news feeds...</span>
+                    </div>
+                  </div>
+                  <div class="news-footer">
+                    <div class="news-region-summary" id="news-region-summary">
+                      <!-- Region counts populated by JS -->
+                    </div>
+                    <div class="news-refresh-timer">
+                      <i class="fas fa-clock"></i>
+                      <span id="news-timer">Auto-refresh: 5:00</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
 

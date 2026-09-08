@@ -2249,6 +2249,23 @@ async def api_news_search(payload: dict = Body(...)):
     result = news.search(query)
     return JSONResponse(content=result)
 
+@app.get("/api/news/world-news")
+async def api_news_world_news():
+    """Get world news from multiple regions for globe display."""
+    result = news.get_world_news()
+    return JSONResponse(content=result)
+
+@app.get("/api/news/region/{region}")
+async def api_news_region(region: str):
+    """Get news for a specific region."""
+    country_codes = {
+        "sudan": "sa", "middle_east": "ae", "europe": "gb",
+        "asia": "in", "americas": "us", "africa": "ng"
+    }
+    code = country_codes.get(region, "us")
+    result = news.get_news_by_region(code)
+    return JSONResponse(content=result)
+
 # ==========================================
 # 7. GOOGLE MAPS API ENDPOINTS
 # ==========================================
