@@ -29,3 +29,36 @@ cryptography==41.0.7
 
 # Data
 pydantic==2.13.5
+
+# ==========================================
+# API INTEGRATIONS
+# ==========================================
+
+# 1. Gmail + Calendar (Google)
+google-api-python-client==2.149.0
+google-auth-httplib2==0.2.0
+google-auth-oauthlib==1.2.1
+
+# 2. WhatsApp Business
+# Uses httpx (already included)
+
+# 3. Spotify
+spotipy==2.24.0
+
+# 4. Weather
+# Uses httpx (already included)
+
+# 5. News
+# Uses httpx (already included)
+
+# 6. Google Maps
+# Uses httpx (already included)
+
+# 7. Telegram
+python-telegram-bot==21.6
+
+# 8. Notion
+notion-client==2.2.1
+
+# 9. GitHub
+PyGithub==2.5.0
