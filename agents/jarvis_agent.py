@@ -1116,6 +1116,22 @@ class JarvisAgent:
         except Exception:
             pass
 
+        # Camera & Screen Vision context
+        vision_context = ""
+        try:
+            from services.camera_service import camera_service
+            from services.screen_capture import screen_capture
+            cam_status = camera_service.get_status()
+            scr_status = screen_capture.get_status()
+            if cam_status.get("available"):
+                vision_context += f"\nCamera: Available (last mood: {cam_status.get('last_mood', 'unknown')}, faces: {cam_status.get('face_count', 0)})\n"
+            if scr_status.get("available"):
+                vision_context += f"Screen: Available (active window: {scr_status.get('active_window', 'unknown')})\n"
+            if vision_context:
+                vision_context = f"\nVision Capabilities:\n{vision_context}You can ask Abdullah 'Mujhe dekh sakte ho?' or 'Screen dekho' to activate camera/screen analysis.\n"
+        except Exception:
+            pass
+
         # Load dynamic summarized context if available
         summary_context = ""
         if hasattr(self, "conversation_summary") and self.conversation_summary:
@@ -1198,6 +1214,7 @@ Living Memory About User (Learned Organically from Conversations & Bio-Data):
 {recalled_memory_block}
 {soul_context}
 {skill_context}
+{vision_context}
 {speaker_directive}
 {summary_context}{recent_history}
 

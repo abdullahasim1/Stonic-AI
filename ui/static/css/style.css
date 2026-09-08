@@ -5794,3 +5794,223 @@ body.theme-light .command-input-box::placeholder {
     background: #6b7280;
     margin-left: 4px;
 }
+
+/* ==========================================
+   CAMERA & SCREEN VISION
+   ========================================== */
+
+.camera-modal-box {
+    max-width: 560px;
+    width: 95vw;
+}
+
+.camera-modal-body {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    max-height: 70vh;
+    overflow-y: auto;
+    padding: 4px;
+}
+
+.camera-live-feed,
+.screen-live-feed {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16/9;
+    background: var(--bg-base);
+    border: 1px solid var(--border-card);
+    border-radius: 8px;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 10px;
+}
+
+.camera-modal-img,
+.screen-modal-img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: none;
+}
+
+.camera-modal-placeholder,
+.screen-modal-placeholder {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    color: var(--text-muted);
+    font-size: 12px;
+}
+
+.camera-modal-placeholder i,
+.screen-modal-placeholder i {
+    font-size: 32px;
+    opacity: 0.3;
+}
+
+.camera-modal-controls,
+.screen-modal-controls {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 8px;
+}
+
+.camera-face-info,
+.screen-window-info {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+}
+
+.camera-start-btn {
+    border-color: rgba(16, 185, 129, 0.5);
+    color: #10b981;
+}
+
+.camera-stop-btn {
+    border-color: rgba(239, 68, 68, 0.5);
+    color: #ef4444;
+}
+
+.quick-analysis-chips {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+/* Camera Vision in Media Panel */
+.camera-vision-container {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    display: none;
+    flex-direction: column;
+    background: #000;
+    z-index: 10;
+}
+
+.camera-vision-container:not(.hidden) {
+    display: flex;
+}
+
+.camera-feed-img {
+    width: 100%;
+    flex: 1;
+    object-fit: contain;
+}
+
+.camera-controls-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px;
+    background: rgba(0, 0, 0, 0.8);
+    border-top: 1px solid var(--border-card);
+}
+
+.camera-ctrl-btn {
+    width: 36px;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--border-card);
+    border-radius: 50%;
+    background: var(--bg-card);
+    color: var(--text-primary);
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.camera-ctrl-btn:hover {
+    background: var(--neon-cyan);
+    color: #fff;
+    border-color: var(--neon-cyan);
+}
+
+.camera-status-badge {
+    margin-left: auto;
+    font-family: var(--font-code);
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--text-muted);
+    padding: 4px 8px;
+    background: rgba(0, 0, 0, 0.5);
+    border-radius: 4px;
+}
+
+/* Screen Capture in Media Panel */
+.screen-capture-container {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    display: none;
+    flex-direction: column;
+    background: #000;
+    z-index: 10;
+}
+
+.screen-capture-container:not(.hidden) {
+    display: flex;
+}
+
+.screen-capture-img {
+    width: 100%;
+    flex: 1;
+    object-fit: contain;
+}
+
+.screen-controls-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px;
+    background: rgba(0, 0, 0, 0.8);
+    border-top: 1px solid var(--border-card);
+}
+
+.screen-ctrl-btn {
+    padding: 6px 12px;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    border: 1px solid var(--border-card);
+    border-radius: 6px;
+    background: var(--bg-card);
+    color: var(--text-primary);
+    font-size: 11px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.screen-ctrl-btn:hover {
+    background: var(--neon-cyan);
+    color: #fff;
+    border-color: var(--neon-cyan);
+}
+
+.screen-window-badge {
+    margin-left: auto;
+    font-family: var(--font-code);
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--text-muted);
+    padding: 4px 8px;
+    background: rgba(0, 0, 0, 0.5);
+    border-radius: 4px;
+    max-width: 200px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}

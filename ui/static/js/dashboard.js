@@ -39,6 +39,7 @@ import {
 } from "./modules/agent_town.js";
 import { initWhiteboard } from "./modules/whiteboard.js";
 import { initPhoneControl, setupPhoneTapHandler } from "./modules/phone_control.js";
+import { initCameraControl } from "./modules/camera_control.js";
 import { initCodeRunner } from "./modules/code_runner.js";
 import { initCommunicationHub } from "./modules/communication.js";
 import { initMediaLink } from "./modules/media_link.js";
@@ -581,6 +582,7 @@ function init() {
     initMediaLink((cmd) => sendCommand(cmd, callbacks)),
   );
   safeRun("Phone Control", () => initPhoneControl());
+  safeRun("Camera Control", () => initCameraControl());
 
   // 6. Analytics, Reports & Task Monitoring
   safeRun("Analytics", initAnalyticsDashboard);

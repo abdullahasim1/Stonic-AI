@@ -41,6 +41,10 @@ export function setupCircuitModals(onSendCommand, onSyncCircuits) {
     document.getElementById("modal-phone").style.display = "flex";
   });
 
+  document.getElementById("toggle-cam-btn")?.addEventListener("click", () => {
+    document.getElementById("modal-camera").style.display = "flex";
+  });
+
   document
     .getElementById("btn-open-whiteboard")
     ?.addEventListener("click", () => {
