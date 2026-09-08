@@ -35,6 +35,11 @@ from services.browser_automation import browser
 from services.auto_agent import auto_agent
 from services.voice_input import voice_input
 from services.api_integrations import gmail, calendar_api, whatsapp_business, spotify, weather, news, maps, telegram, notion, github
+from services.super_features import (
+    chat_memory, smart_replies, voice_history, learning_dashboard,
+    task_manager, daily_report, password_generator, image_generator,
+    doc_summarizer, notification_center, activity_monitor
+)
 
 # ==========================================
 # SECURITY: API Key Authentication Middleware
@@ -2383,6 +2388,232 @@ async def api_github_create_issue(payload: dict = Body(...)):
 async def api_github_pulls(repo: str):
     """Get pull requests."""
     result = github.get_pull_requests(repo)
+    return JSONResponse(content=result)
+
+# ==========================================
+# SUPER FEATURES - AI MEMORY & CHAT
+# ==========================================
+
+@app.post("/api/chat/save")
+async def api_chat_save(payload: dict = Body(...)):
+    role = payload.get("role", "user")
+    content = payload.get("content", "")
+    session_id = payload.get("session_id", "default")
+    result = chat_memory.save_message(role, content, session_id)
+    return JSONResponse(content=result)
+
+@app.get("/api/chat/history")
+async def api_chat_history(session_id: str = "default", limit: int = 50):
+    result = chat_memory.get_history(session_id, limit)
+    return JSONResponse(content=result)
+
+@app.post("/api/chat/search")
+async def api_chat_search(payload: dict = Body(...)):
+    query = payload.get("query", "")
+    result = chat_memory.search_chats(query)
+    return JSONResponse(content=result)
+
+@app.get("/api/chat/stats")
+async def api_chat_stats():
+    result = chat_memory.get_chat_stats()
+    return JSONResponse(content=result)
+
+# ==========================================
+# SMART REPLY SUGGESTIONS
+# ==========================================
+
+@app.post("/api/smart-replies")
+async def api_smart_replies(payload: dict = Body(...)):
+    context = payload.get("context", "")
+    result = smart_replies.get_suggestions(context)
+    return JSONResponse(content=result)
+
+# ==========================================
+# VOICE COMMAND HISTORY
+# ==========================================
+
+@app.post("/api/voice/history/save")
+async def api_voice_history_save(payload: dict = Body(...)):
+    command = payload.get("command", "")
+    response = payload.get("response", "")
+    duration_ms = payload.get("duration_ms", 0)
+    success = payload.get("success", True)
+    result = voice_history.save_command(command, response, duration_ms, success)
+    return JSONResponse(content=result)
+
+@app.get("/api/voice/history")
+async def api_voice_history(limit: int = 20):
+    result = voice_history.get_history(limit)
+    return JSONResponse(content=result)
+
+@app.get("/api/voice/frequent")
+async def api_voice_frequent():
+    result = voice_history.get_frequent_commands()
+    return JSONResponse(content=result)
+
+@app.get("/api/voice/repeat")
+async def api_voice_repeat():
+    result = voice_history.repeat_last()
+    return JSONResponse(content=result)
+
+# ==========================================
+# AI LEARNING DASHBOARD
+# ==========================================
+
+@app.post("/api/learning/log")
+async def api_learning_log(payload: dict = Body(...)):
+    metric = payload.get("metric", "")
+    value = payload.get("value", 0)
+    result = learning_dashboard.log_metric(metric, value)
+    return JSONResponse(content=result)
+
+@app.get("/api/learning/metrics")
+async def api_learning_metrics(days: int = 7):
+    result = learning_dashboard.get_metrics(days)
+    return JSONResponse(content=result)
+
+@app.get("/api/learning/score")
+async def api_learning_score():
+    result = learning_dashboard.get_learning_score()
+    return JSONResponse(content=result)
+
+# ==========================================
+# TASK MANAGER
+# ==========================================
+
+@app.post("/api/tasks/create")
+async def api_tasks_create(payload: dict = Body(...)):
+    title = payload.get("title", "")
+    description = payload.get("description", "")
+    priority = payload.get("priority", "medium")
+    due_date = payload.get("due_date", "")
+    tags = payload.get("tags", [])
+    result = task_manager.create_task(title, description, priority, due_date, tags)
+    return JSONResponse(content=result)
+
+@app.get("/api/tasks")
+async def api_tasks(status: str = None, priority: str = None):
+    result = task_manager.get_tasks(status, priority)
+    return JSONResponse(content=result)
+
+@app.post("/api/tasks/complete/{task_id}")
+async def api_tasks_complete(task_id: int):
+    result = task_manager.complete_task(task_id)
+    return JSONResponse(content=result)
+
+@app.delete("/api/tasks/{task_id}")
+async def api_tasks_delete(task_id: int):
+    result = task_manager.delete_task(task_id)
+    return JSONResponse(content=result)
+
+@app.get("/api/tasks/stats")
+async def api_tasks_stats():
+    result = task_manager.get_task_stats()
+    return JSONResponse(content=result)
+
+# ==========================================
+# DAILY REPORT
+# ==========================================
+
+@app.get("/api/reports/daily")
+async def api_reports_daily():
+    result = daily_report.generate_report()
+    return JSONResponse(content=result)
+
+# ==========================================
+# PASSWORD GENERATOR
+# ==========================================
+
+@app.post("/api/passwords/generate")
+async def api_passwords_generate(payload: dict = Body(...)):
+    length = payload.get("length", 16)
+    include_symbols = payload.get("include_symbols", True)
+    result = password_generator.generate(length, include_symbols)
+    return JSONResponse(content=result)
+
+@app.post("/api/passwords/save")
+async def api_passwords_save(payload: dict = Body(...)):
+    site = payload.get("site", "")
+    username = payload.get("username", "")
+    password = payload.get("password", "")
+    notes = payload.get("notes", "")
+    result = password_generator.save_password(site, username, password, notes)
+    return JSONResponse(content=result)
+
+@app.get("/api/passwords/sites")
+async def api_passwords_sites():
+    result = password_generator.get_saved_sites()
+    return JSONResponse(content=result)
+
+# ==========================================
+# IMAGE GENERATION
+# ==========================================
+
+@app.post("/api/image/generate")
+async def api_image_generate(payload: dict = Body(...)):
+    description = payload.get("description", "")
+    result = image_generator.generate_prompt(description)
+    return JSONResponse(content=result)
+
+@app.get("/api/image/suggestions")
+async def api_image_suggestions(style: str = "general"):
+    result = image_generator.get_suggestions(style)
+    return JSONResponse(content=result)
+
+# ==========================================
+# DOCUMENT SUMMARY
+# ==========================================
+
+@app.post("/api/docs/summarize")
+async def api_docs_summarize(payload: dict = Body(...)):
+    text = payload.get("text", "")
+    max_length = payload.get("max_length", 200)
+    result = doc_summarizer.summarize_text(text, max_length)
+    return JSONResponse(content=result)
+
+# ==========================================
+# NOTIFICATION CENTER
+# ==========================================
+
+@app.post("/api/notifications/add")
+async def api_notifications_add(payload: dict = Body(...)):
+    title = payload.get("title", "")
+    message = payload.get("message", "")
+    category = payload.get("category", "info")
+    priority = payload.get("priority", "normal")
+    result = notification_center.add(title, message, category, priority)
+    return JSONResponse(content=result)
+
+@app.get("/api/notifications")
+async def api_notifications(unread_only: bool = False):
+    result = notification_center.get_all(unread_only)
+    return JSONResponse(content=result)
+
+@app.post("/api/notifications/read/{notif_id}")
+async def api_notifications_read(notif_id: int):
+    result = notification_center.mark_read(notif_id)
+    return JSONResponse(content=result)
+
+@app.delete("/api/notifications")
+async def api_notifications_clear():
+    result = notification_center.clear()
+    return JSONResponse(content=result)
+
+# ==========================================
+# ACTIVITY MONITOR
+# ==========================================
+
+@app.post("/api/activity/log")
+async def api_activity_log(payload: dict = Body(...)):
+    activity_type = payload.get("activity_type", "")
+    details = payload.get("details", "")
+    duration = payload.get("duration", 0)
+    result = activity_monitor.log_activity(activity_type, details, duration)
+    return JSONResponse(content=result)
+
+@app.get("/api/activity/today")
+async def api_activity_today():
+    result = activity_monitor.get_today_activity()
     return JSONResponse(content=result)
 
 if __name__ == "__main__":
