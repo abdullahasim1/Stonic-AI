@@ -30,6 +30,7 @@ from services.camera_service import camera_service
 from services.screen_capture import screen_capture
 from services.whatsapp_service import whatsapp
 from services.reminder_service import reminder_service
+from services.desktop_automation import desktop
 
 # ==========================================
 # SECURITY: API Key Authentication Middleware
@@ -1449,6 +1450,225 @@ async def api_reminders_natural(payload: dict = Body(...)):
     if not text:
         return JSONResponse(content={"error": "text required"}, status_code=400)
     result = reminder_service.parse_and_create(text, whatsapp)
+    return JSONResponse(content=result)
+
+# ==========================================
+# DESKTOP AUTOMATION ENDPOINTS
+# ==========================================
+
+@app.get("/api/desktop/status")
+async def api_desktop_status():
+    """Get desktop automation status."""
+    info = desktop.get_system_info()
+    return JSONResponse(content=info)
+
+@app.post("/api/desktop/command")
+async def api_desktop_command(payload: dict = Body(...)):
+    """Run any shell command."""
+    cmd = payload.get("command", "")
+    if not cmd:
+        return JSONResponse(content={"error": "command required"}, status_code=400)
+    result = desktop.run_command(cmd)
+    return JSONResponse(content=result)
+
+@app.post("/api/desktop/file/read")
+async def api_desktop_file_read(payload: dict = Body(...)):
+    """Read file contents."""
+    path = payload.get("path", "")
+    if not path:
+        return JSONResponse(content={"error": "path required"}, status_code=400)
+    result = desktop.read_file(path)
+    return JSONResponse(content=result)
+
+@app.post("/api/desktop/file/write")
+async def api_desktop_file_write(payload: dict = Body(...)):
+    """Write to file."""
+    path = payload.get("path", "")
+    content = payload.get("content", "")
+    append = payload.get("append", False)
+    if not path:
+        return JSONResponse(content={"error": "path required"}, status_code=400)
+    result = desktop.write_file(path, content, append)
+    return JSONResponse(content=result)
+
+@app.post("/api/desktop/file/create")
+async def api_desktop_file_create(payload: dict = Body(...)):
+    """Create a new file."""
+    path = payload.get("path", "")
+    content = payload.get("content", "")
+    if not path:
+        return JSONResponse(content={"error": "path required"}, status_code=400)
+    result = desktop.create_file(path, content)
+    return JSONResponse(content=result)
+
+@app.post("/api/desktop/file/delete")
+async def api_desktop_file_delete(payload: dict = Body(...)):
+    """Delete a file or folder."""
+    path = payload.get("path", "")
+    if not path:
+        return JSONResponse(content={"error": "path required"}, status_code=400)
+    result = desktop.delete_file(path)
+    return JSONResponse(content=result)
+
+@app.post("/api/desktop/file/move")
+async def api_desktop_file_move(payload: dict = Body(...)):
+    """Move/rename a file."""
+    source = payload.get("source", "")
+    destination = payload.get("destination", "")
+    if not source or not destination:
+        return JSONResponse(content={"error": "source and destination required"}, status_code=400)
+    result = desktop.move_file(source, destination)
+    return JSONResponse(content=result)
+
+@app.post("/api/desktop/file/copy")
+async def api_desktop_file_copy(payload: dict = Body(...)):
+    """Copy a file."""
+    source = payload.get("source", "")
+    destination = payload.get("destination", "")
+    if not source or not destination:
+        return JSONResponse(content={"error": "source and destination required"}, status_code=400)
+    result = desktop.copy_file(source, destination)
+    return JSONResponse(content=result)
+
+@app.post("/api/desktop/folder/create")
+async def api_desktop_folder_create(payload: dict = Body(...)):
+    """Create a directory."""
+    path = payload.get("path", "")
+    if not path:
+        return JSONResponse(content={"error": "path required"}, status_code=400)
+    result = desktop.create_folder(path)
+    return JSONResponse(content=result)
+
+@app.post("/api/desktop/folder/list")
+async def api_desktop_folder_list(payload: dict = Body(...)):
+    """List folder contents."""
+    path = payload.get("path", "~")
+    show_hidden = payload.get("show_hidden", False)
+    result = desktop.list_folder(path, show_hidden)
+    return JSONResponse(content=result)
+
+@app.post("/api/desktop/folder/search")
+async def api_desktop_folder_search(payload: dict = Body(...)):
+    """Search for files."""
+    path = payload.get("path", "~")
+    pattern = payload.get("pattern", "*")
+    result = desktop.search_files(path, pattern)
+    return JSONResponse(content=result)
+
+@app.post("/api/desktop/browser/open")
+async def api_desktop_browser_open(payload: dict = Body(...)):
+    """Open URL in browser."""
+    url = payload.get("url", "")
+    if not url:
+        return JSONResponse(content={"error": "url required"}, status_code=400)
+    result = desktop.open_url(url)
+    return JSONResponse(content=result)
+
+@app.post("/api/desktop/app/open")
+async def api_desktop_app_open(payload: dict = Body(...)):
+    """Open an application."""
+    app_name = payload.get("app", "")
+    if not app_name:
+        return JSONResponse(content={"error": "app name required"}, status_code=400)
+    result = desktop.open_app(app_name)
+    return JSONResponse(content=result)
+
+@app.post("/api/desktop/app/close")
+async def api_desktop_app_close(payload: dict = Body(...)):
+    """Close an application."""
+    app_name = payload.get("app", "")
+    if not app_name:
+        return JSONResponse(content={"error": "app name required"}, status_code=400)
+    result = desktop.close_app(app_name)
+    return JSONResponse(content=result)
+
+@app.get("/api/desktop/windows")
+async def api_desktop_windows():
+    """List open windows."""
+    result = desktop.list_windows()
+    return JSONResponse(content=result)
+
+@app.post("/api/desktop/clipboard/get")
+async def api_desktop_clipboard_get():
+    """Get clipboard content."""
+    result = desktop.get_clipboard()
+    return JSONResponse(content=result)
+
+@app.post("/api/desktop/clipboard/set")
+async def api_desktop_clipboard_set(payload: dict = Body(...)):
+    """Set clipboard content."""
+    text = payload.get("text", "")
+    result = desktop.set_clipboard(text)
+    return JSONResponse(content=result)
+
+@app.post("/api/desktop/screenshot")
+async def api_desktop_screenshot():
+    """Take a screenshot."""
+    result = desktop.take_screenshot()
+    return JSONResponse(content=result)
+
+@app.post("/api/desktop/click")
+async def api_desktop_click(payload: dict = Body(...)):
+    """Click at coordinates."""
+    x = payload.get("x", 0)
+    y = payload.get("y", 0)
+    button = payload.get("button", "left")
+    result = desktop.click_at(x, y, button)
+    return JSONResponse(content=result)
+
+@app.post("/api/desktop/type")
+async def api_desktop_type(payload: dict = Body(...)):
+    """Type text."""
+    text = payload.get("text", "")
+    if not text:
+        return JSONResponse(content={"error": "text required"}, status_code=400)
+    result = desktop.type_text(text)
+    return JSONResponse(content=result)
+
+@app.post("/api/desktop/key")
+async def api_desktop_key(payload: dict = Body(...)):
+    """Press a key."""
+    key = payload.get("key", "")
+    if not key:
+        return JSONResponse(content={"error": "key required"}, status_code=400)
+    result = desktop.press_key(key)
+    return JSONResponse(content=result)
+
+@app.post("/api/desktop/hotkey")
+async def api_desktop_hotkey(payload: dict = Body(...)):
+    """Press key combination."""
+    keys = payload.get("keys", [])
+    if not keys:
+        return JSONResponse(content={"error": "keys required"}, status_code=400)
+    result = desktop.hotkey(*keys)
+    return JSONResponse(content=result)
+
+@app.post("/api/desktop/volume")
+async def api_desktop_volume(payload: dict = Body(...)):
+    """Set volume."""
+    percent = payload.get("percent", 50)
+    result = desktop.set_volume(percent)
+    return JSONResponse(content=result)
+
+@app.get("/api/desktop/volume")
+async def api_desktop_volume_get():
+    """Get volume."""
+    result = desktop.get_volume()
+    return JSONResponse(content=result)
+
+@app.post("/api/desktop/processes")
+async def api_desktop_processes(payload: dict = Body(...)):
+    """Get running processes."""
+    limit = payload.get("limit", 10)
+    result = desktop.get_processes(limit)
+    return JSONResponse(content=result)
+
+@app.post("/api/desktop/process/kill")
+async def api_desktop_process_kill(payload: dict = Body(...)):
+    """Kill a process."""
+    pid = payload.get("pid")
+    name = payload.get("name")
+    result = desktop.kill_process(pid, name)
     return JSONResponse(content=result)
 
 if __name__ == "__main__":
