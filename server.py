@@ -28,6 +28,8 @@ from services.screen_mirror import screen_mirror
 from services.notification_relay import notification_relay
 from services.camera_service import camera_service
 from services.screen_capture import screen_capture
+from services.whatsapp_service import whatsapp
+from services.reminder_service import reminder_service
 
 # ==========================================
 # SECURITY: API Key Authentication Middleware
@@ -1299,6 +1301,154 @@ async def api_stonic_see_camera():
             "frame": result["frame"],
             "message": "Camera captured. Send to Gemini for mood/face analysis.",
         })
+    return JSONResponse(content=result)
+
+# ==========================================
+# WHATSAPP AUTOMATION ENDPOINTS
+# ==========================================
+
+@app.get("/api/whatsapp/status")
+async def api_whatsapp_status():
+    """Get WhatsApp automation status."""
+    status = whatsapp.get_status()
+    return JSONResponse(content=status)
+
+@app.post("/api/whatsapp/send")
+async def api_whatsapp_send(payload: dict = Body(...)):
+    """Send WhatsApp message."""
+    phone = payload.get("phone", "")
+    message = payload.get("message", "")
+    if not phone or not message:
+        return JSONResponse(content={"error": "phone and message required"}, status_code=400)
+    result = whatsapp.send_message(phone, message)
+    return JSONResponse(content=result)
+
+@app.post("/api/whatsapp/open")
+async def api_whatsapp_open(payload: dict = Body(...)):
+    """Open WhatsApp chat."""
+    phone = payload.get("phone")
+    name = payload.get("name")
+    result = whatsapp.open_chat(phone=phone, name=name)
+    return JSONResponse(content=result)
+
+@app.get("/api/whatsapp/notifications")
+async def api_whatsapp_notifications():
+    """Read WhatsApp notifications."""
+    limit = request.query_params.get("limit", 5)
+    result = whatsapp.read_notifications(int(limit))
+    return JSONResponse(content=result)
+
+@app.get("/api/whatsapp/last-message")
+async def api_whatsapp_last_message():
+    """Get last WhatsApp message."""
+    result = whatsapp.get_last_message()
+    return JSONResponse(content=result)
+
+@app.get("/api/whatsapp/history")
+async def api_whatsapp_history():
+    """Get WhatsApp chat history."""
+    phone = request.query_params.get("phone")
+    limit = request.query_params.get("limit", 20)
+    history = whatsapp.get_chat_history(phone=phone, limit=int(limit))
+    return JSONResponse(content={"history": history})
+
+@app.post("/api/whatsapp/contact")
+async def api_whatsapp_contact(payload: dict = Body(...)):
+    """Save contact for quick access."""
+    name = payload.get("name", "")
+    phone = payload.get("phone", "")
+    if not name or not phone:
+        return JSONResponse(content={"error": "name and phone required"}, status_code=400)
+    result = whatsapp.save_contact(name, phone)
+    return JSONResponse(content=result)
+
+@app.get("/api/whatsapp/contacts")
+async def api_whatsapp_contacts():
+    """List saved contacts."""
+    result = whatsapp.list_contacts()
+    return JSONResponse(content=result)
+
+@app.post("/api/whatsapp/command")
+async def api_whatsapp_command(payload: dict = Body(...)):
+    """Parse natural language WhatsApp command."""
+    text = payload.get("text", "")
+    if not text:
+        return JSONResponse(content={"error": "text required"}, status_code=400)
+    result = whatsapp.parse_command(text)
+    if result:
+        if result["action"] == "send":
+            send_result = whatsapp.send_message(result["phone"], result["message"])
+            return JSONResponse(content={"parsed": result, "result": send_result})
+        elif result["action"] == "open":
+            open_result = whatsapp.open_chat(phone=result.get("phone"), name=result.get("name"))
+            return JSONResponse(content={"parsed": result, "result": open_result})
+        elif result["action"] == "reminder":
+            reminder_result = reminder_service.create_reminder(
+                result["phone"], result["message"], result["time"], contact_name=result.get("name", "")
+            )
+            return JSONResponse(content={"parsed": result, "result": reminder_result})
+    return JSONResponse(content={"error": "Could not parse command"}, status_code=400)
+
+# ==========================================
+# REMINDER ENDPOINTS
+# ==========================================
+
+@app.get("/api/reminders/status")
+async def api_reminders_status():
+    """Get reminder service status."""
+    status = reminder_service.get_status()
+    return JSONResponse(content=status)
+
+@app.get("/api/reminders/pending")
+async def api_reminders_pending():
+    """Get all pending reminders."""
+    reminders = reminder_service.get_pending()
+    return JSONResponse(content={"reminders": reminders})
+
+@app.get("/api/reminders/upcoming")
+async def api_reminders_upcoming():
+    """Get reminders due in next 24 hours."""
+    hours = request.query_params.get("hours", 24)
+    reminders = reminder_service.get_upcoming(int(hours))
+    return JSONResponse(content={"reminders": reminders})
+
+@app.post("/api/reminders/create")
+async def api_reminders_create(payload: dict = Body(...)):
+    """Create a reminder."""
+    phone = payload.get("phone", "")
+    message = payload.get("message", "")
+    remind_at = payload.get("time", "")
+    contact_name = payload.get("contact_name", "")
+    recurring = payload.get("recurring")
+
+    if not phone or not message or not remind_at:
+        return JSONResponse(content={"error": "phone, message, and time required"}, status_code=400)
+
+    result = reminder_service.create_reminder(phone, message, remind_at, contact_name=contact_name, recurring=recurring)
+    return JSONResponse(content=result)
+
+@app.post("/api/reminders/cancel")
+async def api_reminders_cancel(payload: dict = Body(...)):
+    """Cancel a reminder."""
+    reminder_id = payload.get("id", "")
+    if not reminder_id:
+        return JSONResponse(content={"error": "reminder id required"}, status_code=400)
+    result = reminder_service.cancel(reminder_id)
+    return JSONResponse(content=result)
+
+@app.post("/api/reminders/cancel-all")
+async def api_reminders_cancel_all():
+    """Cancel all pending reminders."""
+    result = reminder_service.cancel_all()
+    return JSONResponse(content=result)
+
+@app.post("/api/reminders/natural")
+async def api_reminders_natural(payload: dict = Body(...)):
+    """Create reminder from natural language."""
+    text = payload.get("text", "")
+    if not text:
+        return JSONResponse(content={"error": "text required"}, status_code=400)
+    result = reminder_service.parse_and_create(text, whatsapp)
     return JSONResponse(content=result)
 
 if __name__ == "__main__":
