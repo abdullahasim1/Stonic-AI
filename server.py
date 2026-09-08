@@ -38,7 +38,9 @@ from services.api_integrations import gmail, calendar_api, whatsapp_business, sp
 from services.super_features import (
     chat_memory, smart_replies, voice_history, learning_dashboard,
     task_manager, daily_report, password_generator, image_generator,
-    doc_summarizer, notification_center, activity_monitor
+    doc_summarizer, notification_center, activity_monitor,
+    app_usage_tracker, call_log, sms_automation, battery_optimizer,
+    photo_sync, location_tracker, tab_manager, youtube_control
 )
 
 # ==========================================
@@ -2614,6 +2616,74 @@ async def api_activity_log(payload: dict = Body(...)):
 @app.get("/api/activity/today")
 async def api_activity_today():
     result = activity_monitor.get_today_activity()
+    return JSONResponse(content=result)
+
+# ==========================================
+# PHONE FEATURES (5-10)
+# ==========================================
+
+@app.get("/api/phone/app-usage")
+async def api_phone_app_usage():
+    result = app_usage_tracker.get_usage()
+    return JSONResponse(content=result)
+
+@app.get("/api/phone/calls")
+async def api_phone_calls(limit: int = 10):
+    result = call_log.get_recent_calls(limit)
+    return JSONResponse(content=result)
+
+@app.post("/api/phone/sms/send")
+async def api_phone_sms_send(payload: dict = Body(...)):
+    number = payload.get("number", "")
+    message = payload.get("message", "")
+    result = sms_automation.send_sms(number, message)
+    return JSONResponse(content=result)
+
+@app.get("/api/phone/sms")
+async def api_phone_sms(limit: int = 10):
+    result = sms_automation.get_recent_sms(limit)
+    return JSONResponse(content=result)
+
+@app.get("/api/phone/battery")
+async def api_phone_battery():
+    result = battery_optimizer.get_battery_status()
+    return JSONResponse(content=result)
+
+@app.get("/api/phone/photos")
+async def api_phone_photos(limit: int = 10):
+    result = photo_sync.get_recent_photos(limit)
+    return JSONResponse(content=result)
+
+@app.post("/api/phone/photo/pull")
+async def api_phone_photo_pull(payload: dict = Body(...)):
+    filename = payload.get("filename", "")
+    result = photo_sync.pull_photo(filename)
+    return JSONResponse(content=result)
+
+@app.get("/api/phone/location")
+async def api_phone_location():
+    result = location_tracker.get_location()
+    return JSONResponse(content=result)
+
+# ==========================================
+# BROWSER FEATURES (11-15)
+# ==========================================
+
+@app.get("/api/browser/tabs")
+async def api_browser_tabs():
+    result = tab_manager.get_chrome_tabs()
+    return JSONResponse(content=result)
+
+@app.post("/api/youtube/search")
+async def api_youtube_search(payload: dict = Body(...)):
+    query = payload.get("query", "")
+    result = youtube_control.search_and_play(query)
+    return JSONResponse(content=result)
+
+@app.post("/api/youtube/channel")
+async def api_youtube_channel(payload: dict = Body(...)):
+    channel = payload.get("channel", "")
+    result = youtube_control.open_channel(channel)
     return JSONResponse(content=result)
 
 if __name__ == "__main__":

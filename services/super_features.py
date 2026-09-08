@@ -764,3 +764,293 @@ class ActivityMonitor:
 
 
 activity_monitor = ActivityMonitor()
+
+
+# ==========================================
+# 5. APP USAGE TRACKER
+# ==========================================
+
+class AppUsageTracker:
+    """Track phone app usage via ADB."""
+
+    def __init__(self):
+        pass
+
+    def get_usage(self) -> Dict:
+        try:
+            import subprocess
+            result = subprocess.run(
+                ["adb", "shell", "dumpsys", "usagestats"],
+                capture_output=True, text=True, timeout=10
+            )
+            apps = []
+            for line in result.stdout.split("\n"):
+                if "package=" in line:
+                    pkg = line.split("package=")[1].split()[0] if "package=" in line else ""
+                    if pkg and pkg not in [a["package"] for a in apps]:
+                        apps.append({"package": pkg, "usage_time": 0})
+            return {"success": True, "apps": apps[:20], "total": len(apps)}
+        except Exception as e:
+            return {"success": False, "error": str(e), "apps": []}
+
+
+app_usage_tracker = AppUsageTracker()
+
+
+# ==========================================
+# 6. CALL LOG INTEGRATION
+# ==========================================
+
+class CallLogIntegration:
+    """Get recent and missed calls from phone."""
+
+    def __init__(self):
+        pass
+
+    def get_recent_calls(self, limit: int = 10) -> Dict:
+        try:
+            import subprocess
+            result = subprocess.run(
+                ["adb", "shell", "content", "query", "--uri", "content://call_log/calls",
+                 "--sort", "date DESC", "--projection", "number:name:type:date:duration"],
+                capture_output=True, text=True, timeout=10
+            )
+            calls = []
+            for line in result.stdout.split("\n"):
+                if "Row:" in line:
+                    calls.append({"raw": line})
+            return {"success": True, "calls": calls[:limit], "count": len(calls)}
+        except Exception as e:
+            return {"success": False, "error": str(e), "calls": []}
+
+
+call_log = CallLogIntegration()
+
+
+# ==========================================
+# 7. SMS AUTOMATION
+# ==========================================
+
+class SMSAutomation:
+    """Send and read SMS via ADB."""
+
+    def __init__(self):
+        pass
+
+    def send_sms(self, number: str, message: str) -> Dict:
+        try:
+            import subprocess
+            result = subprocess.run(
+                ["adb", "shell", "am", "start", "-a", "android.intent.action.SENDTO",
+                 "-d", f"sms:{number}", "--es", "sms_body", message, "--ez", "exit_on_sent", "true"],
+                capture_output=True, text=True, timeout=10
+            )
+            return {"success": True, "number": number, "message": message}
+        except Exception as e:
+            return {"success": False, "error": str(e)}
+
+    def get_recent_sms(self, limit: int = 10) -> Dict:
+        try:
+            import subprocess
+            result = subprocess.run(
+                ["adb", "shell", "content", "query", "--uri", "content://sms/inbox",
+                 "--sort", "date DESC", "--projection", "address:body:date:read"],
+                capture_output=True, text=True, timeout=10
+            )
+            messages = []
+            for line in result.stdout.split("\n"):
+                if "Row:" in line:
+                    messages.append({"raw": line})
+            return {"success": True, "messages": messages[:limit]}
+        except Exception as e:
+            return {"success": False, "error": str(e)}
+
+
+sms_automation = SMSAutomation()
+
+
+# ==========================================
+# 8. BATTERY OPTIMIZER
+# ==========================================
+
+class BatteryOptimizer:
+    """Monitor and optimize phone battery."""
+
+    def __init__(self):
+        pass
+
+    def get_battery_status(self) -> Dict:
+        try:
+            import subprocess
+            result = subprocess.run(
+                ["adb", "shell", "dumpsys", "battery"],
+                capture_output=True, text=True, timeout=10
+            )
+            info = {}
+            for line in result.stdout.split("\n"):
+                if ":" in line:
+                    key, val = line.strip().split(":", 1)
+                    info[key.strip()] = val.strip()
+
+            level = int(info.get("level", 0))
+            status = info.get("status", "Unknown")
+            temp = info.get("temperature", "N/A")
+
+            tips = []
+            if level < 20:
+                tips.append("Battery low! Activate power saving mode")
+            if level < 50:
+                tips.append("Reduce screen brightness")
+            if temp != "N/A" and int(temp) > 350:
+                tips.append("Phone is overheating - let it cool down")
+
+            return {
+                "success": True,
+                "level": level,
+                "status": status,
+                "temperature": temp,
+                "plugged": info.get("plugged", "N/A"),
+                "tips": tips
+            }
+        except Exception as e:
+            return {"success": False, "error": str(e)}
+
+
+battery_optimizer = BatteryOptimizer()
+
+
+# ==========================================
+# 9. PHOTO SYNC
+# ==========================================
+
+class PhotoSync:
+    """Sync phone photos to PC."""
+
+    def __init__(self):
+        self.sync_dir = Path("/home/abdullahasim/Jarvis AI/data/photos")
+        self.sync_dir.mkdir(parents=True, exist_ok=True)
+
+    def get_recent_photos(self, limit: int = 10) -> Dict:
+        try:
+            import subprocess
+            result = subprocess.run(
+                ["adb", "shell", "ls", "-t", "/sdcard/DCIM/Camera/"],
+                capture_output=True, text=True, timeout=10
+            )
+            files = [f.strip() for f in result.stdout.strip().split("\n") if f.strip()]
+            return {"success": True, "photos": files[:limit], "total": len(files)}
+        except Exception as e:
+            return {"success": False, "error": str(e), "photos": []}
+
+    def pull_photo(self, filename: str) -> Dict:
+        try:
+            import subprocess
+            remote = f"/sdcard/DCIM/Camera/{filename}"
+            local = str(self.sync_dir / filename)
+            result = subprocess.run(
+                ["adb", "pull", remote, local],
+                capture_output=True, text=True, timeout=30
+            )
+            return {"success": True, "local_path": local, "filename": filename}
+        except Exception as e:
+            return {"success": False, "error": str(e)}
+
+
+photo_sync = PhotoSync()
+
+
+# ==========================================
+# 10. LOCATION TRACKER
+# ==========================================
+
+class LocationTracker:
+    """Get phone GPS location."""
+
+    def __init__(self):
+        pass
+
+    def get_location(self) -> Dict:
+        try:
+            import subprocess
+            result = subprocess.run(
+                ["adb", "shell", "dumpsys", "location"],
+                capture_output=True, text=True, timeout=10
+            )
+            lat, lng = None, None
+            for line in result.stdout.split("\n"):
+                if "last known locations" in line.lower() or "mLastLocation" in line:
+                    if "lat" in line.lower():
+                        parts = line.split("lat=")
+                        if len(parts) > 1:
+                            lat = float(parts[1].split()[0].rstrip(","))
+                    if "lng" in line.lower() or "lon" in line.lower():
+                        parts = line.split("lng=") if "lng=" in line else line.split("lon=")
+                        if len(parts) > 1:
+                            lng = float(parts[1].split()[0].rstrip(","))
+
+            if lat and lng:
+                return {"success": True, "lat": lat, "lng": lng, "source": "gps"}
+            return {"success": False, "error": "Location not available", "lat": None, "lng": None}
+        except Exception as e:
+            return {"success": False, "error": str(e)}
+
+
+location_tracker = LocationTracker()
+
+
+# ==========================================
+# 11. TAB MANAGER
+# ==========================================
+
+class TabManager:
+    """Manage browser tabs."""
+
+    def __init__(self):
+        pass
+
+    def get_chrome_tabs(self) -> Dict:
+        try:
+            import subprocess
+            result = subprocess.run(
+                ["xdotool", "search", "--name", "Chrome"],
+                capture_output=True, text=True, timeout=5
+            )
+            windows = [w.strip() for w in result.stdout.strip().split("\n") if w.strip()]
+            return {"success": True, "windows": windows, "count": len(windows)}
+        except Exception as e:
+            return {"success": False, "error": str(e), "windows": []}
+
+
+tab_manager = TabManager()
+
+
+# ==========================================
+# 16. YOUTUBE CONTROL
+# ==========================================
+
+class YouTubeControl:
+    """Control YouTube playback via browser."""
+
+    def __init__(self):
+        pass
+
+    def search_and_play(self, query: str) -> Dict:
+        try:
+            import webbrowser
+            url = f"https://www.youtube.com/results?search_query={query.replace(' ', '+')}"
+            webbrowser.open(url)
+            return {"success": True, "query": query, "url": url}
+        except Exception as e:
+            return {"success": False, "error": str(e)}
+
+    def open_channel(self, channel: str) -> Dict:
+        try:
+            import webbrowser
+            url = f"https://www.youtube.com/@{channel.replace(' ', '')}"
+            webbrowser.open(url)
+            return {"success": True, "channel": channel, "url": url}
+        except Exception as e:
+            return {"success": False, "error": str(e)}
+
+
+youtube_control = YouTubeControl()
