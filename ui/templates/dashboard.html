@@ -515,6 +515,203 @@
               <!-- Populated by JS -->
             </div>
           </div>
+
+          <!-- 4. Super Features Panel -->
+          <div class="hud-card super-features-card">
+            <span class="hud-bracket-tl"></span><span class="hud-bracket-tr"></span>
+            <span class="hud-bracket-bl"></span><span class="hud-bracket-br"></span>
+            <div class="card-header">
+              <div class="header-left">
+                <span class="hud-bullet bullet-green"></span>
+                <span class="card-title">SUPER FEATURES</span>
+              </div>
+              <div class="header-right">
+                <button class="btn-card-fullscreen" title="Expand"><i class="fas fa-expand"></i></button>
+              </div>
+            </div>
+
+            <!-- Feature Tabs -->
+            <div class="sf-tabs">
+              <button class="sf-tab active" data-sf="tasks" onclick="switchSFTab('tasks')">
+                <i class="fas fa-check-circle"></i> Tasks
+              </button>
+              <button class="sf-tab" data-sf="battery" onclick="switchSFTab('battery')">
+                <i class="fas fa-battery-half"></i> Battery
+              </button>
+              <button class="sf-tab" data-sf="report" onclick="switchSFTab('report')">
+                <i class="fas fa-chart-bar"></i> Report
+              </button>
+              <button class="sf-tab" data-sf="password" onclick="switchSFTab('password')">
+                <i class="fas fa-key"></i> Password
+              </button>
+              <button class="sf-tab" data-sf="youtube" onclick="switchSFTab('youtube')">
+                <i class="fab fa-youtube"></i> YouTube
+              </button>
+              <button class="sf-tab" data-sf="more" onclick="switchSFTab('more')">
+                <i class="fas fa-ellipsis-h"></i> More
+              </button>
+            </div>
+
+            <!-- Feature Panels -->
+            <div class="sf-panels">
+              <!-- Tasks Panel -->
+              <div class="sf-panel active" id="sf-panel-tasks">
+                <div class="sf-panel-header">
+                  <span>Task Manager</span>
+                  <button onclick="showCreateTask()" class="sf-btn sf-btn-sm sf-btn-cyan">+ New</button>
+                </div>
+                <div id="sf-task-list" class="sf-scroll-list"></div>
+                <!-- Create Task Form (hidden by default) -->
+                <div id="sf-create-task" class="sf-form" style="display:none">
+                  <input type="text" id="new-task-title" class="sf-input" placeholder="Task title...">
+                  <select id="new-task-priority" class="sf-select">
+                    <option value="low">Low</option>
+                    <option value="medium" selected>Medium</option>
+                    <option value="high">High</option>
+                  </select>
+                  <div class="sf-form-row">
+                    <button onclick="submitNewTask()" class="sf-btn sf-btn-success">Save</button>
+                    <button onclick="hideCreateTask()" class="sf-btn sf-btn-ghost">Cancel</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Battery Panel -->
+              <div class="sf-panel" id="sf-panel-battery">
+                <div class="sf-panel-header"><span>Phone Battery</span></div>
+                <div id="sf-battery" class="sf-content"></div>
+              </div>
+
+              <!-- Daily Report Panel -->
+              <div class="sf-panel" id="sf-panel-report">
+                <div class="sf-panel-header"><span>Daily Report</span></div>
+                <div id="sf-daily-report" class="sf-content"></div>
+              </div>
+
+              <!-- Password Generator Panel -->
+              <div class="sf-panel" id="sf-panel-password">
+                <div class="sf-panel-header"><span>Password Generator</span></div>
+                <div id="sf-password-gen" class="sf-content"></div>
+              </div>
+
+              <!-- YouTube Panel -->
+              <div class="sf-panel" id="sf-panel-youtube">
+                <div class="sf-panel-header"><span>YouTube Control</span></div>
+                <div id="sf-youtube" class="sf-content"></div>
+              </div>
+
+              <!-- More Features Panel -->
+              <div class="sf-panel" id="sf-panel-more">
+                <div class="sf-panel-header"><span>More Features</span></div>
+                <div class="sf-more-grid">
+                  <div class="sf-more-item" onclick="switchSFTab('learning')">
+                    <i class="fas fa-brain"></i>
+                    <span>Learning</span>
+                  </div>
+                  <div class="sf-more-item" onclick="switchSFTab('location')">
+                    <i class="fas fa-map-marker-alt"></i>
+                    <span>Location</span>
+                  </div>
+                  <div class="sf-more-item" onclick="switchSFTab('calls')">
+                    <i class="fas fa-phone"></i>
+                    <span>Calls</span>
+                  </div>
+                  <div class="sf-more-item" onclick="switchSFTab('sms')">
+                    <i class="fas fa-sms"></i>
+                    <span>SMS</span>
+                  </div>
+                  <div class="sf-more-item" onclick="switchSFTab('images')">
+                    <i class="fas fa-image"></i>
+                    <span>Images</span>
+                  </div>
+                  <div class="sf-more-item" onclick="switchSFTab('docs')">
+                    <i class="fas fa-file-alt"></i>
+                    <span>Summarize</span>
+                  </div>
+                  <div class="sf-more-item" onclick="switchSFTab('chat-history')">
+                    <i class="fas fa-history"></i>
+                    <span>History</span>
+                  </div>
+                  <div class="sf-more-item" onclick="switchSFTab('notifications')">
+                    <i class="fas fa-bell"></i>
+                    <span>Alerts</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Learning Panel -->
+              <div class="sf-panel" id="sf-panel-learning">
+                <div class="sf-panel-header">
+                  <span>AI Learning Score</span>
+                  <button onclick="switchSFTab('more')" class="sf-btn sf-btn-sm sf-btn-ghost">← Back</button>
+                </div>
+                <div id="sf-learning-score" class="sf-content"></div>
+              </div>
+
+              <!-- Location Panel -->
+              <div class="sf-panel" id="sf-panel-location">
+                <div class="sf-panel-header">
+                  <span>Phone Location</span>
+                  <button onclick="switchSFTab('more')" class="sf-btn sf-btn-sm sf-btn-ghost">← Back</button>
+                </div>
+                <div id="sf-location" class="sf-content"></div>
+              </div>
+
+              <!-- Call Log Panel -->
+              <div class="sf-panel" id="sf-panel-calls">
+                <div class="sf-panel-header">
+                  <span>Recent Calls</span>
+                  <button onclick="switchSFTab('more')" class="sf-btn sf-btn-sm sf-btn-ghost">← Back</button>
+                </div>
+                <div id="sf-call-log" class="sf-scroll-list"></div>
+              </div>
+
+              <!-- SMS Panel -->
+              <div class="sf-panel" id="sf-panel-sms">
+                <div class="sf-panel-header">
+                  <span>Recent SMS</span>
+                  <button onclick="switchSFTab('more')" class="sf-btn sf-btn-sm sf-btn-ghost">← Back</button>
+                </div>
+                <div id="sf-sms-list" class="sf-scroll-list"></div>
+              </div>
+
+              <!-- Image Generation Panel -->
+              <div class="sf-panel" id="sf-panel-images">
+                <div class="sf-panel-header">
+                  <span>AI Image Generation</span>
+                  <button onclick="switchSFTab('more')" class="sf-btn sf-btn-sm sf-btn-ghost">← Back</button>
+                </div>
+                <div id="sf-image-gen" class="sf-content"></div>
+              </div>
+
+              <!-- Document Summary Panel -->
+              <div class="sf-panel" id="sf-panel-docs">
+                <div class="sf-panel-header">
+                  <span>Document Summarizer</span>
+                  <button onclick="switchSFTab('more')" class="sf-btn sf-btn-sm sf-btn-ghost">← Back</button>
+                </div>
+                <div id="sf-doc-summary" class="sf-content"></div>
+              </div>
+
+              <!-- Chat History Panel -->
+              <div class="sf-panel" id="sf-panel-chat-history">
+                <div class="sf-panel-header">
+                  <span>Chat History</span>
+                  <button onclick="switchSFTab('more')" class="sf-btn sf-btn-sm sf-btn-ghost">← Back</button>
+                </div>
+                <div id="sf-chat-history" class="sf-scroll-list"></div>
+              </div>
+
+              <!-- Notifications Panel -->
+              <div class="sf-panel" id="sf-panel-notifications">
+                <div class="sf-panel-header">
+                  <span>Notifications</span>
+                  <button onclick="switchSFTab('more')" class="sf-btn sf-btn-sm sf-btn-ghost">← Back</button>
+                </div>
+                <div id="sf-notifications" class="sf-scroll-list"></div>
+              </div>
+            </div>
+          </div>
         </section>
 
         <!-- ================= CENTER COLUMN ================= -->
@@ -1883,5 +2080,6 @@ Select a report type above and click Generate Report.</pre
     </nav>
 
     <script type="module" src="/static/js/dashboard.js?v=5.0"></script>
+    <script type="module" src="/static/js/super_features_init.js?v=1.0"></script>
   </body>
 </html>

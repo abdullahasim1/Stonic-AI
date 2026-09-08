@@ -1,0 +1,82 @@
+/**
+ * super_features_init.js
+ * ======================
+ * Super Features Tab Switching & Init
+ */
+
+import { initSuperFeatures } from "./modules/super_features.js";
+
+// Tab switching function
+window.switchSFTab = function(tabName) {
+  // Hide all panels
+  document.querySelectorAll(".sf-panel").forEach(p => p.classList.remove("active"));
+  // Deactivate all tabs
+  document.querySelectorAll(".sf-tab").forEach(t => t.classList.remove("active"));
+
+  // Show selected panel
+  const panel = document.getElementById(`sf-panel-${tabName}`);
+  if (panel) panel.classList.add("active");
+
+  // Activate matching tab
+  const tab = document.querySelector(`.sf-tab[data-sf="${tabName}"]`);
+  if (tab) tab.classList.add("active");
+
+  // Re-render content if needed
+  if (tabName === "battery") {
+    import("./modules/super_features.js").then(m => m.renderBatteryStatus("sf-battery"));
+  } else if (tabName === "report") {
+    import("./modules/super_features.js").then(m => m.renderDailyReport("sf-daily-report"));
+  } else if (tabName === "password") {
+    import("./modules/super_features.js").then(m => m.renderPasswordGenerator("sf-password-gen"));
+  } else if (tabName === "youtube") {
+    import("./modules/super_features.js").then(m => m.renderYouTubeSearch("sf-youtube"));
+  } else if (tabName === "tasks") {
+    import("./modules/super_features.js").then(m => m.renderTaskManager("sf-task-list"));
+  } else if (tabName === "learning") {
+    import("./modules/super_features.js").then(m => m.renderLearningScore("sf-learning-score"));
+  } else if (tabName === "location") {
+    import("./modules/super_features.js").then(m => m.renderLocationTracker("sf-location"));
+  } else if (tabName === "calls") {
+    import("./modules/super_features.js").then(m => m.renderCallLog("sf-call-log"));
+  } else if (tabName === "sms") {
+    import("./modules/super_features.js").then(m => m.renderSMSList("sf-sms-list"));
+  } else if (tabName === "images") {
+    import("./modules/super_features.js").then(m => m.renderImageGenerator("sf-image-gen"));
+  } else if (tabName === "docs") {
+    import("./modules/super_features.js").then(m => m.renderDocumentSummarizer("sf-doc-summary"));
+  } else if (tabName === "chat-history") {
+    import("./modules/super_features.js").then(m => m.renderChatHistory("sf-chat-history"));
+  } else if (tabName === "notifications") {
+    import("./modules/super_features.js").then(m => m.renderNotificationCenter("sf-notifications"));
+  }
+};
+
+// Task form functions
+window.showCreateTask = function() {
+  const form = document.getElementById("sf-create-task");
+  if (form) form.style.display = "flex";
+};
+
+window.hideCreateTask = function() {
+  const form = document.getElementById("sf-create-task");
+  if (form) form.style.display = "none";
+};
+
+window.submitNewTask = function() {
+  const title = document.getElementById("new-task-title")?.value;
+  const priority = document.getElementById("new-task-priority")?.value || "medium";
+  if (!title) return;
+
+  import("./modules/super_features.js").then(m => {
+    m.createTask(title, "", priority).then(() => {
+      m.renderTaskManager("sf-task-list");
+      document.getElementById("new-task-title").value = "";
+      window.hideCreateTask();
+    });
+  });
+};
+
+// Init on load
+document.addEventListener("DOMContentLoaded", () => {
+  setTimeout(initSuperFeatures, 1000);
+});
