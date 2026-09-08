@@ -37,6 +37,10 @@ export function setupCircuitModals(onSendCommand, onSyncCircuits) {
     document.getElementById("modal-settings").style.display = "flex";
   });
 
+  document.getElementById("btn-open-phone-tb")?.addEventListener("click", () => {
+    document.getElementById("modal-phone").style.display = "flex";
+  });
+
   document
     .getElementById("btn-open-whiteboard")
     ?.addEventListener("click", () => {
