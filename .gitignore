@@ -39,6 +39,16 @@ data/ingestor_state.json
 data/skill_registry.db
 scratch/
 
+# Personal Data - NEVER commit
+data/user_profile_master.md
+data/jarvis_memory.db
+data/conversations.db
+data/phone_control_logs.db
+data/chronodaemon.db
+data/vector_index/
+data/notifications.json
+*.db
+
 # Builds
 dist/
 out/
