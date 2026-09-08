@@ -33,6 +33,7 @@ from services.reminder_service import reminder_service
 from services.desktop_automation import desktop
 from services.browser_automation import browser
 from services.auto_agent import auto_agent
+from services.voice_input import voice_input
 
 # ==========================================
 # SECURITY: API Key Authentication Middleware
@@ -2018,6 +2019,46 @@ async def api_auto_generate_reply(payload: dict = Body(...)):
     message = payload.get("message", "")
     reply = auto_agent.generate_auto_reply(context, message)
     return JSONResponse(content={"reply": reply})
+
+# ==========================================
+# VOICE INPUT ENDPOINTS
+# ==========================================
+
+@app.get("/api/voice/engines")
+async def api_voice_engines():
+    """Check available STT engines."""
+    result = voice_input.get_available_engines()
+    return JSONResponse(content=result)
+
+@app.post("/api/voice/record")
+async def api_voice_record(payload: dict = Body(...)):
+    """Record audio from microphone."""
+    duration = payload.get("duration", 5)
+    result = voice_input.record_audio(duration)
+    return JSONResponse(content=result)
+
+@app.post("/api/voice/transcribe")
+async def api_voice_transcribe(payload: dict = Body(...)):
+    """Convert audio to text."""
+    audio_path = payload.get("audio_path", "")
+    language = payload.get("language", "ur")
+    result = voice_input.speech_to_text(audio_path, language)
+    return JSONResponse(content=result)
+
+@app.post("/api/voice/listen")
+async def api_voice_listen(payload: dict = Body(...)):
+    """Record and transcribe in one step."""
+    duration = payload.get("duration", 5)
+    language = payload.get("language", "ur")
+
+    # Record
+    record_result = voice_input.record_audio(duration)
+    if not record_result.get("success"):
+        return JSONResponse(content=record_result)
+
+    # Transcribe
+    transcribe_result = voice_input.speech_to_text(record_result.get("path"), language)
+    return JSONResponse(content=transcribe_result)
 
 if __name__ == "__main__":
     import uvicorn
