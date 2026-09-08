@@ -31,6 +31,7 @@ from services.screen_capture import screen_capture
 from services.whatsapp_service import whatsapp
 from services.reminder_service import reminder_service
 from services.desktop_automation import desktop
+from services.browser_automation import browser
 
 # ==========================================
 # SECURITY: API Key Authentication Middleware
@@ -1669,6 +1670,236 @@ async def api_desktop_process_kill(payload: dict = Body(...)):
     pid = payload.get("pid")
     name = payload.get("name")
     result = desktop.kill_process(pid, name)
+    return JSONResponse(content=result)
+
+# ==========================================
+# BROWSER AUTOMATION ENDPOINTS
+# ==========================================
+
+@app.get("/api/browser/profiles")
+async def api_browser_profiles():
+    """List Chrome profiles."""
+    result = browser.get_chrome_profiles()
+    return JSONResponse(content=result)
+
+@app.post("/api/browser/profile/open")
+async def api_browser_profile_open(payload: dict = Body(...)):
+    """Open Chrome with specific profile."""
+    profile = payload.get("profile", "Default")
+    url = payload.get("url", "")
+    result = browser.open_chrome_profile(profile, url)
+    return JSONResponse(content=result)
+
+@app.post("/api/browser/open")
+async def api_browser_open(payload: dict = Body(...)):
+    """Open URL in browser."""
+    url = payload.get("url", "")
+    if not url:
+        return JSONResponse(content={"error": "url required"}, status_code=400)
+    result = browser.open_website(url)
+    return JSONResponse(content=result)
+
+@app.post("/api/browser/tab/new")
+async def api_browser_tab_new(payload: dict = Body(...)):
+    """Open new tab."""
+    url = payload.get("url", "")
+    result = browser.open_new_tab(url)
+    return JSONResponse(content=result)
+
+@app.post("/api/browser/tab/close")
+async def api_browser_tab_close():
+    """Close current tab."""
+    result = browser.close_current_tab()
+    return JSONResponse(content=result)
+
+@app.post("/api/browser/tab/switch")
+async def api_browser_tab_switch(payload: dict = Body(...)):
+    """Switch to tab number."""
+    tab = payload.get("tab", 1)
+    result = browser.switch_tab(tab)
+    return JSONResponse(content=result)
+
+@app.post("/api/browser/tab/next")
+async def api_browser_tab_next():
+    """Switch to next tab."""
+    result = browser.next_tab()
+    return JSONResponse(content=result)
+
+@app.post("/api/browser/tab/previous")
+async def api_browser_tab_previous():
+    """Switch to previous tab."""
+    result = browser.previous_tab()
+    return JSONResponse(content=result)
+
+@app.post("/api/browser/window/new")
+async def api_browser_window_new(payload: dict = Body(...)):
+    """Open new window."""
+    url = payload.get("url", "")
+    result = browser.new_window(url)
+    return JSONResponse(content=result)
+
+@app.post("/api/browser/close-all")
+async def api_browser_close_all():
+    """Close all Chrome tabs."""
+    result = browser.close_all_tabs()
+    return JSONResponse(content=result)
+
+@app.post("/api/browser/bookmarks")
+async def api_browser_bookmarks():
+    """Get Chrome bookmarks."""
+    result = browser.get_chrome_bookmarks()
+    return JSONResponse(content=result)
+
+@app.post("/api/browser/bookmarks/search")
+async def api_browser_bookmarks_search(payload: dict = Body(...)):
+    """Search bookmarks."""
+    query = payload.get("query", "")
+    if not query:
+        return JSONResponse(content={"error": "query required"}, status_code=400)
+    result = browser.search_bookmarks(query)
+    return JSONResponse(content=result)
+
+@app.post("/api/browser/history")
+async def api_browser_history(payload: dict = Body(...)):
+    """Get browsing history."""
+    limit = payload.get("limit", 20)
+    result = browser.get_chrome_history(limit)
+    return JSONResponse(content=result)
+
+# ==========================================
+# EMAIL ENDPOINTS
+# ==========================================
+
+@app.post("/api/email/compose")
+async def api_email_compose(payload: dict = Body(...)):
+    """Open Gmail compose with pre-filled fields."""
+    to = payload.get("to", "")
+    subject = payload.get("subject", "")
+    body = payload.get("body", "")
+    if not to:
+        return JSONResponse(content={"error": "to required"}, status_code=400)
+    result = browser.compose_email_gmail(to, subject, body)
+    return JSONResponse(content=result)
+
+@app.post("/api/email/send")
+async def api_email_send(payload: dict = Body(...)):
+    """Send email via Gmail."""
+    to = payload.get("to", "")
+    subject = payload.get("subject", "")
+    body = payload.get("body", "")
+    if not to:
+        return JSONResponse(content={"error": "to required"}, status_code=400)
+    result = browser.send_email_gmail(to, subject, body)
+    return JSONResponse(content=result)
+
+# ==========================================
+# WHATSAPP BROWSER ENDPOINTS
+# ==========================================
+
+@app.post("/api/whatsapp/web")
+async def api_whatsapp_web():
+    """Open WhatsApp Web."""
+    result = browser.open_whatsapp_web()
+    return JSONResponse(content=result)
+
+@app.post("/api/whatsapp/chat")
+async def api_whatsapp_chat(payload: dict = Body(...)):
+    """Open WhatsApp chat with contact."""
+    phone = payload.get("phone", "")
+    name = payload.get("name", "")
+    result = browser.open_whatsapp_chat(phone, name)
+    return JSONResponse(content=result)
+
+# ==========================================
+# QUICK WEBSITES ENDPOINTS
+# ==========================================
+
+@app.post("/api/web/youtube")
+async def api_web_youtube(payload: dict = Body(...)):
+    """Open YouTube."""
+    search = payload.get("search", "")
+    result = browser.open_youtube(search)
+    return JSONResponse(content=result)
+
+@app.post("/api/web/google")
+async def api_web_google(payload: dict = Body(...)):
+    """Google search."""
+    query = payload.get("query", "")
+    result = browser.search_google(query)
+    return JSONResponse(content=result)
+
+@app.post("/api/web/gmail")
+async def api_web_gmail():
+    """Open Gmail."""
+    result = browser.open_gmail()
+    return JSONResponse(content=result)
+
+@app.post("/api/web/github")
+async def api_web_github():
+    """Open GitHub."""
+    result = browser.open_github()
+    return JSONResponse(content=result)
+
+@app.post("/api/web/chatgpt")
+async def api_web_chatgpt():
+    """Open ChatGPT."""
+    result = browser.open_chatgpt()
+    return JSONResponse(content=result)
+
+@app.post("/api/web/twitter")
+async def api_web_twitter():
+    """Open Twitter."""
+    result = browser.open_twitter()
+    return JSONResponse(content=result)
+
+@app.post("/api/web/facebook")
+async def api_web_facebook():
+    """Open Facebook."""
+    result = browser.open_facebook()
+    return JSONResponse(content=result)
+
+@app.post("/api/web/instagram")
+async def api_web_instagram():
+    """Open Instagram."""
+    result = browser.open_instagram()
+    return JSONResponse(content=result)
+
+@app.post("/api/web/linkedin")
+async def api_web_linkedin():
+    """Open LinkedIn."""
+    result = browser.open_linkedin()
+    return JSONResponse(content=result)
+
+@app.post("/api/web/drive")
+async def api_web_drive():
+    """Open Google Drive."""
+    result = browser.open_drive()
+    return JSONResponse(content=result)
+
+@app.post("/api/web/calendar")
+async def api_web_calendar():
+    """Open Google Calendar."""
+    result = browser.open_calendar()
+    return JSONResponse(content=result)
+
+@app.post("/api/web/docs")
+async def api_web_docs():
+    """Open Google Docs."""
+    result = browser.open_docs()
+    return JSONResponse(content=result)
+
+@app.post("/api/web/maps")
+async def api_web_maps(payload: dict = Body(...)):
+    """Open Google Maps."""
+    query = payload.get("query", "")
+    result = browser.open_maps(query)
+    return JSONResponse(content=result)
+
+@app.post("/api/web/translate")
+async def api_web_translate(payload: dict = Body(...)):
+    """Open Google Translate."""
+    text = payload.get("text", "")
+    result = browser.open_translate(text)
     return JSONResponse(content=result)
 
 if __name__ == "__main__":
