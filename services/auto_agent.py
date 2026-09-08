@@ -25,7 +25,8 @@ class AutoAgent:
         self.pending_emails = []
         self.pending_whatsapp = []
         self.unread_notifications = []
-        self.auto_reply_enabled = True
+        self.auto_reply_enabled = False  # DISABLED by default - only notify
+        self.auto_send_enabled = False   # NEVER auto-send without user permission
         self.monitor_thread = None
 
     def _load_config(self) -> Dict:
@@ -35,13 +36,13 @@ class AutoAgent:
             with open(config_path, "r") as f:
                 return json.load(f)
         return {
-            "auto_reply_email": True,
-            "auto_reply_whatsapp": True,
+            "auto_reply_email": False,  # NEVER auto-send without permission
+            "auto_reply_whatsapp": False,  # NEVER auto-send without permission
             "check_interval": 30,
             "email_signature": "Best regards",
             "whatsapp_greeting": "Hello! I'm currently unavailable. I'll get back to you soon.",
             "notify_desktop": True,
-            "auto_send_approved": False
+            "auto_send_approved": False  # NEVER auto-send
         }
 
     def _save_config(self):
@@ -88,8 +89,19 @@ class AutoAgent:
             })
         return emails
 
-    def auto_reply_email(self, to: str, subject: str, body: str, reply_text: str) -> Dict:
-        """Auto-reply to an email."""
+    def auto_reply_email(self, to: str, subject: str, body: str, reply_text: str, user_approved: bool = False) -> Dict:
+        """Reply to an email - ONLY when user explicitly approves."""
+        # SAFETY: Never auto-send without user permission
+        if not user_approved:
+            return {
+                "success": False,
+                "error": "SAFETY: User approval required to send email",
+                "pending": True,
+                "to": to,
+                "subject": subject,
+                "draft_reply": reply_text,
+                "message": "Draft ready. Say 'send email to {to}' to confirm."
+            }
         try:
             # Open Gmail compose with reply
             reply_subject = f"Re: {subject}" if not subject.startswith("Re:") else subject
@@ -98,15 +110,15 @@ class AutoAgent:
             url = f"https://mail.google.com/mail/?view=cm&fs=1&to={to}&su={reply_subject}&body={reply_body}"
             subprocess.Popen(["xdg-open", url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
-            # Log the auto-reply
-            self._log_action("email_reply", {
+            # Log the action
+            self._log_action("email_sent", {
                 "to": to,
                 "subject": reply_subject,
                 "body": reply_body,
                 "time": datetime.now().isoformat()
             })
 
-            return {"success": True, "to": to, "subject": reply_subject}
+            return {"success": True, "to": to, "subject": reply_subject, "message": "Email compose window opened. Click Send to send."}
         except Exception as e:
             return {"success": False, "error": str(e)}
 
@@ -150,8 +162,18 @@ class AutoAgent:
                 })
         return messages
 
-    def auto_reply_whatsapp(self, phone: str, message: str, reply_text: str) -> Dict:
-        """Auto-reply to a WhatsApp message."""
+    def auto_reply_whatsapp(self, phone: str, message: str, reply_text: str, user_approved: bool = False) -> Dict:
+        """Reply to a WhatsApp message - ONLY when user explicitly approves."""
+        # SAFETY: Never auto-send without user permission
+        if not user_approved:
+            return {
+                "success": False,
+                "error": "SAFETY: User approval required to send WhatsApp",
+                "pending": True,
+                "phone": phone,
+                "draft_reply": reply_text,
+                "message": "Draft ready. Say 'send WhatsApp to {phone}' to confirm."
+            }
         try:
             # Use ADB to send WhatsApp message
             # Open WhatsApp chat
@@ -170,14 +192,14 @@ class AutoAgent:
             # Press Enter to send
             subprocess.run(["adb", "shell", "input", "keyevent", "66"], capture_output=True)
 
-            # Log the auto-reply
-            self._log_action("whatsapp_reply", {
+            # Log the action
+            self._log_action("whatsapp_sent", {
                 "phone": phone,
                 "message": reply_text,
                 "time": datetime.now().isoformat()
             })
 
-            return {"success": True, "phone": phone, "replied": reply_text}
+            return {"success": True, "phone": phone, "sent": reply_text}
         except Exception as e:
             return {"success": False, "error": str(e)}
 
@@ -288,16 +310,9 @@ class AutoAgent:
 
     def should_auto_reply(self, sender: str, message: str) -> bool:
         """Determine if we should auto-reply to this message."""
-        # Don't auto-reply to ourselves
-        if sender.lower() in ["me", "myself", "self"]:
-            return False
-
-        # Don't auto-reply to group messages
-        if "group" in sender.lower():
-            return False
-
-        # Check if auto-reply is enabled
-        return self.auto_reply_enabled
+        # NEVER auto-reply - only notify user
+        # User must explicitly command to send
+        return False
 
     # ==========================================
     # MONITORING LOOP
