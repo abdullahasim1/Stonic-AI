@@ -402,11 +402,11 @@ class MemoryDB:
             return [dict(r) for r in cursor.fetchall()]
 
     def get_recent_conversations(self, limit: int = 5) -> List[Dict]:
-        """Get recent conversation summaries for context-aware responses."""
+        """Get recent conversation messages for context-aware responses."""
         with self._get_conn() as conn:
             cursor = conn.cursor()
             cursor.execute(
-                "SELECT summary, emotion, timestamp FROM conversations ORDER BY timestamp DESC LIMIT ?",
+                "SELECT message as summary, role, timestamp FROM conversations ORDER BY timestamp DESC LIMIT ?",
                 (limit,)
             )
             return [dict(r) for r in cursor.fetchall()]
