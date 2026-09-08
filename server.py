@@ -23,6 +23,11 @@ from services.telegram_bridge import telegram_bridge
 from services.passive_ingestor import passive_ingestor
 from services.vault_manager import vault_manager
 from services.chrono_daemon import chrono_daemon
+from services.network_bridge import network_bridge
+from services.screen_mirror import screen_mirror
+from services.notification_relay import notification_relay
+from services.camera_service import camera_service
+from services.screen_capture import screen_capture
 
 # ==========================================
 # SECURITY: API Key Authentication Middleware
@@ -43,6 +48,9 @@ PROTECTED_ENDPOINTS = {
     "/api/memory/clear",
     "/api/memory/vault/export",
     "/api/memory/vault/restore",
+    "/api/phone/shell",
+    "/api/phone/connect",
+    "/api/phone/disconnect",
 }
 
 def is_auth_required(path: str) -> bool:
@@ -1002,6 +1010,291 @@ async def api_skills_user_taught():
     """Get all user-taught skills."""
     skills = skill_registry.get_user_taught_skills()
     return JSONResponse(content={"skills": skills})
+
+# ==========================================
+# PHONE CONTROL ENDPOINTS
+# ==========================================
+
+@app.get("/api/phone/status")
+async def api_phone_status():
+    """Get comprehensive phone status."""
+    status = network_bridge.get_phone_status()
+    return JSONResponse(content=status)
+
+@app.get("/api/phone/methods")
+async def api_phone_methods():
+    """Get available connection methods."""
+    methods = network_bridge.get_connection_methods()
+    return JSONResponse(content={"methods": methods})
+
+@app.get("/api/phone/bridge")
+async def api_phone_bridge():
+    """Get network bridge status."""
+    status = network_bridge.get_status()
+    return JSONResponse(content=status)
+
+@app.post("/api/phone/connect")
+async def api_phone_connect(payload: dict = Body(...)):
+    """Connect to phone via USB/WiFi/Tailscale."""
+    mode = payload.get("mode", "auto")
+    phone_ip = payload.get("ip")
+    port = payload.get("port", 5555)
+
+    if mode == "usb":
+        result = network_bridge.connect_usb()
+    elif mode == "wifi":
+        result = network_bridge.connect_wifi(phone_ip, port)
+    elif mode == "tailscale":
+        result = network_bridge.connect_tailscale()
+    elif mode == "auto":
+        result = network_bridge.connect_auto()
+    else:
+        return JSONResponse(content={"error": f"Unknown mode: {mode}"}, status_code=400)
+
+    return JSONResponse(content=result)
+
+@app.post("/api/phone/disconnect")
+async def api_phone_disconnect():
+    """Disconnect from phone."""
+    result = network_bridge.disconnect()
+    return JSONResponse(content=result)
+
+@app.post("/api/phone/tap")
+async def api_phone_tap(payload: dict = Body(...)):
+    """Tap on phone screen at percentage coordinates."""
+    x = payload.get("x", 0.5)
+    y = payload.get("y", 0.5)
+    result = network_bridge.remote_tap(x, y)
+    return JSONResponse(content=result)
+
+@app.post("/api/phone/swipe")
+async def api_phone_swipe(payload: dict = Body(...)):
+    """Swipe on phone screen."""
+    x1 = payload.get("x1", 0.5)
+    y1 = payload.get("y1", 0.2)
+    x2 = payload.get("x2", 0.5)
+    y2 = payload.get("y2", 0.8)
+    duration = payload.get("duration", 300)
+    result = network_bridge.remote_swipe(x1, y1, x2, y2, duration)
+    return JSONResponse(content=result)
+
+@app.post("/api/phone/type")
+async def api_phone_type(payload: dict = Body(...)):
+    """Type text on phone."""
+    text = payload.get("text", "")
+    if not text:
+        return JSONResponse(content={"error": "text required"}, status_code=400)
+    result = network_bridge.remote_type(text)
+    return JSONResponse(content=result)
+
+@app.post("/api/phone/key")
+async def api_phone_key(payload: dict = Body(...)):
+    """Send key event to phone (back, home, volume_up, etc)."""
+    key = payload.get("key", "back")
+    result = network_bridge.remote_key(key)
+    return JSONResponse(content=result)
+
+@app.post("/api/phone/shell")
+async def api_phone_shell(payload: dict = Body(...)):
+    """Execute shell command on phone."""
+    command = payload.get("command", "")
+    if not command:
+        return JSONResponse(content={"error": "command required"}, status_code=400)
+    result = network_bridge.remote_shell(command)
+    return JSONResponse(content=result)
+
+@app.post("/api/phone/screenshot")
+async def api_phone_screenshot():
+    """Capture phone screenshot."""
+    result = network_bridge.capture_screenshot()
+    return JSONResponse(content=result)
+
+@app.get("/api/phone/notifications")
+async def api_phone_notifications():
+    """Get phone notifications."""
+    limit = request.query_params.get("limit", 10)
+    result = network_bridge.get_notifications(int(limit))
+    return JSONResponse(content=result)
+
+@app.post("/api/phone/notify")
+async def api_phone_notify(payload: dict = Body(...)):
+    """Send notification to phone."""
+    title = payload.get("title", "Jarvis")
+    message = payload.get("message", "")
+    result = network_bridge.send_notification(title, message)
+    return JSONResponse(content=result)
+
+# Screen Mirror
+
+@app.get("/api/phone/mirror/status")
+async def api_mirror_status():
+    """Get screen mirror status."""
+    status = screen_mirror.get_status()
+    return JSONResponse(content=status)
+
+@app.post("/api/phone/mirror/start")
+async def api_mirror_start(payload: dict = Body(...)):
+    """Start screen mirroring."""
+    quality = payload.get("quality", "medium")
+    fps = payload.get("fps", 30)
+    result = screen_mirror.start_stream(quality, fps)
+    return JSONResponse(content=result)
+
+@app.post("/api/phone/mirror/stop")
+async def api_mirror_stop():
+    """Stop screen mirroring."""
+    result = screen_mirror.stop_stream()
+    return JSONResponse(content=result)
+
+@app.get("/api/phone/mirror/snapshot")
+async def api_mirror_snapshot():
+    """Get single screenshot snapshot."""
+    result = screen_mirror.get_snapshot()
+    return JSONResponse(content=result)
+
+# Notification Relay
+
+@app.get("/api/phone/relay/status")
+async def api_relay_status():
+    """Get notification relay status."""
+    status = notification_relay.get_status()
+    return JSONResponse(content=status)
+
+@app.get("/api/phone/relay/history")
+async def api_relay_history():
+    """Get notification history."""
+    limit = request.query_params.get("limit", 20)
+    history = notification_relay.get_history(int(limit))
+    return JSONResponse(content={"history": history})
+
+@app.post("/api/phone/relay/filter")
+async def api_relay_filter(payload: dict = Body(...)):
+    """Add/remove app from notification filter."""
+    action = payload.get("action", "add")
+    app = payload.get("app", "")
+    if not app:
+        return JSONResponse(content={"error": "app name required"}, status_code=400)
+    if action == "add":
+        result = notification_relay.add_filter(app)
+    elif action == "remove":
+        result = notification_relay.remove_filter(app)
+    else:
+        return JSONResponse(content={"error": f"Unknown action: {action}"}, status_code=400)
+    return JSONResponse(content=result)
+
+@app.post("/api/phone/relay/clear")
+async def api_relay_clear():
+    """Clear notification history."""
+    notification_relay.clear_history()
+    return JSONResponse(content={"success": True})
+
+# ==========================================
+# CAMERA & SCREEN ACCESS ENDPOINTS
+# ==========================================
+
+@app.get("/api/camera/status")
+async def api_camera_status():
+    """Get camera service status."""
+    status = camera_service.get_status()
+    return JSONResponse(content=status)
+
+@app.get("/api/camera/info")
+async def api_camera_info():
+    """Get camera device info."""
+    info = camera_service.get_camera_info()
+    return JSONResponse(content=info)
+
+@app.post("/api/camera/capture")
+async def api_camera_capture():
+    """Capture single frame from webcam."""
+    result = camera_service.capture_frame()
+    return JSONResponse(content=result)
+
+@app.post("/api/camera/analyze")
+async def api_camera_analyze():
+    """Capture frame for Stonic analysis."""
+    result = camera_service.capture_for_analysis()
+    return JSONResponse(content=result)
+
+@app.post("/api/camera/detect-faces")
+async def api_camera_detect_faces():
+    """Detect faces in captured frame."""
+    result = camera_service.detect_faces()
+    return JSONResponse(content=result)
+
+@app.post("/api/camera/set")
+async def api_camera_set(payload: dict = Body(...)):
+    """Switch camera device."""
+    index = payload.get("index", 0)
+    result = camera_service.set_camera(index)
+    return JSONResponse(content=result)
+
+@app.get("/api/screen/status")
+async def api_screen_status():
+    """Get screen capture service status."""
+    status = screen_capture.get_status()
+    return JSONResponse(content=status)
+
+@app.get("/api/screen/info")
+async def api_screen_info():
+    """Get screen resolution and monitor info."""
+    info = screen_capture.get_screen_info()
+    return JSONResponse(content=info)
+
+@app.post("/api/screen/capture")
+async def api_screen_capture():
+    """Capture full desktop screenshot."""
+    result = screen_capture.capture_full_screen()
+    return JSONResponse(content=result)
+
+@app.post("/api/screen/capture-region")
+async def api_screen_capture_region(payload: dict = Body(...)):
+    """Capture specific screen region."""
+    x = payload.get("x", 0)
+    y = payload.get("y", 0)
+    width = payload.get("width", 800)
+    height = payload.get("height", 600)
+    result = screen_capture.capture_region(x, y, width, height)
+    return JSONResponse(content=result)
+
+@app.get("/api/screen/active-window")
+async def api_screen_active_window():
+    """Get active window title."""
+    title = screen_capture.get_active_window_title()
+    return JSONResponse(content={"title": title})
+
+@app.post("/api/screen/auto-capture")
+async def api_screen_auto_capture(payload: dict = Body(...)):
+    """Enable/disable auto screen capture."""
+    enabled = payload.get("enabled", False)
+    interval = payload.get("interval", 5.0)
+    result = screen_capture.set_auto_capture(enabled, interval)
+    return JSONResponse(content=result)
+
+@app.post("/api/stonic/see-screen")
+async def api_stonic_see_screen():
+    """Capture screen and send to Stonic for analysis."""
+    result = screen_capture.capture_full_screen()
+    if result["success"]:
+        return JSONResponse(content={
+            "success": True,
+            "frame": result["frame"],
+            "message": "Screen captured. Send to Gemini for analysis.",
+            "active_window": screen_capture.get_active_window_title(),
+        })
+    return JSONResponse(content=result)
+
+@app.post("/api/stonic/see-camera")
+async def api_stonic_see_camera():
+    """Capture camera and send to Stonic for analysis."""
+    result = camera_service.capture_for_analysis()
+    if result["success"]:
+        return JSONResponse(content={
+            "success": True,
+            "frame": result["frame"],
+            "message": "Camera captured. Send to Gemini for mood/face analysis.",
+        })
+    return JSONResponse(content=result)
 
 if __name__ == "__main__":
     import uvicorn

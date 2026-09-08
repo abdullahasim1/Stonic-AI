@@ -1,0 +1,6 @@
+{
+  "ignore_apps": [
+    "com.spam.app",
+    "spam"
+  ]
+}

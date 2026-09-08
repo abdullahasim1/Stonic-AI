@@ -79,6 +79,9 @@
             <button class="tb-quick-btn" id="btn-open-whiteboard-tb" title="Scratchpad & Whiteboard">
               <i class="fas fa-pen-nib"></i>
             </button>
+            <button class="tb-quick-btn" id="btn-open-phone-tb" title="Phone Control Center">
+              <i class="fas fa-mobile-alt"></i>
+            </button>
           </div>
 
           <div class="window-controls hide-on-mobile">
@@ -1512,6 +1515,133 @@ Select a report type above and click Generate Report.</pre
           <button class="modal-submit-btn" id="btn-save-settings">
             UPDATE SYSTEM CONFIG
           </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 10.5 Phone Control Modal -->
+    <div class="hud-modal-overlay" id="modal-phone">
+      <div class="hud-modal-box phone-modal-box">
+        <div class="modal-header">
+          <span class="modal-title">
+            <i class="fas fa-mobile-alt icon-cyan"></i>
+            PHONE CONTROL CENTER
+          </span>
+          <div class="header-actions">
+            <span class="phone-conn-badge" id="phone-conn-status">OFFLINE</span>
+            <span class="phone-conn-dot" id="phone-conn-indicator"></span>
+            <button class="modal-close-btn" data-close="modal-phone">✕</button>
+          </div>
+        </div>
+        <div class="modal-body phone-modal-body">
+
+          <!-- Connection Section -->
+          <div class="phone-section">
+            <div class="phone-section-title"><i class="fas fa-plug"></i> CONNECTION</div>
+            <div class="phone-connection-row">
+              <select id="phone-mode-select" class="modal-input phone-select">
+                <option value="auto">Auto-Detect</option>
+                <option value="usb">USB Cable</option>
+                <option value="wifi">WiFi (Same Network)</option>
+                <option value="tailscale">Tailscale VPN</option>
+              </select>
+              <div id="phone-ip-group" class="phone-ip-group" style="display:none;">
+                <input type="text" id="phone-ip-input" class="modal-input phone-ip-input" placeholder="Phone IP (e.g. 192.168.1.100)">
+              </div>
+              <button class="phone-action-btn connect-btn" id="phone-connect-btn">
+                <i class="fas fa-link"></i> Connect
+              </button>
+              <button class="phone-action-btn disconnect-btn hidden" id="phone-disconnect-btn">
+                <i class="fas fa-unlink"></i> Disconnect
+              </button>
+            </div>
+          </div>
+
+          <!-- Status Section -->
+          <div class="phone-section">
+            <div class="phone-section-title"><i class="fas fa-chart-bar"></i> STATUS</div>
+            <div class="phone-status-grid">
+              <div class="phone-stat-card" id="phone-battery">
+                <span class="phone-stat-icon"><i class="fas fa-battery-quarter text-yellow"></i></span>
+                <span class="phone-stat-val">--</span>
+                <span class="phone-stat-label">Battery</span>
+              </div>
+              <div class="phone-stat-card" id="phone-wifi">
+                <span class="phone-stat-icon"><i class="fas fa-wifi text-cyan"></i></span>
+                <span class="phone-stat-val">--</span>
+                <span class="phone-stat-label">WiFi</span>
+              </div>
+              <div class="phone-stat-card" id="phone-storage">
+                <span class="phone-stat-icon"><i class="fas fa-database text-purple"></i></span>
+                <span class="phone-stat-val">--</span>
+                <span class="phone-stat-label">Storage</span>
+              </div>
+              <div class="phone-stat-card" id="phone-signal">
+                <span class="phone-stat-icon"><i class="fas fa-signal text-emerald"></i></span>
+                <span class="phone-stat-val">--</span>
+                <span class="phone-stat-label">Signal</span>
+              </div>
+            </div>
+            <div class="phone-info-row">
+              <span class="phone-info-label">Model:</span>
+              <span class="phone-info-value" id="phone-model">--</span>
+              <span class="phone-info-label">Screen:</span>
+              <span class="phone-screen-badge off" id="phone-screen-state">--</span>
+            </div>
+          </div>
+
+          <!-- Quick Controls -->
+          <div class="phone-section">
+            <div class="phone-section-title"><i class="fas fa-gamepad"></i> QUICK CONTROLS</div>
+            <div class="phone-controls-grid">
+              <button class="phone-ctrl-btn" id="phone-btn-back" title="Back"><i class="fas fa-chevron-left"></i></button>
+              <button class="phone-ctrl-btn" id="phone-btn-home" title="Home"><i class="far fa-circle"></i></button>
+              <button class="phone-ctrl-btn" id="phone-btn-tasks" title="Recent Apps"><i class="fas fa-square"></i></button>
+              <button class="phone-ctrl-btn" id="phone-btn-wakeup" title="Wake/Sleep"><i class="fas fa-power-off"></i></button>
+              <button class="phone-ctrl-btn" id="phone-btn-volume-up" title="Volume Up"><i class="fas fa-volume-up"></i></button>
+              <button class="phone-ctrl-btn" id="phone-btn-volume-down" title="Volume Down"><i class="fas fa-volume-down"></i></button>
+              <button class="phone-ctrl-btn screenshot-btn" id="phone-btn-screenshot" title="Screenshot"><i class="fas fa-camera"></i></button>
+            </div>
+          </div>
+
+          <!-- Screen Mirror -->
+          <div class="phone-section">
+            <div class="phone-section-title"><i class="fas fa-tv"></i> SCREEN MIRROR</div>
+            <div class="phone-mirror-controls">
+              <select id="mirror-quality-select" class="modal-input phone-select">
+                <option value="low">Low (480p)</option>
+                <option value="medium" selected>Medium (720p)</option>
+                <option value="high">High (1080p)</option>
+              </select>
+              <button class="phone-action-btn mirror-start-btn" id="mirror-start-btn">
+                <i class="fas fa-play"></i> Start Mirror
+              </button>
+              <button class="phone-action-btn mirror-stop-btn hidden" id="mirror-stop-btn">
+                <i class="fas fa-stop"></i> Stop Mirror
+              </button>
+            </div>
+          </div>
+
+          <!-- Shell Command -->
+          <div class="phone-section">
+            <div class="phone-section-title"><i class="fas fa-terminal"></i> SHELL COMMAND</div>
+            <div class="phone-shell-row">
+              <input type="text" id="phone-shell-input" class="modal-input phone-shell-input" placeholder="e.g. pm list packages | grep whatsapp">
+              <button class="phone-action-btn shell-execute-btn" id="phone-shell-btn">
+                <i class="fas fa-play"></i>
+              </button>
+            </div>
+            <pre class="phone-shell-output" id="phone-shell-output"></pre>
+          </div>
+
+          <!-- Notifications -->
+          <div class="phone-section">
+            <div class="phone-section-title"><i class="fas fa-bell"></i> NOTIFICATIONS</div>
+            <div class="phone-notif-list" id="phone-notif-list">
+              <div class="phone-notif-empty">Connect phone to see notifications</div>
+            </div>
+          </div>
+
         </div>
       </div>
     </div>
