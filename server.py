@@ -32,6 +32,7 @@ from services.whatsapp_service import whatsapp
 from services.reminder_service import reminder_service
 from services.desktop_automation import desktop
 from services.browser_automation import browser
+from services.auto_agent import auto_agent
 
 # ==========================================
 # SECURITY: API Key Authentication Middleware
@@ -1901,6 +1902,122 @@ async def api_web_translate(payload: dict = Body(...)):
     text = payload.get("text", "")
     result = browser.open_translate(text)
     return JSONResponse(content=result)
+
+# ==========================================
+# AUTO AGENT ENDPOINTS
+# ==========================================
+
+@app.get("/api/auto/status")
+async def api_auto_status():
+    """Get auto agent status."""
+    result = auto_agent.get_status()
+    return JSONResponse(content=result)
+
+@app.post("/api/auto/start")
+async def api_auto_start():
+    """Start auto monitoring."""
+    result = auto_agent.start_monitoring()
+    return JSONResponse(content=result)
+
+@app.post("/api/auto/stop")
+async def api_auto_stop():
+    """Stop auto monitoring."""
+    result = auto_agent.stop_monitoring()
+    return JSONResponse(content=result)
+
+@app.get("/api/auto/emails/pending")
+async def api_auto_emails_pending():
+    """Get pending emails."""
+    result = auto_agent.check_new_emails()
+    return JSONResponse(content=result)
+
+@app.get("/api/auto/whatsapp/pending")
+async def api_auto_whatsapp_pending():
+    """Get pending WhatsApp messages."""
+    result = auto_agent.check_whatsapp_messages()
+    return JSONResponse(content=result)
+
+@app.post("/api/auto/email/reply")
+async def api_auto_email_reply(payload: dict = Body(...)):
+    """Auto-reply to email."""
+    to = payload.get("to", "")
+    subject = payload.get("subject", "")
+    body = payload.get("body", "")
+    reply = payload.get("reply", "")
+    if not to or not reply:
+        return JSONResponse(content={"error": "to and reply required"}, status_code=400)
+    result = auto_agent.auto_reply_email(to, subject, body, reply)
+    return JSONResponse(content=result)
+
+@app.post("/api/auto/whatsapp/reply")
+async def api_auto_whatsapp_reply(payload: dict = Body(...)):
+    """Auto-reply to WhatsApp message."""
+    phone = payload.get("phone", "")
+    message = payload.get("message", "")
+    reply = payload.get("reply", "")
+    if not phone or not reply:
+        return JSONResponse(content={"error": "phone and reply required"}, status_code=400)
+    result = auto_agent.auto_reply_whatsapp(phone, message, reply)
+    return JSONResponse(content=result)
+
+@app.post("/api/auto/whatsapp/send")
+async def api_auto_whatsapp_send(payload: dict = Body(...)):
+    """Auto-send WhatsApp message."""
+    phone = payload.get("phone", "")
+    message = payload.get("message", "")
+    if not phone or not message:
+        return JSONResponse(content={"error": "phone and message required"}, status_code=400)
+    result = auto_agent.auto_reply_whatsapp(phone, "", message)
+    return JSONResponse(content=result)
+
+@app.post("/api/auto/config")
+async def api_auto_config(payload: dict = Body(...)):
+    """Update auto agent config."""
+    result = auto_agent.update_config(payload)
+    return JSONResponse(content=result)
+
+@app.post("/api/auto/toggle")
+async def api_auto_toggle(payload: dict = Body(...)):
+    """Toggle auto-reply features."""
+    feature = payload.get("feature", "")
+    enabled = payload.get("enabled", True)
+    result = auto_agent.toggle_auto_reply(feature, enabled)
+    return JSONResponse(content=result)
+
+@app.get("/api/auto/log")
+async def api_auto_log():
+    """Get action log."""
+    result = auto_agent.get_action_log()
+    return JSONResponse(content={"log": result})
+
+@app.get("/api/auto/alerts")
+async def api_auto_alerts():
+    """Get system alerts."""
+    result = auto_agent.check_system_alerts()
+    return JSONResponse(content={"alerts": result})
+
+@app.get("/api/auto/battery")
+async def api_auto_battery():
+    """Get battery status."""
+    result = auto_agent.check_battery()
+    return JSONResponse(content=result)
+
+@app.post("/api/auto/notify")
+async def api_auto_notify(payload: dict = Body(...)):
+    """Send desktop notification."""
+    title = payload.get("title", "")
+    message = payload.get("message", "")
+    urgency = payload.get("urgency", "normal")
+    result = auto_agent.send_desktop_notification(title, message, urgency)
+    return JSONResponse(content=result)
+
+@app.post("/api/auto/generate-reply")
+async def api_auto_generate_reply(payload: dict = Body(...)):
+    """Generate auto-reply for a message."""
+    context = payload.get("context", "")
+    message = payload.get("message", "")
+    reply = auto_agent.generate_auto_reply(context, message)
+    return JSONResponse(content={"reply": reply})
 
 if __name__ == "__main__":
     import uvicorn
