@@ -30,6 +30,11 @@ from services.camera_service import camera_service
 from services.screen_capture import screen_capture
 from services.whatsapp_service import whatsapp
 from services.reminder_service import reminder_service
+from services.desktop_automation import desktop
+from services.browser_automation import browser
+from services.auto_agent import auto_agent
+from services.voice_input import voice_input
+from services.api_integrations import gmail, calendar_api, whatsapp_business, spotify, weather, news, maps, telegram, notion, github
 
 # ==========================================
 # SECURITY: API Key Authentication Middleware
@@ -1449,6 +1454,935 @@ async def api_reminders_natural(payload: dict = Body(...)):
     if not text:
         return JSONResponse(content={"error": "text required"}, status_code=400)
     result = reminder_service.parse_and_create(text, whatsapp)
+    return JSONResponse(content=result)
+
+# ==========================================
+# DESKTOP AUTOMATION ENDPOINTS
+# ==========================================
+
+@app.get("/api/desktop/status")
+async def api_desktop_status():
+    """Get desktop automation status."""
+    info = desktop.get_system_info()
+    return JSONResponse(content=info)
+
+@app.post("/api/desktop/command")
+async def api_desktop_command(payload: dict = Body(...)):
+    """Run any shell command."""
+    cmd = payload.get("command", "")
+    if not cmd:
+        return JSONResponse(content={"error": "command required"}, status_code=400)
+    result = desktop.run_command(cmd)
+    return JSONResponse(content=result)
+
+@app.post("/api/desktop/file/read")
+async def api_desktop_file_read(payload: dict = Body(...)):
+    """Read file contents."""
+    path = payload.get("path", "")
+    if not path:
+        return JSONResponse(content={"error": "path required"}, status_code=400)
+    result = desktop.read_file(path)
+    return JSONResponse(content=result)
+
+@app.post("/api/desktop/file/write")
+async def api_desktop_file_write(payload: dict = Body(...)):
+    """Write to file."""
+    path = payload.get("path", "")
+    content = payload.get("content", "")
+    append = payload.get("append", False)
+    if not path:
+        return JSONResponse(content={"error": "path required"}, status_code=400)
+    result = desktop.write_file(path, content, append)
+    return JSONResponse(content=result)
+
+@app.post("/api/desktop/file/create")
+async def api_desktop_file_create(payload: dict = Body(...)):
+    """Create a new file."""
+    path = payload.get("path", "")
+    content = payload.get("content", "")
+    if not path:
+        return JSONResponse(content={"error": "path required"}, status_code=400)
+    result = desktop.create_file(path, content)
+    return JSONResponse(content=result)
+
+@app.post("/api/desktop/file/delete")
+async def api_desktop_file_delete(payload: dict = Body(...)):
+    """Delete a file or folder."""
+    path = payload.get("path", "")
+    if not path:
+        return JSONResponse(content={"error": "path required"}, status_code=400)
+    result = desktop.delete_file(path)
+    return JSONResponse(content=result)
+
+@app.post("/api/desktop/file/move")
+async def api_desktop_file_move(payload: dict = Body(...)):
+    """Move/rename a file."""
+    source = payload.get("source", "")
+    destination = payload.get("destination", "")
+    if not source or not destination:
+        return JSONResponse(content={"error": "source and destination required"}, status_code=400)
+    result = desktop.move_file(source, destination)
+    return JSONResponse(content=result)
+
+@app.post("/api/desktop/file/copy")
+async def api_desktop_file_copy(payload: dict = Body(...)):
+    """Copy a file."""
+    source = payload.get("source", "")
+    destination = payload.get("destination", "")
+    if not source or not destination:
+        return JSONResponse(content={"error": "source and destination required"}, status_code=400)
+    result = desktop.copy_file(source, destination)
+    return JSONResponse(content=result)
+
+@app.post("/api/desktop/folder/create")
+async def api_desktop_folder_create(payload: dict = Body(...)):
+    """Create a directory."""
+    path = payload.get("path", "")
+    if not path:
+        return JSONResponse(content={"error": "path required"}, status_code=400)
+    result = desktop.create_folder(path)
+    return JSONResponse(content=result)
+
+@app.post("/api/desktop/folder/list")
+async def api_desktop_folder_list(payload: dict = Body(...)):
+    """List folder contents."""
+    path = payload.get("path", "~")
+    show_hidden = payload.get("show_hidden", False)
+    result = desktop.list_folder(path, show_hidden)
+    return JSONResponse(content=result)
+
+@app.post("/api/desktop/folder/search")
+async def api_desktop_folder_search(payload: dict = Body(...)):
+    """Search for files."""
+    path = payload.get("path", "~")
+    pattern = payload.get("pattern", "*")
+    result = desktop.search_files(path, pattern)
+    return JSONResponse(content=result)
+
+@app.post("/api/desktop/browser/open")
+async def api_desktop_browser_open(payload: dict = Body(...)):
+    """Open URL in browser."""
+    url = payload.get("url", "")
+    if not url:
+        return JSONResponse(content={"error": "url required"}, status_code=400)
+    result = desktop.open_url(url)
+    return JSONResponse(content=result)
+
+@app.post("/api/desktop/app/open")
+async def api_desktop_app_open(payload: dict = Body(...)):
+    """Open an application."""
+    app_name = payload.get("app", "")
+    if not app_name:
+        return JSONResponse(content={"error": "app name required"}, status_code=400)
+    result = desktop.open_app(app_name)
+    return JSONResponse(content=result)
+
+@app.post("/api/desktop/app/close")
+async def api_desktop_app_close(payload: dict = Body(...)):
+    """Close an application."""
+    app_name = payload.get("app", "")
+    if not app_name:
+        return JSONResponse(content={"error": "app name required"}, status_code=400)
+    result = desktop.close_app(app_name)
+    return JSONResponse(content=result)
+
+@app.get("/api/desktop/windows")
+async def api_desktop_windows():
+    """List open windows."""
+    result = desktop.list_windows()
+    return JSONResponse(content=result)
+
+@app.post("/api/desktop/clipboard/get")
+async def api_desktop_clipboard_get():
+    """Get clipboard content."""
+    result = desktop.get_clipboard()
+    return JSONResponse(content=result)
+
+@app.post("/api/desktop/clipboard/set")
+async def api_desktop_clipboard_set(payload: dict = Body(...)):
+    """Set clipboard content."""
+    text = payload.get("text", "")
+    result = desktop.set_clipboard(text)
+    return JSONResponse(content=result)
+
+@app.post("/api/desktop/screenshot")
+async def api_desktop_screenshot():
+    """Take a screenshot."""
+    result = desktop.take_screenshot()
+    return JSONResponse(content=result)
+
+@app.post("/api/desktop/click")
+async def api_desktop_click(payload: dict = Body(...)):
+    """Click at coordinates."""
+    x = payload.get("x", 0)
+    y = payload.get("y", 0)
+    button = payload.get("button", "left")
+    result = desktop.click_at(x, y, button)
+    return JSONResponse(content=result)
+
+@app.post("/api/desktop/type")
+async def api_desktop_type(payload: dict = Body(...)):
+    """Type text."""
+    text = payload.get("text", "")
+    if not text:
+        return JSONResponse(content={"error": "text required"}, status_code=400)
+    result = desktop.type_text(text)
+    return JSONResponse(content=result)
+
+@app.post("/api/desktop/key")
+async def api_desktop_key(payload: dict = Body(...)):
+    """Press a key."""
+    key = payload.get("key", "")
+    if not key:
+        return JSONResponse(content={"error": "key required"}, status_code=400)
+    result = desktop.press_key(key)
+    return JSONResponse(content=result)
+
+@app.post("/api/desktop/hotkey")
+async def api_desktop_hotkey(payload: dict = Body(...)):
+    """Press key combination."""
+    keys = payload.get("keys", [])
+    if not keys:
+        return JSONResponse(content={"error": "keys required"}, status_code=400)
+    result = desktop.hotkey(*keys)
+    return JSONResponse(content=result)
+
+@app.post("/api/desktop/volume")
+async def api_desktop_volume(payload: dict = Body(...)):
+    """Set volume."""
+    percent = payload.get("percent", 50)
+    result = desktop.set_volume(percent)
+    return JSONResponse(content=result)
+
+@app.get("/api/desktop/volume")
+async def api_desktop_volume_get():
+    """Get volume."""
+    result = desktop.get_volume()
+    return JSONResponse(content=result)
+
+@app.post("/api/desktop/processes")
+async def api_desktop_processes(payload: dict = Body(...)):
+    """Get running processes."""
+    limit = payload.get("limit", 10)
+    result = desktop.get_processes(limit)
+    return JSONResponse(content=result)
+
+@app.post("/api/desktop/process/kill")
+async def api_desktop_process_kill(payload: dict = Body(...)):
+    """Kill a process."""
+    pid = payload.get("pid")
+    name = payload.get("name")
+    result = desktop.kill_process(pid, name)
+    return JSONResponse(content=result)
+
+# ==========================================
+# BROWSER AUTOMATION ENDPOINTS
+# ==========================================
+
+@app.get("/api/browser/profiles")
+async def api_browser_profiles():
+    """List Chrome profiles."""
+    result = browser.get_chrome_profiles()
+    return JSONResponse(content=result)
+
+@app.post("/api/browser/profile/open")
+async def api_browser_profile_open(payload: dict = Body(...)):
+    """Open Chrome with specific profile."""
+    profile = payload.get("profile", "Default")
+    url = payload.get("url", "")
+    result = browser.open_chrome_profile(profile, url)
+    return JSONResponse(content=result)
+
+@app.post("/api/browser/open")
+async def api_browser_open(payload: dict = Body(...)):
+    """Open URL in browser."""
+    url = payload.get("url", "")
+    if not url:
+        return JSONResponse(content={"error": "url required"}, status_code=400)
+    result = browser.open_website(url)
+    return JSONResponse(content=result)
+
+@app.post("/api/browser/tab/new")
+async def api_browser_tab_new(payload: dict = Body(...)):
+    """Open new tab."""
+    url = payload.get("url", "")
+    result = browser.open_new_tab(url)
+    return JSONResponse(content=result)
+
+@app.post("/api/browser/tab/close")
+async def api_browser_tab_close():
+    """Close current tab."""
+    result = browser.close_current_tab()
+    return JSONResponse(content=result)
+
+@app.post("/api/browser/tab/switch")
+async def api_browser_tab_switch(payload: dict = Body(...)):
+    """Switch to tab number."""
+    tab = payload.get("tab", 1)
+    result = browser.switch_tab(tab)
+    return JSONResponse(content=result)
+
+@app.post("/api/browser/tab/next")
+async def api_browser_tab_next():
+    """Switch to next tab."""
+    result = browser.next_tab()
+    return JSONResponse(content=result)
+
+@app.post("/api/browser/tab/previous")
+async def api_browser_tab_previous():
+    """Switch to previous tab."""
+    result = browser.previous_tab()
+    return JSONResponse(content=result)
+
+@app.post("/api/browser/window/new")
+async def api_browser_window_new(payload: dict = Body(...)):
+    """Open new window."""
+    url = payload.get("url", "")
+    result = browser.new_window(url)
+    return JSONResponse(content=result)
+
+@app.post("/api/browser/close-all")
+async def api_browser_close_all():
+    """Close all Chrome tabs."""
+    result = browser.close_all_tabs()
+    return JSONResponse(content=result)
+
+@app.post("/api/browser/bookmarks")
+async def api_browser_bookmarks():
+    """Get Chrome bookmarks."""
+    result = browser.get_chrome_bookmarks()
+    return JSONResponse(content=result)
+
+@app.post("/api/browser/bookmarks/search")
+async def api_browser_bookmarks_search(payload: dict = Body(...)):
+    """Search bookmarks."""
+    query = payload.get("query", "")
+    if not query:
+        return JSONResponse(content={"error": "query required"}, status_code=400)
+    result = browser.search_bookmarks(query)
+    return JSONResponse(content=result)
+
+@app.post("/api/browser/history")
+async def api_browser_history(payload: dict = Body(...)):
+    """Get browsing history."""
+    limit = payload.get("limit", 20)
+    result = browser.get_chrome_history(limit)
+    return JSONResponse(content=result)
+
+# ==========================================
+# EMAIL ENDPOINTS
+# ==========================================
+
+@app.post("/api/email/compose")
+async def api_email_compose(payload: dict = Body(...)):
+    """Open Gmail compose with pre-filled fields."""
+    to = payload.get("to", "")
+    subject = payload.get("subject", "")
+    body = payload.get("body", "")
+    if not to:
+        return JSONResponse(content={"error": "to required"}, status_code=400)
+    result = browser.compose_email_gmail(to, subject, body)
+    return JSONResponse(content=result)
+
+@app.post("/api/email/send")
+async def api_email_send(payload: dict = Body(...)):
+    """Send email via Gmail."""
+    to = payload.get("to", "")
+    subject = payload.get("subject", "")
+    body = payload.get("body", "")
+    if not to:
+        return JSONResponse(content={"error": "to required"}, status_code=400)
+    result = browser.send_email_gmail(to, subject, body)
+    return JSONResponse(content=result)
+
+# ==========================================
+# WHATSAPP BROWSER ENDPOINTS
+# ==========================================
+
+@app.post("/api/whatsapp/web")
+async def api_whatsapp_web():
+    """Open WhatsApp Web."""
+    result = browser.open_whatsapp_web()
+    return JSONResponse(content=result)
+
+@app.post("/api/whatsapp/chat")
+async def api_whatsapp_chat(payload: dict = Body(...)):
+    """Open WhatsApp chat with contact."""
+    phone = payload.get("phone", "")
+    name = payload.get("name", "")
+    result = browser.open_whatsapp_chat(phone, name)
+    return JSONResponse(content=result)
+
+# ==========================================
+# QUICK WEBSITES ENDPOINTS
+# ==========================================
+
+@app.post("/api/web/youtube")
+async def api_web_youtube(payload: dict = Body(...)):
+    """Open YouTube."""
+    search = payload.get("search", "")
+    result = browser.open_youtube(search)
+    return JSONResponse(content=result)
+
+@app.post("/api/web/google")
+async def api_web_google(payload: dict = Body(...)):
+    """Google search."""
+    query = payload.get("query", "")
+    result = browser.search_google(query)
+    return JSONResponse(content=result)
+
+@app.post("/api/web/gmail")
+async def api_web_gmail():
+    """Open Gmail."""
+    result = browser.open_gmail()
+    return JSONResponse(content=result)
+
+@app.post("/api/web/github")
+async def api_web_github():
+    """Open GitHub."""
+    result = browser.open_github()
+    return JSONResponse(content=result)
+
+@app.post("/api/web/chatgpt")
+async def api_web_chatgpt():
+    """Open ChatGPT."""
+    result = browser.open_chatgpt()
+    return JSONResponse(content=result)
+
+@app.post("/api/web/twitter")
+async def api_web_twitter():
+    """Open Twitter."""
+    result = browser.open_twitter()
+    return JSONResponse(content=result)
+
+@app.post("/api/web/facebook")
+async def api_web_facebook():
+    """Open Facebook."""
+    result = browser.open_facebook()
+    return JSONResponse(content=result)
+
+@app.post("/api/web/instagram")
+async def api_web_instagram():
+    """Open Instagram."""
+    result = browser.open_instagram()
+    return JSONResponse(content=result)
+
+@app.post("/api/web/linkedin")
+async def api_web_linkedin():
+    """Open LinkedIn."""
+    result = browser.open_linkedin()
+    return JSONResponse(content=result)
+
+@app.post("/api/web/drive")
+async def api_web_drive():
+    """Open Google Drive."""
+    result = browser.open_drive()
+    return JSONResponse(content=result)
+
+@app.post("/api/web/calendar")
+async def api_web_calendar():
+    """Open Google Calendar."""
+    result = browser.open_calendar()
+    return JSONResponse(content=result)
+
+@app.post("/api/web/docs")
+async def api_web_docs():
+    """Open Google Docs."""
+    result = browser.open_docs()
+    return JSONResponse(content=result)
+
+@app.post("/api/web/maps")
+async def api_web_maps(payload: dict = Body(...)):
+    """Open Google Maps."""
+    query = payload.get("query", "")
+    result = browser.open_maps(query)
+    return JSONResponse(content=result)
+
+@app.post("/api/web/translate")
+async def api_web_translate(payload: dict = Body(...)):
+    """Open Google Translate."""
+    text = payload.get("text", "")
+    result = browser.open_translate(text)
+    return JSONResponse(content=result)
+
+# ==========================================
+# AUTO AGENT ENDPOINTS
+# ==========================================
+
+@app.get("/api/auto/status")
+async def api_auto_status():
+    """Get auto agent status."""
+    result = auto_agent.get_status()
+    return JSONResponse(content=result)
+
+@app.post("/api/auto/start")
+async def api_auto_start():
+    """Start auto monitoring."""
+    result = auto_agent.start_monitoring()
+    return JSONResponse(content=result)
+
+@app.post("/api/auto/stop")
+async def api_auto_stop():
+    """Stop auto monitoring."""
+    result = auto_agent.stop_monitoring()
+    return JSONResponse(content=result)
+
+@app.get("/api/auto/emails/pending")
+async def api_auto_emails_pending():
+    """Get pending emails."""
+    result = auto_agent.check_new_emails()
+    return JSONResponse(content=result)
+
+@app.get("/api/auto/whatsapp/pending")
+async def api_auto_whatsapp_pending():
+    """Get pending WhatsApp messages."""
+    result = auto_agent.check_whatsapp_messages()
+    return JSONResponse(content=result)
+
+@app.post("/api/auto/email/reply")
+async def api_auto_email_reply(payload: dict = Body(...)):
+    """Auto-reply to email."""
+    to = payload.get("to", "")
+    subject = payload.get("subject", "")
+    body = payload.get("body", "")
+    reply = payload.get("reply", "")
+    if not to or not reply:
+        return JSONResponse(content={"error": "to and reply required"}, status_code=400)
+    result = auto_agent.auto_reply_email(to, subject, body, reply)
+    return JSONResponse(content=result)
+
+@app.post("/api/auto/whatsapp/reply")
+async def api_auto_whatsapp_reply(payload: dict = Body(...)):
+    """Auto-reply to WhatsApp message."""
+    phone = payload.get("phone", "")
+    message = payload.get("message", "")
+    reply = payload.get("reply", "")
+    if not phone or not reply:
+        return JSONResponse(content={"error": "phone and reply required"}, status_code=400)
+    result = auto_agent.auto_reply_whatsapp(phone, message, reply)
+    return JSONResponse(content=result)
+
+@app.post("/api/auto/whatsapp/send")
+async def api_auto_whatsapp_send(payload: dict = Body(...)):
+    """Auto-send WhatsApp message."""
+    phone = payload.get("phone", "")
+    message = payload.get("message", "")
+    if not phone or not message:
+        return JSONResponse(content={"error": "phone and message required"}, status_code=400)
+    result = auto_agent.auto_reply_whatsapp(phone, "", message)
+    return JSONResponse(content=result)
+
+@app.post("/api/auto/config")
+async def api_auto_config(payload: dict = Body(...)):
+    """Update auto agent config."""
+    result = auto_agent.update_config(payload)
+    return JSONResponse(content=result)
+
+@app.post("/api/auto/toggle")
+async def api_auto_toggle(payload: dict = Body(...)):
+    """Toggle auto-reply features."""
+    feature = payload.get("feature", "")
+    enabled = payload.get("enabled", True)
+    result = auto_agent.toggle_auto_reply(feature, enabled)
+    return JSONResponse(content=result)
+
+@app.get("/api/auto/log")
+async def api_auto_log():
+    """Get action log."""
+    result = auto_agent.get_action_log()
+    return JSONResponse(content={"log": result})
+
+@app.get("/api/auto/alerts")
+async def api_auto_alerts():
+    """Get system alerts."""
+    result = auto_agent.check_system_alerts()
+    return JSONResponse(content={"alerts": result})
+
+@app.get("/api/auto/battery")
+async def api_auto_battery():
+    """Get battery status."""
+    result = auto_agent.check_battery()
+    return JSONResponse(content=result)
+
+@app.post("/api/auto/notify")
+async def api_auto_notify(payload: dict = Body(...)):
+    """Send desktop notification."""
+    title = payload.get("title", "")
+    message = payload.get("message", "")
+    urgency = payload.get("urgency", "normal")
+    result = auto_agent.send_desktop_notification(title, message, urgency)
+    return JSONResponse(content=result)
+
+@app.post("/api/auto/generate-reply")
+async def api_auto_generate_reply(payload: dict = Body(...)):
+    """Generate auto-reply for a message."""
+    context = payload.get("context", "")
+    message = payload.get("message", "")
+    reply = auto_agent.generate_auto_reply(context, message)
+    return JSONResponse(content={"reply": reply})
+
+# ==========================================
+# VOICE INPUT ENDPOINTS
+# ==========================================
+
+@app.get("/api/voice/engines")
+async def api_voice_engines():
+    """Check available STT engines."""
+    result = voice_input.get_available_engines()
+    return JSONResponse(content=result)
+
+@app.post("/api/voice/record")
+async def api_voice_record(payload: dict = Body(...)):
+    """Record audio from microphone."""
+    duration = payload.get("duration", 5)
+    result = voice_input.record_audio(duration)
+    return JSONResponse(content=result)
+
+@app.post("/api/voice/transcribe")
+async def api_voice_transcribe(payload: dict = Body(...)):
+    """Convert audio to text."""
+    audio_path = payload.get("audio_path", "")
+    language = payload.get("language", "ur")
+    result = voice_input.speech_to_text(audio_path, language)
+    return JSONResponse(content=result)
+
+@app.post("/api/voice/listen")
+async def api_voice_listen(payload: dict = Body(...)):
+    """Record and transcribe in one step."""
+    duration = payload.get("duration", 5)
+    language = payload.get("language", "ur")
+
+    # Record
+    record_result = voice_input.record_audio(duration)
+    if not record_result.get("success"):
+        return JSONResponse(content=record_result)
+
+    # Transcribe
+    transcribe_result = voice_input.speech_to_text(record_result.get("path"), language)
+    return JSONResponse(content=transcribe_result)
+
+@app.get("/api/voice/mic-status")
+async def api_voice_mic_status():
+    """Check microphone status."""
+    result = voice_input.get_mic_status()
+    return JSONResponse(content=result)
+
+@app.get("/api/voice/mic-test")
+async def api_voice_mic_test():
+    """Test microphone."""
+    result = voice_input.test_mic()
+    return JSONResponse(content=result)
+
+@app.post("/api/voice/start-listener")
+async def api_voice_start_listener(payload: dict = Body(...)):
+    """Start continuous voice listener."""
+    language = payload.get("language", "ur")
+
+    def callback(text):
+        # This will be called when voice is detected
+        # In real implementation, this would trigger the agent
+        pass
+
+    result = voice_input.start_desktop_listener(callback, language)
+    return JSONResponse(content=result)
+
+@app.post("/api/voice/stop-listener")
+async def api_voice_stop_listener():
+    """Stop continuous voice listener."""
+    result = voice_input.stop_desktop_listener()
+    return JSONResponse(content=result)
+
+# ==========================================
+# 1. GMAIL API ENDPOINTS
+# ==========================================
+
+@app.get("/api/gmail/unread")
+async def api_gmail_unread():
+    """Get unread emails."""
+    result = gmail.get_unread_emails()
+    return JSONResponse(content=result)
+
+@app.post("/api/gmail/send")
+async def api_gmail_send(payload: dict = Body(...)):
+    """Send email."""
+    to = payload.get("to", "")
+    subject = payload.get("subject", "")
+    body = payload.get("body", "")
+    result = gmail.send_email(to, subject, body)
+    return JSONResponse(content=result)
+
+@app.post("/api/gmail/reply")
+async def api_gmail_reply(payload: dict = Body(...)):
+    """Reply to email."""
+    message_id = payload.get("message_id", "")
+    reply_body = payload.get("reply", "")
+    result = gmail.reply_to_email(message_id, reply_body)
+    return JSONResponse(content=result)
+
+# ==========================================
+# 2. GOOGLE CALENDAR API ENDPOINTS
+# ==========================================
+
+@app.get("/api/calendar/events")
+async def api_calendar_events():
+    """Get upcoming events."""
+    result = calendar_api.get_upcoming_events()
+    return JSONResponse(content=result)
+
+@app.post("/api/calendar/event/create")
+async def api_calendar_create(payload: dict = Body(...)):
+    """Create calendar event."""
+    summary = payload.get("summary", "")
+    start_time = payload.get("start_time", "")
+    end_time = payload.get("end_time", "")
+    description = payload.get("description", "")
+    location = payload.get("location", "")
+    result = calendar_api.create_event(summary, start_time, end_time, description, location)
+    return JSONResponse(content=result)
+
+@app.post("/api/calendar/event/delete")
+async def api_calendar_delete(payload: dict = Body(...)):
+    """Delete calendar event."""
+    event_id = payload.get("event_id", "")
+    result = calendar_api.delete_event(event_id)
+    return JSONResponse(content=result)
+
+# ==========================================
+# 3. WHATSAPP BUSINESS API ENDPOINTS
+# ==========================================
+
+@app.post("/api/whatsapp-business/send")
+async def api_whatsapp_business_send(payload: dict = Body(...)):
+    """Send WhatsApp message via Business API."""
+    to = payload.get("to", "")
+    message = payload.get("message", "")
+    result = whatsapp_business.send_message(to, message)
+    return JSONResponse(content=result)
+
+@app.post("/api/whatsapp-business/template")
+async def api_whatsapp_business_template(payload: dict = Body(...)):
+    """Send WhatsApp template message."""
+    to = payload.get("to", "")
+    template = payload.get("template", "")
+    result = whatsapp_business.send_template(to, template)
+    return JSONResponse(content=result)
+
+# ==========================================
+# 4. SPOTIFY API ENDPOINTS
+# ==========================================
+
+@app.get("/api/spotify/now-playing")
+async def api_spotify_now_playing():
+    """Get currently playing track."""
+    result = spotify.get_current_track()
+    return JSONResponse(content=result)
+
+@app.post("/api/spotify/play")
+async def api_spotify_play(payload: dict = Body(...)):
+    """Play music."""
+    query = payload.get("query", "")
+    result = spotify.play(query)
+    return JSONResponse(content=result)
+
+@app.post("/api/spotify/pause")
+async def api_spotify_pause():
+    """Pause playback."""
+    result = spotify.pause()
+    return JSONResponse(content=result)
+
+@app.post("/api/spotify/next")
+async def api_spotify_next():
+    """Next track."""
+    result = spotify.next_track()
+    return JSONResponse(content=result)
+
+@app.post("/api/spotify/previous")
+async def api_spotify_previous():
+    """Previous track."""
+    result = spotify.previous_track()
+    return JSONResponse(content=result)
+
+@app.post("/api/spotify/volume")
+async def api_spotify_volume(payload: dict = Body(...)):
+    """Set volume."""
+    volume = payload.get("volume", 50)
+    result = spotify.set_volume(volume)
+    return JSONResponse(content=result)
+
+@app.post("/api/spotify/search")
+async def api_spotify_search(payload: dict = Body(...)):
+    """Search Spotify."""
+    query = payload.get("query", "")
+    result = spotify.search(query)
+    return JSONResponse(content=result)
+
+# ==========================================
+# 5. WEATHER API ENDPOINTS
+# ==========================================
+
+@app.get("/api/weather/current")
+async def api_weather_current(city: str = "Lahore"):
+    """Get current weather."""
+    result = weather.get_current(city)
+    return JSONResponse(content=result)
+
+@app.get("/api/weather/forecast")
+async def api_weather_forecast(city: str = "Lahore", days: int = 5):
+    """Get weather forecast."""
+    result = weather.get_forecast(city, days)
+    return JSONResponse(content=result)
+
+# ==========================================
+# 6. NEWS API ENDPOINTS
+# ==========================================
+
+@app.get("/api/news/headlines")
+async def api_news_headlines(category: str = "general", country: str = "pk"):
+    """Get top headlines."""
+    result = news.get_headlines(country, category)
+    return JSONResponse(content=result)
+
+@app.post("/api/news/search")
+async def api_news_search(payload: dict = Body(...)):
+    """Search news."""
+    query = payload.get("query", "")
+    result = news.search(query)
+    return JSONResponse(content=result)
+
+@app.get("/api/news/world-news")
+async def api_news_world_news():
+    """Get world news from multiple regions for globe display."""
+    result = news.get_world_news()
+    return JSONResponse(content=result)
+
+@app.get("/api/news/region/{region}")
+async def api_news_region(region: str):
+    """Get news for a specific region."""
+    country_codes = {
+        "sudan": "sa", "middle_east": "ae", "europe": "gb",
+        "asia": "in", "americas": "us", "africa": "ng"
+    }
+    code = country_codes.get(region, "us")
+    result = news.get_news_by_region(code)
+    return JSONResponse(content=result)
+
+# ==========================================
+# 7. GOOGLE MAPS API ENDPOINTS
+# ==========================================
+
+@app.post("/api/maps/directions")
+async def api_maps_directions(payload: dict = Body(...)):
+    """Get directions."""
+    origin = payload.get("origin", "")
+    destination = payload.get("destination", "")
+    result = maps.get_directions(origin, destination)
+    return JSONResponse(content=result)
+
+@app.post("/api/maps/geocode")
+async def api_maps_geocode(payload: dict = Body(...)):
+    """Get coordinates from address."""
+    address = payload.get("address", "")
+    result = maps.geocode(address)
+    return JSONResponse(content=result)
+
+@app.post("/api/maps/nearby")
+async def api_maps_nearby(payload: dict = Body(...)):
+    """Find nearby places."""
+    lat = payload.get("lat", 31.5204)
+    lng = payload.get("lng", 74.3587)
+    place_type = payload.get("type", "restaurant")
+    result = maps.nearby_places(lat, lng, place_type)
+    return JSONResponse(content=result)
+
+# ==========================================
+# 8. TELEGRAM BOT API ENDPOINTS
+# ==========================================
+
+@app.post("/api/telegram/send")
+async def api_telegram_send(payload: dict = Body(...)):
+    """Send Telegram message."""
+    message = payload.get("message", "")
+    chat_id = payload.get("chat_id", None)
+    result = telegram.send_message(message, chat_id)
+    return JSONResponse(content=result)
+
+@app.post("/api/telegram/notify")
+async def api_telegram_notify(payload: dict = Body(...)):
+    """Send Telegram notification."""
+    title = payload.get("title", "")
+    message = payload.get("message", "")
+    result = telegram.send_notification(title, message)
+    return JSONResponse(content=result)
+
+@app.get("/api/telegram/updates")
+async def api_telegram_updates():
+    """Get bot updates."""
+    result = telegram.get_updates()
+    return JSONResponse(content=result)
+
+# ==========================================
+# 9. NOTION API ENDPOINTS
+# ==========================================
+
+@app.post("/api/notion/search")
+async def api_notion_search(payload: dict = Body(...)):
+    """Search Notion pages."""
+    query = payload.get("query", "")
+    result = notion.search_pages(query)
+    return JSONResponse(content=result)
+
+@app.post("/api/notion/create")
+async def api_notion_create(payload: dict = Body(...)):
+    """Create Notion page."""
+    title = payload.get("title", "")
+    content = payload.get("content", "")
+    parent_id = payload.get("parent_id", None)
+    result = notion.create_page(title, content, parent_id)
+    return JSONResponse(content=result)
+
+@app.get("/api/notion/page/{page_id}")
+async def api_notion_page(page_id: str):
+    """Get Notion page."""
+    result = notion.get_page(page_id)
+    return JSONResponse(content=result)
+
+@app.post("/api/notion/append")
+async def api_notion_append(payload: dict = Body(...)):
+    """Append to Notion page."""
+    page_id = payload.get("page_id", "")
+    content = payload.get("content", "")
+    result = notion.append_block(page_id, content)
+    return JSONResponse(content=result)
+
+# ==========================================
+# 10. GITHUB API ENDPOINTS
+# ==========================================
+
+@app.get("/api/github/repos")
+async def api_github_repos():
+    """Get user repositories."""
+    result = github.get_repos()
+    return JSONResponse(content=result)
+
+@app.get("/api/github/issues/{repo}")
+async def api_github_issues(repo: str):
+    """Get repository issues."""
+    result = github.get_issues(repo)
+    return JSONResponse(content=result)
+
+@app.post("/api/github/issue/create")
+async def api_github_create_issue(payload: dict = Body(...)):
+    """Create GitHub issue."""
+    repo = payload.get("repo", "")
+    title = payload.get("title", "")
+    body = payload.get("body", "")
+    result = github.create_issue(repo, title, body)
+    return JSONResponse(content=result)
+
+@app.get("/api/github/pulls/{repo}")
+async def api_github_pulls(repo: str):
+    """Get pull requests."""
+    result = github.get_pull_requests(repo)
     return JSONResponse(content=result)
 
 if __name__ == "__main__":

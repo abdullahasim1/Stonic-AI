@@ -569,3 +569,216 @@ function animateGlobe() {
     globeRenderer.render(globeScene, globeCamera);
   }
 }
+
+// ==========================================
+// WORLD NEWS OVERLAY
+// ==========================================
+
+let worldNewsData = null;
+let newsRefreshInterval = null;
+let newsTimerInterval = null;
+let newsCountdown = 300; // 5 minutes in seconds
+let currentNewsRegion = "all";
+
+async function fetchWorldNews() {
+  const refreshBtn = document.getElementById("news-refresh");
+  const newsFeed = document.getElementById("news-feed");
+
+  if (refreshBtn) refreshBtn.classList.add("spinning");
+
+  try {
+    const response = await fetch("/api/news/world-news");
+    const data = await response.json();
+
+    if (data.success) {
+      worldNewsData = data;
+      renderNewsFeed(data);
+      updateRegionSummary(data);
+      newsCountdown = 300;
+    }
+  } catch (err) {
+    console.error("Failed to fetch world news:", err);
+    if (newsFeed) {
+      newsFeed.innerHTML = `
+        <div class="news-loading">
+          <i class="fas fa-exclamation-triangle" style="color: var(--neon-red)"></i>
+          <span>News feed unavailable</span>
+        </div>
+      `;
+    }
+  } finally {
+    if (refreshBtn) refreshBtn.classList.remove("spinning");
+  }
+}
+
+function renderNewsFeed(data) {
+  const newsFeed = document.getElementById("news-feed");
+  if (!newsFeed || !data.regions) return;
+
+  let allArticles = [];
+
+  Object.entries(data.regions).forEach(([regionKey, regionData]) => {
+    if (currentNewsRegion === "all" || currentNewsRegion === regionKey) {
+      regionData.articles.forEach(article => {
+        allArticles.push({
+          ...article,
+          region: regionKey,
+          regionName: regionData.name,
+          regionColor: regionData.color
+        });
+      });
+    }
+  });
+
+  // Sort by published date (newest first)
+  allArticles.sort((a, b) => {
+    if (a.published && b.published) {
+      return new Date(b.published) - new Date(a.published);
+    }
+    return 0;
+  });
+
+  if (allArticles.length === 0) {
+    newsFeed.innerHTML = `
+      <div class="news-loading">
+        <i class="fas fa-satellite-dish"></i>
+        <span>No news found for this region</span>
+      </div>
+    `;
+    return;
+  }
+
+  newsFeed.innerHTML = allArticles.map(article => `
+    <div class="news-card" onclick="window.open('${article.url}', '_blank')">
+      <div class="news-card-header">
+        <span class="news-card-region ${article.regionColor}">${article.regionName}</span>
+        <span class="news-card-source">${article.source}</span>
+        <span class="news-card-time">${formatNewsTime(article.published)}</span>
+      </div>
+      <div class="news-card-title">${escapeHtml(article.title)}</div>
+      ${article.description ? `<div class="news-card-desc">${escapeHtml(article.description)}</div>` : ''}
+    </div>
+  `).join('');
+}
+
+function updateRegionSummary(data) {
+  const summary = document.getElementById("news-region-summary");
+  if (!summary || !data.regions) return;
+
+  summary.innerHTML = Object.entries(data.regions).map(([key, region]) => `
+    <div class="news-region-pill ${region.color}" data-region="${key}" onclick="filterNewsByRegion('${key}')">
+      <span class="news-region-count">${region.count}</span>
+      <span>${region.name.split(' ')[0]}</span>
+    </div>
+  `).join('');
+}
+
+function filterNewsByRegion(region) {
+  currentNewsRegion = region;
+
+  // Update filter buttons
+  document.querySelectorAll(".news-region-filter").forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.region === region);
+  });
+
+  // Re-render feed
+  if (worldNewsData) {
+    renderNewsFeed(worldNewsData);
+  }
+}
+
+function formatNewsTime(published) {
+  if (!published) return "";
+  try {
+    const date = new Date(published);
+    const now = new Date();
+    const diffMs = now - date;
+    const diffMins = Math.floor(diffMs / 60000);
+    const diffHours = Math.floor(diffMs / 3600000);
+
+    if (diffMins < 60) return `${diffMins}m ago`;
+    if (diffHours < 24) return `${diffHours}h ago`;
+    return date.toLocaleDateString();
+  } catch {
+    return "";
+  }
+}
+
+function escapeHtml(text) {
+  if (!text) return "";
+  const div = document.createElement("div");
+  div.textContent = text;
+  return div.innerHTML;
+}
+
+function startNewsAutoRefresh() {
+  // Clear existing intervals
+  stopNewsAutoRefresh();
+
+  // Fetch immediately
+  fetchWorldNews();
+
+  // Auto refresh every 5 minutes
+  newsRefreshInterval = setInterval(fetchWorldNews, 300000);
+
+  // Timer countdown
+  newsTimerInterval = setInterval(() => {
+    newsCountdown--;
+    if (newsCountdown < 0) newsCountdown = 300;
+
+    const mins = Math.floor(newsCountdown / 60);
+    const secs = newsCountdown % 60;
+    const timerEl = document.getElementById("news-timer");
+    if (timerEl) {
+      timerEl.textContent = `Auto-refresh: ${mins}:${secs.toString().padStart(2, '0')}`;
+    }
+  }, 1000);
+}
+
+function stopNewsAutoRefresh() {
+  if (newsRefreshInterval) {
+    clearInterval(newsRefreshInterval);
+    newsRefreshInterval = null;
+  }
+  if (newsTimerInterval) {
+    clearInterval(newsTimerInterval);
+    newsTimerInterval = null;
+  }
+}
+
+function initNewsOverlay() {
+  // Region filter buttons
+  document.querySelectorAll(".news-region-filter").forEach(btn => {
+    btn.addEventListener("click", () => {
+      filterNewsByRegion(btn.dataset.region);
+    });
+  });
+
+  // Refresh button
+  const refreshBtn = document.getElementById("news-refresh");
+  if (refreshBtn) {
+    refreshBtn.addEventListener("click", fetchWorldNews);
+  }
+
+  // Watch for fullscreen changes
+  const observer = new MutationObserver(mutations => {
+    mutations.forEach(mutation => {
+      if (mutation.attributeName === "class") {
+        const card = document.querySelector(".satellite-card");
+        if (card && card.classList.contains("card-fullscreen")) {
+          startNewsAutoRefresh();
+        } else {
+          stopNewsAutoRefresh();
+        }
+      }
+    });
+  });
+
+  const satelliteCard = document.querySelector(".satellite-card");
+  if (satelliteCard) {
+    observer.observe(satelliteCard, { attributes: true });
+  }
+}
+
+// Export for use in dashboard.js
+export { initNewsOverlay, fetchWorldNews, filterNewsByRegion };

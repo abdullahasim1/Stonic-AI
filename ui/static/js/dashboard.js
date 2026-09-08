@@ -28,7 +28,7 @@ import {
   renderMemoryItems,
   renderSkillsMatrix,
 } from "./modules/circuit_modals.js";
-import { initGlobe } from "./modules/globe.js";
+import { initGlobe, initNewsOverlay } from "./modules/globe.js";
 import {
   initAgentTown,
   triggerTownSpeech,
@@ -571,6 +571,7 @@ function init() {
   // 4. 3D Headquarters & Satellite Earth
   safeRun("Agent Town", initAgentTown);
   safeRun("3D Globe", initGlobe);
+  safeRun("News Overlay", initNewsOverlay);
 
   // 5. Collaborative Canvas & Execution Tools
   safeRun("Whiteboard", initWhiteboard);
