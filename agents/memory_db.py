@@ -401,6 +401,16 @@ class MemoryDB:
             cursor.execute("SELECT key, value, category, updated_at, previous_value, conflict_note, access_count, last_accessed, strength, is_core FROM user_facts ORDER BY is_core DESC, updated_at DESC")
             return [dict(r) for r in cursor.fetchall()]
 
+    def get_recent_conversations(self, limit: int = 5) -> List[Dict]:
+        """Get recent conversation summaries for context-aware responses."""
+        with self._get_conn() as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                "SELECT summary, emotion, timestamp FROM conversations ORDER BY timestamp DESC LIMIT ?",
+                (limit,)
+            )
+            return [dict(r) for r in cursor.fetchall()]
+
     def get_facts_by_category(self, category: str) -> List[Dict]:
         """Retrieve user facts matching a specific category."""
         with self._get_conn() as conn:
@@ -507,17 +517,33 @@ class MemoryDB:
 
     def consolidate_memories(self) -> Dict[str, Any]:
         """
-        Dream/Sleep Cycle Memory Consolidation:
-        Runs Ebbinghaus decay on non-core facts, identifies top active nodes, and cleans obsolete noise.
+        Dream/Sleep Cycle Memory Consolidation (Enhanced Brain 4.0):
+        - Smart decay with emotional awareness
+        - Spaced repetition scheduling
+        - Graph health check
+        - Memory health score
         """
-        decayed = self.decay_memories()
+        # Run enhanced smart decay
+        decay_stats = self.smart_decay()
+
+        # Get spaced repetition schedule
+        review_items = self.get_facts_for_review(limit=5)
+
+        # Get memory health score
+        health = self.get_memory_health_score()
+
         overview = self.get_memory_overview()
         return {
             "success": True,
-            "decayed_count": decayed,
+            "decayed_count": decay_stats["decayed"],
+            "fragile_memories": decay_stats["fragile"],
+            "eliminated_noise": decay_stats["eliminated"],
+            "protected_emotional": decay_stats["protected"],
             "total_facts": len(overview.get("all_facts", [])),
             "core_memories": sum(1 for f in overview.get("all_facts", []) if f.get("is_core")),
             "active_relationships": len(overview.get("relationships", [])),
+            "spaced_repetition_due": len(review_items),
+            "memory_health": health,
             "consolidated_at": datetime.now().strftime("%d %b %Y, %I:%M %p")
         }
 
@@ -1266,6 +1292,300 @@ BEHAVIORAL DIRECTIVE FOR STONIC:
             return ""
 
         return "=== DYNAMICALLY RECALLED RELEVANT MEMORY (Use these past details naturally!) ===\n" + "\n\n".join(context_blocks) + "\n=========================================================================="
+
+    # ============================================================
+    # MEMORY BRAIN 4.0: SPACED REPETITION & EMOTIONAL CONTEXT
+    # ============================================================
+
+    def _get_spaced_repetition_interval(self, fact_key: str) -> float:
+        """
+        Calculate optimal next review interval using SM-2 inspired algorithm.
+        Returns interval in days based on access_count and strength.
+        """
+        record = self.get_fact_record(fact_key)
+        if not record:
+            return 1.0
+
+        access_count = record.get("access_count", 1) or 1
+        strength = record.get("strength", 1.0) or 1.0
+
+        # SM-2 inspired: more accesses = longer intervals
+        # strength < 0.3 means fragile memory, needs frequent review
+        if strength < 0.3:
+            base_interval = 0.5
+        elif strength < 0.6:
+            base_interval = 1.0
+        elif strength < 0.8:
+            base_interval = 2.0
+        else:
+            base_interval = 4.0
+
+        # Scale by access count (more reviews = exponential interval growth)
+        interval = base_interval * (1.5 ** min(access_count, 10))
+        return min(interval, 90.0)  # Cap at 90 days
+
+    def get_facts_for_review(self, limit: int = 10) -> List[Dict]:
+        """
+        Fetch facts that are due for spaced repetition review.
+        Used by Stonic to proactively reinforce important memories.
+        """
+        now_ts = time.time()
+        facts_for_review = []
+
+        with self._get_conn() as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                "SELECT key, value, category, access_count, last_accessed, strength, is_core FROM user_facts WHERE is_core = 0 ORDER BY strength ASC, last_accessed ASC LIMIT ?",
+                (limit * 3,)
+            )
+            for row in cursor.fetchall():
+                key = row["key"]
+                last_ref = row["last_accessed"] if (row["last_accessed"] and row["last_accessed"] > 0) else row["strength"]
+                days_since_last = (now_ts - last_ref) / 86400.0
+                interval = self._get_spaced_repetition_interval(key)
+
+                if days_since_last >= interval:
+                    facts_for_review.append({
+                        "key": row["key"],
+                        "value": row["value"],
+                        "category": row["category"],
+                        "strength": row["strength"],
+                        "days_since_last": round(days_since_last, 1),
+                        "review_interval": round(interval, 1)
+                    })
+
+        return facts_for_review[:limit]
+
+    def save_fact_with_emotion(self, key: str, value: str, category: str = "general",
+                                emotion: str = "Calm", user_state: str = "normal",
+                                is_core: bool = False, emotion_intensity: float = 0.5) -> bool:
+        """
+        Save a fact with emotional context binding.
+        Emotional memories are stronger and decay slower.
+        """
+        # Boost strength if high emotion intensity (emotional memories are stickier)
+        boost = 0.0
+        if emotion in ["Happy", "Empathetic"] and emotion_intensity > 0.6:
+            boost = 0.2
+        elif emotion == "Urgent":
+            boost = 0.15
+
+        # High-emotion facts become stronger
+        record = self.get_fact_record(key)
+        current_strength = record.get("strength", 1.0) if record else 1.0
+        new_strength = min(1.0, current_strength + boost)
+
+        # Save with strength boost
+        clean_key = key.strip().lower()
+        clean_val = value.strip()
+        now_ts = time.time()
+
+        with self._get_conn() as conn:
+            conn.cursor().execute(
+                """INSERT INTO user_facts (key, value, category, updated_at, strength, is_core, access_count, last_accessed)
+                   VALUES (?, ?, ?, ?, ?, ?, 1, ?)
+                   ON CONFLICT(key) DO UPDATE SET
+                       value = excluded.value,
+                       category = excluded.category,
+                       updated_at = excluded.updated_at,
+                       strength = MAX(user_facts.strength, excluded.strength),
+                       is_core = CASE WHEN excluded.is_core = 1 THEN 1 ELSE user_facts.is_core END,
+                       access_count = user_facts.access_count + 1,
+                       last_accessed = excluded.last_accessed""",
+                (clean_key, clean_val, category, now_ts, new_strength, 1 if is_core else 0, now_ts)
+            )
+            conn.commit()
+
+        # Also log emotional context
+        self.log_emotion(
+            emotion=emotion,
+            energy=emotion_intensity,
+            user_state=user_state,
+            context=f"Fact learned: {clean_key} = {clean_val[:80]}"
+        )
+
+        return True
+
+    def smart_decay(self, decay_rate_per_day: float = 0.05,
+                    emotional_decay_modifier: float = 0.5) -> Dict[str, Any]:
+        """
+        Enhanced decay with emotional context awareness.
+        Emotional memories decay slower, core memories never decay.
+        Returns detailed decay statistics.
+        """
+        now_ts = time.time()
+        stats = {"decayed": 0, "protected": 0, "fragile": 0, "eliminated": 0}
+
+        with self._get_conn() as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT key, updated_at, last_accessed, strength, is_core, category FROM user_facts WHERE is_core = 0")
+            for row in cursor.fetchall():
+                key = row["key"]
+                last_ref = row["last_accessed"] if (row["last_accessed"] and row["last_accessed"] > 0) else row["updated_at"]
+                days_inactive = (now_ts - last_ref) / 86400.0
+                strength = float(row["strength"] or 1.0)
+                category = (row["category"] or "general").lower()
+
+                # Emotional and lifestyle memories decay slower
+                if category in ["emotion", "romance", "relationship", "lifestyle"]:
+                    effective_decay = decay_rate_per_day * emotional_decay_modifier
+                elif category in ["identity", "location", "work"]:
+                    effective_decay = decay_rate_per_day * 0.3  # Core identity decays very slowly
+                else:
+                    effective_decay = decay_rate_per_day
+
+                if days_inactive > 1.0:
+                    new_strength = max(0.1, strength * ((1.0 - effective_decay) ** days_inactive))
+                    cursor.execute("UPDATE user_facts SET strength = ? WHERE key = ?", (round(new_strength, 3), key))
+                    stats["decayed"] += 1
+
+                    # Track fragile memories (low strength, not accessed in 7+ days)
+                    if new_strength < 0.3 and days_inactive > 7:
+                        stats["fragile"] += 1
+                else:
+                    stats["protected"] += 1
+
+            # Eliminate memories that are extremely weak (< 0.05) and haven't been accessed in 30+ days
+            cursor.execute("DELETE FROM user_facts WHERE strength < 0.05 AND is_core = 0 AND last_accessed < ? AND last_accessed > 0",
+                         (now_ts - 30 * 86400,))
+            stats["eliminated"] = cursor.rowcount
+
+            conn.commit()
+
+        return stats
+
+    def get_emotionally_bound_facts(self, emotion: str, limit: int = 5) -> List[Dict]:
+        """
+        Retrieve facts associated with a specific emotional state.
+        Used for mood-congruent memory retrieval.
+        """
+        with self._get_conn() as conn:
+            cursor = conn.cursor()
+            # Search emotional_history for context containing this emotion, then find related facts
+            cursor.execute(
+                "SELECT trigger_context FROM emotional_history WHERE emotion = ? ORDER BY id DESC LIMIT ?",
+                (emotion, limit * 2)
+            )
+            contexts = [r["trigger_context"] for r in cursor.fetchall() if r["trigger_context"]]
+
+            if not contexts:
+                return []
+
+            # Extract keywords from emotional contexts and search facts
+            all_facts = []
+            seen_keys = set()
+            for ctx in contexts:
+                words = [w.lower().strip() for w in re.findall(r'[a-zA-Z0-9]{3,}', ctx) if len(w) >= 3]
+                for w in words[:3]:
+                    cursor.execute(
+                        "SELECT key, value, category, strength FROM user_facts WHERE key LIKE ? OR value LIKE ? LIMIT 3",
+                        (f"%{w}%", f"%{w}%")
+                    )
+                    for r in cursor.fetchall():
+                        if r["key"] not in seen_keys:
+                            seen_keys.add(r["key"])
+                            all_facts.append({"key": r["key"], "value": r["value"],
+                                              "category": r["category"], "strength": r["strength"]})
+
+            return all_facts[:limit]
+
+    def associative_recall(self, query: str, depth: int = 2, limit: int = 10) -> List[Dict]:
+        """
+        Multi-hop associative recall following entity_links graph.
+        Starting from matching facts, traverse the knowledge graph up to 'depth' hops
+        to discover related memories.
+        """
+        visited = set()
+        results = []
+
+        # Step 1: Find direct matches
+        direct_facts = self.search_facts(query, top_k=3)
+        for f in direct_facts:
+            if f["key"] not in visited:
+                visited.add(f["key"])
+                results.append({**f, "hop": 0})
+
+        # Step 2: Traverse entity_links for multi-hop connections
+        current_keys = [f["key"] for f in direct_facts]
+        for hop in range(1, depth + 1):
+            next_keys = []
+            for key in current_keys:
+                connected = self.get_connected_entities(key)
+                for conn in connected:
+                    linked = conn.get("linked_entity", "")
+                    if linked and linked not in visited:
+                        visited.add(linked)
+                        # Find the fact for this linked entity
+                        fact_record = self.get_fact_record(linked)
+                        if fact_record:
+                            results.append({
+                                "key": linked,
+                                "value": fact_record["value"],
+                                "category": fact_record.get("category", "general"),
+                                "relation": conn.get("relation_type", "linked"),
+                                "hop": hop
+                            })
+                            next_keys.append(linked)
+            current_keys = next_keys
+
+        return results[:limit]
+
+    def get_memory_health_score(self) -> Dict[str, Any]:
+        """
+        Comprehensive memory health scorecard.
+        Evaluates completeness, freshness, emotional depth, and graph connectivity.
+        """
+        all_facts = self.get_all_facts()
+        total_facts = len(all_facts)
+        core_count = sum(1 for f in all_facts if f.get("is_core"))
+
+        # Categories covered
+        categories = set(f.get("category", "general") for f in all_facts)
+        essential_categories = {"identity", "location", "work", "relationship", "preference", "dislike"}
+        covered_essentials = categories.intersection(essential_categories)
+        completeness = len(covered_essentials) / len(essential_categories) * 100
+
+        # Freshness score
+        now_ts = time.time()
+        fresh_count = 0
+        for f in all_facts:
+            updated = f.get("updated_at", 0)
+            if updated and (now_ts - updated) < 7 * 86400:
+                fresh_count += 1
+        freshness = (fresh_count / max(total_facts, 1)) * 100
+
+        # Emotional depth
+        episodes = self.get_recent_episodes(limit=50)
+        emotions = self.get_recent_emotions(limit=50)
+        emotional_depth = min(100, (len(episodes) * 2 + len(emotions)))
+
+        # Graph connectivity
+        with self._get_conn() as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT COUNT(*) as cnt FROM entity_links")
+            graph_edges = cursor.fetchone()["cnt"]
+        graph_score = min(100, graph_edges * 5)
+
+        # Overall score
+        overall = round(
+            completeness * 0.25 +
+            freshness * 0.20 +
+            emotional_depth * 0.20 +
+            graph_score * 0.15 +
+            min(100, total_facts * 3) * 0.20
+        )
+
+        return {
+            "overall_score": overall,
+            "total_facts": total_facts,
+            "core_memories": core_count,
+            "completeness": round(completeness),
+            "freshness": round(freshness),
+            "emotional_depth": round(emotional_depth),
+            "graph_connectivity": round(graph_score),
+            "categories_learned": list(categories),
+            "health_grade": "A" if overall >= 80 else ("B" if overall >= 60 else ("C" if overall >= 40 else "D"))
+        }
 
     # ---- TASK LOGGING ----
     def log_task(self, agent: str, command: str, result: str, duration: float):

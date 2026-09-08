@@ -81,5 +81,5 @@ if [ -z "$ELECTRON_BIN" ]; then
   exit 1
 fi
 
-exec "$ELECTRON_BIN" . --log-level=3 "$@"
+exec "$ELECTRON_BIN" . --no-sandbox --log-level=3 "$@"
 

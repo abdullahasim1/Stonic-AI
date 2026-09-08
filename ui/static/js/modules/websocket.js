@@ -256,6 +256,47 @@ export function handleServerMessage(data, callbacks = {}) {
     if (callbacks.onTownSpeech) {
       callbacks.onTownSpeech("STONIC", data.message.substring(0, 55) + "...");
     }
+  } else if (data.type === "chrono_event") {
+    // Memory Brain 4.0: ChronoDaemon proactive events
+    playSciFiSound("activate");
+    const evt = data.data || {};
+    const evtType = evt.type || "";
+
+    if (evtType === "milestone_alert" || evtType === "milestone_reminder") {
+      appendChatMessage(
+        "STONIC",
+        `ChronoDaemon Alert: ${evt.message || evt.event || "Special event detected"}`,
+        "msg-jarvis",
+        "STONIC"
+      );
+      if (typeof window.showToast === "function") {
+        window.showToast(`ChronoDaemon: ${evt.event || evt.message}`, "memory");
+      }
+    } else if (evtType === "dream_consolidation") {
+      appendChatMessage(
+        "STONIC",
+        `Dream Cycle Complete: ${evt.message || "Memory consolidation finished"}`,
+        "msg-system",
+        "STONIC"
+      );
+    } else if (evtType === "spaced_reinforcement") {
+      appendChatMessage(
+        "STONIC",
+        `Spaced Repetition: ${evt.message || "Memories reinforced"}`,
+        "msg-system",
+        "STONIC"
+      );
+    } else if (evtType === "memory_health_alert") {
+      appendChatMessage(
+        "STONIC",
+        `Memory Health Alert: ${evt.message || "Health check completed"}`,
+        "msg-jarvis",
+        "STONIC"
+      );
+      if (typeof window.showToast === "function") {
+        window.showToast(`Memory Health: ${evt.grade} (${evt.score}/100)`, "memory");
+      }
+    }
   } else if (data.type === "circuits_updated") {
     state.circuitsData = data.circuits;
     if (callbacks.onCircuitsUpdated) callbacks.onCircuitsUpdated(data.circuits);
