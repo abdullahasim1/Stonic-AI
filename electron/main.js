@@ -27,6 +27,10 @@ if (
   app.commandLine.appendSwitch("enable-zero-copy");
   app.commandLine.appendSwitch("ignore-gpu-blocklist");
   app.commandLine.appendSwitch("log-level", "3");
+  // Fix SUID sandbox error on Linux — allow launch without root-owned chrome-sandbox
+  if (!process.argv.includes("--no-sandbox")) {
+    app.commandLine.appendSwitch("no-sandbox");
+  }
 }
 
 const PROJECT_ROOT = path.resolve(__dirname, "..");
@@ -309,6 +313,7 @@ function setupAppMenu() {
   const isMac = process.platform === "darwin";
   const template = [
     ...(isMac ? [{ role: "appMenu" }] : []),
+    { role: "editMenu" },
     {
       label: "Command Center",
       submenu: [

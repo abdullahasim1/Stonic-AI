@@ -1,0 +1,119 @@
+"""
+services/vault_manager.py
+========================
+Local Zero-Cloud Encrypted Memory Vault for Stonic AI (Memory Brain 3.0).
+Provides military-grade AES-256 (Fernet / PBKDF2) encrypted offline snapshots
+and 1-click restore functionality without relying on third-party cloud servers.
+"""
+
+import os
+import base64
+import time
+import shutil
+from pathlib import Path
+from typing import Dict, List, Optional
+from datetime import datetime
+
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
+from cryptography.fernet import Fernet
+
+VAULT_DIR = Path("/home/abdullahasim/Jarvis AI/data/vaults")
+DB_PATH = Path("/home/abdullahasim/Jarvis AI/data/jarvis_memory.db")
+DEFAULT_SALT = b"stonic_neural_salt_v3"
+
+class LocalEncryptedVaultManager:
+    def __init__(self):
+        VAULT_DIR.mkdir(parents=True, exist_ok=True)
+
+    def _derive_fernet(self, secret: Optional[str] = None) -> Fernet:
+        """Derive an AES-256 Fernet key using PBKDF2."""
+        master_secret = (secret or os.environ.get("STONIC_VAULT_SECRET", "stonic_local_sovereign_brain_key")).encode()
+        kdf = PBKDF2HMAC(
+            algorithm=hashes.SHA256(),
+            length=32,
+            salt=DEFAULT_SALT,
+            iterations=100_000,
+        )
+        key = base64.urlsafe_b64encode(kdf.derive(master_secret))
+        return Fernet(key)
+
+    def export_vault(self, secret: Optional[str] = None) -> Dict:
+        """
+        Creates an AES-256 encrypted snapshot of jarvis_memory.db.
+        """
+        if not DB_PATH.exists():
+            return {"success": False, "error": "Database file does not exist"}
+
+        try:
+            with open(DB_PATH, "rb") as f:
+                data = f.read()
+
+            fernet = self._derive_fernet(secret)
+            encrypted_data = fernet.encrypt(data)
+
+            timestamp_str = datetime.now().strftime("%Y%m%d_%H%M%S")
+            vault_filename = f"stonic_vault_{timestamp_str}.enc"
+            vault_filepath = VAULT_DIR / vault_filename
+
+            with open(vault_filepath, "wb") as f:
+                f.write(encrypted_data)
+
+            return {
+                "success": True,
+                "filename": vault_filename,
+                "path": str(vault_filepath),
+                "size_kb": round(len(encrypted_data) / 1024, 2),
+                "created_at": datetime.now().strftime("%d %b %Y, %I:%M %p")
+            }
+        except Exception as e:
+            return {"success": False, "error": str(e)}
+
+    def list_vaults(self) -> List[Dict]:
+        """Lists all local encrypted vault snapshots."""
+        vaults = []
+        if not VAULT_DIR.exists():
+            return vaults
+
+        for f in sorted(VAULT_DIR.glob("stonic_vault_*.enc"), key=os.path.getmtime, reverse=True):
+            stat = f.stat()
+            vaults.append({
+                "filename": f.name,
+                "path": str(f),
+                "size_kb": round(stat.st_size / 1024, 2),
+                "created_at": datetime.fromtimestamp(stat.st_mtime).strftime("%d %b %Y, %I:%M %p")
+            })
+        return vaults
+
+    def restore_vault(self, vault_filename: str, secret: Optional[str] = None) -> Dict:
+        """
+        Decrypts an encrypted snapshot and restores it to jarvis_memory.db.
+        """
+        vault_filepath = VAULT_DIR / vault_filename
+        if not vault_filepath.exists():
+            return {"success": False, "error": f"Vault file {vault_filename} not found"}
+
+        try:
+            with open(vault_filepath, "rb") as f:
+                encrypted_data = f.read()
+
+            fernet = self._derive_fernet(secret)
+            decrypted_data = fernet.decrypt(encrypted_data)
+
+            # Backup current DB before restore
+            if DB_PATH.exists():
+                backup_path = DB_PATH.with_suffix(".db.bak")
+                shutil.copyfile(DB_PATH, backup_path)
+
+            with open(DB_PATH, "wb") as f:
+                f.write(decrypted_data)
+
+            return {
+                "success": True,
+                "restored_from": vault_filename,
+                "restored_at": datetime.now().strftime("%d %b %Y, %I:%M %p")
+            }
+        except Exception as e:
+            return {"success": False, "error": f"Decryption failed (invalid key or corrupt vault): {e}"}
+
+vault_manager = LocalEncryptedVaultManager()

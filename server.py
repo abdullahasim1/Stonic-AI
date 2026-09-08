@@ -20,6 +20,9 @@ from agents.cognitive_learner import cognitive_learner
 from services.llm_gateway import llm_gateway
 from services.tts_engine import TTSEngine
 from services.telegram_bridge import telegram_bridge
+from services.passive_ingestor import passive_ingestor
+from services.vault_manager import vault_manager
+from services.chrono_daemon import chrono_daemon
 
 class ConnectionManager:
     def __init__(self):
@@ -75,13 +78,19 @@ async def lifespan(app: FastAPI):
     await agent.start()
     sentry_task = asyncio.create_task(sentry_worker())
     telegram_task = asyncio.create_task(telegram_bridge.start())
-    print("🚀 Stonic/Jarvis Living Core, Proactive Sentry & Mobile Bridge Online!")
+    ingestor_task = asyncio.create_task(passive_ingestor.start())
+    chrono_task = asyncio.create_task(chrono_daemon.start())
+    print(" Stonic/Jarvis Living Core, Proactive Sentry, Mobile Bridge, Passive Ingestor & ChronoDaemon Online!")
     yield
+    chrono_daemon.stop()
+    chrono_task.cancel()
+    passive_ingestor.stop()
+    ingestor_task.cancel()
     telegram_bridge.stop()
     telegram_task.cancel()
     sentry_task.cancel()
     await agent.stop()
-    print("🛑 Living Core Offline.")
+    print(" Living Core Offline.")
 
 app = FastAPI(title="Jarvis AI OS - Command Center", version="2.0.0", lifespan=lifespan)
 
@@ -185,11 +194,36 @@ async def handle_agent_command(command: str, websocket: WebSocket, target_agent:
                 "delta": chunk.get("delta", "")
             }, websocket)
         elif chunk_type == "done":
+            reply_text = chunk.get("reply", "")
+            speech_text = chunk.get("speech_text")
+            agent_name = chunk.get("agent", "STONIC")
+            emotion_data = chunk.get("emotion")
+            emotion_str = emotion_data.get("emotion", "calm") if isinstance(emotion_data, dict) else (emotion_data or "calm")
+
+            audio_base64 = None
+            mime_type = "audio/mpeg"
+            if reply_text:
+                try:
+                    tts_res = await TTSEngine.synthesize(
+                        reply_text,
+                        voice=agent_name.lower(),
+                        emotion=emotion_str,
+                        speech_text=speech_text
+                    )
+                    if tts_res and tts_res.get("audio_base64"):
+                        audio_base64 = tts_res.get("audio_base64")
+                        mime_type = tts_res.get("mime_type", "audio/mpeg")
+                except Exception as tts_err:
+                    print(f"[Pipelined TTS Notice]: {tts_err}")
+
             await manager.send_personal_message({
                 "type": "command_response",
                 "command": command,
-                "response": chunk.get("reply", ""),
-                "agent": chunk.get("agent", "STONIC"),
+                "response": reply_text,
+                "speech_text": speech_text,
+                "audio_base64": audio_base64,
+                "mime_type": mime_type,
+                "agent": agent_name,
                 "delegated_agent": chunk.get("delegated_agent"),
                 "tool": chunk.get("tool"),
                 "duration": chunk.get("duration", 0),
@@ -405,9 +439,10 @@ async def api_run_code(payload: dict = Body(...)):
 async def api_synthesize_speech(payload: dict = Body(...)):
     """Synthesize human-grade neural speech via Edge-TTS, ElevenLabs, or OpenAI."""
     text = payload.get("text", "")
+    speech_text = payload.get("speech_text")
     voice = payload.get("voice") or payload.get("voice_key") or payload.get("agent") or "stonic"
     emotion = payload.get("emotion") or "calm"
-    result = await TTSEngine.synthesize(text, voice, emotion=emotion)
+    result = await TTSEngine.synthesize(text, voice, emotion=emotion, speech_text=speech_text)
     return result
 
 @app.post("/api/chat/stream")
@@ -506,6 +541,75 @@ async def api_clear_all_memory(payload: dict = Body(default={})):
     memory_db.clear_all_memory(include_conversations=include_conversations)
     return {"success": True, "message": "All memory and conversation records have been cleared."}
 
+# ============================================================
+# MEMORY BRAIN 3.0: VAULT, EVOLUTION, FLASHBACKS & SCRATCHPAD
+# ============================================================
+
+@app.post("/api/memory/vault/export")
+async def api_export_vault(payload: dict = Body(default={})):
+    """Create an AES-256 encrypted zero-cloud local backup snapshot of all memories."""
+    secret = payload.get("secret")
+    result = vault_manager.export_vault(secret=secret)
+    return JSONResponse(content=result)
+
+@app.get("/api/memory/vault/list")
+async def api_list_vaults():
+    """List all available AES-256 encrypted local vault backup snapshots."""
+    vaults = vault_manager.list_vaults()
+    return JSONResponse(content={"vaults": vaults})
+
+@app.post("/api/memory/vault/restore")
+async def api_restore_vault(payload: dict = Body(...)):
+    """Restore memory database from a local encrypted snapshot."""
+    filename = payload.get("filename")
+    if not filename:
+        return JSONResponse(content={"success": False, "error": "Filename required"}, status_code=400)
+    secret = payload.get("secret")
+    result = vault_manager.restore_vault(vault_filename=filename, secret=secret)
+    return JSONResponse(content=result)
+
+@app.get("/api/memory/evolution")
+async def api_get_memory_evolution(fact_key: Optional[str] = None, limit: int = 50):
+    """Retrieve history of how facts, beliefs, and tech choices have evolved over time."""
+    history = memory_db.get_memory_evolution(fact_key=fact_key, limit=limit)
+    return JSONResponse(content={"evolution": history})
+
+@app.get("/api/memory/flashbacks")
+async def api_get_flashback_milestones():
+    """Check for milestone flashbacks (1 week ago, 1 month, 1 year)."""
+    flashbacks = memory_db.check_flashback_milestones()
+    return JSONResponse(content={"flashbacks": flashbacks})
+
+@app.get("/api/memory/temporal")
+async def api_get_temporal_memories(phrase: str = ""):
+    """Search episodic memories by natural time anchors (kal, subah, raat, sunday)."""
+    memories = memory_db.search_temporal_memories(phrase)
+    return JSONResponse(content={"memories": memories})
+
+@app.get("/api/memory/scratchpad")
+async def api_get_scratchpad():
+    """Retrieve active working memory dual-buffer scratchpad items."""
+    scratchpad = agent.get_working_scratchpad()
+    return JSONResponse(content={"scratchpad": scratchpad})
+
+@app.post("/api/memory/scratchpad")
+async def api_set_scratchpad(payload: dict = Body(...)):
+    """Set a temporary working memory scratchpad item (default 15m TTL)."""
+    key = payload.get("key", "").strip()
+    value = payload.get("value", "").strip()
+    ttl_minutes = payload.get("ttl_minutes", 15)
+    if not key or not value:
+        return JSONResponse(content={"success": False, "error": "Key and value required"}, status_code=400)
+    agent.set_working_scratchpad(key, value, ttl_minutes)
+    return JSONResponse(content={"success": True, "key": key, "value": value, "ttl_minutes": ttl_minutes})
+
+@app.delete("/api/memory/scratchpad")
+async def api_clear_scratchpad(key: Optional[str] = None):
+    """Clear transient working memory scratchpad items."""
+    agent.clear_working_scratchpad(key)
+    return JSONResponse(content={"success": True, "cleared": key or "all"})
+
+
 @app.get("/api/stonic/greeting")
 @app.post("/api/stonic/greeting")
 async def api_stonic_dynamic_greeting(request: Request):
@@ -603,9 +707,70 @@ async def api_stonic_weekly_recap():
 
 @app.post("/api/memory/consolidate")
 async def api_memory_consolidate():
-    """Trigger Memory Brain 2.0 Sleep/Consolidation cycle."""
+    """Trigger Memory Brain 4.0 Dream/Sleep Consolidation cycle with smart decay."""
     stats = memory_db.consolidate_memories()
     return JSONResponse(content=stats)
+
+# ============================================================
+# MEMORY BRAIN 4.0: HEALTH, SPACED REPETITION & HYBRID SEARCH
+# ============================================================
+
+@app.get("/api/memory/health")
+async def api_memory_health():
+    """Get comprehensive memory health scorecard."""
+    health = memory_db.get_memory_health_score()
+    return JSONResponse(content=health)
+
+@app.get("/api/memory/spaced-repetition")
+async def api_spaced_repetition(limit: int = 10):
+    """Get facts due for spaced repetition review."""
+    items = memory_db.get_facts_for_review(limit=limit)
+    return JSONResponse(content={"items": items, "count": len(items)})
+
+@app.post("/api/memory/reinforce/{key}")
+async def api_reinforce_memory(key: str, boost: float = 0.2):
+    """Manually reinforce a specific memory fact."""
+    memory_db.reinforce_fact(key, boost)
+    return JSONResponse(content={"success": True, "key": key, "boost": boost})
+
+@app.post("/api/memory/tag-core/{key}")
+async def api_tag_core_memory(key: str):
+    """Mark a fact as permanent Core Memory (immune to decay)."""
+    memory_db.tag_core_memory(key, is_core=True)
+    return JSONResponse(content={"success": True, "key": key, "is_core": True})
+
+@app.get("/api/memory/emotional-facts")
+async def api_emotional_facts(emotion: str = "Happy", limit: int = 5):
+    """Get facts bound to a specific emotional state."""
+    facts = memory_db.get_emotionally_bound_facts(emotion, limit)
+    return JSONResponse(content={"emotion": emotion, "facts": facts})
+
+@app.get("/api/memory/associative-recall")
+async def api_associative_recall(query: str = "", depth: int = 2):
+    """Multi-hop associative memory recall following knowledge graph."""
+    results = memory_db.associative_recall(query, depth=depth)
+    return JSONResponse(content={"query": query, "depth": depth, "results": results})
+
+@app.get("/api/chrono/status")
+async def api_chrono_status():
+    """Get ChronoDaemon proactive care engine status."""
+    return JSONResponse(content=chrono_daemon.get_status())
+
+@app.get("/api/memory/vector-stats")
+async def api_vector_stats():
+    """Get vector search engine statistics."""
+    from services.vector_search import get_hybrid_search
+    hs = get_hybrid_search()
+    return JSONResponse(content=hs.get_stats())
+
+@app.post("/api/memory/hybrid-search")
+async def api_hybrid_search(payload: dict = Body(...)):
+    """Hybrid search combining vector + keyword + graph traversal."""
+    query = payload.get("query", "").strip()
+    if not query:
+        return JSONResponse(content={"error": "Query required"}, status_code=400)
+    results = await agent.hybrid_memory_search(query, top_k=payload.get("top_k", 5))
+    return JSONResponse(content={"query": query, "results": results})
 
 @app.post("/api/screen/inspect")
 async def api_screen_inspect(payload: dict = Body(default={})):
@@ -629,6 +794,128 @@ Reply directly in natural Roman Urdu and English with a warm, sharp tone. Avoid 
         analysis = f"Screenshot taken ({res.get('path')}). Screen inspection complete."
 
     return JSONResponse(content={"success": True, "analysis": analysis, "path": res.get("path")})
+
+# ==========================================
+# SOUL ENGINE ENDPOINTS
+# ==========================================
+
+@app.get("/api/soul/state")
+async def api_soul_state():
+    """Get current soul state — mood, relationship depth, personality."""
+    soul = get_soul_engine()
+    mood = soul.get_current_mood().value
+    metrics = soul.get_relationship_metrics()
+    personality = soul.get_personality_context_string()
+    return JSONResponse(content={
+        "mood": mood,
+        "relationship": metrics,
+        "personality_hints": personality,
+        "soul_context": soul.build_soul_context()
+    })
+
+@app.post("/api/soul/mood")
+async def api_soul_mood(payload: dict = Body(...)):
+    """Manually set or update mood."""
+    soul = get_soul_engine()
+    mood_str = payload.get("mood", "Calm")
+    context = payload.get("context", "")
+    try:
+        new_mood = MoodState(mood_str)
+        soul.update_mood(new_mood, context=context)
+        return JSONResponse(content={"success": True, "mood": new_mood.value})
+    except ValueError:
+        return JSONResponse(content={"error": f"Invalid mood: {mood_str}. Valid: {[m.value for m in MoodState]}"}, status_code=400)
+
+@app.get("/api/soul/relationship")
+async def api_soul_relationship():
+    """Get relationship depth metrics."""
+    soul = get_soul_engine()
+    metrics = soul.get_relationship_metrics()
+    return JSONResponse(content=metrics)
+
+@app.post("/api/soul/bind-emotion")
+async def api_soul_bind_emotion(payload: dict = Body(...)):
+    """Bind an emotion to a memory fact."""
+    soul = get_soul_engine()
+    fact_key = payload.get("fact_key", "")
+    emotion = payload.get("emotion", "Calm")
+    intensity = payload.get("intensity", 0.5)
+    context = payload.get("context", "")
+    if not fact_key:
+        return JSONResponse(content={"error": "fact_key required"}, status_code=400)
+    soul.bind_emotion_to_fact(fact_key, emotion, intensity, context)
+    return JSONResponse(content={"success": True})
+
+@app.get("/api/soul/emotional-bindings")
+async def api_soul_emotional_bindings(fact_key: str = None):
+    """Get emotional bindings for facts."""
+    soul = get_soul_engine()
+    bindings = soul.get_emotional_bindings(fact_key)
+    return JSONResponse(content={"bindings": bindings})
+
+# ==========================================
+# SKILL REGISTRY ENDPOINTS
+# ==========================================
+
+@app.get("/api/skills")
+async def api_skills_list():
+    """List all registered skills."""
+    skills = skill_registry.get_all_skills()
+    return JSONResponse(content={"skills": skills})
+
+@app.get("/api/skills/analytics")
+async def api_skills_analytics():
+    """Get skill system analytics."""
+    analytics = skill_registry.get_analytics()
+    return JSONResponse(content=analytics)
+
+@app.get("/api/skills/top")
+async def api_skills_top(limit: int = 10):
+    """Get top used skills."""
+    skills = skill_registry.get_top_skills(limit)
+    return JSONResponse(content={"skills": skills})
+
+@app.get("/api/skills/suggestions")
+async def api_skills_suggestions():
+    """Get contextual skill suggestions."""
+    suggestions = skill_registry.suggest_contextual_skills()
+    return JSONResponse(content={"suggestions": suggestions})
+
+@app.post("/api/skills/teach")
+async def api_skills_teach(payload: dict = Body(...)):
+    """Teach Stonic a new skill."""
+    name = payload.get("name", "").strip()
+    trigger_phrase = payload.get("trigger_phrase", "").strip()
+    action_steps = payload.get("steps", [])
+    description = payload.get("description", "")
+    if not name or not trigger_phrase:
+        return JSONResponse(content={"error": "name and trigger_phrase required"}, status_code=400)
+    success = skill_registry.teach_skill(name, trigger_phrase, action_steps, description)
+    return JSONResponse(content={"success": success, "skill_name": name})
+
+@app.post("/api/skills/chain")
+async def api_skills_chain(payload: dict = Body(...)):
+    """Create a skill chain."""
+    chain_name = payload.get("chain_name", "").strip()
+    steps = payload.get("steps", [])
+    trigger_patterns = payload.get("trigger_patterns", [])
+    description = payload.get("description", "")
+    if not chain_name or not steps:
+        return JSONResponse(content={"error": "chain_name and steps required"}, status_code=400)
+    success = skill_registry.create_skill_chain(chain_name, steps, trigger_patterns, description)
+    return JSONResponse(content={"success": success, "chain_name": chain_name})
+
+@app.get("/api/skills/chains")
+async def api_skills_chains():
+    """List all skill chains."""
+    chains = skill_registry.get_skill_chains()
+    return JSONResponse(content={"chains": chains})
+
+@app.get("/api/skills/user-taught")
+async def api_skills_user_taught():
+    """Get all user-taught skills."""
+    skills = skill_registry.get_user_taught_skills()
+    return JSONResponse(content={"skills": skills})
 
 if __name__ == "__main__":
     import uvicorn

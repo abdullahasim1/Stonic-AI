@@ -4,11 +4,34 @@ import base64
 import uuid
 import asyncio
 import httpx
+import re
+import json
+import wave
 from typing import Dict, Any, Optional
 
 class TTSEngine:
     """Multi-Provider Neural Text-to-Speech Engine."""
 
+    _failed_voice_ids = set()
+
+    @classmethod
+    def _ensure_env_loaded(cls):
+        """Ensures .env variables are loaded into os.environ if not already present."""
+        if not os.environ.get("GEMINI_API_KEY"):
+            try:
+                from pathlib import Path
+                env_path = Path(__file__).resolve().parent.parent / '.env'
+                if env_path.exists():
+                    with open(env_path, 'r', encoding='utf-8') as f:
+                        for line in f:
+                            line = line.strip()
+                            if '=' in line and not line.startswith('#'):
+                                k, v = line.split('=', 1)
+                                k, v = k.strip(), v.strip()
+                                if k and k not in os.environ:
+                                    os.environ[k] = v
+            except Exception:
+                pass
     VOICE_PRESETS = {
         "stonic": {
             "edge": "en-US-JennyNeural",  # Crisp, intelligent, natural female AI
@@ -16,7 +39,10 @@ class TTSEngine:
             "elevenlabs_pool": [
                 os.environ.get("STONIC_VOICE_ID", "0mLOQqwA3kovxF1ID7z6"),
                 os.environ.get("STONIC_ALT_VOICE_ID", "jqcCZkN6Knx8BJ5TBdYR"),
-                os.environ.get("STONIC_VOICE_3_ID", "jdrqQ2ZMWENd1cuRByWG")
+                os.environ.get("STONIC_VOICE_3_ID", "jdrqQ2ZMWENd1cuRByWG"),
+                "21m00Tcm4TlvDq8ikWAM", # Rachel (Official Free Default)
+                "EXAVITQu4vr4xnSDxMaL", # Bella (Official Free Default)
+                "FGY2WhTYpPnrIDTdsKH5"  # Laura (Official Free Default)
             ],
             "openai_voice": "nova",  # Warm, bright female
             "browser_lang": "en-US",
@@ -30,7 +56,10 @@ class TTSEngine:
             "elevenlabs_pool": [
                 os.environ.get("STONIC_ALT_VOICE_ID", "jqcCZkN6Knx8BJ5TBdYR"),
                 os.environ.get("STONIC_VOICE_3_ID", "jdrqQ2ZMWENd1cuRByWG"),
-                os.environ.get("STONIC_VOICE_ID", "0mLOQqwA3kovxF1ID7z6")
+                os.environ.get("STONIC_VOICE_ID", "0mLOQqwA3kovxF1ID7z6"),
+                "21m00Tcm4TlvDq8ikWAM", # Rachel (Official Free Default)
+                "EXAVITQu4vr4xnSDxMaL", # Bella (Official Free Default)
+                "FGY2WhTYpPnrIDTdsKH5"  # Laura (Official Free Default)
             ],
             "openai_voice": "nova",
             "browser_lang": "en-US",
@@ -40,8 +69,9 @@ class TTSEngine:
         },
         "stonic_v3": {
             "edge": "en-US-JennyNeural",
-            "elevenlabs_id": os.environ.get("STONIC_VOICE_3_ID", "jdrqQ2ZMWENd1cuRByWG"),  # Voice 3
+            "elevenlabs_id": os.environ.get("STONIC_ENGLISH_VOICE_ID", os.environ.get("STONIC_VOICE_3_ID", "jdrqQ2ZMWENd1cuRByWG")),  # Katie (Soft Whispering ASMR)
             "elevenlabs_pool": [
+                os.environ.get("STONIC_ENGLISH_VOICE_ID", "jdrqQ2ZMWENd1cuRByWG"),  # Katie (ASMR Soft Whisper)
                 os.environ.get("STONIC_VOICE_3_ID", "jdrqQ2ZMWENd1cuRByWG"),
                 os.environ.get("STONIC_VOICE_ID", "0mLOQqwA3kovxF1ID7z6"),
                 os.environ.get("STONIC_ALT_VOICE_ID", "jqcCZkN6Knx8BJ5TBdYR")
@@ -98,18 +128,21 @@ class TTSEngine:
             "preferred_voices": ["Google UK English Male", "Microsoft Eric Online (Natural)", "en-GB"]
         },
         "urdu": {
-            "edge": "ur-PK-UzmaNeural", # Sweet, natural female Urdu voice
-            "elevenlabs_id": os.environ.get("STONIC_VOICE_ID", "0mLOQqwA3kovxF1ID7z6"), # Primary Stonic Voice ID
+            "edge": os.environ.get("STONIC_URDU_EDGE_VOICE", "hi-IN-SwaraNeural"), # Soft, sweet, emotional companion voice (Swara) or formal Pakistani (ur-PK-UzmaNeural)
+            "elevenlabs_id": os.environ.get("STONIC_URDU_VOICE_ID", "WUgmmuDCpFXQ4z0NUUYX"), # Aisha (Sweet Expressive Companion)
             "elevenlabs_pool": [
+                os.environ.get("STONIC_URDU_VOICE_ID", "WUgmmuDCpFXQ4z0NUUYX"), # Aisha (Urdu/Hindi)
                 os.environ.get("STONIC_VOICE_ID", "0mLOQqwA3kovxF1ID7z6"),
                 os.environ.get("STONIC_ALT_VOICE_ID", "jqcCZkN6Knx8BJ5TBdYR"),
-                os.environ.get("STONIC_VOICE_3_ID", "jdrqQ2ZMWENd1cuRByWG")
+                os.environ.get("STONIC_VOICE_3_ID", "jdrqQ2ZMWENd1cuRByWG"),
+                "21m00Tcm4TlvDq8ikWAM", # Rachel (Official Free Default)
+                "EXAVITQu4vr4xnSDxMaL"  # Bella (Official Free Default)
             ],
             "openai_voice": "nova",
             "browser_lang": "ur-PK",
             "pitch": 1.05,
             "rate": 1.02,
-            "preferred_voices": ["Microsoft Uzma Online (Natural)", "Google اردو", "Urdu"]
+            "preferred_voices": ["Microsoft Swara Online (Natural)", "Microsoft Uzma Online (Natural)", "Google اردو", "Urdu"]
         },
         "female": {
             "edge": "en-US-JennyNeural",
@@ -131,11 +164,255 @@ class TTSEngine:
         "playful": {"edge_rate": "+5%", "edge_pitch": "+8Hz", "pitch": 1.18, "rate": 1.05}
     }
 
+    ROMAN_URDU_MARKERS = {
+        'aap', 'ap', 'main', 'mein', 'hum', 'ham', 'humein', 'hamein', 'kya', 'kiya',
+        'kaise', 'kaisa', 'kaisi', 'kese', 'hoon', 'hun', 'hai', 'hain', 'ho', 'theek',
+        'thik', 'thaak', 'bohat', 'bht', 'acha', 'achha', 'achhi', 'achi', 'shukriya',
+        'salam', 'assalam', 'walaikum', 'ji', 'jee', 'karein', 'karo', 'raha', 'rahi',
+        'rahe', 'bilkul', 'fikar', 'fikr', 'dost', 'bhai', 'sunao', 'sunayein', 'yeh',
+        'ye', 'woh', 'wo', 'ko', 'se', 'par', 'pe', 'bhi', 'nahi', 'ni', 'na', 'aur',
+        'or', 'kuch', 'kxh', 'ab', 'abhi', 'kare', 'karen', 'krna', 'kr', 'kar', 'karta',
+        'karti', 'karte', 'karke', 'krke', 'wala', 'wali', 'wale', 'hoga', 'hogi', 'honge',
+        'chahiye', 'bol', 'bolti', 'bolte', 'baat', 'bat', 'khayal', 'rakhein', 'kren',
+        'apka', 'apki', 'apke', 'mera', 'meri', 'mere', 'tum', 'tumhara', 'tumhari',
+        'tumhare', 'phir', 'aaj', 'kal', 'din', 'raat', 'subah', 'sham', 'waqt', 'khush',
+        'khushi', 'pyara', 'pyari', 'aawaz', 'awaz', 'batao', 'batayein', 'madad',
+        'hamesha', 'hazir', 'kahiye', 'lagta', 'lagti', 'lagte', 'laga', 'sath', 'maza',
+        'maze', 'yaad', 'aata', 'aati', 'aate', 'aaya', 'chal', 'chalo', 'chalein', 'tension'
+    }
+
+    ROMAN_TO_URDU_MAP = {
+        # Greetings & Salutations
+        'salam': 'سلام', 'assalam': 'السلام', 'assalamu': 'السلام', 'alaikum': 'علیکم', 'o': 'و',
+        'walaikum': 'وعلیکم', 'walekum': 'وعلیکم', 'aoa': 'السلام علیکم', 'adaab': 'آداب',
+        'shukriya': 'شکریہ', 'dhanwad': 'شکریہ', 'welcome': 'خوش آمدید', 'khushamdeed': 'خوش آمدید',
+
+        # Names & Identifiers
+        'abdullah': 'عبداللہ', 'asim': 'عاصم', 'bin': 'بن', 'stonic': 'سٹونک', 'jarvis': 'جاروس',
+        'alice': 'ایلس', 'bob': 'باب', 'carol': 'کیرول', 'dave': 'ڈیو',
+
+        # Pronouns & Quantifiers
+        'main': 'میں', 'mein': 'میں', 'hum': 'ہم', 'ham': 'ہم', 'humein': 'ہمیں', 'hamein': 'ہمیں',
+        'aap': 'آپ', 'ap': 'آپ', 'aapka': 'آپ کا', 'apka': 'آپ کا', 'aapki': 'آپ کی', 'apki': 'آپ کی',
+        'aapke': 'آپ کے', 'apke': 'آپ کے', 'tum': 'تم', 'tumhara': 'تمہارا', 'tumhari': 'تمہاری',
+        'tumhare': 'تمہارے', 'mera': 'میرا', 'meri': 'میری', 'mere': 'میرے', 'yeh': 'یہ', 'ye': 'یہ',
+        'woh': 'وہ', 'wo': 'وہ', 'is': 'اس', 'iska': 'اس کا', 'iski': 'اس کی', 'iske': 'اس کے',
+        'us': 'اس', 'uska': 'اس کا', 'uski': 'اس کی', 'uske': 'اس کے', 'in': 'ان', 'inka': 'ان کا',
+        'inki': 'ان کی', 'inke': 'ان کے', 'un': 'ان', 'unka': 'ان کا', 'unki': 'ان کی', 'unke': 'ان کے',
+        'apna': 'اپنا', 'apni': 'اپنی', 'apne': 'اپنے', 'koi': 'کوئی', 'kisi': 'کسی', 'kuch': 'کچھ',
+        'kxh': 'کچھ', 'sab': 'سب', 'sabhi': 'سبھی',
+
+        # Helping Verbs & State
+        'hai': 'ہے', 'hain': 'ہیں', 'ho': 'ہو', 'hoon': 'ہوں', 'hun': 'ہوں', 'tha': 'تھا',
+        'thi': 'تھی', 'the': 'تھے', 'hoga': 'ہوگا', 'hogi': 'ہوگی', 'honge': 'ہوں گے',
+        'hote': 'ہوتے', 'hoti': 'ہوتی', 'hota': 'ہوتا', 'hua': 'ہوا', 'hui': 'ہوئی', 'hue': 'ہوئے',
+        'raha': 'رہا', 'rahi': 'رہی', 'rahe': 'رہے', 'chahiye': 'چاہیے', 'theek': 'ٹھیک',
+        'thik': 'ٹھیک', 'thaak': 'ٹھاک',
+
+        # Common Verbs
+        'kare': 'کرے', 'karein': 'کریں', 'karen': 'کریں', 'karo': 'کرو', 'karna': 'کرنا',
+        'krna': 'کرنا', 'karni': 'کرنی', 'krni': 'کرنی', 'karne': 'کرنے', 'krne': 'کرنے',
+        'karta': 'کرتا', 'karti': 'کرتی', 'karte': 'کرتے', 'krta': 'کرتا', 'krti': 'کرتی',
+        'krte': 'کرتے', 'kar': 'کر', 'kr': 'کر', 'karke': 'کر کے', 'krke': 'کر کے', 'kiya': 'کیا',
+        'bol': 'بول', 'bolti': 'بولتی', 'bolte': 'بولتے', 'bolta': 'بولتا', 'bola': 'بولا',
+        'boli': 'بولی', 'bole': 'بولے', 'batao': 'بتاؤ', 'batayein': 'بتائیں', 'batana': 'بتانا',
+        'bataya': 'بتایا', 'batayi': 'بتائی', 'bataye': 'بتائے', 'kaho': 'کہو', 'kahiye': 'کہیے',
+        'kehna': 'کہنا', 'kehta': 'کہتا', 'kehti': 'کہتی', 'kehte': 'کہتے', 'kaha': 'کہا',
+        'sun': 'سن', 'sunao': 'سناؤ', 'sunayein': 'سنائیں', 'sunna': 'سننا', 'sunte': 'سنتے',
+        'sunti': 'سنتی', 'sunta': 'سنتا', 'suna': 'سنا', 'dekh': 'دیکھ', 'dekho': 'دیکھو',
+        'dekhein': 'دیکھیں', 'dekhna': 'دیکھنا', 'dekhta': 'دیکھتا', 'dekhti': 'دیکھتی',
+        'dekhte': 'دیکھتے', 'dekha': 'دیکھا', 'samajh': 'سمجھ', 'samjho': 'سمجھو', 'samjhein': 'سمجھیں',
+        'samajhna': 'سمجھنا', 'samjha': 'سمجھا', 'samjhi': 'سمجھی', 'samjhe': 'سمجھے',
+        'ja': 'جا', 'jao': 'جاؤ', 'jaayein': 'جائیں', 'jana': 'جانا', 'jata': 'جاتا',
+        'jati': 'جاتی', 'jate': 'جاتے', 'gaya': 'گیا', 'gayi': 'گئی', 'gaye': 'گئے',
+        'aa': 'آ', 'aao': 'آؤ', 'aayein': 'آئیں', 'aana': 'آنا', 'aata': 'آتا', 'aati': 'آتی',
+        'aate': 'آتے', 'aaya': 'آیا', 'aayi': 'آئی', 'aaye': 'آئے', 'chal': 'چل', 'chalo': 'چلو',
+        'chalein': 'چلیں', 'chalna': 'چلنا', 'chalta': 'چلتا', 'chalti': 'چلتی', 'chalte': 'چلتے',
+        'chala': 'چلا', 'chali': 'چلی', 'chale': 'چلے', 'soch': 'سوچ', 'socho': 'سوچو',
+        'sochein': 'سوچیں', 'sochna': 'سوچنا', 'socha': 'سوچا', 'rakh': 'رکھ', 'rakho': 'رکھو',
+        'rakhein': 'رکھیں', 'rakhna': 'رکھنا', 'rakhta': 'رکھتا', 'rakhti': 'رکھتی', 'rakhte': 'رکھتے',
+        'rakha': 'رکھا', 'rakhi': 'رکھی', 'rakhe': 'رکھے', 'le': 'لے', 'lo': 'لو', 'lein': 'لیں',
+        'lena': 'لینا', 'leta': 'لیتا', 'leti': 'لیتی', 'lete': 'لیتے', 'liya': 'لیا', 'li': 'لی',
+        'de': 'دے', 'do': 'دو', 'dein': 'دیں', 'dena': 'دینا', 'deta': 'دیتا', 'deti': 'دیتی',
+        'dete': 'دیتے', 'diya': 'دیا', 'di': 'دی',
+        'lagta': 'لگتا', 'lagti': 'لگتی', 'lagte': 'لگتے', 'laga': 'لگا', 'lagi': 'لگی',
+        'lage': 'لگے', 'lagna': 'لگنا', 'reh': 'رہ', 'rehta': 'رہتا', 'rehti': 'رہتی', 'rehte': 'رہتے',
+        'heh': '', 'haha': 'ہاہا', 'hehe': 'ہاہا',
+
+        # Question Words & Conjunctions
+        'kya': 'کیا', 'kaise': 'کیسے', 'kaisa': 'کیسا', 'kaisi': 'کیسی', 'kese': 'کیسے',
+        'kyun': 'کیوں', 'kyu': 'کیوں', 'kab': 'کب', 'kahan': 'کہاں', 'kidhar': 'کدھر',
+        'kaun': 'کون', 'kon': 'کون', 'kitna': 'کتنا', 'kitni': 'کتنی', 'kitne': 'کتنے',
+        'aur': 'اور', 'or': 'اور', 'ya': 'یا', 'lekin': 'لیکن', 'magar': 'مگر', 'par': 'پر',
+        'lekn': 'لیکن', 'agar': 'اگر', 'warna': 'ورنہ', 'jab': 'جب', 'tab': 'تب', 'to': 'تو',
+        'toh': 'تو', 'isliye': 'اس لیے', 'kyunke': 'کیونکہ', 'kyunki': 'کیونکہ',
+
+        # Adjectives, Adverbs & Emotions
+        'bohat': 'بہت', 'bht': 'بہت', 'zyada': 'زیادہ', 'ziyada': 'زیادہ', 'kam': 'کم',
+        'acha': 'اچھا', 'achha': 'اچھا', 'achi': 'اچھی', 'achhi': 'اچھی', 'ache': 'اچھے',
+        'achhe': 'اچھے', 'bura': 'برا', 'buri': 'بری', 'bure': 'برے', 'khush': 'خوش',
+        'khushi': 'خوشی', 'pyara': 'پیارا', 'pyari': 'پیاری', 'pyare': 'پیارے',
+        'zaroor': 'ضرور', 'zarur': 'ضرور', 'zaroori': 'ضروری',
+        'bilkul': 'بالکل', 'sirf': 'صرف', 'hamesha': 'ہمیشہ', 'kabhi': 'کبھی', 'aaj': 'آج',
+        'kal': 'کل', 'ab': 'اب', 'abhi': 'ابھی', 'phir': 'پھر', 'pehle': 'پہلے',
+        'baad': 'بعد', 'nazar': 'نظر', 'yaad': 'یاد', 'maza': 'مزہ', 'maze': 'مزے', 'fikar': 'فکر',
+        'fikr': 'فکر', 'tension': 'ٹینشن', 'pareshan': 'پریشان', 'thak': 'تھک',
+        'aasan': 'آسان', 'mushkil': 'مشکل', 'zabardast': 'زبردست', 'guzra': 'گزرا', 'guzri': 'گزری',
+        'guzre': 'گزرے', 'guzar': 'گزر',
+
+        # Nouns, Places & Common Words
+        'baat': 'بات', 'bat': 'بات', 'kaam': 'کام', 'dost': 'دوست', 'bhai': 'بھائی',
+        'din': 'دن', 'raat': 'رات', 'subah': 'صبح', 'sham': 'شام', 'waqt': 'وقت',
+        'aawaz': 'آواز', 'awaz': 'آواز', 'dil': 'دل', 'khayal': 'خیال',
+        'madad': 'مدد', 'hazir': 'حاضر', 'haal': 'حال', 'khariat': 'خیریت', 'kheriat': 'خیریت',
+        'sath': 'ساتھ', 'liye': 'لیے', 'yahan': 'یہاں', 'idhar': 'ادھر', 'wahan': 'وہاں',
+        'udhar': 'ادھر', 'naam': 'نام', 'rest': 'آرام', 'aaram': 'آرام',
+        'tabiyat': 'طبیعت', 'tabiat': 'طبیعت', 'kheriat': 'خیریت', 'khairiat': 'خیریت',
+        'mehnat': 'محنت', 'zindagi': 'زندگی', 'mashwara': 'مشورہ', 'muskura': 'مسکرا',
+        'muskurahat': 'مسکراہٹ', 'befikar': 'بے فکر', 'befikr': 'بے فکر', 'tasalli': 'تسلی',
+        'honsla': 'حوصلہ', 'hausla': 'حوصلہ', 'umeed': 'امید', 'shuru': 'شروع',
+        'khatam': 'ختم', 'intezar': 'انتظار', 'intizar': 'انتظار', 'zarurat': 'ضرورت',
+        'zaroorat': 'ضرورت', 'wajah': 'وجہ', 'waja': 'وجہ', 'qadam': 'قدم',
+        'jawab': 'جواب', 'sawal': 'سوال', 'sukoon': 'سکون', 'chain': 'چین',
+        'chota': 'چھوٹا', 'choti': 'چھوٹی', 'chote': 'چھوٹے', 'bara': 'بڑا',
+        'bari': 'بڑی', 'bare': 'بڑے', 'rasta': 'راستہ', 'raasta': 'راستہ',
+
+        # Particles & Fillers
+        'haan': 'ہاں', 'han': 'ہاں', 'ji': 'جی', 'jee': 'جی', 'nahi': 'نہیں', 'ni': 'نہیں',
+        'na': 'نہ', 'bhi': 'بھی', 'hi': 'ہی', 'ka': 'کا', 'ki': 'کی', 'ke': 'کے', 'ko': 'کو',
+        'se': 'سے', 'pe': 'پہ', 'tak': 'تک', 'arrey': 'ارے', 'sachi': 'سچی'
+    }
+
+    PHONETIC_LEXICON = {
+        r'\bStonic\b': 'سٹونک',
+        r'\bstonic\b': 'سٹونک',
+        r'\bstonick\b': 'سٹونک',
+        r'\bAI\b': 'اے آئی',
+        r'\bai\b': 'اے آئی',
+        r'\bAbdullah\b': 'عبداللہ',
+        r'\babdullah\b': 'عبداللہ',
+        r'\bPython\b': 'پائتھن',
+        r'\bpython\b': 'پائتھن',
+        r'\bGitHub\b': 'گٹ ہب',
+        r'\bgithub\b': 'گٹ ہب',
+        r'\bAPI\b': 'اے پی آئی',
+        r'\bapi\b': 'اے پی آئی',
+        r'\bExpertsCloud\b': 'ایکسپرٹس کلاؤڈ',
+        r'\bFastAPI\b': 'فاسٹ اے پی آئی'
+    }
+
     @classmethod
-    async def synthesize(cls, text: str, voice_key: str = "stonic", emotion: str = "calm") -> Dict[str, Any]:
-        """Synthesizes speech using available neural TTS providers with emotion prosody."""
-        text = text.strip()
+    def apply_phonetic_lexicon(cls, text: str) -> str:
+        """Applies exact Urdu phonetic pronunciations to technical terms and names."""
         if not text:
+            return ""
+        result = text
+        for pattern, replacement in cls.PHONETIC_LEXICON.items():
+            result = re.sub(pattern, replacement, result, flags=re.IGNORECASE)
+        return result
+
+    PHONETIC_PAIRS = [
+        ('kh', 'کھ'), ('sh', 'ش'), ('ch', 'چ'), ('th', 'تھ'), ('ph', 'پھ'),
+        ('gh', 'غ'), ('jh', 'جھ'), ('dh', 'دھ'), ('bh', 'بھ'), ('aa', 'آ'),
+        ('ee', 'ی'), ('oo', 'و'), ('ai', 'ائے'), ('ay', 'ے'), ('ey', 'ے')
+    ]
+    PHONETIC_CHARS = {
+        'a': 'ا', 'b': 'ب', 'p': 'پ', 't': 'ت', 's': 'س', 'j': 'ج',
+        'd': 'د', 'r': 'ر', 'z': 'ز', 'k': 'ک', 'g': 'گ', 'l': 'ل',
+        'm': 'م', 'n': 'ن', 'w': 'و', 'v': 'و', 'h': 'ہ', 'y': 'ی',
+        'f': 'ف', 'q': 'ق', 'x': 'کس', 'c': 'ک', 'i': 'ی', 'u': 'و', 'o': 'و', 'e': 'ے'
+    }
+
+    @classmethod
+    def _phonetic_transliterate(cls, word: str) -> str:
+        w = word.lower()
+        res = ''
+        i = 0
+        while i < len(w):
+            matched = False
+            for pair, rep in cls.PHONETIC_PAIRS:
+                if w.startswith(pair, i):
+                    res += rep
+                    i += len(pair)
+                    matched = True
+                    break
+            if not matched:
+                res += cls.PHONETIC_CHARS.get(w[i], w[i])
+                i += 1
+        return res
+
+    @classmethod
+    def clean_text_for_speech(cls, text: str) -> str:
+        """Removes emojis, markdown markup, asterisks, and excess whitespace so TTS sounds completely natural and emotional."""
+        if not text:
+            return ""
+        # Remove emojis (Dingbats, Emoticons, Supplemental Symbols, Variation Selectors)
+        t = re.sub(r'[\U00010000-\U0010ffff]|[\u2600-\u27bf]|[\ufe00-\ufe0f]', '', text)
+        # Remove markdown symbols (*, _, ~, #, `, >, brackets)
+        t = re.sub(r'[*_~#`>\[\]\(\)]', ' ', t)
+        # Collapse whitespace
+        t = re.sub(r'\s+', ' ', t).strip()
+        return t
+
+    @classmethod
+    def to_urdu_script(cls, text: str) -> str:
+        """Converts Roman Urdu or mixed text to authentic Urdu Nastaliq/Arabic script for 100% natural pronunciation in ur-PK-UzmaNeural."""
+        if not text:
+            return ""
+        # If already containing primarily Urdu/Arabic Unicode characters, return directly
+        arabic_chars = sum(1 for c in text if '\u0600' <= c <= '\u06FF')
+        if arabic_chars > len(text) * 0.3:
+            return text
+
+        tokens = re.findall(r'[a-zA-Z]+|[^\w\s]|\s+', text)
+        result = []
+        for t in tokens:
+            if not t.strip() or not t[0].isalpha():
+                result.append(t)
+                continue
+            lower_t = t.lower()
+            if lower_t in cls.ROMAN_TO_URDU_MAP:
+                result.append(cls.ROMAN_TO_URDU_MAP[lower_t])
+            elif lower_t in {'python', 'code', 'api', 'fastapi', 'javascript', 'server', 'system', 'cpu', 'ram', 'linux', 'android', 'phone', 'wifi', 'app', 'link'}:
+                result.append(t)
+            else:
+                converted = cls._phonetic_transliterate(lower_t)
+                result.append(converted if converted else t)
+        return ''.join(result)
+
+    ENGLISH_MARKERS = {
+        'the', 'is', 'are', 'was', 'were', 'you', 'your', 'this', 'that', 'with', 'from',
+        'have', 'has', 'had', 'what', 'which', 'who', 'how', 'when', 'where', 'why', 'can',
+        'could', 'will', 'would', 'should', 'about', 'there', 'their', 'they', 'our', 'ready',
+        'please', 'thanks', 'thank', 'hello', 'good', 'day', 'today', 'quantum', 'computing', 'calculation'
+    }
+
+    @classmethod
+    def detect_language(cls, text: str) -> str:
+        """Detects whether text is Urdu (Arabic script or Roman Urdu) vs Pure English."""
+        if any('\u0600' <= char <= '\u06FF' for char in text):
+            return "urdu"
+        words = [w.strip('.,!?;:\"\'()[]{}').lower() for w in text.split()]
+        if not words:
+            return "english"
+        u_count = sum(1 for w in words if w in cls.ROMAN_URDU_MARKERS)
+        e_count = sum(1 for w in words if w in cls.ENGLISH_MARKERS)
+        if u_count >= 2 and u_count >= e_count:
+            return "urdu"
+        if u_count >= 1 and len(words) <= 3 and e_count == 0:
+            return "urdu"
+        if u_count > e_count and (u_count / max(1, len(words))) >= 0.2:
+            return "urdu"
+        return "english"
+
+    @classmethod
+    async def synthesize(cls, text: str, voice_key: str = "stonic", emotion: str = "calm", speech_text: Optional[str] = None, voice: Optional[str] = None) -> Dict[str, Any]:
+        """Synthesizes speech using available neural TTS providers with emotion prosody and dual-channel support."""
+        if voice:
+            voice_key = voice
+        text = (text or "").strip()
+        speech_text = (speech_text or "").strip() if speech_text else None
+        if not text and not speech_text:
             return {"success": False, "error": "Empty text"}
 
         voice_lower = voice_key.lower()
@@ -143,25 +420,183 @@ class TTSEngine:
         emo_key = (emotion or "calm").lower()
         prosody = cls.EMOTION_PROSODY.get(emo_key, cls.EMOTION_PROSODY["calm"])
 
-        # Detect Urdu characters
-        is_urdu = any('\u0600' <= char <= '\u06FF' for char in text)
-        if is_urdu:
+        # Intelligent accent routing: Pure Urdu (ur-PK-UzmaNeural) vs Pure English (en-US)
+        has_arabic_in_speech = bool(speech_text and any('\u0600' <= char <= '\u06FF' for char in speech_text))
+        has_arabic_in_text = bool(any('\u0600' <= char <= '\u06FF' for char in text))
+        detected_lang = cls.detect_language(speech_text if speech_text else text)
+        is_urdu_spoken = has_arabic_in_speech or has_arabic_in_text or (detected_lang == "urdu")
+
+        if is_urdu_spoken:
+            # Switch to pure Pakistani Urdu voice preset
             preset = cls.VOICE_PRESETS["urdu"]
 
+        cls._ensure_env_loaded()
         elevenlabs_key = os.environ.get("ELEVENLABS_API_KEY", "").strip() or os.environ.get("ELEVEN_API_KEY", "").strip()
         openai_key = os.environ.get("OPENAI_API_KEY", "").strip()
+        gemini_api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+        provider_pref = os.environ.get("STONIC_TTS_PROVIDER", "gemini").lower().strip()
 
-        # 1. Try ElevenLabs if configured (with automatic multi-voice failover pool)
-        if elevenlabs_key:
+        # 0. Primary Choice: Google Gemini Live Native Audio (Real-time, Warm Companion Voice)
+        if provider_pref == "gemini" and gemini_api_key:
+            gemini_voice = os.environ.get("GEMINI_TTS_VOICE", "Kore").strip()
+            # Prioritize concise speech_text over full UI text
+            target_text = speech_text if speech_text else text
+            clean_prompt = cls.clean_text_for_speech(target_text)
+
+            # Keep voice responses conversational (< 55 words) to avoid streaming lag
+            words = clean_prompt.split()
+            if len(words) > 55:
+                sentences = re.split(r'(?<=[.!?؟\n])\s+', clean_prompt)
+                trimmed = []
+                curr_len = 0
+                for s in sentences:
+                    s_words = len(s.split())
+                    if curr_len + s_words <= 55 or not trimmed:
+                        trimmed.append(s)
+                        curr_len += s_words
+                    else:
+                        break
+                clean_prompt = " ".join(trimmed).strip() or " ".join(words[:50])
+
+            gemini_audio_b64 = await cls._call_gemini_live_tts(
+                clean_prompt,
+                gemini_api_key,
+                voice_name=gemini_voice,
+                emotion=emo_key,
+                is_urdu=is_urdu_spoken
+            )
+            if gemini_audio_b64:
+                return {
+                    "success": True,
+                    "provider": "gemini-live-audio",
+                    "voice": gemini_voice,
+                    "voice_name": f"Gemini {gemini_voice} (Natural Companion Voice)",
+                    "audio_base64": gemini_audio_b64,
+                    "mime_type": "audio/wav",
+                    "emotion": emotion
+                }
+            print("Gemini Live TTS unavailable or timed out. Falling back to next available provider...")
+
+        # When speaking Urdu/Roman Urdu:
+        if is_urdu_spoken:
+            # 1. Try ElevenLabs Aisha (WUgmmuDCpFXQ4z0NUUYX) if configured and account has paid access
+            if elevenlabs_key:
+                primary_voice = preset.get("elevenlabs_id") or os.environ.get("STONIC_URDU_VOICE_ID", "WUgmmuDCpFXQ4z0NUUYX")
+                if primary_voice not in cls._failed_voice_ids:
+                    urdu_eleven_text = speech_text if speech_text else text
+                    audio_base64 = await cls._call_elevenlabs(urdu_eleven_text, primary_voice, elevenlabs_key, emotion=emo_key)
+                    if audio_base64:
+                        return {
+                            "success": True,
+                            "provider": "elevenlabs",
+                            "voice_id": primary_voice,
+                            "voice_name": "Aisha (Sweet Expressive Companion)",
+                            "audio_base64": audio_base64,
+                            "mime_type": "audio/mpeg",
+                            "emotion": emotion
+                        }
+
+            # 2. Try Gemini Live fallback if elevenlabs failed but gemini_api_key is available
+            if provider_pref == "elevenlabs" and gemini_api_key:
+                gemini_voice = os.environ.get("GEMINI_TTS_VOICE", "Kore").strip()
+                target_text = speech_text if speech_text else text
+                clean_prompt = cls.clean_text_for_speech(target_text)
+                words = clean_prompt.split()
+                if len(words) > 55:
+                    clean_prompt = " ".join(words[:50])
+                gemini_audio_b64 = await cls._call_gemini_live_tts(
+                    clean_prompt,
+                    gemini_api_key,
+                    voice_name=gemini_voice,
+                    emotion=emo_key,
+                    is_urdu=True
+                )
+                if gemini_audio_b64:
+                    return {
+                        "success": True,
+                        "provider": "gemini-live-audio",
+                        "voice": gemini_voice,
+                        "voice_name": f"Gemini {gemini_voice} (Natural Companion Voice)",
+                        "audio_base64": gemini_audio_b64,
+                        "mime_type": "audio/wav",
+                        "emotion": emotion
+                    }
+
+            # 3. Native Edge-TTS Soft Companion / Urdu Voice (Swara or Uzma)
+            try:
+                import edge_tts
+                edge_voice = os.environ.get("STONIC_URDU_EDGE_VOICE") or preset.get("edge", "hi-IN-SwaraNeural")
+                
+                if edge_voice.startswith("hi-"):
+                    # Swara Companion soft emotional prosody tuning (gentle, tender, companion pace)
+                    swara_prosody = {
+                        "calm": {"rate": "-4%", "pitch": "+3Hz"},
+                        "happy": {"rate": "+0%", "pitch": "+5Hz"},
+                        "empathetic": {"rate": "-6%", "pitch": "+2Hz"},
+                        "curious": {"rate": "-2%", "pitch": "+4Hz"},
+                        "playful": {"rate": "+2%", "pitch": "+4Hz"},
+                        "urgent": {"rate": "+8%", "pitch": "+6Hz"},
+                    }.get(emo_key, {"rate": "-4%", "pitch": "+3Hz"})
+                    edge_rate = swara_prosody["rate"]
+                    edge_pitch = swara_prosody["pitch"]
+
+                    # For Swara, speak clean Roman Urdu text with natural warmth
+                    spoken_text = cls.clean_text_for_speech(text if text else (speech_text or ""))
+                    accent_desc = "Soft Companion (Sweet Expressive Natural)"
+                else:
+                    edge_rate = prosody["edge_rate"]
+                    edge_pitch = prosody["edge_pitch"]
+                    # Priority 1: Use authentic LLM-generated speech_text if present
+                    if speech_text:
+                        spoken_text = speech_text
+                        if not any('\u0600' <= c <= '\u06FF' for c in spoken_text):
+                            spoken_text = cls.to_urdu_script(spoken_text)
+                    else:
+                        # Priority 2: Fallback transliteration of Roman Urdu text
+                        spoken_text = cls.to_urdu_script(text)
+
+                    # Priority 3: Apply exact phonetic lexicon replacements (names, tech words)
+                    spoken_text = cls.apply_phonetic_lexicon(spoken_text)
+                    accent_desc = "Pakistani Urdu (Authentic)"
+
+                communicate = edge_tts.Communicate(
+                    spoken_text,
+                    edge_voice,
+                    rate=edge_rate,
+                    pitch=edge_pitch
+                )
+                buffer = io.BytesIO()
+                async for chunk in communicate.stream():
+                    if chunk["type"] == "audio":
+                        buffer.write(chunk["data"])
+                audio_bytes = buffer.getvalue()
+                if audio_bytes:
+                    return {
+                        "success": True,
+                        "provider": "edge-tts",
+                        "voice": edge_voice,
+                        "accent": accent_desc,
+                        "audio_base64": base64.b64encode(audio_bytes).decode('utf-8'),
+                        "mime_type": "audio/mpeg",
+                        "emotion": emotion
+                    }
+            except Exception as edge_err:
+                print(f"Edge-TTS Urdu voice attempt: {edge_err}")
+
+        # Target text for English synthesis
+        target_text = speech_text if speech_text else text
+
+        # 1. Try ElevenLabs for English if configured (with automatic multi-voice failover pool)
+        if elevenlabs_key and not is_urdu_spoken:
             voice_pool = preset.get("elevenlabs_pool")
             if not voice_pool:
                 voice_pool = [preset.get("elevenlabs_id")] if preset.get("elevenlabs_id") else []
 
             audio_base64 = None
             for idx, vid in enumerate(voice_pool):
-                if not vid:
+                if not vid or vid in cls._failed_voice_ids:
                     continue
-                audio_base64 = await cls._call_elevenlabs(text, vid, elevenlabs_key, emotion=emo_key)
+                audio_base64 = await cls._call_elevenlabs(target_text, vid, elevenlabs_key, emotion=emo_key)
                 if audio_base64:
                     if idx > 0:
                         print(f"✓ Voice fallback successful using alternate voice #{idx + 1} ({vid})")
@@ -188,7 +623,7 @@ class TTSEngine:
 
         # 2. Try OpenAI TTS if configured
         if openai_key:
-            audio_base64 = await cls._call_openai_tts(text, preset["openai_voice"], openai_key)
+            audio_base64 = await cls._call_openai_tts(target_text, preset["openai_voice"], openai_key)
             if audio_base64:
                 return {
                     "success": True,
@@ -198,12 +633,37 @@ class TTSEngine:
                     "emotion": emotion
                 }
 
-        # 3. Try Edge-TTS via python library if available with dynamic pitch & rate prosody
+        # 3. Try Gemini Live fallback if elevenlabs failed but gemini_api_key is available
+        if provider_pref == "elevenlabs" and gemini_api_key and not is_urdu_spoken:
+            gemini_voice = os.environ.get("GEMINI_TTS_VOICE", "Kore").strip()
+            clean_prompt = cls.clean_text_for_speech(target_text)
+            gemini_audio_b64 = await cls._call_gemini_live_tts(
+                clean_prompt,
+                gemini_api_key,
+                voice_name=gemini_voice,
+                emotion=emo_key,
+                is_urdu=False
+            )
+            if gemini_audio_b64:
+                return {
+                    "success": True,
+                    "provider": "gemini-live-audio",
+                    "voice": gemini_voice,
+                    "voice_name": f"Gemini {gemini_voice} (Natural Companion Voice)",
+                    "audio_base64": gemini_audio_b64,
+                    "mime_type": "audio/wav",
+                    "emotion": emotion
+                }
+
+        # 4. Try Edge-TTS via python library if available with dynamic pitch & rate prosody
         try:
             import edge_tts
             edge_voice = preset["edge"]
+            edge_text = cls.clean_text_for_speech(target_text)
+            if is_urdu_spoken and not edge_voice.startswith("hi-"):
+                edge_text = cls.to_urdu_script(edge_text)
             communicate = edge_tts.Communicate(
-                text,
+                edge_text,
                 edge_voice,
                 rate=prosody["edge_rate"],
                 pitch=prosody["edge_pitch"]
@@ -217,6 +677,7 @@ class TTSEngine:
                 return {
                     "success": True,
                     "provider": "edge-tts",
+                    "voice": edge_voice,
                     "audio_base64": base64.b64encode(audio_bytes).decode('utf-8'),
                     "mime_type": "audio/mpeg",
                     "emotion": emotion
@@ -247,8 +708,8 @@ class TTSEngine:
             }
         }
 
-    @staticmethod
-    async def _call_elevenlabs(text: str, voice_id: str, api_key: str, emotion: str = "calm") -> Optional[str]:
+    @classmethod
+    async def _call_elevenlabs(cls, text: str, voice_id: str, api_key: str, emotion: str = "calm") -> Optional[str]:
         try:
             url = f"https://api.elevenlabs.io/v1/text-to-speech/{voice_id}"
             headers = {
@@ -284,6 +745,9 @@ class TTSEngine:
                 res = await client.post(url, json=payload, headers=headers)
                 if res.status_code == 200:
                     return base64.b64encode(res.content).decode('utf-8')
+                elif res.status_code == 402:
+                    cls._failed_voice_ids.add(voice_id)
+                    print(f"ElevenLabs notice: Voice '{voice_id}' requires paid plan (402). Cached as unavailable.")
                 else:
                     print(f"ElevenLabs TTS returned status {res.status_code} for voice {voice_id}: {res.text[:150]}")
         except Exception as e:
@@ -311,3 +775,78 @@ class TTSEngine:
             print(f"OpenAI TTS error: {e}")
         return None
 
+    @classmethod
+    async def _call_gemini_live_tts(cls, text: str, api_key: str, voice_name: str = "Kore", emotion: str = "calm", is_urdu: bool = True) -> Optional[str]:
+        """Calls Google Gemini Live Native Audio API via google-genai SDK to generate high-fidelity companion audio."""
+        if not text or not text.strip() or not api_key:
+            return None
+        try:
+            from google import genai
+            from google.genai import types
+
+            client = genai.Client(api_key=api_key)
+            model = "gemini-2.5-flash-native-audio-preview-12-2025"
+
+            # Map emotion to tone instruction
+            tone_desc = {
+                "happy": "bright, cheerful, smiling and sweet",
+                "empathetic": "very soft, caring, comforting and tender",
+                "playful": "bubbly, friendly and warm",
+                "calm": "soft, gentle, affectionate and relaxed",
+                "urgent": "focused and brisk"
+            }.get(emotion.lower(), "soft, gentle, affectionate companion")
+
+            lang_desc = "Urdu/Hindi" if is_urdu else "English"
+            sys_prompt = (
+                f"You are a pure text-to-speech engine. Read the user text word for word with an authentic, "
+                f"{tone_desc} tone in {lang_desc}. Do not reply, converse, or add any words of your own."
+            )
+
+            config = types.LiveConnectConfig(
+                response_modalities=["AUDIO"],
+                thinking_config=types.ThinkingConfig(thinking_budget=0),
+                speech_config=types.SpeechConfig(
+                    voice_config=types.VoiceConfig(
+                        prebuilt_voice_config=types.PrebuiltVoiceConfig(
+                            voice_name=voice_name
+                        )
+                    )
+                ),
+                system_instruction=types.Content(
+                    parts=[types.Part.from_text(text=sys_prompt)]
+                )
+            )
+
+            chunks = bytearray()
+
+            async def _connect_and_stream():
+                async with client.aio.live.connect(model=model, config=config) as session:
+                    await session.send_client_content(
+                        turns={"role": "user", "parts": [{"text": text.strip()[:1000]}]},
+                        turn_complete=True
+                    )
+                    async for resp in session.receive():
+                        if resp.server_content and resp.server_content.model_turn:
+                            for part in resp.server_content.model_turn.parts:
+                                if part.inline_data and part.inline_data.data:
+                                    chunks.extend(part.inline_data.data)
+                        if resp.server_content and resp.server_content.turn_complete:
+                            break
+
+            word_count = len(text.split())
+            stream_timeout = max(35.0, word_count * 1.8 + 15.0)
+            await asyncio.wait_for(_connect_and_stream(), timeout=stream_timeout)
+
+            if chunks:
+                buf = io.BytesIO()
+                with wave.open(buf, "wb") as wf:
+                    wf.setnchannels(1)
+                    wf.setsampwidth(2)
+                    wf.setframerate(24000)
+                    wf.writeframes(chunks)
+                wav_bytes = buf.getvalue()
+                return base64.b64encode(wav_bytes).decode('utf-8')
+        except Exception as e:
+            err_msg = str(e) or type(e).__name__
+            print(f"Gemini Live TTS attempt notice (falling back): {err_msg}")
+        return None

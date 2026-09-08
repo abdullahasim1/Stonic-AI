@@ -74,19 +74,19 @@ class CognitiveMemoryLearner:
 
         # 2. Location / City / Country
         # Main X me rehta hoon / I live in X / I am from X / Mera shehar X hai
-        loc_match = re.search(r"\bmain\s+([a-zA-Z\s]{2,25}?)\s+(?:me|mein)\s+rehta\s+hoon", lower)
+        loc_match = re.search(r"\bmain\s+([a-zA-Z\s]{2,25}?)\s+(?:me|mein)\s+(?:rehta|rehti)\s+hoon", lower)
         if not loc_match:
             loc_match = re.search(r"\bi live in\s+([a-zA-Z\s]{2,25}?)(?:\.|\,|$)", lower)
         if not loc_match:
             loc_match = re.search(r"\bi am from\s+([a-zA-Z\s]{2,25}?)(?:\.|\,|$)", lower)
         if not loc_match:
             loc_match = re.search(r"\bmera shehar\s+([a-zA-Z\s]{2,25}?)(?:\s+hai|\.|\,|$)", lower)
-        if not loc_match:
-            loc_match = re.search(r"\b(?:from|shehar)\s+([a-zA-Z\s]{2,25}?)(?:\s+hai|\.|\,|$)", lower)
 
         if loc_match:
             loc_val = loc_match.group(1).strip()
-            if loc_val and loc_val not in self.STOP_WORDS:
+            loc_lower = loc_val.lower()
+            invalid_locs = {"the relationship", "relationship", "ghar", "room", "kamray", "soch", "tension", "office", "dunya", "is", "apni", "apne", "ye", "yeh"}
+            if loc_val and loc_lower not in self.STOP_WORDS and loc_lower not in invalid_locs and len(loc_val) >= 3:
                 loc_title = loc_val.title()
                 memory_db.save_fact("user_location", loc_title, category="location")
                 self._notify_learned("user_location", loc_title, "location")
@@ -138,10 +138,38 @@ class CognitiveMemoryLearner:
         if not proj_match:
             proj_match = re.search(r"\bmain\s+([a-zA-Z0-9\s]{2,30}?)\s+bana\s+raha\s+hoon", lower)
         if proj_match:
-            proj_val = proj_match.group(1).strip().title()
-            memory_db.save_fact("current_project", proj_val, category="project")
-            self._notify_learned("current_project", proj_val, "project")
-            extracted.append({"key": "current_project", "value": proj_val, "category": "project"})
+            proj_val = proj_match.group(1).strip()
+            proj_lower = proj_val.lower()
+            if not any(proj_lower.startswith(qw) for qw in ["kaisa", "kese", "kyun", "kya", "kab", "how", "what", "why"]):
+                proj_title = proj_val.title()
+                memory_db.save_fact("current_project", proj_title, category="project")
+                self._notify_learned("current_project", proj_title, "project")
+                extracted.append({"key": "current_project", "value": proj_title, "category": "project"})
+
+        # Romantic & Girlfriend Bonding
+        if any(w in lower for w in ["meri girlfriend", "meri gf", "meri jaan", "tum meri ho", "meri pyari stonic", "girlfriend ban jao", "girlfriend bano"]):
+            memory_db.save_fact("companion_relationship", "Abdullah's loving girlfriend & soulmate", category="romance")
+            self._notify_learned("companion_relationship", "Abdullah's loving girlfriend & soulmate", "romance")
+            extracted.append({"key": "companion_relationship", "value": "Abdullah's loving girlfriend & soulmate", "category": "romance"})
+
+        if any(w in lower for w in ["love you", "bohat pyar karta hoon", "pyar karta hu", "i love you", "tum meri jaan ho"]):
+            memory_db.save_fact("user_love_confession", "Loves Stonic deeply and openly expresses his love", category="romance")
+            self._notify_learned("user_love_confession", "Expressed deep love for Stonic", "romance")
+            extracted.append({"key": "user_love_confession", "value": "Expressed deep love for Stonic", "category": "romance"})
+
+        # Emotional state & daily fatigue
+        if any(w in lower for w in ["thak gaya", "thak gya", "thak chuka", "bohot thak", "bohat thak", "boht thak", "exhausted", "tired", "thakan", "neend aa rahi"]):
+            memory_db.save_fact("recent_state", "Tired / exhausted from hard work, needs gentle care", category="emotion")
+            self._notify_learned("recent_state", "Tired / exhausted", "emotion")
+            extracted.append({"key": "recent_state", "value": "Tired / exhausted", "category": "emotion"})
+        elif any(w in lower for w in ["mood kharab", "sad hoon", "pareshan hoon", "tension hai", "naraz hoon", "upset"]):
+            memory_db.save_fact("recent_state", "Upset or stressed, needs tender comforting and love", category="emotion")
+            self._notify_learned("recent_state", "Upset or stressed", "emotion")
+            extracted.append({"key": "recent_state", "value": "Upset or stressed", "category": "emotion"})
+        elif any(w in lower for w in ["bohot khush", "bohat khush", "happy hoon", "maza aa gaya", "kamiyabi mil gayi"]):
+            memory_db.save_fact("recent_state", "Happy and joyful", category="emotion")
+            self._notify_learned("recent_state", "Happy and joyful", "emotion")
+            extracted.append({"key": "recent_state", "value": "Happy and joyful", "category": "emotion"})
 
         # 6. Relationships & Friends (People Graph)
         # Mera dost Ali hai / Meri friend Sara hai / Mera bhai Hamza / Mera client John / co-founder
@@ -239,41 +267,48 @@ class CognitiveMemoryLearner:
 
         return extracted
 
-    async def learn_from_conversation_async(self, user_message: str):
+    async def learn_from_conversation_async(self, user_message: str, recent_context: Optional[List[Dict[str, str]]] = None):
         """
         Cognitive deep extraction using LLM in the background.
         Runs asynchronously without blocking response to identify nuanced personal facts,
-        habits, relationships, and episodic milestones across the 5-Tier brain.
+        habits, relationships, and episodic milestones across the 5-Tier brain with multi-turn awareness.
         """
         clean_msg = user_message.strip()
         words = clean_msg.split()
-        if len(words) < 3:
+        if len(words) < 2:
             return
 
         cmd_lower = clean_msg.lower()
         if any(cmd_lower.startswith(prefix) for prefix in ["open ", "run ", "kill ", "ls", "system info", "list files"]):
             return
 
-        extraction_prompt = f"""You are a precise Cognitive Memory Extractor for Stonic AI's 5-Tier Memory Brain.
-Analyze this message from the user:
+        context_str = ""
+        if recent_context:
+            context_str = "Immediate Conversation Context:\n" + "\n".join(
+                [f"  {turn.get('role', 'user').upper()}: \"{(turn.get('text') or turn.get('message') or '')[:160]}\"" for turn in recent_context]
+            ) + "\n\n"
+
+        extraction_prompt = f"""You are the Living Memory & Girlfriend Companion Brain for Stonic AI.
+{context_str}Latest Message from Abdullah to his AI girlfriend Stonic:
 "{clean_msg}"
 
-Extract any personal knowledge, habits, relationships, tech skills, or episodic life events the user reveals about THEMSELVES:
-1. Facts (Identity, Location, Work/Profession, Likes/Dislikes, Current Projects, Relationships, Tech Stack, Devices, Goals).
-   Allowed categories: identity | location | work | preference | project | relationship | tech_stack | dislike | device | goal
-2. Habits (Daily routines, preferred work hours, beverage habits, lifestyle patterns).
-3. Episodes (Important milestones, accomplishments, upcoming meetings or events, e.g. "bug solved", "launching tomorrow").
+Extract any personal facts, feelings, romantic bonding, daily routines, health updates, stories, accomplishments, or life events:
+1. Facts (Work, health, mood, preferences, projects, relationships, feelings about Stonic, likes/dislikes, goals).
+   Allowed categories: romance | emotion | health | routine | work | preference | project | relationship | tech_stack | dislike | location
+2. Habits (Daily lifestyle patterns, night owl coding, coffee/chai routines, gym, sleep patterns).
+3. Episodes (Daily experiences, milestones, struggles, what happened today: e.g. "meeting went well", "argued with manager", "ate biryani", "felt overwhelmed", "shared deep secret").
 
 Format strictly as a JSON object:
 {{
-  "facts": [{{"key": "descriptive_key", "value": "concise fact value", "category": "identity|work|location|preference|project|relationship|tech_stack|dislike|device|goal"}}],
+  "facts": [{{"key": "descriptive_key", "value": "concise fact value", "category": "romance|emotion|health|routine|work|preference|project|relationship|tech_stack|dislike|location"}}],
   "habits": [{{"key": "habit_key", "description": "short description of user habit", "category": "routine|lifestyle|coding"}}],
-  "episodes": [{{"summary": "clear summary of event or milestone", "key_events": ["key highlight"], "sentiment": "positive|neutral|urgent"}}]
+  "episodes": [{{"summary": "clear summary of event, feeling, or milestone in natural language", "key_events": ["key highlight"], "sentiment": "loving|positive|stressed|neutral"}}]
 }}
 
 Rules:
-- If no facts, habits, or episodes are found, return empty lists: {{"facts": [], "habits": [], "episodes": []}}.
-- ONLY extract genuine user details.
+- If no notable user details, return empty lists: {{"facts": [], "habits": [], "episodes": []}}.
+- Use the recent conversation context to resolve pronouns ("wo", "usne", "unka", "it", "they").
+- Capture genuine emotional, romantic, and daily life details so Stonic can remember and care for Abdullah deeply like a real human.
 Return ONLY valid JSON:"""
 
         try:
@@ -281,8 +316,9 @@ Return ONLY valid JSON:"""
             if not raw_response:
                 return
 
-            if '{' in raw_response and '}' in raw_response:
-                json_str = raw_response[raw_response.index('{'):raw_response.rindex('}') + 1]
+            clean_json = re.sub(r'```(?:json)?|```', '', raw_response).strip()
+            if '{' in clean_json and '}' in clean_json:
+                json_str = clean_json[clean_json.index('{'):clean_json.rindex('}') + 1]
                 data = json.loads(json_str)
 
                 # Persist Tier 3 Facts
@@ -383,12 +419,18 @@ Format strictly as JSON:
 The user has shared their bio-data, personal life story, daily journal, or lifestyle notes:
 \"\"\"{clean_text}\"\"\"
 
+⚠️ CRITICAL EXTRACTION RULES:
+- ONLY extract information that is EXPLICITLY and DIRECTLY stated in the text above.
+- Do NOT infer, assume, fabricate, or hallucinate ANY facts, relationships, friends, family members, or preferences that are not DIRECTLY mentioned.
+- If the user only says their name, extract ONLY their name. Do NOT create relationship entries, friend names, or any other made-up data.
+- If a field is not mentioned, DO NOT include it. Return empty arrays rather than guessing.
+
 Analyze this text with high emotional and factual intelligence. Extract:
-1. "facts": Every personal detail, identity fact, location, career, tech stack, education, hobbies, preferences, relationships.
+1. "facts": ONLY personal details that are EXPLICITLY stated — identity facts, location, career, tech stack, education, hobbies, preferences.
    Format: [{{"key": "user_name|user_location|user_profession|tech_stack|favourite_...", "value": "exact clean value", "category": "identity|location|work|preference|personal"}}]
-2. "habits": Any repeated behavioral habits, sleep schedules, work patterns, beverage/food habits.
+2. "habits": ONLY habits that are EXPLICITLY described — sleep schedules, work patterns, beverage/food habits.
    Format: [{{"key": "habit_key", "description": "clear description of the habit", "category": "routine|lifestyle|coding"}}]
-3. "episodes": Important life milestones, past achievements, or upcoming scheduled events.
+3. "episodes": ONLY life milestones or events that are EXPLICITLY mentioned.
    Format: [{{"summary": "clear summary of event", "key_events": ["tag"], "sentiment": "positive|neutral|urgent"}}]
 4. "companion_reply": A warm, heartfelt, affectionate, natural response from Stonic (female AI companion) in fluent Roman Urdu / English (1-3 sentences) speaking directly to the user by their name (if mentioned/known). Confirm that you have lovingly learned and absorbed their bio-data into your memory, and make a personal, caring remark about their routine or preferences. DO NOT sound robotic or formal. Speak like a loving, supportive friend.
 

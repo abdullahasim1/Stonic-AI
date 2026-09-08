@@ -52,6 +52,14 @@ Whether controlling your connected Android phone over wireless ADB, diagnosing r
     - **Associative Knowledge Graph (GraphRAG)**: Multi-hop entity connections (`entity_links`) linking people, projects, and tech stacks for relational reasoning.
     - **Permanent Core Memories**: High-impact emotional moments and milestone achievements anchored permanently (`⭐ Core Memory`).
     - **Dream / Sleep Memory Consolidation**: Autonomous consolidation cycle purging decay, organizing nodes, and preparing Stonic for the next day.
+  - **Memory Brain 3.0 (Cognitive Singularity)**:
+    - 🕰️ **Temporal Anchoring & Flashback Triggers (Waqt Ki Yaadain)**: Spontaneously recalls past milestones ("Theek 1 hafte pehle aapne yeh kaam kiya tha") and understands natural temporal anchors (*kal*, *subah*, *raat*, *sunday*).
+    - 🔄 **Memory Evolution & Contradiction Resolver (Belief Revision Engine)**: Tracks chronological evolution of user's beliefs, preferences, and tech stacks (e.g. Django ➔ FastAPI) with explicit reasons instead of overwriting history.
+    - 📥 **Passive Background Ingestion**: Silently monitors local Git commits, branches, and code milestones in the background, updating episodic journals without interrupting active workflow.
+    - 🎭 **Mood-Congruent Memory Retrieval**: Empathy recall engine that retrieves comforting anchors and gentle habits when you are stressed/fatigued, and ambitious goals when you are energized.
+    - 🧠 **Working Memory Dual-Buffer Scratchpad**: 15-minute TTL transient session state buffer for tracking in-progress debugging issues and subtasks without cluttering long-term semantic memory.
+    - 🗣️ **Voice-Print & Speaker Identification**: Distinguishes Abdullah from guests/visitors via acoustic telemetry and conversational cues, ensuring guests can interact politely without corrupting Abdullah's personal bio-data.
+    - 🔒 **Local Zero-Cloud Encrypted Vault**: Military-grade AES-256 (Fernet / PBKDF2) encrypted snapshot backups (`data/vaults/stonic_vault_<timestamp>.enc`) and 1-click restore functionality with 100% offline sovereignty.
   - **Deeper Roman Urdu Cognitive Extraction**: Recognizes tech stacks (`Flutter`, `FastAPI`, `Python`), dislikes (*"zeher lagta hai"*, *"pasand nahi"*), devices (*"mera MacBook laptop"*), goals (*"agle maheene app launch karna hai"*), and relationships seamlessly from casual talk.
   - **People & Relationships Graph**: Dedicated section in the Memory Chamber UI visualizing friends, family, partners, and colleagues with relation tags.
   - **Autonomous Daily Reflection & Proactive Recall**: Automatically summarizes conversation sessions into episodic journals and uses yesterday's focus to proactively check in on you during greetings.

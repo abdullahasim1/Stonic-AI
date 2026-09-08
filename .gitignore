@@ -27,3 +27,8 @@ Thumbs.db
 node_modules/
 package-lock.json
 
+# Local Vault & Runtime State
+data/vaults/
+data/*.enc
+data/ingestor_state.json
+scratch/

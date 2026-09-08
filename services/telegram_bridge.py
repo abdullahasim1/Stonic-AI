@@ -74,8 +74,13 @@ class TelegramCompanionBridge:
                                 reply_text = res.get("response", "")
                             
                             if not reply_text:
-                                user_name = memory_db.get_fact("user_name") or "mere pyare dost"
-                                reply_text = f"Maine aapka message zehan me mehfooz kar liya hai, {user_name}!"
+                                user_name = memory_db.get_fact("user_name") or "dost"
+                                recent = memory_db.get_recent_conversations(limit=1)
+                                last_topic = recent[0].get("summary", "") if recent else ""
+                                if last_topic:
+                                    reply_text = f"{user_name}, tumhara message mil gaya. Pichli baat '{last_topic}' yaad hai. Batao, kya karna hai?"
+                                else:
+                                    reply_text = f"{user_name}, tumhara message mil gaya. Batao kya karna hai?"
 
                             # Send response back to user's Telegram
                             await client.post(

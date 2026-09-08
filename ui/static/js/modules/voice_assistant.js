@@ -807,30 +807,111 @@ export async function speakVoice(
   agent = "STONIC",
   onEnd = null,
   emotion = null,
+  syncController = null,
+  speechText = null,
+  preloadedAudio = null,
 ) {
+  // Normalize parameters
+  const callback =
+    typeof onEnd === "function"
+      ? onEnd
+      : typeof emotion === "function"
+        ? emotion
+        : null;
+  const emoParam =
+    typeof emotion === "string" || (emotion && emotion.emotion)
+      ? emotion
+      : typeof onEnd === "string"
+        ? onEnd
+        : null;
+  const sync =
+    syncController ||
+    (onEnd && typeof onEnd.revealWordByWord === "function" ? onEnd : null) ||
+    (emotion && typeof emotion.revealWordByWord === "function"
+      ? emotion
+      : null);
+
   if (!text) {
-    if (onEnd) onEnd();
+    if (sync) sync.revealAll();
+    if (callback) callback();
     return;
   }
   stopAnyActiveSpeech();
 
   const agentKey = (agent || "STONIC").toUpperCase();
   const emoKey =
-    typeof emotion === "string"
-      ? emotion
-      : emotion?.emotion || state.currentEmotion?.emotion || "Calm";
+    typeof emoParam === "string"
+      ? emoParam
+      : emoParam?.emotion || state.currentEmotion?.emotion || "Calm";
 
   if (agentKey === "STONIC") {
     updateCoreEmotion(emoKey);
   }
 
-  // Try Neural TTS API endpoint
+  // 1. Instant Audio Pipeline: Play pre-synthesized audio delivered directly via WebSocket
+  if (preloadedAudio && preloadedAudio.audio_base64) {
+    try {
+      const audioUrl = `data:${preloadedAudio.mime_type || "audio/mpeg"};base64,${preloadedAudio.audio_base64}`;
+      const audio = new Audio(audioUrl);
+      state.activeNeuralAudio = audio;
+      getAudioAnalyser(audio);
+
+      audio.onplay = () => {
+        if (sync) {
+          const wordCount = text.split(/\s+/).filter(Boolean).length;
+          const durationMs =
+            audio.duration && !isNaN(audio.duration) && audio.duration > 0
+              ? audio.duration * 1000
+              : wordCount * 220;
+          sync.revealWordByWord(durationMs);
+        }
+      };
+
+      const handlePlaybackFinished = () => {
+        if (sync) sync.revealAll();
+        if (callback) callback();
+        if (isDuplexConversationActive && agentKey === "STONIC") {
+          setTimeout(() => {
+            if (isDuplexConversationActive && !state.isListening) {
+              updateAgentState("LISTENING");
+              playSciFiSound("activate");
+              showLiveVoiceTranscription("Listening to you...", false);
+              updateVoiceButtonUI(true);
+              if (recognition) {
+                try {
+                  recognition.start();
+                  state.isListening = true;
+                } catch (e) {
+                  console.warn("Speech recognition start warning:", e);
+                }
+              }
+            }
+          }, 300);
+        }
+      };
+      audio.onended = handlePlaybackFinished;
+      audio.onerror = () => {
+        if (sync) sync.revealAll();
+        handlePlaybackFinished();
+      };
+      await audio.play();
+      return;
+    } catch (instantErr) {
+      console.warn(
+        "[Instant Voice Pipeline] Direct playback notice, falling back to fetch:",
+        instantErr,
+      );
+    }
+  }
+
+  // Fallback: Query Neural TTS API endpoint
   try {
     const res = await fetch("/api/voice/tts", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         text: text,
+        speech_text: speechText || null,
         voice: agentKey.toLowerCase(),
         agent: agentKey,
         emotion: emoKey,
@@ -844,8 +925,21 @@ export async function speakVoice(
         const audio = new Audio(audioUrl);
         state.activeNeuralAudio = audio;
         getAudioAnalyser(audio);
+
+        audio.onplay = () => {
+          if (sync) {
+            const wordCount = text.split(/\s+/).filter(Boolean).length;
+            const durationMs =
+              audio.duration && !isNaN(audio.duration) && audio.duration > 0
+                ? audio.duration * 1000
+                : wordCount * 220;
+            sync.revealWordByWord(durationMs);
+          }
+        };
+
         const handlePlaybackFinished = () => {
-          if (onEnd) onEnd();
+          if (sync) sync.revealAll();
+          if (callback) callback();
           if (isDuplexConversationActive && agentKey === "STONIC") {
             setTimeout(() => {
               if (isDuplexConversationActive && !state.isListening) {
@@ -866,9 +960,12 @@ export async function speakVoice(
           }
         };
         audio.onended = handlePlaybackFinished;
-        audio.onerror = handlePlaybackFinished;
+        audio.onerror = () => {
+          if (sync) sync.revealAll();
+          handlePlaybackFinished();
+        };
         audio.play().catch(() => {
-          fallbackBrowserTTS(text, agentKey, null, onEnd, emoKey);
+          fallbackBrowserTTS(text, agentKey, null, callback, emoKey, sync);
         });
         return;
       } else if (data.speech_params) {
@@ -876,15 +973,16 @@ export async function speakVoice(
           data.speech_params.text,
           agentKey,
           data.speech_params,
-          onEnd,
+          callback,
           emoKey,
+          sync,
         );
         return;
       }
     }
   } catch (e) {}
 
-  fallbackBrowserTTS(text, agentKey, null, onEnd, emoKey);
+  fallbackBrowserTTS(text, agentKey, null, callback, emoKey, sync);
 }
 
 function fallbackBrowserTTS(
@@ -893,11 +991,14 @@ function fallbackBrowserTTS(
   params = null,
   onEnd = null,
   emotion = null,
+  syncController = null,
 ) {
   if (!window.speechSynthesis) {
+    if (syncController) syncController.revealAll();
     if (onEnd) onEnd();
     return;
   }
+  window.speechSynthesis.cancel();
   const clean = text.replace(/[*#`_]/g, "");
   const utterance = new SpeechSynthesisUtterance(clean);
 
@@ -906,7 +1007,16 @@ function fallbackBrowserTTS(
     ? window.speechSynthesis.getVoices()
     : [];
 
+  utterance.onstart = () => {
+    if (syncController) {
+      const wordCount = clean.split(/\s+/).filter(Boolean).length;
+      const durationMs = wordCount * 220;
+      syncController.revealWordByWord(durationMs);
+    }
+  };
+
   const handlePlaybackFinished = () => {
+    if (syncController) syncController.revealAll();
     if (onEnd) onEnd();
     if (isDuplexConversationActive && agentKey === "STONIC") {
       setTimeout(() => {
@@ -928,7 +1038,10 @@ function fallbackBrowserTTS(
     }
   };
   utterance.onend = handlePlaybackFinished;
-  utterance.onerror = handlePlaybackFinished;
+  utterance.onerror = () => {
+    if (syncController) syncController.revealAll();
+    handlePlaybackFinished();
+  };
 
   // Persona pitch and rate defaults
   if (agentKey === "STONIC") {
@@ -979,19 +1092,38 @@ function fallbackBrowserTTS(
   if (voices && voices.length > 0) {
     let matchedVoice = null;
     if (agentKey === "STONIC") {
-      matchedVoice = voices.find(
-        (v) =>
-          v.name.includes("Samantha") ||
-          v.name.includes("Victoria") ||
-          v.name.includes("Jenny") ||
-          v.name.includes("Aria") ||
-          v.name.includes("Zira") ||
-          v.name.includes("Sonia") ||
-          v.name.includes("Google UK English Female") ||
-          v.name.includes("Google US English Female") ||
-          (v.name.includes("Female") &&
-            (v.lang.includes("en-US") || v.lang.includes("en-GB"))),
-      );
+      const isUrdu =
+        /[\u0600-\u06FF]/.test(clean) ||
+        /\b(aap|ap|main|mein|theek|thik|kya|kiya|kaisa|kaise|hoon|hun|hai|hain|bilkul|fikar|fikr|dost|bhai|salam|acha|achhi|shukriya|humein|apka|apki|apke|mera|meri|mere)\b/i.test(
+          clean,
+        );
+
+      if (isUrdu) {
+        matchedVoice = voices.find(
+          (v) =>
+            v.lang.includes("ur") ||
+            v.name.includes("Urdu") ||
+            v.name.includes("Uzma") ||
+            v.name.includes("Asad") ||
+            v.name.includes("Google اردو"),
+        );
+      }
+
+      if (!matchedVoice) {
+        matchedVoice = voices.find(
+          (v) =>
+            v.name.includes("Samantha") ||
+            v.name.includes("Victoria") ||
+            v.name.includes("Jenny") ||
+            v.name.includes("Aria") ||
+            v.name.includes("Zira") ||
+            v.name.includes("Sonia") ||
+            v.name.includes("Google UK English Female") ||
+            v.name.includes("Google US English Female") ||
+            (v.name.includes("Female") &&
+              (v.lang.includes("en-US") || v.lang.includes("en-GB"))),
+        );
+      }
     } else if (agentKey === "ALICE") {
       matchedVoice = voices.find(
         (v) =>

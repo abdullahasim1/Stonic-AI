@@ -21,6 +21,7 @@ export function setupCircuitModals(onSendCommand, onSyncCircuits) {
   document.getElementById("pill-memory")?.addEventListener("click", () => {
     renderMemoryItems();
     document.getElementById("modal-memory").style.display = "flex";
+    setTimeout(() => document.getElementById("biodata-input")?.focus(), 100);
   });
 
   document.getElementById("pill-skills")?.addEventListener("click", () => {
@@ -76,6 +77,35 @@ export function setupCircuitModals(onSendCommand, onSyncCircuits) {
       renderMemoryItems();
     });
 
+  // 🔒 AES-256 Offline Vault Backup Button
+  const exportVaultBtn = document.getElementById("btn-export-vault");
+  if (exportVaultBtn) {
+    exportVaultBtn.addEventListener("click", async () => {
+      playSciFiSound("activate");
+      exportVaultBtn.disabled = true;
+      exportVaultBtn.innerHTML = `<i class="fas fa-spinner fa-spin"></i> Encrypting...`;
+      try {
+        const res = await fetch("/api/memory/vault/export", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({}),
+        });
+        const data = await res.json();
+        if (data.success) {
+          playSciFiSound("response");
+          showToast(`🔒 AES-256 Vault Backup Created! (${data.filename}, ${data.size_kb} KB)`, "success");
+        } else {
+          showToast(`Vault backup failed: ${data.error}`, "error");
+        }
+      } catch (err) {
+        showToast(`Vault backup error: ${err.message}`, "error");
+      } finally {
+        exportVaultBtn.disabled = false;
+        exportVaultBtn.innerHTML = `<i class="fas fa-shield-alt"></i> Vault Backup`;
+      }
+    });
+  }
+
   // Clear All Memory Button (Clean Slate)
   const clearAllBtn = document.getElementById("btn-clear-all-memory");
   if (clearAllBtn) {
@@ -119,12 +149,19 @@ export function setupCircuitModals(onSendCommand, onSyncCircuits) {
     consolidateBtn.addEventListener("click", async () => {
       playSciFiSound("activate");
       consolidateBtn.disabled = true;
-      consolidateBtn.innerHTML = `<i class="fas fa-spinner fa-spin"></i> Consolidating...`;
+      consolidateBtn.innerHTML = `<i class="fas fa-spinner fa-spin"></i> Dream Consolidation...`;
       try {
         const res = await fetch("/api/memory/consolidate", { method: "POST" });
         const data = await res.json();
         playSciFiSound("response");
-        showToast(`🌙 Sleep Consolidation complete! ${data.decayed_count || 0} facts decayed, ${data.core_memories || 0} Core Memories active.`, "memory");
+        const health = data.memory_health || {};
+        const healthGrade = health.health_grade || "?";
+        const healthScore = health.overall_score || 0;
+        showToast(
+          `🌙 Dream Cycle Complete! Decay: ${data.decayed_count || 0}, Fragile: ${data.fragile_memories || 0}, ` +
+          `Spaced Rep Due: ${data.spaced_repetition_due || 0}, Health: ${healthGrade} (${healthScore}/100)`,
+          "memory"
+        );
         renderMemoryItems();
       } catch (err) {
         showToast(`Consolidation error: ${err.message}`, "error");
@@ -443,6 +480,21 @@ export async function renderMemoryItems() {
     if (trendEl) {
       trendEl.innerHTML = `<i class="fas fa-heart-pulse"></i> ${escapeAndFormatHtml(trend.split(".")[0])}`;
     }
+
+    // Memory Brain 4.0: Health Score Display
+    try {
+      const healthRes = await fetch("/api/memory/health");
+      if (healthRes.ok) {
+        const health = await healthRes.json();
+        const healthEl = document.getElementById("mem-health-score");
+        if (healthEl) {
+          const score = health.overall_score || 0;
+          const grade = health.health_grade || "D";
+          const gradeColor = score >= 80 ? "var(--neon-green)" : (score >= 60 ? "var(--neon-cyan)" : (score >= 40 ? "var(--neon-amber)" : "var(--neon-red)"));
+          healthEl.innerHTML = `<i class="fas fa-brain"></i> Health: <span style="color:${gradeColor};font-weight:700">${grade}</span> (${score}/100)`;
+        }
+      }
+    } catch (e) { /* Health score is optional */ }
 
     listEl.innerHTML = "";
 
