@@ -187,6 +187,11 @@ templates = Jinja2Templates(directory="ui/templates")
 async def dashboard(request: Request):
     return templates.TemplateResponse(request, "dashboard.html", {"request": request})
 
+@app.get("/mobile", response_class=HTMLResponse)
+@app.get("/phone", response_class=HTMLResponse)
+async def mobile(request: Request):
+    return templates.TemplateResponse(request, "mobile.html", {"request": request})
+
 @app.get("/api/health")
 async def health_check():
     return JSONResponse(content={"status": "healthy", "core": "online", "version": "2.0.0"})
