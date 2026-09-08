@@ -23,6 +23,9 @@ from services.telegram_bridge import telegram_bridge
 from services.passive_ingestor import passive_ingestor
 from services.vault_manager import vault_manager
 from services.chrono_daemon import chrono_daemon
+from services.network_bridge import network_bridge
+from services.screen_mirror import screen_mirror
+from services.notification_relay import notification_relay
 
 # ==========================================
 # SECURITY: API Key Authentication Middleware
@@ -43,6 +46,9 @@ PROTECTED_ENDPOINTS = {
     "/api/memory/clear",
     "/api/memory/vault/export",
     "/api/memory/vault/restore",
+    "/api/phone/shell",
+    "/api/phone/connect",
+    "/api/phone/disconnect",
 }
 
 def is_auth_required(path: str) -> bool:
@@ -1002,6 +1008,183 @@ async def api_skills_user_taught():
     """Get all user-taught skills."""
     skills = skill_registry.get_user_taught_skills()
     return JSONResponse(content={"skills": skills})
+
+# ==========================================
+# PHONE CONTROL ENDPOINTS
+# ==========================================
+
+@app.get("/api/phone/status")
+async def api_phone_status():
+    """Get comprehensive phone status."""
+    status = network_bridge.get_phone_status()
+    return JSONResponse(content=status)
+
+@app.get("/api/phone/methods")
+async def api_phone_methods():
+    """Get available connection methods."""
+    methods = network_bridge.get_connection_methods()
+    return JSONResponse(content={"methods": methods})
+
+@app.get("/api/phone/bridge")
+async def api_phone_bridge():
+    """Get network bridge status."""
+    status = network_bridge.get_status()
+    return JSONResponse(content=status)
+
+@app.post("/api/phone/connect")
+async def api_phone_connect(payload: dict = Body(...)):
+    """Connect to phone via USB/WiFi/Tailscale."""
+    mode = payload.get("mode", "auto")
+    phone_ip = payload.get("ip")
+    port = payload.get("port", 5555)
+
+    if mode == "usb":
+        result = network_bridge.connect_usb()
+    elif mode == "wifi":
+        result = network_bridge.connect_wifi(phone_ip, port)
+    elif mode == "tailscale":
+        result = network_bridge.connect_tailscale()
+    elif mode == "auto":
+        result = network_bridge.connect_auto()
+    else:
+        return JSONResponse(content={"error": f"Unknown mode: {mode}"}, status_code=400)
+
+    return JSONResponse(content=result)
+
+@app.post("/api/phone/disconnect")
+async def api_phone_disconnect():
+    """Disconnect from phone."""
+    result = network_bridge.disconnect()
+    return JSONResponse(content=result)
+
+@app.post("/api/phone/tap")
+async def api_phone_tap(payload: dict = Body(...)):
+    """Tap on phone screen at percentage coordinates."""
+    x = payload.get("x", 0.5)
+    y = payload.get("y", 0.5)
+    result = network_bridge.remote_tap(x, y)
+    return JSONResponse(content=result)
+
+@app.post("/api/phone/swipe")
+async def api_phone_swipe(payload: dict = Body(...)):
+    """Swipe on phone screen."""
+    x1 = payload.get("x1", 0.5)
+    y1 = payload.get("y1", 0.2)
+    x2 = payload.get("x2", 0.5)
+    y2 = payload.get("y2", 0.8)
+    duration = payload.get("duration", 300)
+    result = network_bridge.remote_swipe(x1, y1, x2, y2, duration)
+    return JSONResponse(content=result)
+
+@app.post("/api/phone/type")
+async def api_phone_type(payload: dict = Body(...)):
+    """Type text on phone."""
+    text = payload.get("text", "")
+    if not text:
+        return JSONResponse(content={"error": "text required"}, status_code=400)
+    result = network_bridge.remote_type(text)
+    return JSONResponse(content=result)
+
+@app.post("/api/phone/key")
+async def api_phone_key(payload: dict = Body(...)):
+    """Send key event to phone (back, home, volume_up, etc)."""
+    key = payload.get("key", "back")
+    result = network_bridge.remote_key(key)
+    return JSONResponse(content=result)
+
+@app.post("/api/phone/shell")
+async def api_phone_shell(payload: dict = Body(...)):
+    """Execute shell command on phone."""
+    command = payload.get("command", "")
+    if not command:
+        return JSONResponse(content={"error": "command required"}, status_code=400)
+    result = network_bridge.remote_shell(command)
+    return JSONResponse(content=result)
+
+@app.post("/api/phone/screenshot")
+async def api_phone_screenshot():
+    """Capture phone screenshot."""
+    result = network_bridge.capture_screenshot()
+    return JSONResponse(content=result)
+
+@app.get("/api/phone/notifications")
+async def api_phone_notifications():
+    """Get phone notifications."""
+    limit = request.query_params.get("limit", 10)
+    result = network_bridge.get_notifications(int(limit))
+    return JSONResponse(content=result)
+
+@app.post("/api/phone/notify")
+async def api_phone_notify(payload: dict = Body(...)):
+    """Send notification to phone."""
+    title = payload.get("title", "Jarvis")
+    message = payload.get("message", "")
+    result = network_bridge.send_notification(title, message)
+    return JSONResponse(content=result)
+
+# Screen Mirror
+
+@app.get("/api/phone/mirror/status")
+async def api_mirror_status():
+    """Get screen mirror status."""
+    status = screen_mirror.get_status()
+    return JSONResponse(content=status)
+
+@app.post("/api/phone/mirror/start")
+async def api_mirror_start(payload: dict = Body(...)):
+    """Start screen mirroring."""
+    quality = payload.get("quality", "medium")
+    fps = payload.get("fps", 30)
+    result = screen_mirror.start_stream(quality, fps)
+    return JSONResponse(content=result)
+
+@app.post("/api/phone/mirror/stop")
+async def api_mirror_stop():
+    """Stop screen mirroring."""
+    result = screen_mirror.stop_stream()
+    return JSONResponse(content=result)
+
+@app.get("/api/phone/mirror/snapshot")
+async def api_mirror_snapshot():
+    """Get single screenshot snapshot."""
+    result = screen_mirror.get_snapshot()
+    return JSONResponse(content=result)
+
+# Notification Relay
+
+@app.get("/api/phone/relay/status")
+async def api_relay_status():
+    """Get notification relay status."""
+    status = notification_relay.get_status()
+    return JSONResponse(content=status)
+
+@app.get("/api/phone/relay/history")
+async def api_relay_history():
+    """Get notification history."""
+    limit = request.query_params.get("limit", 20)
+    history = notification_relay.get_history(int(limit))
+    return JSONResponse(content={"history": history})
+
+@app.post("/api/phone/relay/filter")
+async def api_relay_filter(payload: dict = Body(...)):
+    """Add/remove app from notification filter."""
+    action = payload.get("action", "add")
+    app = payload.get("app", "")
+    if not app:
+        return JSONResponse(content={"error": "app name required"}, status_code=400)
+    if action == "add":
+        result = notification_relay.add_filter(app)
+    elif action == "remove":
+        result = notification_relay.remove_filter(app)
+    else:
+        return JSONResponse(content={"error": f"Unknown action: {action}"}, status_code=400)
+    return JSONResponse(content=result)
+
+@app.post("/api/phone/relay/clear")
+async def api_relay_clear():
+    """Clear notification history."""
+    notification_relay.clear_history()
+    return JSONResponse(content={"success": True})
 
 if __name__ == "__main__":
     import uvicorn
