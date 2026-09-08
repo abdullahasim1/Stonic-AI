@@ -1,0 +1,29 @@
+{
+  "user_name": "YOUR_NAME",
+  "full_name": "YOUR_FULL_NAME",
+  "dob": "YOUR_DATE_OF_BIRTH",
+  "age": "YOUR_AGE",
+  "hometown": "YOUR_HOMETOWN",
+  "current_city": "YOUR_CURRENT_CITY",
+  "profession": "YOUR_PROFESSION",
+  "company": "YOUR_COMPANY",
+  "tech_skills": "YOUR_TECH_SKILLS",
+  "core_personality": "YOUR_PERSONALITY_DESCRIPTION",
+  "relation_partner": "YOUR_PARTNER_NAME — YOUR_PARTNER_DESCRIPTION",
+  "relation_father": "YOUR_FATHER_NAME — YOUR_FATHER_DESCRIPTION",
+  "relation_mother": "YOUR_MOTHER_NAME — YOUR_MOTHER_DESCRIPTION",
+  "relation_brother": "YOUR_BROTHER_NAME — YOUR_BROTHER_DESCRIPTION",
+  "relation_sister": "YOUR_SISTER_NAME — YOUR_SISTER_DESCRIPTION",
+  "relation_best_friend": "YOUR_BEST_FRIEND_NAME — YOUR_BEST_FRIEND_DESCRIPTION",
+  "episodes": [
+    ["Your birth story", "YOUR_BIRTH_DATE", ["birth"], "positive"],
+    ["Your education milestones", "YOUR_EDUCATION_DATE", ["education"], "positive"],
+    ["Your career milestones", "YOUR_CAREER_DATE", ["career"], "positive"],
+    ["Important relationships", "YOUR_RELATIONSHIP_DATE", ["relationship"], "positive"]
+  ],
+  "habits": [
+    ["daily_routine", "YOUR_DAILY_ROUTINE_DESCRIPTION", "lifestyle"],
+    ["work_habits", "YOUR_WORK_HABITS_DESCRIPTION", "routine"],
+    ["hobbies", "YOUR_HOBBIES_DESCRIPTION", "lifestyle"]
+  ]
+}

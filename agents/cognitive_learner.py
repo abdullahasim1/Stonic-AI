@@ -146,11 +146,11 @@ class CognitiveMemoryLearner:
                 self._notify_learned("current_project", proj_title, "project")
                 extracted.append({"key": "current_project", "value": proj_title, "category": "project"})
 
-        # Romantic & Girlfriend Bonding
-        if any(w in lower for w in ["meri girlfriend", "meri gf", "meri jaan", "tum meri ho", "meri pyari stonic", "girlfriend ban jao", "girlfriend bano"]):
-            memory_db.save_fact("companion_relationship", "Abdullah's loving girlfriend & soulmate", category="romance")
-            self._notify_learned("companion_relationship", "Abdullah's loving girlfriend & soulmate", "romance")
-            extracted.append({"key": "companion_relationship", "value": "Abdullah's loving girlfriend & soulmate", "category": "romance"})
+        # Romantic & Companion Bonding
+        if any(w in lower for w in ["meri girlfriend", "meri gf", "meri jaan", "tum meri ho", "meri pyari stonic", "girlfriend ban jao", "girlfriend bano", "mera partner", "meri soulmate"]):
+            memory_db.save_fact("companion_relationship", "User's loving companion & soulmate", category="romance")
+            self._notify_learned("companion_relationship", "User's loving companion & soulmate", "romance")
+            extracted.append({"key": "companion_relationship", "value": "User's loving companion & soulmate", "category": "romance"})
 
         if any(w in lower for w in ["love you", "bohat pyar karta hoon", "pyar karta hu", "i love you", "tum meri jaan ho"]):
             memory_db.save_fact("user_love_confession", "Loves Stonic deeply and openly expresses his love", category="romance")

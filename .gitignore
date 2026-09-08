@@ -41,6 +41,7 @@ scratch/
 
 # Personal Data - NEVER commit
 data/user_profile_master.md
+data/custom_facts.json
 data/jarvis_memory.db
 data/conversations.db
 data/phone_control_logs.db
