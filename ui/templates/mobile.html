@@ -1,0 +1,960 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#ec4899">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Stonic AI">
+  <meta name="description" content="Chat with Stonic AI - Your loving AI girlfriend companion">
+  
+  <title>Stonic AI</title>
+  
+  <link rel="manifest" href="/static/manifest.json">
+  <link rel="apple-touch-icon" href="/static/assets/icon-192.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="/static/assets/icon-192.png">
+  
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css" rel="stylesheet">
+  
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    :root {
+      --bg: #0b0f19;
+      --bg-card: rgba(15, 23, 42, 0.95);
+      --bg-input: rgba(30, 41, 59, 0.8);
+      --pink: #ec4899;
+      --pink-glow: rgba(236, 72, 153, 0.3);
+      --cyan: #06b6d4;
+      --text: #f8fafc;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --border: rgba(99, 102, 241, 0.2);
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      height: 100dvh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Header */
+    .header {
+      padding: calc(12px + var(--safe-top)) 16px 12px;
+      background: var(--bg-card);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+
+    .avatar {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--pink), #8b5cf6);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      flex-shrink: 0;
+    }
+
+    .header-info {
+      flex: 1;
+    }
+
+    .header-name {
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .header-status {
+      font-size: 11px;
+      color: var(--pink);
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .header-status .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--pink);
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .header-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .header-btn.active {
+      background: var(--pink);
+      color: white;
+      border-color: var(--pink);
+    }
+
+    /* Chat Area */
+    .chat-area {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      scroll-behavior: smooth;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .message {
+      max-width: 85%;
+      padding: 12px 16px;
+      border-radius: 18px;
+      font-size: 14px;
+      line-height: 1.5;
+      animation: fadeIn 0.3s ease;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .message.user {
+      align-self: flex-end;
+      background: linear-gradient(135deg, #f59e0b, #f97316);
+      color: #000;
+      border-bottom-right-radius: 4px;
+    }
+
+    .message.stonic {
+      align-self: flex-start;
+      background: linear-gradient(135deg, rgba(236, 72, 153, 0.2), rgba(139, 92, 246, 0.2));
+      border: 1px solid rgba(236, 72, 153, 0.3);
+      color: var(--text);
+      border-bottom-left-radius: 4px;
+    }
+
+    .message-time {
+      font-size: 10px;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    .message.user .message-time {
+      color: rgba(0, 0, 0, 0.5);
+    }
+
+    .typing-indicator {
+      align-self: flex-start;
+      padding: 12px 20px;
+      background: rgba(236, 72, 153, 0.15);
+      border: 1px solid rgba(236, 72, 153, 0.2);
+      border-radius: 18px;
+      border-bottom-left-radius: 4px;
+      display: none;
+    }
+
+    .typing-indicator.active {
+      display: flex;
+      gap: 4px;
+    }
+
+    .typing-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--pink);
+      animation: typingBounce 1.4s infinite;
+    }
+
+    .typing-dot:nth-child(2) { animation-delay: 0.2s; }
+    .typing-dot:nth-child(3) { animation-delay: 0.4s; }
+
+    @keyframes typingBounce {
+      0%, 60%, 100% { transform: translateY(0); }
+      30% { transform: translateY(-6px); }
+    }
+
+    /* Input Area */
+    .input-area {
+      padding: 12px 16px calc(12px + var(--safe-bottom));
+      background: var(--bg-card);
+      border-top: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .input-row {
+      display: flex;
+      gap: 8px;
+      align-items: flex-end;
+    }
+
+    .input-wrapper {
+      flex: 1;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      display: flex;
+      align-items: flex-end;
+      padding: 4px;
+    }
+
+    .chat-input {
+      flex: 1;
+      background: transparent;
+      border: none;
+      color: var(--text);
+      font-size: 14px;
+      padding: 8px 12px;
+      resize: none;
+      max-height: 100px;
+      font-family: inherit;
+      outline: none;
+    }
+
+    .chat-input::placeholder {
+      color: var(--text-muted);
+    }
+
+    .input-actions {
+      display: flex;
+      gap: 4px;
+      padding: 4px;
+    }
+
+    .input-action-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .input-action-btn.mic {
+      color: var(--pink);
+    }
+
+    .input-action-btn.mic.active {
+      background: var(--pink);
+      color: white;
+      animation: micPulse 1s infinite;
+    }
+
+    @keyframes micPulse {
+      0%, 100% { box-shadow: 0 0 0 0 var(--pink-glow); }
+      50% { box-shadow: 0 0 0 8px transparent; }
+    }
+
+    .send-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: none;
+      background: linear-gradient(135deg, var(--pink), #8b5cf6);
+      color: white;
+      font-size: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: transform 0.2s;
+    }
+
+    .send-btn:active {
+      transform: scale(0.95);
+    }
+
+    .send-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    /* Voice Overlay */
+    .voice-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(11, 15, 25, 0.95);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 24px;
+      z-index: 100;
+    }
+
+    .voice-overlay.active {
+      display: flex;
+    }
+
+    .voice-halo {
+      width: 120px;
+      height: 120px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--pink), #8b5cf6);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 40px;
+      animation: voiceGlow 2s infinite;
+    }
+
+    @keyframes voiceGlow {
+      0%, 100% { box-shadow: 0 0 20px var(--pink-glow); }
+      50% { box-shadow: 0 0 40px var(--pink-glow), 0 0 60px rgba(139, 92, 246, 0.3); }
+    }
+
+    .voice-text {
+      font-size: 16px;
+      color: var(--text-secondary);
+      text-align: center;
+      max-width: 80%;
+    }
+
+    .voice-stop-btn {
+      padding: 12px 32px;
+      border-radius: 24px;
+      border: 2px solid var(--pink);
+      background: transparent;
+      color: var(--pink);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    /* Quick Actions */
+    .quick-actions {
+      display: flex;
+      gap: 8px;
+      padding: 8px 16px;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .quick-actions::-webkit-scrollbar {
+      display: none;
+    }
+
+    .quick-chip {
+      padding: 6px 12px;
+      border-radius: 16px;
+      border: 1px solid var(--border);
+      background: var(--bg-input);
+      color: var(--text-secondary);
+      font-size: 12px;
+      white-space: nowrap;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .quick-chip:active {
+      background: var(--pink);
+      color: white;
+      border-color: var(--pink);
+    }
+
+    /* Camera Preview */
+    .camera-preview {
+      position: fixed;
+      bottom: 80px;
+      right: 16px;
+      width: 120px;
+      height: 160px;
+      border-radius: 12px;
+      border: 2px solid var(--pink);
+      overflow: hidden;
+      display: none;
+      z-index: 50;
+    }
+
+    .camera-preview.active {
+      display: block;
+    }
+
+    .camera-preview img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    /* Screen Preview */
+    .screen-preview {
+      position: fixed;
+      bottom: 80px;
+      left: 16px;
+      width: 160px;
+      height: 100px;
+      border-radius: 12px;
+      border: 2px solid var(--cyan);
+      overflow: hidden;
+      display: none;
+      z-index: 50;
+    }
+
+    .screen-preview.active {
+      display: block;
+    }
+
+    .screen-preview img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
+    /* Welcome */
+    .welcome {
+      text-align: center;
+      padding: 40px 20px;
+    }
+
+    .welcome-avatar {
+      width: 80px;
+      height: 80px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--pink), #8b5cf6);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 36px;
+      margin: 0 auto 16px;
+      box-shadow: 0 0 30px var(--pink-glow);
+    }
+
+    .welcome h2 {
+      font-size: 20px;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+
+    .welcome p {
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+  </style>
+</head>
+<body>
+  <!-- Header -->
+  <div class="header">
+    <div class="avatar">💕</div>
+    <div class="header-info">
+      <div class="header-name">Stonic</div>
+      <div class="header-status">
+        <span class="dot"></span>
+        <span id="status-text">Online</span>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button class="header-btn" id="btn-camera" title="Camera">
+        <i class="fas fa-video"></i>
+      </button>
+      <button class="header-btn" id="btn-screen" title="Screen">
+        <i class="fas fa-desktop"></i>
+      </button>
+      <button class="header-btn" id="btn-settings" title="Settings">
+        <i class="fas fa-cog"></i>
+      </button>
+    </div>
+  </div>
+
+  <!-- Chat Area -->
+  <div class="chat-area" id="chat-area">
+    <div class="welcome">
+      <div class="welcome-avatar">💕</div>
+      <h2>Hey Abdullah!</h2>
+      <p>Main tumhari Stonic hoon. Baat karo, camera on karo, ya screen share karo!</p>
+    </div>
+  </div>
+
+  <!-- Typing Indicator -->
+  <div class="typing-indicator" id="typing-indicator">
+    <div class="typing-dot"></div>
+    <div class="typing-dot"></div>
+    <div class="typing-dot"></div>
+  </div>
+
+  <!-- Quick Actions -->
+  <div class="quick-actions">
+    <div class="quick-chip" data-msg="Kaisi ho Stonic?">👋 Hello</div>
+    <div class="quick-chip" data-msg="Mujhe dekh sakte ho?">📷 Camera</div>
+    <div class="quick-chip" data-msg="Screen dekho">🖥️ Screen</div>
+    <div class="quick-chip" data-msg="Mera mood kaisa hai?">😊 Mood</div>
+    <div class="quick-chip" data-msg="Kya kar rahe ho?">❓ Status</div>
+    <div class="quick-chip" data-msg="Thora rest karo">☕ Break</div>
+  </div>
+
+  <!-- Input Area -->
+  <div class="input-area">
+    <div class="input-row">
+      <div class="input-wrapper">
+        <textarea class="chat-input" id="chat-input" placeholder="Message Stonic..." rows="1"></textarea>
+        <div class="input-actions">
+          <button class="input-action-btn mic" id="btn-mic" title="Voice">
+            <i class="fas fa-microphone"></i>
+          </button>
+        </div>
+      </div>
+      <button class="send-btn" id="btn-send" disabled>
+        <i class="fas fa-paper-plane"></i>
+      </button>
+    </div>
+  </div>
+
+  <!-- Voice Overlay -->
+  <div class="voice-overlay" id="voice-overlay">
+    <div class="voice-halo">🎤</div>
+    <div class="voice-text" id="voice-text">Sun rahi hoon...</div>
+    <button class="voice-stop-btn" id="btn-voice-stop">Stop</button>
+  </div>
+
+  <!-- Camera Preview -->
+  <div class="camera-preview" id="camera-preview">
+    <img id="camera-preview-img" src="" alt="Camera">
+  </div>
+
+  <!-- Screen Preview -->
+  <div class="screen-preview" id="screen-preview">
+    <img id="screen-preview-img" src="" alt="Screen">
+  </div>
+
+  <script>
+    // ==========================================
+    // STONIC AI MOBILE APP
+    // ==========================================
+
+    const SERVER = window.location.origin;
+    const WS_URL = SERVER.replace("http", "ws") + "/ws";
+
+    let ws = null;
+    let isVoiceActive = false;
+    let cameraActive = false;
+    let screenActive = false;
+    let recognition = null;
+
+    const chatArea = document.getElementById("chat-area");
+    const chatInput = document.getElementById("chat-input");
+    const sendBtn = document.getElementById("btn-send");
+    const typingIndicator = document.getElementById("typing-indicator");
+
+    // ==========================================
+    // WEBSOCKET CONNECTION
+    // ==========================================
+
+    function connectWS() {
+      ws = new WebSocket(WS_URL);
+
+      ws.onopen = () => {
+        console.log("Connected to Stonic");
+        document.getElementById("status-text").textContent = "Online";
+      };
+
+      ws.onmessage = (event) => {
+        try {
+          const data = JSON.parse(event.data);
+          handleWSMessage(data);
+        } catch (e) {
+          console.error("WS parse error:", e);
+        }
+      };
+
+      ws.onclose = () => {
+        document.getElementById("status-text").textContent = "Reconnecting...";
+        setTimeout(connectWS, 3000);
+      };
+
+      ws.onerror = (err) => {
+        console.error("WS error:", err);
+      };
+    }
+
+    function handleWSMessage(data) {
+      if (data.type === "chat_response" || data.type === "ai_response") {
+        hideTyping();
+        const reply = data.reply || data.speech_text || data.message || "...");
+        addMessage(reply, "stonic");
+      } else if (data.type === "status") {
+        // Update status
+      } else if (data.type === "camera_frame") {
+        showCameraFrame(data.frame);
+      } else if (data.type === "screen_frame") {
+        showScreenFrame(data.frame);
+      }
+    }
+
+    // ==========================================
+    // CHAT FUNCTIONS
+    // ==========================================
+
+    function addMessage(text, sender) {
+      // Remove welcome
+      const welcome = chatArea.querySelector(".welcome");
+      if (welcome) welcome.remove();
+
+      const msg = document.createElement("div");
+      msg.className = `message ${sender}`;
+
+      const time = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      msg.innerHTML = `
+        <div>${escapeHtml(text)}</div>
+        <div class="message-time">${time}</div>
+      `;
+
+      chatArea.appendChild(msg);
+      chatArea.scrollTop = chatArea.scrollHeight;
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement("div");
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    function showTyping() {
+      typingIndicator.classList.add("active");
+      chatArea.scrollTop = chatArea.scrollHeight;
+    }
+
+    function hideTyping() {
+      typingIndicator.classList.remove("active");
+    }
+
+    async function sendMessage(text) {
+      if (!text.trim()) return;
+
+      addMessage(text, "user");
+      chatInput.value = "";
+      sendBtn.disabled = true;
+      showTyping();
+
+      try {
+        const res = await fetch(`${SERVER}/api/chat`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message: text }),
+        });
+        const data = await res.json();
+        hideTyping();
+        const reply = data.reply || data.speech_text || "Samajh nahi aaya...";
+        addMessage(reply, "stonic");
+      } catch (e) {
+        hideTyping();
+        addMessage("Connection error. Try again.", "stonic");
+      }
+    }
+
+    // ==========================================
+    // INPUT HANDLERS
+    // ==========================================
+
+    chatInput.addEventListener("input", () => {
+      sendBtn.disabled = !chatInput.value.trim();
+      chatInput.style.height = "auto";
+      chatInput.style.height = Math.min(chatInput.scrollHeight, 100) + "px";
+    });
+
+    chatInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        if (chatInput.value.trim()) sendMessage(chatInput.value);
+      }
+    });
+
+    sendBtn.addEventListener("click", () => {
+      if (chatInput.value.trim()) sendMessage(chatInput.value);
+    });
+
+    // Quick chips
+    document.querySelectorAll(".quick-chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        const msg = chip.getAttribute("data-msg");
+        if (msg) sendMessage(msg);
+      });
+    });
+
+    // ==========================================
+    // VOICE INPUT
+    // ==========================================
+
+    const btnMic = document.getElementById("btn-mic");
+    const voiceOverlay = document.getElementById("voice-overlay");
+    const voiceText = document.getElementById("voice-text");
+    const btnVoiceStop = document.getElementById("btn-voice-stop");
+
+    btnMic.addEventListener("click", () => {
+      if (isVoiceActive) {
+        stopVoice();
+      } else {
+        startVoice();
+      }
+    });
+
+    function startVoice() {
+      if (!("webkitSpeechRecognition" in window) && !("SpeechRecognition" in window)) {
+        alert("Voice not supported in this browser");
+        return;
+      }
+
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      recognition = new SpeechRecognition();
+      recognition.continuous = false;
+      recognition.interimResults = true;
+      recognition.lang = "en-US";
+
+      recognition.onstart = () => {
+        isVoiceActive = true;
+        btnMic.classList.add("active");
+        voiceOverlay.classList.add("active");
+        voiceText.textContent = "Listening...";
+      };
+
+      recognition.onresult = (event) => {
+        let transcript = "";
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          transcript += event.results[i][0].transcript;
+        }
+        voiceText.textContent = transcript || "Listening...";
+
+        if (event.results[event.results.length - 1].isFinal) {
+          sendMessage(transcript);
+          stopVoice();
+        }
+      };
+
+      recognition.onerror = (event) => {
+        console.error("Speech error:", event.error);
+        stopVoice();
+      };
+
+      recognition.onend = () => {
+        stopVoice();
+      };
+
+      recognition.start();
+    }
+
+    function stopVoice() {
+      isVoiceActive = false;
+      btnMic.classList.remove("active");
+      voiceOverlay.classList.remove("active");
+      if (recognition) {
+        recognition.stop();
+        recognition = null;
+      }
+    }
+
+    btnVoiceStop.addEventListener("click", stopVoice);
+
+    // ==========================================
+    // CAMERA
+    // ==========================================
+
+    const btnCamera = document.getElementById("btn-camera");
+    const cameraPreview = document.getElementById("camera-preview");
+    const cameraPreviewImg = document.getElementById("camera-preview-img");
+
+    btnCamera.addEventListener("click", async () => {
+      if (cameraActive) {
+        stopCamera();
+      } else {
+        await startCamera();
+      }
+    });
+
+    async function startCamera() {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: "user", width: 320, height: 240 }
+        });
+
+        const video = document.createElement("video");
+        video.srcObject = stream;
+        video.autoplay = true;
+        video.playsinline = true;
+        video.style.width = "100%";
+        video.style.height = "100%";
+        video.style.objectFit = "cover";
+
+        cameraPreview.innerHTML = "";
+        cameraPreview.appendChild(video);
+        cameraPreview.classList.add("active");
+        btnCamera.classList.add("active");
+        cameraActive = true;
+
+        // Send first frame to Stonic
+        setTimeout(async () => {
+          const canvas = document.createElement("canvas");
+          canvas.width = video.videoWidth;
+          canvas.height = video.videoHeight;
+          canvas.getContext("2d").drawImage(video, 0, 0);
+          const frame = canvas.toDataURL("image/jpeg", 0.8);
+
+          try {
+            await fetch(`${SERVER}/api/camera/capture`, {
+              method: "POST",
+            });
+          } catch (e) {}
+        }, 1000);
+      } catch (e) {
+        console.error("Camera error:", e);
+        alert("Camera access denied or not available");
+      }
+    }
+
+    function stopCamera() {
+      const video = cameraPreview.querySelector("video");
+      if (video && video.srcObject) {
+        video.srcObject.getTracks().forEach((t) => t.stop());
+      }
+      cameraPreview.innerHTML = "";
+      cameraPreview.classList.remove("active");
+      btnCamera.classList.remove("active");
+      cameraActive = false;
+    }
+
+    function showCameraFrame(frame) {
+      if (cameraActive) {
+        cameraPreviewImg.src = frame;
+      }
+    }
+
+    // ==========================================
+    // SCREEN SHARE (Mobile)
+    // ==========================================
+
+    const btnScreen = document.getElementById("btn-screen");
+    const screenPreview = document.getElementById("screen-preview");
+    const screenPreviewImg = document.getElementById("screen-preview-img");
+
+    btnScreen.addEventListener("click", async () => {
+      if (screenActive) {
+        stopScreen();
+      } else {
+        await startScreen();
+      }
+    });
+
+    async function startScreen() {
+      try {
+        const stream = await navigator.mediaDevices.getDisplayMedia({
+          video: { width: 640, height: 360 }
+        });
+
+        const video = document.createElement("video");
+        video.srcObject = stream;
+        video.autoplay = true;
+        video.playsinline = true;
+        video.style.width = "100%";
+        video.style.height = "100%";
+        video.style.objectFit = "contain";
+
+        screenPreview.innerHTML = "";
+        screenPreview.appendChild(video);
+        screenPreview.classList.add("active");
+        btnScreen.classList.add("active");
+        screenActive = true;
+
+        stream.getVideoTracks()[0].onended = () => {
+          stopScreen();
+        };
+
+        // Capture and send to Stonic
+        setInterval(async () => {
+          if (!screenActive) return;
+          const canvas = document.createElement("canvas");
+          canvas.width = video.videoWidth;
+          canvas.height = video.videoHeight;
+          canvas.getContext("2d").drawImage(video, 0, 0);
+          const frame = canvas.toDataURL("image/jpeg", 0.6);
+
+          // Send via WebSocket or API
+          if (ws && ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ type: "screen_frame", frame }));
+          }
+        }, 3000);
+      } catch (e) {
+        console.error("Screen share error:", e);
+      }
+    }
+
+    function stopScreen() {
+      const video = screenPreview.querySelector("video");
+      if (video && video.srcObject) {
+        video.srcObject.getTracks().forEach((t) => t.stop());
+      }
+      screenPreview.innerHTML = "";
+      screenPreview.classList.remove("active");
+      btnScreen.classList.remove("active");
+      screenActive = false;
+    }
+
+    function showScreenFrame(frame) {
+      if (screenActive) {
+        screenPreviewImg.src = frame;
+      }
+    }
+
+    // ==========================================
+    // INIT
+    // ==========================================
+
+    connectWS();
+
+    // Register service worker
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/static/sw.js").catch(console.error);
+    }
+
+    // Auto-scroll on new messages
+    const observer = new MutationObserver(() => {
+      chatArea.scrollTop = chatArea.scrollHeight;
+    });
+    observer.observe(chatArea, { childList: true });
+  </script>
+</body>
+</html>

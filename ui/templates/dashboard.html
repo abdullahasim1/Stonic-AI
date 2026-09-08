@@ -324,9 +324,41 @@
                 <i class="fas fa-satellite-dish radar-icon"></i>
                 <span class="radar-text">TACTICAL SENSOR ARRAY</span>
                 <span class="radar-subtext"
-                  >Select Phone Mirror / Screen Eye</span
+                  >Select Phone Mirror / Screen Eye / Camera</span
                 >
               </div>
+
+              <!-- Camera Vision Container -->
+              <div id="camera-vision-container" class="camera-vision-container hidden">
+                <img id="camera-vision-img" src="" alt="Camera Feed" class="camera-feed-img" />
+                <div class="camera-controls-bar">
+                  <button class="camera-ctrl-btn" id="camera-capture-btn" title="Capture Frame">
+                    <i class="fas fa-camera"></i>
+                  </button>
+                  <button class="camera-ctrl-btn" id="camera-detect-btn" title="Detect Faces">
+                    <i class="fas fa-face-smile"></i>
+                  </button>
+                  <button class="camera-ctrl-btn" id="camera-analyze-btn" title="Send to Stonic">
+                    <i class="fas fa-brain"></i>
+                  </button>
+                  <span class="camera-status-badge" id="camera-status-badge">CAMERA OFF</span>
+                </div>
+              </div>
+
+              <!-- Screen Capture Container -->
+              <div id="screen-capture-container" class="screen-capture-container hidden">
+                <img id="screen-capture-img" src="" alt="Screen Capture" class="screen-capture-img" />
+                <div class="screen-controls-bar">
+                  <button class="screen-ctrl-btn" id="screen-capture-btn" title="Capture Screen">
+                    <i class="fas fa-camera"></i> Capture
+                  </button>
+                  <button class="screen-ctrl-btn" id="screen-analyze-btn" title="Send to Stonic">
+                    <i class="fas fa-brain"></i> Analyze
+                  </button>
+                  <span class="screen-window-badge" id="screen-window-badge">--</span>
+                </div>
+              </div>
+
               <video
                 id="webcam-video"
                 autoplay
@@ -1639,6 +1671,89 @@ Select a report type above and click Generate Report.</pre
             <div class="phone-section-title"><i class="fas fa-bell"></i> NOTIFICATIONS</div>
             <div class="phone-notif-list" id="phone-notif-list">
               <div class="phone-notif-empty">Connect phone to see notifications</div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+
+    <!-- 10.6 Camera & Screen Vision Modal -->
+    <div class="hud-modal-overlay" id="modal-camera">
+      <div class="hud-modal-box camera-modal-box">
+        <div class="modal-header">
+          <span class="modal-title">
+            <i class="fas fa-video icon-cyan"></i>
+            CAMERA & SCREEN VISION
+          </span>
+          <button class="modal-close-btn" data-close="modal-camera">✕</button>
+        </div>
+        <div class="modal-body camera-modal-body">
+
+          <!-- Camera Section -->
+          <div class="phone-section">
+            <div class="phone-section-title"><i class="fas fa-video"></i> WEBCAM</div>
+            <div class="camera-live-feed">
+              <img id="camera-modal-img" src="" alt="Camera Feed" class="camera-modal-img" />
+              <div class="camera-modal-placeholder" id="camera-modal-placeholder">
+                <i class="fas fa-video-slash"></i>
+                <span>Camera Off</span>
+              </div>
+            </div>
+            <div class="camera-modal-controls">
+              <button class="phone-action-btn camera-start-btn" id="camera-modal-start">
+                <i class="fas fa-play"></i> Start Camera
+              </button>
+              <button class="phone-action-btn camera-stop-btn hidden" id="camera-modal-stop">
+                <i class="fas fa-stop"></i> Stop Camera
+              </button>
+              <button class="phone-action-btn mirror-start-btn" id="camera-modal-capture">
+                <i class="fas fa-camera"></i> Capture
+              </button>
+              <button class="phone-action-btn connect-btn" id="camera-modal-analyze">
+                <i class="fas fa-brain"></i> Stonic Sees You
+              </button>
+            </div>
+            <div class="camera-face-info" id="camera-face-info">
+              <span class="phone-info-label">Faces:</span>
+              <span class="phone-info-value" id="camera-face-count">0</span>
+              <span class="phone-info-label">Status:</span>
+              <span class="phone-screen-badge off" id="camera-analysis-status">--</span>
+            </div>
+          </div>
+
+          <!-- Screen Section -->
+          <div class="phone-section">
+            <div class="phone-section-title"><i class="fas fa-desktop"></i> SCREEN CAPTURE</div>
+            <div class="screen-live-feed">
+              <img id="screen-modal-img" src="" alt="Screen Capture" class="screen-modal-img" />
+              <div class="screen-modal-placeholder" id="screen-modal-placeholder">
+                <i class="fas fa-desktop"></i>
+                <span>Click Capture to see screen</span>
+              </div>
+            </div>
+            <div class="screen-modal-controls">
+              <button class="phone-action-btn mirror-start-btn" id="screen-modal-capture">
+                <i class="fas fa-camera"></i> Capture Screen
+              </button>
+              <button class="phone-action-btn connect-btn" id="screen-modal-analyze">
+                <i class="fas fa-brain"></i> Stonic Sees Screen
+              </button>
+            </div>
+            <div class="screen-window-info">
+              <span class="phone-info-label">Active Window:</span>
+              <span class="phone-info-value" id="screen-active-window">--</span>
+            </div>
+          </div>
+
+          <!-- Quick Analysis -->
+          <div class="phone-section">
+            <div class="phone-section-title"><i class="fas fa-wand-magic-sparkles"></i> QUICK ANALYSIS</div>
+            <div class="quick-analysis-chips">
+              <button class="bio-chip" id="quick-mood-check">😊 Mood Check</button>
+              <button class="bio-chip" id="quick-screen-analyze">🖥️ What's On Screen</button>
+              <button class="bio-chip" id="quick-work-check">💻 Work Status</button>
+              <button class="bio-chip" id="quick-health-check">🩺 Health Reminder</button>
             </div>
           </div>
 
