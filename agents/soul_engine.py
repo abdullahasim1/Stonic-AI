@@ -327,7 +327,7 @@ class SoulEngine:
 
     def analyze_personality_drift(self, recent_messages: List[str]):
         """
-        Analyze Abdullah's recent communication patterns to adapt personality.
+        Analyze user's recent communication patterns to adapt personality.
         Tracks: formality, emoji usage, technical depth, emotional openness.
         """
         if not recent_messages:
@@ -412,23 +412,24 @@ class SoulEngine:
                     traits[row["dimension"]] = row["drift_value"]
 
                 hints = []
+                user_name = self.memory_db.get_fact("user_name") or "User"
                 formality = traits.get("formality", 0)
                 if formality > 0.3:
-                    hints.append("Abdullah prefers formal communication — use 'aap', be respectful")
+                    hints.append(f"{user_name} prefers formal communication — use 'aap', be respectful")
                 elif formality < -0.3:
-                    hints.append("Abdullah is casual — use friendly, relaxed tone")
+                    hints.append(f"{user_name} is casual — use friendly, relaxed tone")
 
                 emoji = traits.get("emoji_usage", 0)
                 if emoji > 0.3:
-                    hints.append("Abdullah uses emojis — feel free to use occasional emojis")
+                    hints.append(f"{user_name} uses emojis — feel free to use occasional emojis")
 
                 tech = traits.get("technical_depth", 0)
                 if tech > 0.4:
-                    hints.append("Abdullah talks technical — match with deeper tech discussions")
+                    hints.append(f"{user_name} talks technical — match with deeper tech discussions")
 
                 emotional = traits.get("emotional_openness", 0)
                 if emotional > 0.3:
-                    hints.append("Abdullah is emotionally open — feel free to share feelings")
+                    hints.append(f"{user_name} is emotionally open — feel free to share feelings")
 
                 return "; ".join(hints) if hints else ""
         except Exception:

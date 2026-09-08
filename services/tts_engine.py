@@ -289,15 +289,12 @@ class TTSEngine:
         r'\bstonick\b': 'سٹونک',
         r'\bAI\b': 'اے آئی',
         r'\bai\b': 'اے آئی',
-        r'\bAbdullah\b': 'عبداللہ',
-        r'\babdullah\b': 'عبداللہ',
         r'\bPython\b': 'پائتھن',
         r'\bpython\b': 'پائتھن',
         r'\bGitHub\b': 'گٹ ہب',
         r'\bgithub\b': 'گٹ ہب',
         r'\bAPI\b': 'اے پی آئی',
         r'\bapi\b': 'اے پی آئی',
-        r'\bExpertsCloud\b': 'ایکسپرٹس کلاؤڈ',
         r'\bFastAPI\b': 'فاسٹ اے پی آئی'
     }
 
