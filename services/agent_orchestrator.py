@@ -20,6 +20,7 @@ import httpx
 
 from services.config import config
 from services.tool_registry import tool_registry
+from services.reply_engine import reply_engine
 
 
 class AgentOrchestrator:
@@ -189,6 +190,26 @@ class AgentOrchestrator:
         return None, None
 
     # ==========================================================================
+    # Learning loop
+    # ==========================================================================
+
+    def _learn_reply(self, user_command: str, reply: str, actions_log: list):
+        """Store real replies into the adaptive engine (zero-hardcode growth)."""
+        if not reply or len(reply.strip()) < 8:
+            return
+        try:
+            from services.local_ai.adaptive_engine import adaptive_engine
+            tools_used = ", ".join(a.get("tool", "") for a in actions_log[:3]) or "none"
+            adaptive_engine.store_llm_response(
+                user_input=user_command[:200],
+                llm_response=reply[:400],
+                emotion="happy" if actions_log else "neutral",
+                context={"tools": tools_used, "via": "orchestrator"},
+            )
+        except Exception as e:
+            print(f"[Orchestrator] learn note: {e}")
+
+    # ==========================================================================
     # Main orchestration loop
     # ==========================================================================
 
@@ -236,11 +257,13 @@ class AgentOrchestrator:
         for step in range(max_steps):
             resp, provider = await self._call_llm_tools(messages, tools)
             if not resp:
-                return {
-                    "reply": "Jaan, meri LLM connection me wqf masla aa gaya. Thodi dair baad try karo?",
-                    "actions": actions_log,
-                    "success": False,
-                }
+                reply = await reply_engine.generate(
+                    situation="llm_connection_failed",
+                    context="tool orchestration loop",
+                    emotion="stressed",
+                    fallback_static="Connection issue — retry needed.",
+                )
+                return {"reply": reply, "actions": actions_log, "success": False}
 
             choice = (resp.get("choices") or [{}])[0]
             message = choice.get("message") or {}
@@ -250,7 +273,15 @@ class AgentOrchestrator:
             if not tool_calls:
                 reply = message.get("content") or ""
                 if not reply:
-                    reply = "Ho gaya jaan!" if actions_log else "Batao jaan, main sun rahi hoon."
+                    situation = "action_completed" if actions_log else "awaiting_user"
+                    reply = await reply_engine.generate(
+                        situation=situation,
+                        context=f"{len(actions_log)} tool(s) executed for: {user_command[:80]}",
+                        emotion="happy" if actions_log else "neutral",
+                        fallback_static="Done." if actions_log else "Awaiting input.",
+                    )
+                # Learn: store dynamic replies so adaptive engine grows variety
+                self._learn_reply(user_command, reply, actions_log)
                 return {"reply": reply, "actions": actions_log, "success": True}
 
             # Execute each requested tool call
@@ -318,11 +349,13 @@ class AgentOrchestrator:
                     "content": json.dumps(tool_result, default=str)[:4000],
                 })
 
-        return {
-            "reply": "Jaan, kaafi steps ho gaye — main abhi yahin rukti hoon. Aur kuch?",
-            "actions": actions_log,
-            "success": True,
-        }
+        reply = await reply_engine.generate(
+            situation="max_steps_reached",
+            context=f"stopped after {max_steps} steps on: {user_command[:80]}",
+            emotion="calm",
+            fallback_static="Paused at step limit.",
+        )
+        return {"reply": reply, "actions": actions_log, "success": True}
 
 
 def _summarize(result: Dict[str, Any]) -> str:

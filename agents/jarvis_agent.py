@@ -80,10 +80,15 @@ try:
     from services.tool_registry import tool_registry
     from services.agent_orchestrator import agent_orchestrator
     from services.risk_engine import risk_engine, RiskTier
+    from services.reply_engine import reply_engine
     _SYSTEM_CONTROL_ENABLED = True
 except Exception as _e:
     _SYSTEM_CONTROL_ENABLED = False
     print(f"[SystemControl] stack not loaded: {_e}")
+    try:
+        from services.reply_engine import reply_engine
+    except Exception:
+        reply_engine = None
 
 try:
     from services.voice_command_engine import voice_command_engine
@@ -1816,16 +1821,22 @@ Return JSON with two keys:
                     tool_result = await tool_registry.execute_tool(
                         resolution["tool"], resolution.get("args") or {}
                     )
-                    reply = (
-                        f"Theek hai jaan, done! {tool_result.get('output', '')}"
-                        if tool_result.get("success")
-                        else f"Jaan masla aa gaya: {tool_result.get('error', '')}"
+                    situation = "action_executed_after_confirm" if tool_result.get("success") else "action_failed_after_confirm"
+                    reply = await reply_engine.generate(
+                        situation=situation,
+                        context=f"tool={resolution['tool']} output={str(tool_result.get('output', tool_result.get('error', '')))[:120]}",
+                        emotion="happy" if tool_result.get("success") else "empathetic",
+                        fallback_static="Done." if tool_result.get("success") else "Failed — retry.",
                     )
-                    return self._wrap_stonic_response(reply, "Happy")
+                    return self._wrap_stonic_response(reply, "Happy" if tool_result.get("success") else "Stressed")
                 else:
-                    return self._wrap_stonic_response(
-                        "Okay, I didn't do it. Tell me what to do!", "Calm"
+                    reply = await reply_engine.generate(
+                        situation="user_declined_action",
+                        context=f"declined: {resolution.get('tool', '')}",
+                        emotion="calm",
+                        fallback_static="Cancelled.",
                     )
+                    return self._wrap_stonic_response(reply, "Calm")
             # Not a yes/no answer → treat as a new command
 
         # Check — is this even a system command? (heuristic pre-filter)
@@ -1906,10 +1917,17 @@ Return JSON with two keys:
         }
 
     def _system_control_disabled_reply(self, command: str) -> Dict[str, Any]:
-        return self._wrap_stonic_response(
-            "Dear, my system control module isn't loaded right now. It might get fixed after a restart!",
-            "Calm",
-        )
+        # Dynamic via adaptive/LLM chain — no hardcoded line
+        try:
+            reply = reply_engine._sync_fast(
+                situation="system_module_not_loaded",
+                context="system control stack",
+                emotion="calm",
+                fallback_static="Module not loaded — restart required.",
+            )
+        except Exception:
+            reply = "Module load nahi hua — restart karo."
+        return self._wrap_stonic_response(reply, "Calm")
 
     def _looks_like_system_command(self, command: str) -> bool:
         """Heuristic: should this command go to the tool orchestrator?"""
