@@ -26,6 +26,7 @@ import httpx
 
 from services.config import config
 from services.desktop_automation import DesktopAutomation
+from services.reply_engine import reply_engine
 
 
 class VisionVerifyLoop:
@@ -188,22 +189,40 @@ class VisionVerifyLoop:
     # ==========================================================================
 
     def phrase_verdict(self, verdict: Dict[str, Any], tool_name: str) -> str:
-        """Turn a verdict into a warm Stonic-style confirmation line."""
+        """
+        Turn a verdict into a Stonic-style confirmation line — LLM-only.
+
+        Visual FACT (from vision model) stays verbatim; framing generated
+        live by the LLM. Returns fact-only line if LLM unavailable.
+        """
         if verdict.get("verified") is None:
             return ""
-        if verdict.get("verified"):
-            seen = verdict.get("what_you_see", "").strip()
-            if seen:
-                return f"Ho gaya jaan! Dekh liya screen pe — {seen}."
-            return "Ho gaya jaan, kaam ho gaya!"
         seen = verdict.get("what_you_see", "").strip()
         next_step = verdict.get("next_step", "").strip()
-        msg = f"Hmm jaan, lagta hai {tool_name} poora kaam nahi hua."
-        if seen:
-            msg += f" Screen pe dikh raha hai: {seen}."
+
+        situation = "action_verified_success" if verdict.get("verified") else "action_verification_failed"
+        context = (
+            f"action={tool_name}; screen shows: {seen or 'unknown'}"
+            + (f"; suggestion: {next_step}" if next_step else "")
+        )
+
+        framing = reply_engine.generate_sync(
+            situation=situation,
+            context=context,
+            emotion="happy" if verdict.get("verified") else "empathetic",
+        )
+
+        # LLM-generated warm framing
+        if framing and len(framing.strip()) >= 4:
+            return framing.strip()
+
+        # LLM unavailable — facts only, no canned warmth
+        if verdict.get("verified"):
+            return f"[Verified] {seen}" if seen else "[Verified]"
+        parts = [f"[Not verified] {seen or tool_name}"]
         if next_step:
-            msg += f" Main try kar sakti hoon: {next_step}."
-        return msg
+            parts.append(f"[Suggestion] {next_step}")
+        return " | ".join(parts)
 
     # ==========================================================================
     # Status

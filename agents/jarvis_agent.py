@@ -80,10 +80,15 @@ try:
     from services.tool_registry import tool_registry
     from services.agent_orchestrator import agent_orchestrator
     from services.risk_engine import risk_engine, RiskTier
+    from services.reply_engine import reply_engine
     _SYSTEM_CONTROL_ENABLED = True
 except Exception as _e:
     _SYSTEM_CONTROL_ENABLED = False
     print(f"[SystemControl] stack not loaded: {_e}")
+    try:
+        from services.reply_engine import reply_engine
+    except Exception:
+        reply_engine = None
 
 try:
     from services.voice_command_engine import voice_command_engine
@@ -1496,6 +1501,18 @@ CRITICAL: Return ONLY valid JSON."""
             initial_reply = parsed_action.get("reply", "")
             speech_text = parsed_action.get("speech_text")
 
+            # ── Tool-announce replies come from the LLM (never canned) ──────
+            if action_type == "tool" and tool_name and not initial_reply:
+                try:
+                    if reply_engine:
+                        initial_reply = await reply_engine.generate(
+                            situation="tool_announce",
+                            context=f"about to execute: {tool_name} with {str(params)[:100]}",
+                            emotion=getattr(self, "current_emotion", "neutral").lower(),
+                        ) or ""
+                except Exception:
+                    initial_reply = ""
+
             # ── Stonic Training Pipeline (Phases 1-5) ────────────────────────
             # Run on the raw JSON response string before any further processing
             if raw_response and target_agent == "STONIC":
@@ -1648,12 +1665,21 @@ Return JSON with two keys:
                             if adaptive_response:
                                 final_response = adaptive_response
                             else:
-                                # Minimal fallback - just acknowledge
-                                user_nm = memory_db.get_fact("user_name") or "jaan"
-                                final_response = f"Haan {user_nm}, sun rahi hoon."
+                                # LLM attempt — no canned text
+                                final_response = ""
+                                try:
+                                    if reply_engine:
+                                        final_response = reply_engine.generate_sync(
+                                            situation="conversational_reply",
+                                            context=f"user said: '{command[:120]}'; hour: {time.localtime().tm_hour}",
+                                            emotion=getattr(self, "current_emotion", "neutral").lower(),
+                                        ) or ""
+                                except Exception:
+                                    final_response = ""
+                                if not final_response:
+                                    final_response = "[LLM unavailable — no learned response yet]"
                     except Exception:
-                        user_nm = memory_db.get_fact("user_name") or "jaan"
-                        final_response = f"Haan {user_nm}, sun rahi hoon."
+                        final_response = "[LLM unavailable — no learned response yet]"
 
             self.chat_history.append({"role": "model", "text": final_response})
             self._record_assistant_opening(final_response)
@@ -1816,16 +1842,24 @@ Return JSON with two keys:
                     tool_result = await tool_registry.execute_tool(
                         resolution["tool"], resolution.get("args") or {}
                     )
-                    reply = (
-                        f"Theek hai jaan, done! {tool_result.get('output', '')}"
-                        if tool_result.get("success")
-                        else f"Jaan masla aa gaya: {tool_result.get('error', '')}"
+                    situation = "action_executed_after_confirm" if tool_result.get("success") else "action_failed_after_confirm"
+                    reply = await reply_engine.generate(
+                        situation=situation,
+                        context=f"tool={resolution['tool']} output={str(tool_result.get('output', tool_result.get('error', '')))[:120]}",
+                        emotion="happy" if tool_result.get("success") else "empathetic",
                     )
-                    return self._wrap_stonic_response(reply, "Happy")
+                    if not reply:
+                        reply = f"[LLM unavailable — {resolution['tool']} {'done' if tool_result.get('success') else 'failed'}]"
+                    return self._wrap_stonic_response(reply, "Happy" if tool_result.get("success") else "Stressed")
                 else:
-                    return self._wrap_stonic_response(
-                        "Okay, I didn't do it. Tell me what to do!", "Calm"
+                    reply = await reply_engine.generate(
+                        situation="user_declined_action",
+                        context=f"declined: {resolution.get('tool', '')}",
+                        emotion="calm",
                     )
+                    if not reply:
+                        reply = "[LLM unavailable — action cancelled]"
+                    return self._wrap_stonic_response(reply, "Calm")
             # Not a yes/no answer → treat as a new command
 
         # Check — is this even a system command? (heuristic pre-filter)
@@ -1906,10 +1940,19 @@ Return JSON with two keys:
         }
 
     def _system_control_disabled_reply(self, command: str) -> Dict[str, Any]:
-        return self._wrap_stonic_response(
-            "Dear, my system control module isn't loaded right now. It might get fixed after a restart!",
-            "Calm",
-        )
+        # LLM-generated (async path used by process_system_command); sync caller gets marker
+        reply = None
+        try:
+            reply = reply_engine._sync_fast(
+                situation="system_module_not_loaded",
+                context="system control stack",
+                emotion="calm",
+            )
+        except Exception:
+            reply = None
+        if not reply:
+            reply = "[LLM unavailable — system control module not loaded]"
+        return self._wrap_stonic_response(reply, "Calm")
 
     def _looks_like_system_command(self, command: str) -> bool:
         """Heuristic: should this command go to the tool orchestrator?"""
@@ -2374,9 +2417,23 @@ Return JSON with two keys:
                             emotion_data.get("emotion", "neutral"),
                             {"hour": time.localtime().tm_hour}
                         )
-                        final_response = adaptive_response or f"Task complete ho gaya hai."
+                        if adaptive_response:
+                            final_response = adaptive_response
+                        else:
+                            final_response = ""
+                            try:
+                                if reply_engine:
+                                    final_response = reply_engine.generate_sync(
+                                        situation="task_completed",
+                                        context=f"finished: {command[:100]}",
+                                        emotion="happy",
+                                    ) or ""
+                            except Exception:
+                                final_response = ""
+                            if not final_response:
+                                final_response = "[LLM unavailable — task finished]"
                 except Exception:
-                    final_response = f"Task complete ho gaya hai."
+                    final_response = "[LLM unavailable — task finished]"
             else:
                 final_response = self._extract_clean_reply(initial_reply if initial_reply else raw_response)
                 if not final_response:
@@ -2393,11 +2450,20 @@ Return JSON with two keys:
                             if adaptive_response:
                                 final_response = adaptive_response
                             else:
-                                user_nm = memory_db.get_fact("user_name") or "jaan"
-                                final_response = f"Haan {user_nm}, sun rahi hoon."
+                                final_response = ""
+                                try:
+                                    if reply_engine:
+                                        final_response = reply_engine.generate_sync(
+                                            situation="conversational_reply",
+                                            context=f"user said: '{command[:120]}'; hour: {time.localtime().tm_hour}",
+                                            emotion=getattr(self, "current_emotion", "neutral").lower(),
+                                        ) or ""
+                                except Exception:
+                                    final_response = ""
+                                if not final_response:
+                                    final_response = "[LLM unavailable — no learned response yet]"
                     except Exception:
-                        user_nm = memory_db.get_fact("user_name") or "jaan"
-                        final_response = f"Haan {user_nm}, sun rahi hoon."
+                        final_response = "[LLM unavailable — no learned response yet]"
 
         # Guaranteed cleanup: never allow raw JSON string to be streamed
         final_response = self._extract_clean_reply(final_response) or final_response
@@ -2494,7 +2560,7 @@ Return JSON with two keys:
                     skill_registry.record_skill_execution(taught_skill["name"], success=True)
                     return {"action": "tool", "tool": first_step.get("tool", "run_shell"),
                             "params": first_step.get("params", {}),
-                            "reply": f"Running taught skill: {taught_skill['name']}"}
+                            "reply": ""}
         except Exception:
             pass
 
@@ -2508,7 +2574,7 @@ Return JSON with two keys:
                     skill_registry.record_chain_execution(chain["chain_name"], success=True)
                     return {"action": "tool", "tool": first_step.get("skill", "run_shell"),
                             "params": first_step.get("params", {}),
-                            "reply": f"Running skill chain: {chain['chain_name']}"}
+                            "reply": ""}
         except Exception:
             pass
 
@@ -2519,85 +2585,85 @@ Return JSON with two keys:
 
         # Developer Macro: Start Coding / Workspace
         if any(w in cmd_lower for w in ["start coding", "coding mode", "open workspace", "dev mode", "code mode"]):
-            return {"action": "tool", "tool": "start_coding_workspace", "params": {}, "reply": "Initializing development workspace and checking repository state..."}
+            return {"action": "tool", "tool": "start_coding_workspace", "params": {}, "reply": ""}
 
         # Developer Macro: Clean Memory / Deep System Flush
         if any(w in cmd_lower for w in ["clean memory", "optimize memory", "optimize system", "free ram", "flush memory", "clear memory"]):
-            return {"action": "tool", "tool": "optimize_system_memory", "params": {}, "reply": "Executing deep memory optimization and system buffer purge..."}
+            return {"action": "tool", "tool": "optimize_system_memory", "params": {}, "reply": ""}
 
         # Multi-agent collaboration
         if any(w in cmd_lower for w in ["collaborate", "team work", "team task", "audit system and notify", "multi agent", "team meeting", "gather team"]):
-            return {"action": "tool", "tool": "collaborative_workflow", "params": {"goal": command}, "reply": "Orchestrating multi-agent collaboration in the war room..."}
+            return {"action": "tool", "tool": "collaborative_workflow", "params": {"goal": command}, "reply": ""}
 
         # Screen awareness & vision
         if any(w in cmd_lower for w in ["screen", "screenshot", "dekho screen", "capture screen", "look at my screen"]):
-            return {"action": "tool", "tool": "capture_screen", "params": {}, "reply": "Capturing screen for optical analysis..."}
+            return {"action": "tool", "tool": "capture_screen", "params": {}, "reply": ""}
 
         # Media controls
         if any(w in cmd_lower for w in ["play", "pause", "music", "song", "gaana"]):
-            return {"action": "tool", "tool": "control_media", "params": {"action": "play_pause"}, "reply": "Toggling media playback..."}
+            return {"action": "tool", "tool": "control_media", "params": {"action": "play_pause"}, "reply": ""}
         if "next song" in cmd_lower or "next track" in cmd_lower:
-            return {"action": "tool", "tool": "control_media", "params": {"action": "next"}, "reply": "Skipping to next track..."}
+            return {"action": "tool", "tool": "control_media", "params": {"action": "next"}, "reply": ""}
         if "volume up" in cmd_lower or "awaaz barhao" in cmd_lower:
-            return {"action": "tool", "tool": "control_media", "params": {"action": "volume_up"}, "reply": "Increasing volume..."}
+            return {"action": "tool", "tool": "control_media", "params": {"action": "volume_up"}, "reply": ""}
         if "volume down" in cmd_lower or "awaaz kam" in cmd_lower:
-            return {"action": "tool", "tool": "control_media", "params": {"action": "volume_down"}, "reply": "Decreasing volume..."}
+            return {"action": "tool", "tool": "control_media", "params": {"action": "volume_down"}, "reply": ""}
 
         # Smart file organizer
         if any(w in cmd_lower for w in ["organize file", "sort file", "clean download", "organize download"]):
-            return {"action": "tool", "tool": "organize_directory", "params": {"path": "~/Downloads"}, "reply": "Organizing files into categorized folders..."}
+            return {"action": "tool", "tool": "organize_directory", "params": {"path": "~/Downloads"}, "reply": ""}
 
         # Process management & Auto-healer
         if any(w in cmd_lower for w in ["top process", "heavy process", "process list", "ram process", "cpu process"]):
-            return {"action": "tool", "tool": "list_top_processes", "params": {}, "reply": "Analyzing top resource-consuming processes..."}
+            return {"action": "tool", "tool": "list_top_processes", "params": {}, "reply": ""}
         if cmd_lower.startswith("kill ") or cmd_lower.startswith("terminate "):
             target = command.split(" ", 1)[1].strip()
-            return {"action": "tool", "tool": "terminate_process", "params": {"target": target}, "reply": f"Terminating process {target}..."}
+            return {"action": "tool", "tool": "terminate_process", "params": {"target": target}, "reply": ""}
 
         # Smart Home modes
         if "movie mode" in cmd_lower:
-            return {"action": "tool", "tool": "set_room_mode", "params": {"mode": "movie"}, "reply": "Switching to Movie Mode..."}
+            return {"action": "tool", "tool": "set_room_mode", "params": {"mode": "movie"}, "reply": ""}
         if "cyberpunk mode" in cmd_lower:
-            return {"action": "tool", "tool": "set_room_mode", "params": {"mode": "cyberpunk"}, "reply": "Switching to Cyberpunk Mode..."}
+            return {"action": "tool", "tool": "set_room_mode", "params": {"mode": "cyberpunk"}, "reply": ""}
         if "focus mode" in cmd_lower or "work mode" in cmd_lower:
-            return {"action": "tool", "tool": "set_room_mode", "params": {"mode": "focus"}, "reply": "Switching to Focus Mode..."}
+            return {"action": "tool", "tool": "set_room_mode", "params": {"mode": "focus"}, "reply": ""}
         if "normal mode" in cmd_lower or "day mode" in cmd_lower:
-            return {"action": "tool", "tool": "set_room_mode", "params": {"mode": "normal"}, "reply": "Restoring Normal Mode..."}
+            return {"action": "tool", "tool": "set_room_mode", "params": {"mode": "normal"}, "reply": ""}
 
         # Phone wireless & notifications
         if "wireless" in cmd_lower or "wifi adb" in cmd_lower:
             match = re.search(r"(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})", command)
             ip = match.group(1) if match else ""
-            return {"action": "tool", "tool": "connect_wireless", "params": {"ip": ip}, "reply": "Connecting to phone over Wi-Fi..."}
+            return {"action": "tool", "tool": "connect_wireless", "params": {"ip": ip}, "reply": ""}
         if "notification" in cmd_lower:
-            return {"action": "tool", "tool": "read_notifications", "params": {}, "reply": "Querying incoming phone notifications..."}
+            return {"action": "tool", "tool": "read_notifications", "params": {}, "reply": ""}
         if "read sms" in cmd_lower or "sms inbox" in cmd_lower:
-            return {"action": "tool", "tool": "read_sms", "params": {}, "reply": "Checking incoming SMS inbox..."}
+            return {"action": "tool", "tool": "read_sms", "params": {}, "reply": ""}
 
         if "system" in cmd_lower or "stats" in cmd_lower or "health" in cmd_lower or "cpu" in cmd_lower or "ram" in cmd_lower:
-            return {"action": "tool", "tool": "system_info", "params": {}, "reply": "Checking system metrics..."}
+            return {"action": "tool", "tool": "system_info", "params": {}, "reply": ""}
 
         if "list" in cmd_lower and ("file" in cmd_lower or "folder" in cmd_lower or "dir" in cmd_lower):
-            return {"action": "tool", "tool": "list_files", "params": {"path": "."}, "reply": "Inspecting directory contents..."}
+            return {"action": "tool", "tool": "list_files", "params": {"path": "."}, "reply": ""}
 
         if cmd_lower.startswith("open ") or cmd_lower.startswith("launch "):
             app = cmd_lower.replace("open ", "").replace("launch ", "").strip()
-            return {"action": "tool", "tool": "open_app", "params": {"app_name": app}, "reply": f"Launching {app}..."}
+            return {"action": "tool", "tool": "open_app", "params": {"app_name": app}, "reply": ""}
 
         if "phone" in cmd_lower or "adb" in cmd_lower or "device" in cmd_lower:
             if "unlock" in cmd_lower:
-                return {"action": "tool", "tool": "unlock_phone", "params": {}, "reply": "Unlocking phone via ADB..."}
-            return {"action": "tool", "tool": "check_phone", "params": {}, "reply": "Checking phone connection..."}
+                return {"action": "tool", "tool": "unlock_phone", "params": {}, "reply": ""}
+            return {"action": "tool", "tool": "check_phone", "params": {}, "reply": ""}
 
         if "whatsapp" in cmd_lower:
             match = re.search(r"([+\d]{10,15})[:\s]+(.*)", command)
             if match:
-                return {"action": "tool", "tool": "send_whatsapp", "params": {"phone": match.group(1), "message": match.group(2)}, "reply": "Sending WhatsApp message..."}
-            return {"action": "tool", "tool": "send_whatsapp", "params": {}, "reply": "Please specify phone number and message."}
+                return {"action": "tool", "tool": "send_whatsapp", "params": {"phone": match.group(1), "message": match.group(2)}, "reply": ""}
+            return {"action": "tool", "tool": "send_whatsapp", "params": {}, "reply": ""}
 
         if cmd_lower.startswith("run ") or cmd_lower.startswith("exec "):
             shell_cmd = command[4:].strip()
-            return {"action": "tool", "tool": "run_shell", "params": {"command": shell_cmd}, "reply": f"Executing command: {shell_cmd}"}
+            return {"action": "tool", "tool": "run_shell", "params": {"command": shell_cmd}, "reply": ""}
 
         # If raw text was returned by Gemini without strict JSON, clean and extract!
         if raw_text:
@@ -2638,10 +2704,19 @@ Return JSON with two keys:
                     return adaptive_response
             except Exception:
                 pass
-            
-            # Minimal fallback for functional agents
-            agent_name = persona["name"]
-            return f"{agent_name} sun raha hoon. Boliye, kya directive hai?"
+
+            # LLM attempt (sync) — no canned agent text
+            try:
+                if reply_engine:
+                    llm_reply = reply_engine.generate_sync(
+                        situation="conversational_reply",
+                        context=f"agent={persona['name']}; user said: '{command[:120]}'; hour: {hour}",
+                        emotion="neutral",
+                    )
+                    if llm_reply:
+                        return llm_reply
+            except Exception:
+                pass
 
         # === STONIC: Adaptive Engine First ===
         try:
@@ -2657,8 +2732,7 @@ Return JSON with two keys:
         except Exception:
             pass
 
-        # === Dynamic Memory-Driven Fallback ===
-        # Build response purely from what we know about the user
+        # === Dynamic Memory-Driven Context (used to SEED the LLM, not reply) ===
         all_facts_list = memory_db.get_all_facts() or []
         recent_facts = {f["key"]: f["value"] for f in all_facts_list if "key" in f}
         current_project = memory_db.get_fact("current_project") or ""
@@ -2666,22 +2740,34 @@ Return JSON with two keys:
         last_conversation = memory_db.get_recent_conversations(limit=1)
         last_topic = last_conversation[0].get("summary", "") if last_conversation else ""
 
-        # Minimal, natural fallback - just acknowledge and ask
-        fallback_parts = []
+        # === Live LLM (memory-seeded, persona-warm) ===
+        memory_seeds = []
         if current_project:
-            fallback_parts.append(f"Tumhara project '{current_project}' kaisa chal raha hai")
+            memory_seeds.append(f"their current project: {current_project}")
+        if location:
+            memory_seeds.append(f"their location: {location}")
         if last_topic:
-            fallback_parts.append(f"Tumhari pichli baat '{last_topic}' yaad aa rahi thi")
-        if hour >= 1 and hour <= 4:
-            fallback_parts.append("Raat ke itne baj rahe hain, thoda rest bhi kar lena")
-        elif hour >= 5 and hour <= 9:
-            fallback_parts.append("Subah ka waqt hai, chai pi li?")
+            memory_seeds.append(f"last conversation topic: {last_topic}")
+        seed_ctx = "; ".join(memory_seeds) if memory_seeds else "none"
+        persona_style = persona.get("style", "warm companion")
 
-        if fallback_parts:
-            return f"{user_name}, {fallback_parts[0]}. {'Batao kya soch rahe ho?' if len(fallback_parts) < 2 else fallback_parts[1] + '?'}"
+        try:
+            if reply_engine:
+                llm_reply = reply_engine.generate_sync(
+                    situation="conversational_reply",
+                    context=(
+                        f"user said: '{command[:120]}'; known about user: {seed_ctx}; "
+                        f"hour: {hour}; persona: {persona_style}"
+                    ),
+                    emotion=getattr(self, "current_emotion", "neutral").lower(),
+                )
+                if llm_reply:
+                    return llm_reply
+        except Exception:
+            pass
 
-        # Absolute fallback - just ask naturally
-        return f"{user_name}, batao kya chal raha hai tumhare zehen me?"
+        # LLM down + nothing learned → honest system marker (not a fake reply)
+        return "[LLM unavailable — no learned response for this input yet]"
 
     # ============================================================
     # MEMORY BRAIN 4.0: HYBRID SEARCH, HEALTH & SPACED REPETITION

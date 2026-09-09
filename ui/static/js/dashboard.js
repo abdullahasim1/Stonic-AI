@@ -54,6 +54,7 @@ import {
 } from "./modules/command_palette.js";
 import { initThemeAndAccessibility, applyTheme } from "./modules/theme.js";
 import { initLayoutManager } from "./modules/layout_manager.js";
+import { initHudFx } from "./modules/hud_fx.js";
 
 const COMMAND_SUGGESTIONS = [
   "system info",
@@ -601,6 +602,9 @@ function init() {
   safeRun("Command Autocomplete", initCommandAutocomplete);
   safeRun("Emoji Picker", initEmojiPicker);
   safeRun("Keyboard Shortcuts", initKeyboardShortcuts);
+
+  // Next-Gen Sci-Fi HUD FX Layer (Level 3: waveform, wake-word orb, timeline, ripples)
+  safeRun("HUD FX", initHudFx);
 
   // Next-Gen Sci-Fi Systems (v5.0)
   safeRun("Command Palette", () => initCommandPalette(sendCommand));

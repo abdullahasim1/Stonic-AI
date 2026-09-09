@@ -78,29 +78,54 @@ class RiskTierEngine:
         return "confirm"
 
     def confirmation_question(self, tool_name: str, args: Dict[str, Any]) -> str:
-        """Generate the warm Stonic-style confirmation question."""
+        """
+        Generate the warm Stonic-style confirmation question.
+
+        Safety-critical structure: the DATA (path, command, target) is
+        deterministically templated so it can never be softened by any
+        generation layer. Only the surrounding warmth may adapt.
+        """
         name = tool_name.lower()
         args = args or {}
 
+        # ── Data part: fixed, safety-critical (never generated) ────────────
         if "delete_folder" in name:
-            return f"Jaan, {args.get('path', 'ye folder')} aur uski SAARI files delete karun? Ye wapas nahi aayegi!"
-        if "delete_file" in name:
-            return f"Jaan, {args.get('path', 'ye file')} delete karun?"
-        if "run_shell_command" in name:
-            cmd = args.get("cmd", args.get("payload", {}).get("cmd", "ye command") if isinstance(args.get("payload"), dict) else "ye command")
-            return f"Jaan, ye shell command chalaun? `{cmd}`"
-        if "kill_process" in name:
+            data_part = f"SAARI files ke saath delete: {args.get('path', 'ye folder')} — ye WAPAS NAHI AAYEGI. Confirm?"
+        elif "delete_file" in name:
+            data_part = f"Delete: {args.get('path', 'ye file')}. Confirm?"
+        elif "run_shell_command" in name:
+            cmd = args.get("cmd", "ye command")
+            data_part = f"Shell command: `{cmd}`. Chalaun?"
+        elif "kill_process" in name:
             target = args.get("name") or args.get("pid") or "ye process"
-            return f"Jaan, {target} process band karun?"
-        if "send_whatsapp" in name or "send_email" in name:
-            return "Jaan, ye message bhej du?"
-        if "write_file" in name:
-            return f"Jaan, {args.get('path', 'ye file')} mein likh du?"
-        if "set_volume" in name:
-            return f"Volume {args.get('percent', '')} percent kar du?"
-        if "unlock_phone" in name:
-            return "Jaan, phone unlock karun?"
-        return f"Jaan, main ye karun: {tool_name}?"
+            data_part = f"Process band: {target}. Confirm?"
+        elif "send_whatsapp" in name or "send_email" in name:
+            data_part = "Ye message bhejna hai. Confirm?"
+        elif "write_file" in name:
+            data_part = f"File likhna: {args.get('path', 'ye file')}. Confirm?"
+        elif "set_volume" in name:
+            data_part = f"Volume: {args.get('percent', '')}%. Theek hai?"
+        elif "unlock_phone" in name:
+            data_part = "Phone unlock karna hai. Confirm?"
+        else:
+            data_part = f"Action: {tool_name}. Confirm?"
+
+        # ── Warmth part: pure LLM (no static, no adaptive retrieval) ────────
+        warmth = ""
+        try:
+            from services.reply_engine import reply_engine
+            warmth = reply_engine.generate_sync(
+                situation="confirmation_greeting",
+                context=tool_name,
+                emotion="calm",
+            )
+        except Exception:
+            pass
+
+        # No warmth generated → plain data question (safe, still fine)
+        if not warmth or len(warmth.strip()) < 3:
+            return data_part
+        return f"{warmth.strip()} {data_part}"
 
     # ==========================================================================
     # Pending confirmations (voice/text approval flow)
