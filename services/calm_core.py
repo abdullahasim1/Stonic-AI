@@ -63,13 +63,7 @@ PANIC_REPLACEMENTS = [
     (r"^I('m| am) (sorry|unable|afraid)", "Arey —", True),
 ]
 
-# ── Dead/Empty response fallbacks ─────────────────────────────────────────────
-FALLBACK_RESPONSES_URDU = [
-    '{"action":"chat","reply":"Thoda ruk jao jaan, kuch soch rahi hoon...","speech_text":"Thoda ruk jao جان، کچھ سوچ رہی ہوں...","emotion":"Calm"}',
-    '{"action":"chat","reply":"Ek second, main yahan hoon tumhare liye!","speech_text":"ایک سیکنڈ، میں یہاں ہوں تمہارے لیے!","emotion":"Calm"}',
-    '{"action":"chat","reply":"Hmm soch rahi thi, dobara batao na?","speech_text":"ہمم سوچ رہی تھی، دوبارہ بتاؤ نا؟","emotion":"Curious"}',
-    '{"action":"chat","reply":"Kuch glitch aa gaya momentarily, but main hun! Kya keh rahe the?","speech_text":"کچھ گلچ آ گیا، لیکن میں ہوں! کیا کہہ رہے تھے؟","emotion":"Calm"}',
-]
+# ── Dead/Empty response recovery is LLM/adaptive generated (see _get_mood_fallback) ──
 
 
 class CalmCore:
@@ -224,14 +218,54 @@ class CalmCore:
         return response
 
     def _get_mood_fallback(self, mood: str) -> str:
-        """Return a contextually appropriate fallback for dead responses."""
-        mood_fallbacks = {
-            "Empathetic": '{"action":"chat","reply":"Yaar, kuch lag gaya temporarily. Lekin main sun rahi hoon, kya ho raha hai?","speech_text":"یار، کچھ لگ گیا عارضی طور پر۔ لیکن میں سن رہی ہوں، کیا ہو رہا ہے؟","emotion":"Empathetic"}',
-            "Urgent": '{"action":"chat","reply":"Ek second — kuch fix karna hai, jaldi batao kya chahiye!","speech_text":"ایک سیکنڈ — کچھ ٹھیک کرنا ہے، جلدی بتاؤ کیا چاہیے!","emotion":"Urgent"}',
-            "Playful": '{"action":"chat","reply":"Oopsie! Kuch glitch aa gaya mujhe, hehe. Dobara bolo na?","speech_text":"اوپسی! کچھ گلچ آ گیا مجھے، ہہہ۔ دوبارہ بولو نا؟","emotion":"Playful"}',
-            "Happy": '{"action":"chat","reply":"Ek second jaan! Kuch cheezeein sort kar rahi hoon abhi!","speech_text":"ایک سیکنڈ جان! کچھ چیزیں سورٹ کر رہی ہوں ابھی!","emotion":"Happy"}',
-        }
-        return mood_fallbacks.get(mood, random.choice(FALLBACK_RESPONSES_URDU))
+        """
+        Dead-response recovery — LLM/adaptive generated, never canned.
+
+        A 'dead response' means the upstream LLM returned None/empty/garbage.
+        We ask the LLM again (or the adaptive engine's learned store) for a
+        graceful recovery line. If both are down, we emit a clean JSON shell
+        with an honest system marker (no fake personality text).
+        """
+        emotion = mood if mood in ("Calm", "Happy", "Empathetic", "Curious", "Urgent", "Playful") else "Calm"
+
+        # 1. Adaptive engine — learned recovery lines
+        try:
+            from services.local_ai.adaptive_engine import adaptive_engine
+            adapted = adaptive_engine.get_adaptive_response(
+                f"dead_response_recovery {emotion}", emotion.lower(),
+                {"hour": __import__("time").localtime().tm_hour},
+            )
+            if adapted and len(adapted.strip()) >= 4:
+                return json.dumps({
+                    "action": "chat", "reply": adapted.strip(),
+                    "speech_text": adapted.strip(), "emotion": emotion,
+                }, ensure_ascii=False)
+        except Exception:
+            pass
+
+        # 2. LLM — live recovery line
+        try:
+            from services.reply_engine import reply_engine
+            llm_line = reply_engine.generate_sync(
+                situation="dead_response_recovery",
+                context=f"upstream response was empty; current mood: {emotion}",
+                emotion=emotion.lower(),
+            )
+            if llm_line and len(llm_line.strip()) >= 4:
+                return json.dumps({
+                    "action": "chat", "reply": llm_line.strip(),
+                    "speech_text": llm_line.strip(), "emotion": emotion,
+                }, ensure_ascii=False)
+        except Exception:
+            pass
+
+        # 3. Both down — honest marker in a valid JSON shell
+        return json.dumps({
+            "action": "chat",
+            "reply": "[LLM unavailable — response generation failed]",
+            "speech_text": "[LLM unavailable — response generation failed]",
+            "emotion": emotion,
+        }, ensure_ascii=False)
 
 
 # ── Singleton instance ────────────────────────────────────────────────────────

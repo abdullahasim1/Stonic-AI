@@ -74,20 +74,16 @@ class DynamicReplyEngine:
             print(f"[ReplyEngine] LLM failed: {e}")
         return ""
 
-    # Sync variant — no LLM possible safely; returns "" (never canned)
+    # Sync variant — safe from any context (event-loop aware)
     def generate_sync(self, situation: str, context: str = "",
-                      emotion: str = "neutral", fallback_static: Optional[str] = None) -> str:
-        try:
-            loop = asyncio.get_event_loop()
-            if loop.is_running():
-                # Hot sync path — cannot await LLM here
-                return self._run_llm_sync(situation, context, emotion)
-            return asyncio.run(self.generate(situation, context, emotion))
-        except Exception:
+                      emotion: str = "neutral", fallback_static=None) -> str:
+        self._init_llm()
+        if not self._llm:
             return ""
+        return self._run_llm_sync(situation, context, emotion)
 
     def _run_llm_sync(self, situation, context, emotion):
-        """Blocking sync LLM call for sync callers."""
+        """Blocking sync LLM call — safe even inside a running event loop."""
         self._init_llm()
         if not self._llm:
             return ""
@@ -112,6 +108,13 @@ class DynamicReplyEngine:
                     f"Current emotion: {emotion}. Reply with the line only, "
                     f"no quotes, max 2 sentences."
                 )
+            try:
+                loop = _aio.get_running_loop()
+            except RuntimeError:
+                loop = None
+            if loop is not None:
+                # Inside a running loop — blocking call in a side thread
+                return self._call_llm_blocking(prompt)
             reply = _aio.run(self._llm.generate_content(prompt, temperature=0.9))
             return reply.strip() if reply else ""
         except Exception as e:
@@ -121,6 +124,24 @@ class DynamicReplyEngine:
     # Kept for backward compat (risk_engine calls it) — same as generate_sync
     def _sync_fast(self, situation, context, emotion, fallback_static=None):
         return self.generate_sync(situation, context, emotion)
+
+    def _call_llm_blocking(self, prompt: str) -> str:
+        """Blocking LLM call that works inside a running event loop (new thread)."""
+        import asyncio as _aio
+        import threading
+
+        result = {}
+
+        def _runner():
+            try:
+                result["reply"] = _aio.run(self._llm.generate_content(prompt, temperature=0.9))
+            except Exception as e:
+                result["error"] = e
+
+        t = threading.Thread(target=_runner, daemon=True)
+        t.start()
+        t.join(timeout=30)  # bounded wait
+        return (result.get("reply") or "").strip() if result.get("reply") else ""
 
 
 # Global singleton
