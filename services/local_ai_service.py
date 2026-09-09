@@ -1,6 +1,8 @@
 # =========================================================
 # LOCAL AI SERVICE - Human-Like Intelligence
 # ZERO hardcoded responses - Pure learning from LLM
+# All 6 Tiers: Semantic + Context + Conversation + 
+#               Patterns + Preferences + Real-time Learning
 # =========================================================
 
 import time
@@ -9,19 +11,20 @@ from services.local_ai.emotion_detector import emotion_detector
 from services.local_ai.conversation_memory import conversation_memory
 from services.local_ai.response_generator import response_generator
 from services.local_ai.user_profiler import user_profiler
-from services.local_ai.adaptive_engine import adaptive_engine
+from services.local_ai.enhanced_adaptive_engine import enhanced_engine
 
 
 class LocalAIService:
     """
     Main service that makes Stonic AI human-like
     ZERO hardcoded responses - Everything learned from LLM
+    All 6 Tiers implemented
     """
     
     def __init__(self):
         self.initialized = True
         self.user_name = "Dost"
-        print("Local AI Service initialized! (Adaptive Engine)")
+        print("Local AI Service initialized! (Enhanced - All 6 Tiers)")
     
     def set_user_name(self, name: str):
         """Set user name for personalization"""
@@ -31,9 +34,7 @@ class LocalAIService:
     def process_message(self, user_input: str, context: Dict = None) -> Dict:
         """
         Process user message and generate human-like response
-        
-        Returns:
-            Dict with emotion, response, and metadata
+        All 6 tiers are used here
         """
         if context is None:
             context = {}
@@ -53,15 +54,15 @@ class LocalAIService:
         # 3. Analyze topic
         topic = self._extract_topic(user_input)
         
-        # 4. Try to get adaptive response (learned from LLM)
-        adaptive_response = adaptive_engine.get_adaptive_response(
+        # 4. Try to get enhanced response (All 6 tiers)
+        enhanced_response = enhanced_engine.get_enhanced_response(
             user_input, emotion, context
         )
         
         # 5. Determine response source
-        if adaptive_response and confidence > 0.1:  # Very low threshold - adaptive responses are always good
-            response = adaptive_response
-            source = "adaptive_learned"
+        if enhanced_response:
+            response = enhanced_response
+            source = "enhanced_learned"
         else:
             # No good match found - will be handled by main agent
             response = None
@@ -98,6 +99,7 @@ class LocalAIService:
         """
         Store LLM response for future adaptive use
         Called after successful LLM response
+        All 6 tiers: Instant learning
         """
         try:
             context = {
@@ -105,21 +107,30 @@ class LocalAIService:
                 "timestamp": time.time()
             }
             
-            return adaptive_engine.store_llm_response(
+            # Tier 6: Instant learning
+            return enhanced_engine.instant_learn(
                 user_input=user_input,
                 llm_response=llm_response,
                 emotion=emotion,
-                context=context,
-                speech_text=speech_text
+                context=context
             )
         except Exception as e:
             print(f"Store LLM response error: {e}")
             return False
     
     def provide_feedback(self, user_input: str, ai_response: str, positive: bool):
-        """Provide feedback on response quality"""
-        # Update adaptive engine quality
-        adaptive_engine.update_response_quality(user_input, ai_response, positive)
+        """
+        Provide feedback on response quality
+        Tier 6: Real-time learning from feedback
+        """
+        # Update response quality (real-time)
+        enhanced_engine.update_response_quality(user_input, ai_response, positive)
+        
+        # Update user preferences (Tier 5)
+        if positive:
+            enhanced_engine.learn_user_preference('enthusiasm', 0.05, True)
+        else:
+            enhanced_engine.learn_user_preference('enthusiasm', 0.05, False)
         
         # Update communication style
         user_profiler.update_communication_style(
@@ -137,7 +148,7 @@ class LocalAIService:
     def get_memory_stats(self) -> Dict:
         """Get memory statistics"""
         stats = conversation_memory.get_stats()
-        stats.update(adaptive_engine.get_stats())
+        stats.update(enhanced_engine.get_stats())
         return stats
     
     def get_conversation_history(self, limit: int = 20) -> list:
