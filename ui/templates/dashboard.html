@@ -22,6 +22,8 @@
     <!-- Three.js -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <link rel="stylesheet" href="/static/css/style.css" />
+    <!-- Arc Reactor CSS -->
+    <link rel="stylesheet" href="/static/css/modules/reactor.css" />
   </head>
   <body class="stonic-body theme-professional" id="app-body">
     <!-- Toast Notification Container -->
@@ -796,14 +798,44 @@
                   </div>
                 </div>
 
-                <!-- 3D Particle Cloud Canvas with Holographic Arc Rings -->
+                <!-- 3D Arc Reactor with Holographic Rings -->
                 <div class="core-canvas-wrap arc-reactor-core-wrap">
-                  <div class="arc-ring arc-ring-outer"></div>
-                  <div class="arc-ring arc-ring-middle"></div>
-                  <div class="arc-ring arc-ring-inner"></div>
+                  <!-- Arc Reactor 3D Container -->
+                  <div class="reactor-container" id="arc-reactor-container" data-emotion="calm">
+                    <!-- Three.js Canvas will be inserted here -->
+                    <div class="reactor-canvas" id="arc-reactor-canvas"></div>
+                    
+                    <!-- Holographic Grid Overlay -->
+                    <div class="holo-grid"></div>
+                    
+                    <!-- Scan Line Effect -->
+                    <div class="scan-line"></div>
+                    
+                    <!-- Corner Brackets -->
+                    <div class="corner-bracket tl"></div>
+                    <div class="corner-bracket tr"></div>
+                    <div class="corner-bracket bl"></div>
+                    <div class="corner-bracket br"></div>
+                    
+                    <!-- Emotion Ring -->
+                    <div class="emotion-ring">
+                      <div class="data-point" data-label="MEMORY"></div>
+                      <div class="data-point" data-label="SOUL"></div>
+                      <div class="data-point" data-label="SKILLS"></div>
+                      <div class="data-point" data-label="LEARNING"></div>
+                    </div>
+                    
+                    <!-- Reactor Status -->
+                    <div class="reactor-status">
+                      <div class="status-label">CORE STATUS</div>
+                      <div class="status-value" id="reactor-status-text">INITIALIZING</div>
+                    </div>
+                  </div>
+                  
+                  <!-- Legacy Canvases (hidden) -->
                   <canvas
                     id="core-canvas"
-                    class="core-canvas"
+                    class="core-canvas hidden"
                     width="200"
                     height="200"
                   ></canvas>
@@ -2085,5 +2117,46 @@ Select a report type above and click Generate Report.</pre
 
     <script type="module" src="/static/js/dashboard.js?v=5.0"></script>
     <script type="module" src="/static/js/super_features_init.js?v=1.0"></script>
+    <!-- Arc Reactor 3D -->
+    <script src="/static/js/modules/arc_reactor.js"></script>
+    <script>
+      // Initialize Arc Reactor when DOM is ready
+      document.addEventListener('DOMContentLoaded', function() {
+        // Wait a bit for Three.js to load
+        setTimeout(function() {
+          if (typeof ArcReactor !== 'undefined') {
+            window.arcReactor = new ArcReactor('arc-reactor-canvas');
+            console.log('Arc Reactor initialized!');
+            
+            // Update status
+            const statusText = document.getElementById('reactor-status-text');
+            if (statusText) {
+              statusText.textContent = 'ONLINE';
+            }
+          } else {
+            console.error('ArcReactor class not found');
+          }
+        }, 500);
+      });
+      
+      // Function to update reactor emotion
+      function updateReactorEmotion(emotion) {
+        if (window.arcReactor) {
+          window.arcReactor.setEmotion(emotion);
+          
+          // Update container data attribute for CSS
+          const container = document.getElementById('arc-reactor-container');
+          if (container) {
+            container.setAttribute('data-emotion', emotion);
+          }
+          
+          // Update status text
+          const statusText = document.getElementById('reactor-status-text');
+          if (statusText) {
+            statusText.textContent = emotion.toUpperCase();
+          }
+        }
+      }
+    </script>
   </body>
 </html>
