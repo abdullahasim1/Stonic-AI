@@ -455,6 +455,8 @@ class Defaults:
     SERVER_PORT: int = get_env("SERVER_PORT", 8000, int)
     ADB_DEFAULT_PORT: int = get_env("ADB_DEFAULT_PORT", 5555, int)
     CHECK_INTERVAL: int = get_env("CHECK_INTERVAL", 30, int)
+    EMAIL_SIGNATURE: str = os.getenv("EMAIL_SIGNATURE", "Best regards")
+    WHATSAPP_GREETING: str = os.getenv("WHATSAPP_GREETING", "Hello! I'm currently unavailable. I'll get back to you soon.")
 
 
 # ==========================================
