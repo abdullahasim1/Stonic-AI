@@ -14,6 +14,15 @@ websockets==16.1.1
 # System
 psutil==7.2.2
 
+# ==========================================
+# VOICE COMMAND ENGINE (wake word + STT)
+# ==========================================
+# Always-listening: Vosk (wake word) + Whisper (command STT)
+vosk==0.3.45
+openai-whisper==20250625
+SpeechRecognition==3.17.0
+PyAudio==0.2.14
+
 # LLM Providers
 google-generativeai==0.8.6
 google-genai==2.22.0

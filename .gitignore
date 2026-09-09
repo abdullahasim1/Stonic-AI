@@ -58,3 +58,9 @@ dist/
 out/
 *.AppImage
 *.deb
+
+# Vosk wake-word model (download via /api/voice-command/download-vosk)
+models/
+
+# ChronoDaemon DB backups
+data/backups/

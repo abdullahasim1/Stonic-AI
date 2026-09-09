@@ -253,6 +253,8 @@ class Timeouts:
     
     # API Timeouts
     GROQ_API_TIMEOUT: float = get_env("GROQ_API_TIMEOUT", 6.0, float)
+    GROQ_TOOL_TIMEOUT: float = get_env("GROQ_TOOL_TIMEOUT", 30.0, float)
+    GEMINI_API_TIMEOUT: float = get_env("GEMINI_API_TIMEOUT", 30.0, float)
     FREELLM_TIMEOUT_READ: float = get_env("FREELLM_TIMEOUT_READ", 5.0, float)
     FREELLM_TIMEOUT_CONNECT: float = get_env("FREELLM_TIMEOUT_CONNECT", 0.15, float)
     FREELLM_TIMEOUT_WRITE: float = get_env("FREELLM_TIMEOUT_WRITE", 3.0, float)
@@ -643,9 +645,106 @@ class EmotionDetector:
 # GLOBAL CONFIG INSTANCE
 # ==========================================
 
+@dataclass
+class FunctionCallingConfig:
+    """LLM native function calling (tool use) configuration."""
+
+    ENABLED: bool = get_env("FUNCTION_CALLING_ENABLED", True, bool)
+    MAX_TOOLS_PER_REQUEST: int = get_env("MAX_TOOLS_PER_REQUEST", 40, int)
+    MAX_EXECUTION_STEPS: int = get_env("MAX_EXECUTION_STEPS", 5, int)
+    STEP_TIMEOUT_SECONDS: float = get_env("STEP_TIMEOUT_SECONDS", 20.0, float)
+    GROQ_TOOL_MODEL: str = os.getenv("GROQ_TOOL_MODEL", "openai/gpt-oss-120b")
+    GEMINI_TOOL_MODEL: str = os.getenv("GEMINI_TOOL_MODEL", "gemini-2.5-flash")
+
+
+@dataclass
+class RiskTierConfig:
+    """System-control risk tiers for safe autonomous execution."""
+
+    # Auto-execute (read-only, harmless)
+    SAFE_PATTERNS: List[str] = field(default_factory=lambda: [
+        "get_", "read_", "list_", "search_", "check_", "capture", "screenshot",
+        "open_url", "open_app", "open_chrome", "open_firefox", "wifi_status",
+        "get_system_info", "get_processes", "get_volume", "get_clipboard",
+        "detect_faces", "show_help", "status",
+    ])
+
+    # Require explicit confirmation
+    CAUTIOUS_PATTERNS: List[str] = field(default_factory=lambda: [
+        "write_file", "create_file", "delete_file", "delete_folder",
+        "move_file", "copy_file", "rename_file", "create_folder",
+        "set_clipboard", "send_whatsapp", "send_email", "auto_reply",
+        "kill_process", "set_volume", "mute", "organize", "click_at",
+        "type_text", "press_key", "hotkey", "scroll", "move_mouse",
+        "unlock_phone", "connect_wireless", "run_shell_command",
+    ])
+
+    # Hard-blocked unless explicitly whitelisted by owner
+    BLOCKED_PATTERNS: List[str] = field(default_factory=lambda: [
+        "shutdown", "restart", "suspend", "rm -rf", "mkfs", "dd if=",
+        "> /dev/", "chmod 777 /", "wget", "curl", ":(){ :|:&",
+    ])
+
+    VOICE_CONFIRM_PHRASES: List[str] = field(default_factory=lambda: [
+        "yes", "haan", "kar do", "kardo", "confirm", "ok", "okay",
+        "bhej do", "chalo", "go ahead", "sure", "done",
+    ])
+    VOICE_CANCEL_PHRASES: List[str] = field(default_factory=lambda: [
+        "no", "nahi", "cancel", "ruko", "stop", "mat karo", "wait",
+        "rehne do", "galti", "nahi chahiye",
+    ])
+
+
+@dataclass
+class WakeWordConfig:
+    """Wake word + always-listening voice pipeline configuration."""
+
+    ENABLED: bool = get_env("WAKE_WORD_ENABLED", True, bool)
+    WAKE_WORDS: List[str] = field(default_factory=lambda: get_env_list(
+        "WAKE_WORDS", "hey stonic,stonic,suno,jarvis"
+    ))
+    # Lightweight local STT for wake detection (vosk small model)
+    VOSK_MODEL_PATH: str = os.getenv(
+        "VOSK_MODEL_PATH",
+        "models/vosk-model-small-en-us-0.15"
+    )
+    VOSK_SAMPLE_RATE: int = get_env("VOSK_SAMPLE_RATE", 16000, int)
+    # Whisper (runs after wake word detected)
+    WHISPER_MODEL: str = os.getenv("WHISPER_MODEL", "small")
+    WHISPER_LANGUAGE: str = os.getenv("WHISPER_LANGUAGE", "en")
+    WHISPER_DEVICE: str = os.getenv("WHISPER_DEVICE", "cpu")
+    # Mic settings
+    MIC_CHUNK: int = get_env("MIC_CHUNK", 8000, int)
+    MIC_CHANNELS: int = get_env("MIC_CHANNELS", 1, int)
+    SILENCE_TIMEOUT_SECONDS: float = get_env("SILENCE_TIMEOUT_SECONDS", 3.0, float)
+    MAX_RECORD_SECONDS: float = get_env("MAX_RECORD_SECONDS", 12.0, float)
+    ENERGY_THRESHOLD: int = get_env("ENERGY_THRESHOLD", 300, int)
+
+
+@dataclass
+class VisionVerifyConfig:
+    """Screenshot-based action verification loop."""
+
+    ENABLED: bool = get_env("VISION_VERIFY_ENABLED", True, bool)
+    VERIFY_AFTER_PATTERNS: List[str] = field(default_factory=lambda: [
+        "open_app", "open_url", "open_chrome", "open_firefox", "open_application",
+        "click_at", "type_text", "press_key", "hotkey", "run_shell_command",
+        "close_app", "close_browser", "maximize_app", "minimize_app", "focus_app",
+    ])
+    VERIFY_COOLDOWN_SECONDS: float = get_env("VERIFY_COOLDOWN_SECONDS", 2.0, float)
+    VISION_PROMPT_TEMPLATE: str = os.getenv(
+        "VISION_PROMPT_TEMPLATE",
+        "Look at this screenshot. The user asked: '{command}'. "
+        "The intended action was: '{action}'. Did the action succeed? "
+        "Respond with ONLY raw JSON, no markdown fences, no explanation: "
+        "{{\"success\": true, \"what_you_see\": \"<short description>\", "
+        "\"next_step\": \"<suggestion or empty>\"}}"
+    )
+
+
 class Config:
     """Main configuration class - single source of truth."""
-    
+
     def __init__(self):
         self.paths = {
             "project_root": PROJECT_ROOT,
@@ -656,7 +755,7 @@ class Config:
             "templates_dir": TEMPLATES_DIR,
             "temp_dir": TEMP_DIR,
         }
-        
+
         # Load all configurations
         self.api_keys = APIKeys()
         self.api_endpoints = APIEndpoints()
@@ -671,6 +770,10 @@ class Config:
         self.hallucination = HallucinationGuard()
         self.soul = SoulEngine()
         self.emotion = EmotionDetector()
+        self.function_calling = FunctionCallingConfig()
+        self.risk_tiers = RiskTierConfig()
+        self.wake_word = WakeWordConfig()
+        self.vision_verify = VisionVerifyConfig()
     
     def get_data_path(self, filename: str) -> Path:
         """Get absolute path to a file in the data directory."""

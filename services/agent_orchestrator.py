@@ -1,0 +1,341 @@
+"""
+Agent Orchestrator — Native LLM Function Calling Loop
+=====================================================
+The brain that lets Stonic control the whole system via voice/text.
+
+Flow:
+  user command → LLM (with tools) → tool call → risk check → execute
+  → (optional) vision verify → LLM sees result → reply / next tool call
+
+Supports Groq (llama tool_use) and Gemini (function_declarations) with
+automatic fallback. Multi-step: LLM can chain up to MAX_EXECUTION_STEPS tools.
+"""
+
+import asyncio
+import json
+import re
+from typing import Any, Dict, List, Optional
+
+import httpx
+
+from services.config import config
+from services.tool_registry import tool_registry
+
+
+class AgentOrchestrator:
+    """Multi-step tool-use loop between LLM and the local system."""
+
+    def __init__(self):
+        self._groq_key = config.api_keys.GROQ_API_KEY
+        self._groq_url = config.api_endpoints.GROQ_API_BASE_URL
+        self._gemini_key = config.api_keys.GEMINI_API_KEY
+        self._tool_model = config.function_calling.GROQ_TOOL_MODEL
+        self._gemini_tool_model = config.function_calling.GEMINI_TOOL_MODEL
+
+    # ==========================================================================
+    # Provider calls
+    # ==========================================================================
+
+    async def _call_groq_tools(
+        self,
+        messages: List[Dict[str, Any]],
+        tools: List[Dict[str, Any]],
+    ) -> Optional[Dict[str, Any]]:
+        """Call Groq chat.completions with tools. Returns raw response JSON."""
+        if not self._groq_key:
+            return None
+        # Config may store the full completions URL or just the base — handle both
+        base = self._groq_url.rstrip("/")
+        if base.endswith("/chat/completions"):
+            url = base
+        else:
+            url = f"{base}/chat/completions"
+        headers = {
+            "Authorization": f"Bearer {self._groq_key}",
+            "Content-Type": "application/json",
+        }
+        payload = {
+            "model": self._tool_model,
+            "messages": messages,
+            "tools": tools,
+            "tool_choice": "auto",
+            "max_tokens": 2048,
+        }
+        try:
+            async with httpx.AsyncClient(timeout=config.timeouts.GROQ_TOOL_TIMEOUT) as client:
+                resp = await client.post(url, headers=headers, json=payload)
+                resp.raise_for_status()
+                return resp.json()
+        except Exception as e:
+            print(f"[Orchestrator] Groq tool call failed: {e}")
+            return None
+
+    async def _call_gemini_tools(
+        self,
+        messages: List[Dict[str, Any]],
+        tools: List[Dict[str, Any]],
+    ) -> Optional[Dict[str, Any]]:
+        """Call Gemini with function declarations (fallback path)."""
+        if not self._gemini_key:
+            return None
+        # Convert OpenAI-style tools → Gemini function_declarations
+        declarations = []
+        for t in tools:
+            fn = t.get("function", {})
+            declarations.append({
+                "name": fn.get("name"),
+                "description": fn.get("description"),
+                "parameters": fn.get("parameters", {}),
+            })
+
+        # Convert messages → Gemini contents
+        contents = []
+        system_text = ""
+        for m in messages:
+            role = m.get("role")
+            content = m.get("content") or ""
+            if role == "system":
+                system_text += content + "\n"
+                continue
+            parts = []
+            if content:
+                parts.append({"text": content})
+            if role == "assistant" and m.get("tool_calls"):
+                for tc in m["tool_calls"]:
+                    fn = tc.get("function", {})
+                    parts.append({
+                        "functionCall": {
+                            "name": fn.get("name"),
+                            "args": json.loads(fn.get("arguments") or "{}"),
+                        }
+                    })
+            if role == "tool":
+                parts.append({
+                    "functionResponse": {
+                        "name": m.get("name", "tool"),
+                        "response": {"result": m.get("content", "")},
+                    }
+                })
+            if parts:
+                contents.append({
+                    "role": "model" if role == "assistant" else "user",
+                    "parts": parts,
+                })
+
+        payload: Dict[str, Any] = {
+            "contents": contents,
+            "tools": [{"functionDeclarations": declarations}],
+        }
+        if system_text.strip():
+            payload["systemInstruction"] = {"parts": [{"text": system_text.strip()}]}
+
+        url = (
+            f"https://generativelanguage.googleapis.com/v1beta/models/"
+            f"{self._gemini_tool_model}:generateContent"
+        )
+        try:
+            async with httpx.AsyncClient(timeout=config.timeouts.GEMINI_API_TIMEOUT) as client:
+                resp = await client.post(
+                    url,
+                    params={"key": self._gemini_key},
+                    json=payload,
+                )
+                resp.raise_for_status()
+                data = resp.json()
+                # Normalize Gemini response → OpenAI-ish structure
+                return self._normalize_gemini(data)
+        except Exception as e:
+            print(f"[Orchestrator] Gemini tool call failed: {e}")
+            return None
+
+    def _normalize_gemini(self, data: Dict[str, Any]) -> Dict[str, Any]:
+        """Convert Gemini generateContent response to OpenAI-like shape."""
+        candidates = data.get("candidates") or [{}]
+        cand = candidates[0] if candidates else {}
+        parts = (cand.get("content") or {}).get("parts") or []
+        text = ""
+        tool_calls = []
+        for p in parts:
+            if "text" in p:
+                text += p["text"]
+            fc = p.get("functionCall")
+            if fc:
+                tool_calls.append({
+                    "id": f"call_{len(tool_calls)}",
+                    "type": "function",
+                    "function": {
+                        "name": fc.get("name"),
+                        "arguments": json.dumps(fc.get("args") or {}),
+                    },
+                })
+        return {
+            "choices": [{
+                "message": {
+                    "role": "assistant",
+                    "content": text or None,
+                    "tool_calls": tool_calls or None,
+                }
+            }]
+        }
+
+    async def _call_llm_tools(self, messages, tools):
+        """Try Groq first, then Gemini."""
+        result = await self._call_groq_tools(messages, tools)
+        if result:
+            return result, "groq"
+        result = await self._call_gemini_tools(messages, tools)
+        if result:
+            return result, "gemini"
+        return None, None
+
+    # ==========================================================================
+    # Main orchestration loop
+    # ==========================================================================
+
+    async def run(
+        self,
+        user_command: str,
+        system_context: str = "",
+        on_event: Optional[Any] = None,
+        risk_check: Optional[Any] = None,
+        confirm_callback: Optional[Any] = None,
+    ) -> Dict[str, Any]:
+        """
+        Execute a user command with native function calling.
+
+        Args:
+            user_command: raw text/voice command from the user
+            system_context: persona/memory context (Stonic style)
+            on_event: async callback(event: dict) for UI streaming
+            risk_check: callable(tool, args) -> "allow"|"confirm"|"block"
+            confirm_callback: async callable(tool, args, question) -> bool
+                (called when risk_check returns "confirm")
+
+        Returns:
+            {"reply": str, "actions": [...], "success": bool}
+        """
+        tools = tool_registry.get_tools_for_llm()
+
+        system_prompt = (
+            (system_context or "") + "\n\n"
+            "You have tools available to control this Linux system: files, apps, "
+            "browser, system settings, camera and phone. Use tools when the user "
+            "asks for a real action. For pure conversation, reply directly without "
+            "tools. After a tool result, briefly confirm success in your own warm "
+            "voice. Never invent tool results."
+        )
+
+        messages: List[Dict[str, Any]] = [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_command},
+        ]
+
+        actions_log: List[Dict[str, Any]] = []
+        max_steps = config.function_calling.MAX_EXECUTION_STEPS
+
+        for step in range(max_steps):
+            resp, provider = await self._call_llm_tools(messages, tools)
+            if not resp:
+                return {
+                    "reply": "Jaan, meri LLM connection me wqf masla aa gaya. Thodi dair baad try karo?",
+                    "actions": actions_log,
+                    "success": False,
+                }
+
+            choice = (resp.get("choices") or [{}])[0]
+            message = choice.get("message") or {}
+            tool_calls = message.get("tool_calls") or []
+
+            # Final reply (no more tool calls)
+            if not tool_calls:
+                reply = message.get("content") or ""
+                if not reply:
+                    reply = "Ho gaya jaan!" if actions_log else "Batao jaan, main sun rahi hoon."
+                return {"reply": reply, "actions": actions_log, "success": True}
+
+            # Execute each requested tool call
+            for tc in tool_calls:
+                fn = tc.get("function", {})
+                name = fn.get("name", "")
+                try:
+                    args = json.loads(fn.get("arguments") or "{}")
+                except json.JSONDecodeError:
+                    args = {}
+
+                if not tool_registry.has_tool(name):
+                    tool_result = {"success": False, "error": f"Unknown tool {name}"}
+                else:
+                    # Risk gate
+                    decision = "allow"
+                    if risk_check:
+                        decision = risk_check(name, args)
+                    if decision == "block":
+                        tool_result = {
+                            "success": False,
+                            "error": "Blocked for safety — this action is not allowed.",
+                        }
+                    elif decision == "confirm" and confirm_callback:
+                        approved = await confirm_callback(name, args, user_command)
+                        tool_result = (
+                            await tool_registry.execute_tool(name, args)
+                            if approved
+                            else {"success": False, "error": "User cancelled the action."}
+                        )
+                    elif decision == "confirm":
+                        tool_result = {"success": False, "error": "Confirmation required but no callback available."}
+                    else:
+                        tool_result = await tool_registry.execute_tool(name, args)
+
+                actions_log.append({
+                    "step": step + 1,
+                    "tool": name,
+                    "args": args,
+                    "result_summary": _summarize(tool_result),
+                    "approved": decision != "block",
+                })
+
+                if on_event:
+                    try:
+                        await on_event({
+                            "type": "tool_result",
+                            "tool": name,
+                            "args": args,
+                            "result": tool_result,
+                        })
+                    except Exception:
+                        pass
+
+                # Feed the result back to the LLM
+                messages.append({
+                    "role": "assistant",
+                    "content": None,
+                    "tool_calls": [tc],
+                })
+                messages.append({
+                    "role": "tool",
+                    "name": name,
+                    "tool_call_id": tc.get("id", f"call_{step}"),
+                    "content": json.dumps(tool_result, default=str)[:4000],
+                })
+
+        return {
+            "reply": "Jaan, kaafi steps ho gaye — main abhi yahin rukti hoon. Aur kuch?",
+            "actions": actions_log,
+            "success": True,
+        }
+
+
+def _summarize(result: Dict[str, Any]) -> str:
+    """Short human summary of a tool result for logging."""
+    if not isinstance(result, dict):
+        return str(result)[:120]
+    if result.get("success"):
+        for key in ("output", "content", "result", "message", "path", "deleted"):
+            if result.get(key):
+                return str(result[key])[:120]
+        return "OK"
+    return str(result.get("error", "failed"))[:120]
+
+
+# Global singleton
+agent_orchestrator = AgentOrchestrator()
