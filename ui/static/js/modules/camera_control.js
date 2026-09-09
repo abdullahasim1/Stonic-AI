@@ -9,6 +9,7 @@ let cameraPoll = null;
 let screenPoll = null;
 let browserStream = null;
 let browserVideoElement = null;
+let browserMode = false;
 
 export function initCameraControl() {
   setupCameraModal();
@@ -72,7 +73,7 @@ function updateCameraUI(status) {
 async function startCamera() {
   try {
     // First try server camera
-    const res = await fetch("/api/camera/capture");
+    const res = await fetch("/api/camera/capture", { method: "POST" });
     const data = await res.json();
 
     if (data.success) {
@@ -128,6 +129,14 @@ async function startBrowserCamera() {
     browserVideoElement.srcObject = stream;
     await browserVideoElement.play();
 
+    // Wait until video metadata/dimensions are ready
+    if (browserVideoElement.readyState < 1) {
+      await new Promise((resolve) => {
+        browserVideoElement.addEventListener("loadedmetadata", resolve, { once: true });
+        setTimeout(resolve, 3000); // safety timeout
+      });
+    }
+
     // Update UI
     cameraActive = true;
     document.getElementById("camera-modal-start")?.classList.add("hidden");
@@ -159,7 +168,8 @@ async function startBrowserCamera() {
 
 function stopCamera() {
   cameraActive = false;
-  
+  browserMode = false;
+
   // Stop browser stream if active
   if (browserStream) {
     browserStream.getTracks().forEach(track => track.stop());
@@ -233,7 +243,7 @@ async function captureFrame() {
   }
   
   try {
-    const res = await fetch("/api/camera/capture");
+    const res = await fetch("/api/camera/capture", { method: "POST" });
     const data = await res.json();
     if (data.success) {
       showCameraFrame(data.frame);
