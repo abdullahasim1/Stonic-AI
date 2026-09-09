@@ -19,6 +19,7 @@ import {
   triggerAgentTaskSprint,
   triggerAgentVictory,
 } from "./agent_town.js";
+import { handleHudWsEvent } from "./hud_fx.js";
 
 let ws = null;
 const messageQueue = [];
@@ -247,6 +248,9 @@ export function handleServerMessage(data, callbacks = {}) {
     };
     const targetAgent = data.agent || "STONIC";
 
+    // HUD FX: Stonic speaking → waveform animation
+    try { handleHudWsEvent({ type: "assistant_speaking" }); } catch {}
+
     if (state._pendingAudioCallbacks && state._pendingAudioCallbacks.onSpeakVoice) {
       // Play audio with pending sync controller
       state._pendingAudioCallbacks.onSpeakVoice(
@@ -357,6 +361,21 @@ export function handleServerMessage(data, callbacks = {}) {
     }
   } else if (data.type === "whiteboard_draw" && callbacks.onWhiteboardDraw) {
     callbacks.onWhiteboardDraw(data);
+  }
+
+  // ── HUD FX events (system-control stack: tools, confirmations, voice) ──
+  if (
+    data.type === "tool_progress" ||
+    data.type === "confirmation_request" ||
+    data.type === "voice_command_result" ||
+    data.type === "assistant_speaking" ||
+    data.type === "assistant_silent"
+  ) {
+    try {
+      handleHudWsEvent(data);
+    } catch (err) {
+      console.warn("[HUD FX] event error", err);
+    }
   }
 }
 
