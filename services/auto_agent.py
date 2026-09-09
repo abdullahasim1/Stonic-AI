@@ -1,6 +1,6 @@
 """
 services/auto_agent.py
-======================
+=====================
 Fully Autonomous Agent — Auto-detect, Auto-reply, Auto-send
 Monitors email, WhatsApp, notifications and takes action automatically.
 """
@@ -16,12 +16,14 @@ from typing import Dict, List, Optional, Any
 from datetime import datetime, timedelta
 import psutil
 
+from services.config import config
+
+
 class AutoAgent:
     """Fully autonomous agent that monitors and acts automatically."""
 
     def __init__(self):
         self.running = False
-        self.config = self._load_config()
         self.pending_emails = []
         self.pending_whatsapp = []
         self.unread_notifications = []
@@ -29,28 +31,17 @@ class AutoAgent:
         self.auto_send_enabled = True   # Auto-send when user provides message
         self.monitor_thread = None
 
-    def _load_config(self) -> Dict:
-        """Load auto agent configuration."""
-        config_path = Path("/home/abdullahasim/Jarvis AI/data/auto_agent_config.json")
-        if config_path.exists():
-            with open(config_path, "r") as f:
-                return json.load(f)
-        return {
-            "auto_reply_email": False,  # NEVER auto-send without permission
-            "auto_reply_whatsapp": False,  # NEVER auto-send without permission
-            "check_interval": 30,
-            "email_signature": "Best regards",
-            "whatsapp_greeting": "Hello! I'm currently unavailable. I'll get back to you soon.",
-            "notify_desktop": True,
-            "auto_send_approved": False  # NEVER auto-send
-        }
+        # Config values from centralized config
+        self.check_interval = config.defaults.CHECK_INTERVAL
+        email_signature = config.defaults.EMAIL_SIGNATURE or "Best regards"
+        whatsapp_greeting = config.defaults.WHATSAPP_GREETING or "Hello! I'm currently unavailable. I'll get back to you soon."
+        self.notify_desktop = config.features.NOTIFY_DESKTOP
+        self.auto_send_approved = config.features.AUTO_SEND_APPROVED
 
     def _save_config(self):
-        """Save auto agent configuration."""
-        config_path = Path("/home/abdullahasim/Jarvis AI/data/auto_agent_config.json")
-        config_path.parent.mkdir(parents=True, exist_ok=True)
-        with open(config_path, "w") as f:
-            json.dump(self.config, f, indent=2)
+        """Save auto agent configuration (kept for backward compatibility)."""
+        # Config is now centralized in services.config - no local saving needed
+        pass
 
     # ==========================================
     # EMAIL MONITORING
@@ -94,7 +85,7 @@ class AutoAgent:
         try:
             # Open Gmail compose with reply
             reply_subject = f"Re: {subject}" if not subject.startswith("Re:") else subject
-            reply_body = f"{reply_text}\n\n{self.config.get('email_signature', 'Best regards')}"
+            reply_body = f"{reply_text}\n\n{email_signature}"
 
             url = f"https://mail.google.com/mail/?view=cm&fs=1&to={to}&su={reply_subject}&body={reply_body}"
             subprocess.Popen(["xdg-open", url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

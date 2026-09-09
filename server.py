@@ -14,6 +14,7 @@ import psutil
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
 from datetime import datetime
+from services.config import config
 from agents.jarvis_agent import JarvisAgent
 from agents.memory_db import memory_db
 from agents.cognitive_learner import cognitive_learner
@@ -194,8 +195,8 @@ async def auth_middleware(request: Request, call_next):
         )
     return await call_next(request)
 
-app.mount("/static", StaticFiles(directory="ui/static"), name="static")
-templates = Jinja2Templates(directory="ui/templates")
+app.mount("/static", StaticFiles(directory=str(config.paths["static_dir"])), name="static")
+templates = Jinja2Templates(directory=str(config.paths["templates_dir"]))
 
 @app.get("/", response_class=HTMLResponse)
 @app.get("/dashboard", response_class=HTMLResponse)
@@ -348,7 +349,7 @@ async def get_headlines():
     return {"headlines": agent.headlines}
 
 @app.get("/api/history")
-async def get_history(limit: int = 50):
+async def get_history(limit: int = config.limits.DEFAULT_HISTORY_LIMIT):
     return {"history": agent.history.commands[-limit:]}
 
 @app.get("/api/circuits")
@@ -646,7 +647,7 @@ async def api_delete_memory_journal(id: int):
     return {"success": deleted, "id": id}
 
 @app.get("/api/memory/history")
-async def api_get_memory_history(limit: int = 25):
+async def api_get_memory_history(limit: int = config.limits.DEFAULT_MEMORY_HISTORY_LIMIT):
     """Retrieve persistent conversation history across sessions."""
     return {"history": memory_db.get_recent_history(limit=limit)}
 
@@ -695,7 +696,7 @@ async def api_restore_vault(payload: dict = Body(...)):
     return JSONResponse(content=result)
 
 @app.get("/api/memory/evolution")
-async def api_get_memory_evolution(fact_key: Optional[str] = None, limit: int = 50):
+async def api_get_memory_evolution(fact_key: Optional[str] = None, limit: int = config.limits.DEFAULT_EVOLUTION_LIMIT):
     """Retrieve history of how facts, beliefs, and tech choices have evolved over time."""
     history = memory_db.get_memory_evolution(fact_key=fact_key, limit=limit)
     return JSONResponse(content={"evolution": history})
@@ -848,7 +849,7 @@ async def api_memory_health():
     return JSONResponse(content=health)
 
 @app.get("/api/memory/spaced-repetition")
-async def api_spaced_repetition(limit: int = 10):
+async def api_spaced_repetition(limit: int = config.limits.DEFAULT_SPACED_REP_LIMIT):
     """Get facts due for spaced repetition review."""
     items = memory_db.get_facts_for_review(limit=limit)
     return JSONResponse(content={"items": items, "count": len(items)})
@@ -866,7 +867,7 @@ async def api_tag_core_memory(key: str):
     return JSONResponse(content={"success": True, "key": key, "is_core": True})
 
 @app.get("/api/memory/emotional-facts")
-async def api_emotional_facts(emotion: str = "Happy", limit: int = 5):
+async def api_emotional_facts(emotion: str = "Happy", limit: int = config.limits.DEFAULT_EMOTIONAL_FACTS_LIMIT):
     """Get facts bound to a specific emotional state."""
     facts = memory_db.get_emotionally_bound_facts(emotion, limit)
     return JSONResponse(content={"emotion": emotion, "facts": facts})
@@ -996,7 +997,7 @@ async def api_skills_analytics():
     return JSONResponse(content=analytics)
 
 @app.get("/api/skills/top")
-async def api_skills_top(limit: int = 10):
+async def api_skills_top(limit: int = config.limits.DEFAULT_SKILLS_TOP_LIMIT):
     """Get top used skills."""
     skills = skill_registry.get_top_skills(limit)
     return JSONResponse(content={"skills": skills})
@@ -1070,7 +1071,7 @@ async def api_phone_connect(payload: dict = Body(...)):
     """Connect to phone via USB/WiFi/Tailscale."""
     mode = payload.get("mode", "auto")
     phone_ip = payload.get("ip")
-    port = payload.get("port", 5555)
+    port = payload.get("port", config.defaults.ADB_DEFAULT_PORT)
 
     if mode == "usb":
         result = network_bridge.connect_usb()
@@ -1142,9 +1143,9 @@ async def api_phone_screenshot():
     return JSONResponse(content=result)
 
 @app.get("/api/phone/notifications")
-async def api_phone_notifications():
+async def api_phone_notifications(request: Request):
     """Get phone notifications."""
-    limit = request.query_params.get("limit", 10)
+    limit = request.query_params.get("limit", config.limits.DEFAULT_NOTIFICATION_LIMIT)
     result = network_bridge.get_notifications(int(limit))
     return JSONResponse(content=result)
 
@@ -1193,9 +1194,9 @@ async def api_relay_status():
     return JSONResponse(content=status)
 
 @app.get("/api/phone/relay/history")
-async def api_relay_history():
+async def api_relay_history(request: Request):
     """Get notification history."""
-    limit = request.query_params.get("limit", 20)
+    limit = request.query_params.get("limit", config.limits.DEFAULT_RELAY_HISTORY_LIMIT)
     history = notification_relay.get_history(int(limit))
     return JSONResponse(content={"history": history})
 
@@ -1259,6 +1260,28 @@ async def api_camera_set(payload: dict = Body(...)):
     """Switch camera device."""
     index = payload.get("index", 0)
     result = camera_service.set_camera(index)
+    return JSONResponse(content=result)
+
+@app.post("/api/camera/browser-capture")
+async def api_camera_browser_capture(payload: dict = Body(...)):
+    """Capture frame from browser camera (base64 image)."""
+    image_data = payload.get("image", "")
+    if not image_data:
+        return JSONResponse(content={"success": False, "output": "No image data provided"})
+    result = camera_service.capture_from_browser(image_data)
+    return JSONResponse(content=result)
+
+@app.get("/api/camera/available")
+async def api_camera_available():
+    """Get list of all available cameras."""
+    cameras = camera_service.get_available_cameras()
+    return JSONResponse(content={"success": True, "cameras": cameras})
+
+@app.post("/api/camera/browser-mode")
+async def api_camera_browser_mode(payload: dict = Body(...)):
+    """Toggle browser camera mode."""
+    enabled = payload.get("enabled", True)
+    result = camera_service.set_browser_mode(enabled)
     return JSONResponse(content=result)
 
 @app.get("/api/screen/status")
@@ -1357,9 +1380,9 @@ async def api_whatsapp_open(payload: dict = Body(...)):
     return JSONResponse(content=result)
 
 @app.get("/api/whatsapp/notifications")
-async def api_whatsapp_notifications():
+async def api_whatsapp_notifications(request: Request):
     """Read WhatsApp notifications."""
-    limit = request.query_params.get("limit", 5)
+    limit = request.query_params.get("limit", config.limits.DEFAULT_WHATSAPP_NOTIF_LIMIT)
     result = whatsapp.read_notifications(int(limit))
     return JSONResponse(content=result)
 
@@ -1370,10 +1393,10 @@ async def api_whatsapp_last_message():
     return JSONResponse(content=result)
 
 @app.get("/api/whatsapp/history")
-async def api_whatsapp_history():
+async def api_whatsapp_history(request: Request):
     """Get WhatsApp chat history."""
     phone = request.query_params.get("phone")
-    limit = request.query_params.get("limit", 20)
+    limit = request.query_params.get("limit", config.limits.DEFAULT_WHATSAPP_HISTORY_LIMIT)
     history = whatsapp.get_chat_history(phone=phone, limit=int(limit))
     return JSONResponse(content={"history": history})
 
@@ -1683,7 +1706,7 @@ async def api_desktop_volume_get():
 @app.post("/api/desktop/processes")
 async def api_desktop_processes(payload: dict = Body(...)):
     """Get running processes."""
-    limit = payload.get("limit", 10)
+    limit = payload.get("limit", config.limits.DEFAULT_PROCESS_LIMIT)
     result = desktop.get_processes(limit)
     return JSONResponse(content=result)
 
@@ -1785,7 +1808,7 @@ async def api_browser_bookmarks_search(payload: dict = Body(...)):
 @app.post("/api/browser/history")
 async def api_browser_history(payload: dict = Body(...)):
     """Get browsing history."""
-    limit = payload.get("limit", 20)
+    limit = payload.get("limit", config.limits.DEFAULT_BROWSER_HISTORY_LIMIT)
     result = browser.get_chrome_history(limit)
     return JSONResponse(content=result)
 
@@ -2054,7 +2077,7 @@ async def api_voice_engines():
 @app.post("/api/voice/record")
 async def api_voice_record(payload: dict = Body(...)):
     """Record audio from microphone."""
-    duration = payload.get("duration", 5)
+    duration = payload.get("duration", config.defaults.DEFAULT_VOICE_RECORD_DURATION)
     result = voice_input.record_audio(duration)
     return JSONResponse(content=result)
 
@@ -2062,15 +2085,15 @@ async def api_voice_record(payload: dict = Body(...)):
 async def api_voice_transcribe(payload: dict = Body(...)):
     """Convert audio to text."""
     audio_path = payload.get("audio_path", "")
-    language = payload.get("language", "ur")
+    language = payload.get("language", config.defaults.DEFAULT_VOICE_LANGUAGE)
     result = voice_input.speech_to_text(audio_path, language)
     return JSONResponse(content=result)
 
 @app.post("/api/voice/listen")
 async def api_voice_listen(payload: dict = Body(...)):
     """Record and transcribe in one step."""
-    duration = payload.get("duration", 5)
-    language = payload.get("language", "ur")
+    duration = payload.get("duration", config.defaults.DEFAULT_VOICE_RECORD_DURATION)
+    language = payload.get("language", config.defaults.DEFAULT_VOICE_LANGUAGE)
 
     # Record
     record_result = voice_input.record_audio(duration)
@@ -2241,13 +2264,13 @@ async def api_spotify_search(payload: dict = Body(...)):
 # ==========================================
 
 @app.get("/api/weather/current")
-async def api_weather_current(city: str = "Lahore"):
+async def api_weather_current(city: str = config.defaults.DEFAULT_CITY):
     """Get current weather."""
     result = weather.get_current(city)
     return JSONResponse(content=result)
 
 @app.get("/api/weather/forecast")
-async def api_weather_forecast(city: str = "Lahore", days: int = 5):
+async def api_weather_forecast(city: str = config.defaults.DEFAULT_CITY, days: int = 5):
     """Get weather forecast."""
     result = weather.get_forecast(city, days)
     return JSONResponse(content=result)
@@ -2257,7 +2280,7 @@ async def api_weather_forecast(city: str = "Lahore", days: int = 5):
 # ==========================================
 
 @app.get("/api/news/headlines")
-async def api_news_headlines(category: str = "general", country: str = "pk"):
+async def api_news_headlines(category: str = "general", country: str = config.defaults.DEFAULT_COUNTRY_CODE):
     """Get top headlines."""
     result = news.get_headlines(country, category)
     return JSONResponse(content=result)
@@ -2308,8 +2331,8 @@ async def api_maps_geocode(payload: dict = Body(...)):
 @app.post("/api/maps/nearby")
 async def api_maps_nearby(payload: dict = Body(...)):
     """Find nearby places."""
-    lat = payload.get("lat", 31.5204)
-    lng = payload.get("lng", 74.3587)
+    lat = payload.get("lat", config.defaults.DEFAULT_LATITUDE)
+    lng = payload.get("lng", config.defaults.DEFAULT_LONGITUDE)
     place_type = payload.get("type", "restaurant")
     result = maps.nearby_places(lat, lng, place_type)
     return JSONResponse(content=result)
@@ -2418,7 +2441,7 @@ async def api_chat_save(payload: dict = Body(...)):
     return JSONResponse(content=result)
 
 @app.get("/api/chat/history")
-async def api_chat_history(session_id: str = "default", limit: int = 50):
+async def api_chat_history(session_id: str = "default", limit: int = config.limits.DEFAULT_CHAT_HISTORY_LIMIT):
     result = chat_memory.get_history(session_id, limit)
     return JSONResponse(content=result)
 
@@ -2457,7 +2480,7 @@ async def api_voice_history_save(payload: dict = Body(...)):
     return JSONResponse(content=result)
 
 @app.get("/api/voice/history")
-async def api_voice_history(limit: int = 20):
+async def api_voice_history(limit: int = config.limits.DEFAULT_VOICE_HISTORY_LIMIT):
     result = voice_history.get_history(limit)
     return JSONResponse(content=result)
 
@@ -2641,7 +2664,7 @@ async def api_phone_app_usage():
     return JSONResponse(content=result)
 
 @app.get("/api/phone/calls")
-async def api_phone_calls(limit: int = 10):
+async def api_phone_calls(limit: int = config.limits.DEFAULT_CALL_LOG_LIMIT):
     result = call_log.get_recent_calls(limit)
     return JSONResponse(content=result)
 
@@ -2653,7 +2676,7 @@ async def api_phone_sms_send(payload: dict = Body(...)):
     return JSONResponse(content=result)
 
 @app.get("/api/phone/sms")
-async def api_phone_sms(limit: int = 10):
+async def api_phone_sms(limit: int = config.limits.DEFAULT_CALL_LOG_LIMIT):
     result = sms_automation.get_recent_sms(limit)
     return JSONResponse(content=result)
 
@@ -2663,7 +2686,7 @@ async def api_phone_battery():
     return JSONResponse(content=result)
 
 @app.get("/api/phone/photos")
-async def api_phone_photos(limit: int = 10):
+async def api_phone_photos(limit: int = config.limits.DEFAULT_PHOTO_LIMIT):
     result = photo_sync.get_recent_photos(limit)
     return JSONResponse(content=result)
 
@@ -2712,7 +2735,7 @@ async def local_ai_profile():
     return JSONResponse(content=local_ai.get_user_profile())
 
 @app.get("/api/local-ai/history")
-async def local_ai_history(limit: int = 20):
+async def local_ai_history(limit: int = config.limits.DEFAULT_HISTORY_LIMIT):
     return JSONResponse(content=local_ai.get_conversation_history(limit))
 
 @app.post("/api/local-ai/process")
@@ -2734,7 +2757,7 @@ async def local_ai_feedback(payload: dict = Body(...)):
 
 @app.post("/api/local-ai/set-name")
 async def local_ai_set_name(payload: dict = Body(...)):
-    name = payload.get("name", "Dost")
+    name = payload.get("name", config.defaults.DEFAULT_USER_NAME)
     local_ai.set_user_name(name)
     return JSONResponse(content={"success": True, "name": name})
 
@@ -2791,7 +2814,7 @@ async def training_stats():
 
 
 @app.get("/api/training/episodes")
-async def get_episodes(query: str = "", limit: int = 5):
+async def get_episodes(query: str = "", limit: int = config.limits.DEFAULT_EPISODES_LIMIT):
     """Return recent episodic memories, optionally filtered by query."""
     try:
         from agents.episodic_memory import episodic_memory
@@ -2817,4 +2840,4 @@ async def trigger_reward_training():
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=8000)
+    uvicorn.run(app, host="0.0.0.0", port=config.defaults.SERVER_PORT)

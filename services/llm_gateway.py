@@ -8,6 +8,8 @@ from typing import Optional, List, Dict, Any
 
 warnings.filterwarnings("ignore", message=".*automatic function calling.*")
 
+from services.config import config
+
 # Dynamic Backoff for API retries
 def calculate_backoff(retry_count: int, base_delay: float = 1.0, max_delay: float = 60.0) -> float:
     return min(max_delay, base_delay * (2 ** retry_count) + (time.time() % 0.1))
@@ -36,18 +38,13 @@ class LLMGateway:
         except Exception:
             pass
 
-        # Load API keys from environment variables
-        self.gemini_api_key = os.environ.get("GEMINI_API_KEY", "").strip()
-        self.groq_api_key = os.environ.get("GROQ_API_KEY", "").strip()
-        self.groq_models = [
-            'openai/gpt-oss-120b',
-            'openai/gpt-oss-20b',
-            'qwen/qwen3.8-27b',
-            'groq/compound-mini'
-        ]
-        self.openai_api_key = os.environ.get("OPENAI_API_KEY", "").strip()
+        # Load API keys from centralized config
+        self.gemini_api_key = config.api_keys.GEMINI_API_KEY
+        self.groq_api_key = config.api_keys.GROQ_API_KEY
+        self.groq_models = config.ai_models.GROQ_MODELS
+        self.openai_api_key = config.api_keys.OPENAI_API_KEY
         self.free_llm_api_key = os.environ.get("FREE_LLM_API_KEY", "").strip()
-        self.free_llm_base_url = os.environ.get("FREE_LLM_BASE_URL", "").strip()
+        self.free_llm_base_url = config.api_endpoints.FREE_LLM_BASE_URL
         self.free_llm_model = os.environ.get("FREE_LLM_MODEL", "auto").strip() or "auto"
         self._freellm_last_failed = 0.0
 
@@ -57,12 +54,7 @@ class LLMGateway:
             try:
                 from google import genai
                 self.gemini_client = genai.Client(api_key=self.gemini_api_key)
-                self.gemini_models = [
-                    'gemini-flash-lite-latest',
-                    'gemini-3.5-flash-lite',
-                    'gemini-3.7-flash',
-                    'gemini-2.5-flash'
-                ]
+                self.gemini_models = config.ai_models.GEMINI_MODELS
             except Exception as e:
                 print(f"Gemini client initialization error in LLMGateway: {e}")
                 self.gemini_client = None
@@ -87,9 +79,9 @@ class LLMGateway:
                         if "json" in prompt.lower():
                             req_payload["response_format"] = {"type": "json_object"}
 
-                        async with httpx.AsyncClient(timeout=6.0) as client:
+                        async with httpx.AsyncClient(timeout=config.timeouts.GROQ_API_TIMEOUT) as client:
                             res = await client.post(
-                                "https://api.groq.com/openai/v1/chat/completions",
+                                config.api_endpoints.GROQ_API_BASE_URL,
                                 headers={"Authorization": f"Bearer {self.groq_api_key}", "Content-Type": "application/json"},
                                 json=req_payload,
                             )
@@ -127,7 +119,12 @@ class LLMGateway:
                 if self.free_llm_api_key:
                     headers["Authorization"] = f"Bearer {self.free_llm_api_key}"
                 try:
-                    async with httpx.AsyncClient(timeout=httpx.Timeout(read=5.0, connect=0.15, write=3.0, pool=3.0)) as client:
+                    async with httpx.AsyncClient(timeout=httpx.Timeout(
+                        read=config.timeouts.FREELLM_TIMEOUT_READ,
+                        connect=config.timeouts.FREELLM_TIMEOUT_CONNECT,
+                        write=config.timeouts.FREELLM_TIMEOUT_WRITE,
+                        pool=config.timeouts.FREELLM_TIMEOUT_POOL
+                    )) as client:
                         res = await client.post(
                             endpoint,
                             headers=headers,
@@ -150,12 +147,12 @@ class LLMGateway:
             # 4. OpenAI (if key provided)
             if self.openai_api_key:
                 try:
-                    async with httpx.AsyncClient(timeout=10.0) as client:
+                    async with httpx.AsyncClient(timeout=config.timeouts.OPENAI_API_TIMEOUT) as client:
                         res = await client.post(
-                            "https://api.openai.com/v1/chat/completions",
+                            config.api_endpoints.OPENAI_API_BASE_URL,
                             headers={"Authorization": f"Bearer {self.openai_api_key}", "Content-Type": "application/json"},
                             json={
-                                "model": "gpt-4o-mini",
+                                "model": config.ai_models.OPENAI_MODEL,
                                 "messages": [{"role": "user", "content": prompt}],
                                 "temperature": temperature,
                                 "response_format": {"type": "json_object"}
@@ -195,12 +192,12 @@ class LLMGateway:
             import base64
             b64_img = base64.b64encode(image_bytes).decode('utf-8')
             try:
-                async with httpx.AsyncClient(timeout=20.0) as client:
+                async with httpx.AsyncClient(timeout=config.timeouts.OPENAI_VISION_TIMEOUT) as client:
                     res = await client.post(
-                        "https://api.openai.com/v1/chat/completions",
+                        config.api_endpoints.OPENAI_API_BASE_URL,
                         headers={"Authorization": f"Bearer {self.openai_api_key}", "Content-Type": "application/json"},
                         json={
-                            "model": "gpt-4o-mini",
+                            "model": config.ai_models.OPENAI_VISION_MODEL,
                             "messages": [
                                 {
                                     "role": "user",
@@ -210,7 +207,7 @@ class LLMGateway:
                                     ]
                                 }
                             ],
-                            "max_tokens": 1000
+                            "max_tokens": config.limits.OPENAI_VISION_MAX_TOKENS
                         },
                     )
                 if res.status_code == 200:
