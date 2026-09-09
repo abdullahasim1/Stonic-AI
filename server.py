@@ -2726,6 +2726,83 @@ async def local_ai_set_name(payload: dict = Body(...)):
     local_ai.set_user_name(name)
     return JSONResponse(content={"success": True, "name": name})
 
+
+# ── Stonic Training API (RLHF + Episodic Memory + Stats) ─────────────────────
+
+@app.post("/api/training/feedback")
+async def training_feedback(payload: dict = Body(...)):
+    """
+    RLHF feedback endpoint — called when user clicks 👍 ❤️ 👎 on a message.
+    payload: {query, response, feedback: "love"|"like"|"neutral"|"dislike"|"skip"}
+    """
+    try:
+        from services.reward_learner import reward_learner
+        query    = payload.get("query", "")
+        response = payload.get("response", "")
+        feedback = payload.get("feedback", "neutral")
+        reward_learner.record_feedback(query, response, feedback)
+        return JSONResponse(content={"success": True, "feedback": feedback})
+    except Exception as e:
+        return JSONResponse(content={"success": False, "error": str(e)}, status_code=500)
+
+
+@app.get("/api/training/stats")
+async def training_stats():
+    """Return stats from all training modules."""
+    result = {}
+    try:
+        from services.hallucination_guard import hallucination_guard
+        result["hallucination_guard"] = hallucination_guard.stats()
+    except Exception:
+        pass
+    try:
+        from services.calm_core import calm_core
+        result["calm_core"] = calm_core.stats()
+    except Exception:
+        pass
+    try:
+        from services.reward_learner import reward_learner
+        result["reward_learner"] = reward_learner.feedback_stats()
+    except Exception:
+        pass
+    try:
+        from agents.episodic_memory import episodic_memory
+        result["episodic_memory"] = episodic_memory.stats()
+    except Exception:
+        pass
+    try:
+        from services.consistency_engine import consistency_engine
+        result["consistency_engine"] = consistency_engine.stats()
+    except Exception:
+        pass
+    return JSONResponse(content=result)
+
+
+@app.get("/api/training/episodes")
+async def get_episodes(query: str = "", limit: int = 5):
+    """Return recent episodic memories, optionally filtered by query."""
+    try:
+        from agents.episodic_memory import episodic_memory
+        if query:
+            episodes = episodic_memory.recall(query, top_k=limit)
+        else:
+            episodes = episodic_memory.recall_recent(hours=72, limit=limit)
+        return JSONResponse(content={"episodes": episodes})
+    except Exception as e:
+        return JSONResponse(content={"episodes": [], "error": str(e)})
+
+
+@app.post("/api/training/reward-train")
+async def trigger_reward_training():
+    """Manually trigger RLHF reward model retraining."""
+    try:
+        from services.reward_learner import reward_learner
+        result = reward_learner.train(epochs=10)
+        return JSONResponse(content=result)
+    except Exception as e:
+        return JSONResponse(content={"trained": False, "error": str(e)}, status_code=500)
+
+
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run(app, host="0.0.0.0", port=8000)
