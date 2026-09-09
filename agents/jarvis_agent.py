@@ -38,6 +38,42 @@ from agents.soul_engine import soul_engine, init_soul_engine, get_soul_engine, M
 from agents.skill_registry import skill_registry
 from services.local_ai_service import local_ai
 
+# ── Stonic AI Training Modules (Phase 1-5) ───────────────────────────────────
+try:
+    from services.hallucination_guard import hallucination_guard
+    _HALLUCINATION_GUARD_ENABLED = True
+except Exception as _e:
+    _HALLUCINATION_GUARD_ENABLED = False
+    print(f"[Training] hallucination_guard not loaded: {_e}")
+
+try:
+    from services.calm_core import calm_core
+    _CALM_CORE_ENABLED = True
+except Exception as _e:
+    _CALM_CORE_ENABLED = False
+    print(f"[Training] calm_core not loaded: {_e}")
+
+try:
+    from agents.episodic_memory import episodic_memory
+    _EPISODIC_MEMORY_ENABLED = True
+except Exception as _e:
+    _EPISODIC_MEMORY_ENABLED = False
+    print(f"[Training] episodic_memory not loaded: {_e}")
+
+try:
+    from services.reward_learner import reward_learner
+    _REWARD_LEARNER_ENABLED = True
+except Exception as _e:
+    _REWARD_LEARNER_ENABLED = False
+    print(f"[Training] reward_learner not loaded: {_e}")
+
+try:
+    from services.consistency_engine import consistency_engine
+    _CONSISTENCY_ENGINE_ENABLED = True
+except Exception as _e:
+    _CONSISTENCY_ENGINE_ENABLED = False
+    print(f"[Training] consistency_engine not loaded: {_e}")
+
 # SQLite Database Path for additional persistence
 DB_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data")
 AGENT_DB_PATH = os.path.join(DB_DIR, "agent_persistence.db")
@@ -1124,6 +1160,16 @@ class JarvisAgent:
         except Exception:
             pass
 
+        # Episodic Memory: Time-anchored emotional episode recall
+        episodic_context = ""
+        try:
+            if _EPISODIC_MEMORY_ENABLED and current_query:
+                episodes = episodic_memory.recall(current_query, top_k=3, days_back=30)
+                if episodes:
+                    episodic_context = episodic_memory.format_for_prompt(episodes) + "\n"
+        except Exception:
+            pass
+
         # Skill Registry: Top skills context for prompt
         skill_context = ""
         try:
@@ -1231,6 +1277,7 @@ Living Memory About User (Learned Organically from Conversations & Bio-Data):
 {recalled_memory_block}
 {soul_context}
 {local_ai_context}
+{episodic_context}
 {skill_context}
 {vision_context}
 {speaker_directive}
@@ -1367,6 +1414,80 @@ CRITICAL: Return ONLY valid JSON."""
             params = parsed_action.get("params", {})
             initial_reply = parsed_action.get("reply", "")
             speech_text = parsed_action.get("speech_text")
+
+            # ── Stonic Training Pipeline (Phases 1-5) ────────────────────────
+            # Run on the raw JSON response string before any further processing
+            if raw_response and target_agent == "STONIC":
+
+                # Phase 2 — Calm Core: Remove panic phrases & dead responses
+                if _CALM_CORE_ENABLED:
+                    try:
+                        active_mood = getattr(self, 'current_emotion', 'Calm')
+                        raw_response = calm_core.process(raw_response, current_mood=active_mood)
+                    except Exception as _cc_err:
+                        print(f"[CalmCore] error: {_cc_err}")
+
+                # Phase 1 — Hallucination Guard: Confidence scoring & uncertainty injection
+                if _HALLUCINATION_GUARD_ENABLED:
+                    try:
+                        recalled_ctx = memory_db.search_relevant_context(command) or ""
+                        user_facts_dict = memory_db.get_all_facts() if hasattr(memory_db, 'get_all_facts') else {}
+                        raw_response, _hg_score, _hg_modified = hallucination_guard.guard(
+                            query=command,
+                            response=raw_response,
+                            memory_context=recalled_ctx,
+                            user_facts=user_facts_dict,
+                            language="roman_urdu",
+                        )
+                        if _hg_modified:
+                            print(f"[HallucinationGuard] Response softened (confidence={_hg_score:.2f})")
+                    except Exception as _hg_err:
+                        print(f"[HallucinationGuard] error: {_hg_err}")
+
+                # Phase 5 — Consistency Engine: Check for contradictions
+                if _CONSISTENCY_ENGINE_ENABLED:
+                    try:
+                        user_known_facts = memory_db.get_all_facts() if hasattr(memory_db, 'get_all_facts') else {}
+                        raw_response, _ce_fixed = consistency_engine.check_and_fix(
+                            query=command,
+                            response=raw_response,
+                            memory_facts=user_known_facts,
+                        )
+                        if _ce_fixed:
+                            print(f"[ConsistencyEngine] Contradiction corrected")
+                    except Exception as _ce_err:
+                        print(f"[ConsistencyEngine] error: {_ce_err}")
+
+                # Re-parse after training pipeline modifications
+                try:
+                    if '{' in raw_response:
+                        json_str = raw_response[raw_response.index('{'):raw_response.rindex('}') + 1]
+                        _reparsed = json.loads(json_str)
+                        parsed_action.update(_reparsed)
+                        initial_reply = parsed_action.get("reply", initial_reply)
+                        speech_text   = parsed_action.get("speech_text", speech_text)
+                except Exception:
+                    pass  # Keep original parsed_action if re-parse fails
+
+            # Phase 3 — Episodic Memory: Record this turn as an episode
+            if _EPISODIC_MEMORY_ENABLED:
+                try:
+                    _ep_emotion = parsed_action.get("emotion", getattr(self, 'current_emotion', 'neutral')).lower()
+                    asyncio.create_task(asyncio.coroutine(lambda: episodic_memory.record(
+                        user_text=command,
+                        stonic_reply=initial_reply[:300] if initial_reply else "",
+                        emotion=_ep_emotion,
+                    ))()) if False else None  # async-safe fire-and-forget below
+                    episodic_memory.record(
+                        user_text=command,
+                        stonic_reply=initial_reply[:300] if initial_reply else "",
+                        emotion=_ep_emotion,
+                    )
+                except Exception as _em_err:
+                    pass  # Non-blocking
+            # ── End Training Pipeline ──────────────────────────────────────
+
+
 
             # If tool executed shifts agent domain and no explicit name was provided, adjust target agent
             if not any(re.search(rf"\b({name}|@{name})\b", command.lower()) for name in ["bob", "carol", "dave", "alice"]):
@@ -2006,12 +2127,13 @@ Return JSON with two keys:
         # Guaranteed cleanup: never allow raw JSON string to be streamed
         final_response = self._extract_clean_reply(final_response) or final_response
 
-        # Word-by-word streaming yield
-        words = final_response.split(" ")
-        for i, word in enumerate(words):
-            chunk = word + (" " if i < len(words) - 1 else "")
-            yield {"type": "token", "delta": chunk}
-            await asyncio.sleep(0.002)
+        # Word-by-word streaming yield for terminal sub-agents; for STONIC, speech-sync handles it in sync with voice
+        if target_agent.upper() != "STONIC":
+            words = final_response.split(" ")
+            for i, word in enumerate(words):
+                chunk = word + (" " if i < len(words) - 1 else "")
+                yield {"type": "token", "delta": chunk}
+                await asyncio.sleep(0.002)
 
         duration = time.time() - start_time
         if target_agent in self.sub_agents:

@@ -781,7 +781,9 @@ class TTSEngine:
             from google import genai
             from google.genai import types
 
-            client = genai.Client(api_key=api_key)
+            if not hasattr(cls, "_gemini_client") or cls._gemini_client is None:
+                cls._gemini_client = genai.Client(api_key=api_key)
+            client = cls._gemini_client
             model = "gemini-2.5-flash-native-audio-preview-12-2025"
 
             # Map emotion to tone instruction
@@ -831,7 +833,7 @@ class TTSEngine:
                             break
 
             word_count = len(text.split())
-            stream_timeout = max(35.0, word_count * 1.8 + 15.0)
+            stream_timeout = min(16.0, max(8.0, word_count * 0.4 + 6.0))
             await asyncio.wait_for(_connect_and_stream(), timeout=stream_timeout)
 
             if chunks:

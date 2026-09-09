@@ -580,14 +580,9 @@ export function setupSpeechSyncMessage(fullResponse, agent = "STONIC") {
     contentEl = msgCard.querySelector(".stream-text");
   }
 
-  // Show preparing voice indicator
+  // ── Speech-Synchronized Word-by-Word Typing ───────────────────────────────
   if (contentEl) {
-    contentEl.innerHTML = `
-      <span class="speech-sync-indicator">
-        <i class="fas fa-wave-square pulse" style="color:var(--neon-cyan); margin-right:6px;"></i>
-        <span>Preparing voice response...</span>
-      </span>
-    `;
+    contentEl.innerHTML = '<span class="speech-cursor"></span>';
   }
 
   const words = cleanResponse.split(/(\s+)/);
@@ -598,6 +593,7 @@ export function setupSpeechSyncMessage(fullResponse, agent = "STONIC") {
   const revealAll = () => {
     if (isRevealed) return;
     isRevealed = true;
+    if (safetyTimer) clearTimeout(safetyTimer);
     if (intervalId) {
       clearInterval(intervalId);
       intervalId = null;
@@ -617,19 +613,108 @@ export function setupSpeechSyncMessage(fullResponse, agent = "STONIC") {
     if (targetStream) {
       targetStream.scrollTop = targetStream.scrollHeight;
     }
+
+    // ── RLHF Feedback Buttons (👍 ❤️ 👎) — only for STONIC responses ──────
+    if (msgCard && (resolvedAgent === "STONIC" || resolvedAgent === "stonic")) {
+      const feedbackBar = document.createElement("div");
+      feedbackBar.className = "rlhf-feedback-bar";
+      feedbackBar.style.cssText = `
+        display: flex; gap: 6px; margin-top: 6px; margin-left: 48px;
+        opacity: 0.7; transition: opacity 0.2s;
+      `;
+      feedbackBar.addEventListener(
+        "mouseenter",
+        () => (feedbackBar.style.opacity = "1"),
+      );
+      feedbackBar.addEventListener(
+        "mouseleave",
+        () => (feedbackBar.style.opacity = "0.7"),
+      );
+
+      const feedbackOptions = [
+        { emoji: "❤️", value: "love", title: "Perfect response!" },
+        { emoji: "👍", value: "like", title: "Good response" },
+        { emoji: "👎", value: "dislike", title: "Not great" },
+      ];
+
+      const lastUserMsg = (() => {
+        const msgs = targetStream
+          ? targetStream.querySelectorAll(".msg-user")
+          : [];
+        return msgs.length
+          ? msgs[msgs.length - 1]
+              ?.querySelector(".msg-text")
+              ?.textContent?.trim() || ""
+          : "";
+      })();
+      const responseText = cleanResponse;
+
+      feedbackOptions.forEach(({ emoji, value, title }) => {
+        const btn = document.createElement("button");
+        btn.textContent = emoji;
+        btn.title = title;
+        btn.style.cssText = `
+          background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12);
+          border-radius: 12px; padding: 2px 8px; cursor: pointer; font-size: 14px;
+          color: #fff; transition: background 0.15s, transform 0.1s;
+        `;
+        btn.addEventListener(
+          "mouseenter",
+          () => (btn.style.background = "rgba(255,255,255,0.15)"),
+        );
+        btn.addEventListener(
+          "mouseleave",
+          () => (btn.style.background = "rgba(255,255,255,0.05)"),
+        );
+        btn.addEventListener("click", async () => {
+          feedbackBar.querySelectorAll("button").forEach((b) => {
+            b.style.background = "rgba(255,255,255,0.05)";
+            b.style.transform = "scale(1)";
+          });
+          btn.style.background =
+            value === "love"
+              ? "rgba(255,60,90,0.35)"
+              : value === "like"
+                ? "rgba(0,200,100,0.3)"
+                : "rgba(255,80,80,0.3)";
+          btn.style.transform = "scale(1.2)";
+          try {
+            await fetch("/api/training/feedback", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                query: lastUserMsg,
+                response: responseText,
+                feedback: value,
+              }),
+            });
+          } catch (e) {
+            console.warn("[RLHF] Feedback post failed:", e);
+          }
+        });
+        feedbackBar.appendChild(btn);
+      });
+
+      if (msgCard.parentNode) {
+        msgCard.parentNode.insertBefore(feedbackBar, msgCard.nextSibling);
+      } else if (targetStream) {
+        targetStream.appendChild(feedbackBar);
+      }
+    }
+    // ── End RLHF Buttons ─────────────────────────────────────────────────────
+
     if (activeSpeechSyncController === controller) {
       activeSpeechSyncController = null;
     }
   };
 
-  // Safety fallback after 12s in case audio fails or is blocked
-  const safetyTimer = setTimeout(() => {
-    revealAll();
-  }, 12000);
-
   const revealWordByWord = (durationMs) => {
     if (isRevealed) return;
-    clearTimeout(safetyTimer);
+    if (safetyTimer) clearTimeout(safetyTimer);
+    if (intervalId) {
+      clearInterval(intervalId);
+      intervalId = null;
+    }
     if (contentEl) {
       contentEl.innerHTML = '<span class="speech-cursor"></span>';
     }
@@ -644,10 +729,11 @@ export function setupSpeechSyncMessage(fullResponse, agent = "STONIC") {
         : tokenCount * 220;
     const intervalMs = Math.max(
       35,
-      Math.min(260, Math.round(targetDuration / Math.max(1, words.length))),
+      Math.min(300, Math.round(targetDuration / Math.max(1, words.length))),
     );
 
     let displayedText = "";
+    currentWordIdx = 0;
     intervalId = setInterval(() => {
       if (currentWordIdx >= words.length) {
         clearInterval(intervalId);
@@ -667,6 +753,13 @@ export function setupSpeechSyncMessage(fullResponse, agent = "STONIC") {
       }
     }, intervalMs);
   };
+
+  // Safety fallback: if audio doesn't start within 3s, type naturally
+  const safetyTimer = setTimeout(() => {
+    if (!isRevealed && currentWordIdx === 0) {
+      revealWordByWord();
+    }
+  }, 3000);
 
   const controller = {
     revealWordByWord,
