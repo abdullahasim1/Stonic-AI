@@ -190,7 +190,6 @@ export function handleServerMessage(data, callbacks = {}) {
 
     if (data.delegated_agent) {
       triggerAgentVictory(data.delegated_agent);
-      // Post victory & completion summary to the delegated agent's stream
       appendChatMessage(
         data.delegated_agent,
         `✅ **[TASK COMPLETED & REPORTED TO STONIC]**\nFinished: *${data.command || "directive"}*\nTool: \`${data.tool || "automated"}\` (Duration: ${data.duration || 0}s)`,
@@ -205,19 +204,26 @@ export function handleServerMessage(data, callbacks = {}) {
       updateEmotionIndicator(data.emotion);
     }
 
+    // INSTANT RESPONSE: Show text immediately, audio comes later via audio_chunk
     if (callbacks.onSpeakVoice) {
-      const preloaded = data.audio_base64
-        ? { audio_base64: data.audio_base64, mime_type: data.mime_type }
-        : null;
-      callbacks.onSpeakVoice(
-        cleanText,
-        targetAgent,
-        null,
-        data.emotion,
-        syncController,
-        data.speech_text,
-        preloaded,
-      );
+      if (data.audio_pending) {
+        // Audio is being generated in background - show text, store sync controller for later
+        state._pendingAudioSync = syncController;
+        state._pendingAudioTarget = targetAgent;
+        state._pendingAudioText = cleanText;
+        state._pendingAudioCallbacks = callbacks;
+        state._pendingAudioEmotion = data.emotion;
+        state._pendingAudioSpeechText = data.speech_text;
+        // Reveal text immediately without waiting for audio
+        if (syncController) syncController.revealAll();
+      } else if (data.audio_base64) {
+        // Audio already available (non-stonic or fallback)
+        const preloaded = { audio_base64: data.audio_base64, mime_type: data.mime_type };
+        callbacks.onSpeakVoice(cleanText, targetAgent, null, data.emotion, syncController, data.speech_text, preloaded);
+      } else {
+        // No audio at all - just reveal text
+        if (syncController) syncController.revealAll();
+      }
     } else if (syncController) {
       syncController.revealAll();
     }
@@ -233,6 +239,33 @@ export function handleServerMessage(data, callbacks = {}) {
           (data.response.length > 55 ? "..." : ""),
       );
     }
+  } else if (data.type === "audio_chunk") {
+    // AUDIO READY: Play immediately when TTS completes in background
+    const preloaded = {
+      audio_base64: data.audio_base64,
+      mime_type: data.mime_type
+    };
+    const targetAgent = data.agent || "STONIC";
+
+    if (state._pendingAudioCallbacks && state._pendingAudioCallbacks.onSpeakVoice) {
+      // Play audio with pending sync controller
+      state._pendingAudioCallbacks.onSpeakVoice(
+        state._pendingAudioText,
+        targetAgent,
+        null,
+        state._pendingAudioEmotion || data.emotion,
+        state._pendingAudioSync,
+        state._pendingAudioSpeechText,
+        preloaded
+      );
+    }
+    // Clear pending state
+    state._pendingAudioSync = null;
+    state._pendingAudioTarget = null;
+    state._pendingAudioText = null;
+    state._pendingAudioCallbacks = null;
+    state._pendingAudioEmotion = null;
+    state._pendingAudioSpeechText = null;
   } else if (data.type === "proactive_alert") {
     playSciFiSound("sentry_alert");
     appendChatMessage(

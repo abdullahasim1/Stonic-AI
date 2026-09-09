@@ -30,6 +30,13 @@ export const state = {
   sfxEnabled: localStorage.getItem("jarvis_sfx_enabled") !== "false",
   activeConsoleTab: "voice",
   selectedAgent: "ALICE",
+  // Streaming TTS: pending audio state
+  _pendingAudioSync: null,
+  _pendingAudioTarget: null,
+  _pendingAudioText: null,
+  _pendingAudioCallbacks: null,
+  _pendingAudioEmotion: null,
+  _pendingAudioSpeechText: null,
 };
 
 // --- Web Audio API (Futuristic Sci-Fi Sound FX) ---
