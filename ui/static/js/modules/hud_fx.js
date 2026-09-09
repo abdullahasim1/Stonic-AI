@@ -389,7 +389,7 @@ function initRipples() {
 // ─────────────────────────────────────────────────────────────────────────────
 
 export function initHudFx() {
-  // Waveform — attach below the mic/voice area if a container exists
+  // Waveform — place INSIDE the Stonic terminal card, right above the input bar
   const waveHost =
     document.getElementById("stonic-wave-host") ||
     (() => {
@@ -400,12 +400,24 @@ export function initHudFx() {
       const canvas = document.createElement("canvas");
       canvas.id = "stonic-voice-wave";
       host.appendChild(canvas);
-      // Insert into the Stonic core panel (companion view) if present
-      const corePanel =
-        document.querySelector(".stonic-core-panel") ||
-        document.querySelector(".companion-core") ||
-        document.querySelector(".panel-center");
-      (corePanel || document.body).prepend(host);
+
+      // Best spot: directly above the command input bar (always visible context)
+      const inputBar = document.querySelector(".command-input-bar.voice-input-bar");
+      if (inputBar && inputBar.parentElement) {
+        inputBar.parentElement.insertBefore(host, inputBar);
+      } else {
+        // Fallback: inside the terminal card, at the end (before input area)
+        const terminal =
+          document.querySelector(".hud-card.terminal-card") ||
+          document.querySelector("#view-stonic-console")?.parentElement;
+        if (terminal) {
+          terminal.appendChild(host);
+        } else {
+          // Last resort: hidden — never overlay the body
+          host.style.display = "none";
+          document.body.appendChild(host);
+        }
+      }
       return host;
     })();
 
@@ -418,22 +430,33 @@ export function initHudFx() {
   // Confirmation card
   ConfirmationCard.init();
 
-  // Action timeline — inject into tactical/side panel if timeline container absent
+  // Action timeline — inject inside the terminal card (above console views)
   let timelineEl = document.getElementById("action-timeline");
   if (!timelineEl) {
     const wrap = document.createElement("div");
     wrap.id = "action-timeline-wrap";
+    wrap.style.cssText = "padding:8px 10px;";
     wrap.innerHTML = `
       <div style="font-family:'Chakra Petch',sans-serif;font-size:12px;letter-spacing:.1em;color:var(--neon-cyan,#00f0ff);margin-bottom:8px;text-transform:uppercase;">
         <i class="fas fa-bolt"></i> Action Replay
       </div>
       <div class="action-timeline" id="action-timeline"></div>
     `;
-    const host =
-      document.querySelector(".panel-right") ||
-      document.querySelector(".panel-left") ||
-      document.querySelector(".stonic-window-frame");
-    host?.prepend(wrap);
+
+    // Insert inside the Stonic terminal card, before the console view container
+    const consoleView = document.querySelector(
+      "#view-stonic-console, .console-view-container.active-view"
+    );
+    const terminalCard = document.querySelector(".hud-card.terminal-card");
+    if (consoleView && consoleView.parentElement) {
+      consoleView.parentElement.insertBefore(wrap, consoleView);
+    } else if (terminalCard) {
+      terminalCard.insertBefore(wrap, terminalCard.firstChild);
+    } else {
+      // No safe host found — don't render (avoid overlaying the app)
+      wrap.style.display = "none";
+      document.body.appendChild(wrap);
+    }
     timelineEl = document.getElementById("action-timeline");
   }
   ActionTimeline.init(timelineEl);
