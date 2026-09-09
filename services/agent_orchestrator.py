@@ -261,8 +261,9 @@ class AgentOrchestrator:
                     situation="llm_connection_failed",
                     context="tool orchestration loop",
                     emotion="stressed",
-                    fallback_static="Connection issue — retry needed.",
                 )
+                if not reply:
+                    reply = "[LLM unreachable — orchestrator]"
                 return {"reply": reply, "actions": actions_log, "success": False}
 
             choice = (resp.get("choices") or [{}])[0]
@@ -278,8 +279,9 @@ class AgentOrchestrator:
                         situation=situation,
                         context=f"{len(actions_log)} tool(s) executed for: {user_command[:80]}",
                         emotion="happy" if actions_log else "neutral",
-                        fallback_static="Done." if actions_log else "Awaiting input.",
                     )
+                    if not reply:
+                        reply = f"[LLM returned empty — {len(actions_log)} action(s) done]"
                 # Learn: store dynamic replies so adaptive engine grows variety
                 self._learn_reply(user_command, reply, actions_log)
                 return {"reply": reply, "actions": actions_log, "success": True}
@@ -353,8 +355,9 @@ class AgentOrchestrator:
             situation="max_steps_reached",
             context=f"stopped after {max_steps} steps on: {user_command[:80]}",
             emotion="calm",
-            fallback_static="Paused at step limit.",
         )
+        if not reply:
+            reply = f"[LLM unavailable — stopped at {max_steps} steps]"
         return {"reply": reply, "actions": actions_log, "success": True}
 
 

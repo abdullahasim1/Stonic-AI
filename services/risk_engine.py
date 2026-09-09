@@ -110,20 +110,19 @@ class RiskTierEngine:
         else:
             data_part = f"Action: {tool_name}. Confirm?"
 
-        # ── Warmth part: adaptive (learned variety, never hardcoded) ──────
+        # ── Warmth part: pure LLM (no static, no adaptive retrieval) ────────
         warmth = ""
         try:
             from services.reply_engine import reply_engine
-            warmth = reply_engine._sync_fast(
+            warmth = reply_engine.generate_sync(
                 situation="confirmation_greeting",
                 context=tool_name,
                 emotion="calm",
-                fallback_static="",  # empty — no static personality text
             )
         except Exception:
             pass
 
-        # No warmth generated yet → plain data question (safe, still fine)
+        # No warmth generated → plain data question (safe, still fine)
         if not warmth or len(warmth.strip()) < 3:
             return data_part
         return f"{warmth.strip()} {data_part}"

@@ -190,10 +190,10 @@ class VisionVerifyLoop:
 
     def phrase_verdict(self, verdict: Dict[str, Any], tool_name: str) -> str:
         """
-        Turn a verdict into a Stonic-style confirmation line.
+        Turn a verdict into a Stonic-style confirmation line — LLM-only.
 
-        Structure: visual FACT (from vision model) stays verbatim — only the
-        framing is generated dynamically via the adaptive/LLM chain.
+        Visual FACT (from vision model) stays verbatim; framing generated
+        live by the LLM. Returns fact-only line if LLM unavailable.
         """
         if verdict.get("verified") is None:
             return ""
@@ -206,23 +206,22 @@ class VisionVerifyLoop:
             + (f"; suggestion: {next_step}" if next_step else "")
         )
 
-        # Fast path: adaptive (sync, no LLM call in hot loop)
-        framing = reply_engine._sync_fast(
+        framing = reply_engine.generate_sync(
             situation=situation,
             context=context,
             emotion="happy" if verdict.get("verified") else "empathetic",
-            fallback_static="",  # no hardcoded personality text
         )
+
+        # LLM-generated warm framing
         if framing and len(framing.strip()) >= 4:
             return framing.strip()
 
-        # Async chain used by callers that can await — this sync method
-        # returns fact-only line so the reply is still honest & dynamic data
+        # LLM unavailable — facts only, no canned warmth
         if verdict.get("verified"):
-            return f"Verified ✓ {seen}" if seen else "Verified ✓"
-        parts = [f"Not verified: {seen or tool_name}"]
+            return f"[Verified] {seen}" if seen else "[Verified]"
+        parts = [f"[Not verified] {seen or tool_name}"]
         if next_step:
-            parts.append(f"Suggestion: {next_step}")
+            parts.append(f"[Suggestion] {next_step}")
         return " | ".join(parts)
 
     # ==========================================================================

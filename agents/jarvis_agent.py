@@ -1826,16 +1826,18 @@ Return JSON with two keys:
                         situation=situation,
                         context=f"tool={resolution['tool']} output={str(tool_result.get('output', tool_result.get('error', '')))[:120]}",
                         emotion="happy" if tool_result.get("success") else "empathetic",
-                        fallback_static="Done." if tool_result.get("success") else "Failed — retry.",
                     )
+                    if not reply:
+                        reply = f"[LLM unavailable — {resolution['tool']} {'done' if tool_result.get('success') else 'failed'}]"
                     return self._wrap_stonic_response(reply, "Happy" if tool_result.get("success") else "Stressed")
                 else:
                     reply = await reply_engine.generate(
                         situation="user_declined_action",
                         context=f"declined: {resolution.get('tool', '')}",
                         emotion="calm",
-                        fallback_static="Cancelled.",
                     )
+                    if not reply:
+                        reply = "[LLM unavailable — action cancelled]"
                     return self._wrap_stonic_response(reply, "Calm")
             # Not a yes/no answer → treat as a new command
 
@@ -1917,16 +1919,18 @@ Return JSON with two keys:
         }
 
     def _system_control_disabled_reply(self, command: str) -> Dict[str, Any]:
-        # Dynamic via adaptive/LLM chain — no hardcoded line
+        # LLM-generated (async path used by process_system_command); sync caller gets marker
+        reply = None
         try:
             reply = reply_engine._sync_fast(
                 situation="system_module_not_loaded",
                 context="system control stack",
                 emotion="calm",
-                fallback_static="Module not loaded — restart required.",
             )
         except Exception:
-            reply = "Module load nahi hua — restart karo."
+            reply = None
+        if not reply:
+            reply = "[LLM unavailable — system control module not loaded]"
         return self._wrap_stonic_response(reply, "Calm")
 
     def _looks_like_system_command(self, command: str) -> bool:
