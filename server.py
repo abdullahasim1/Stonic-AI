@@ -45,6 +45,16 @@ from services.super_features import (
 )
 from services.local_ai_service import local_ai
 
+# Full system-control stack (function calling + risk tiers + wake word + vision)
+from services.tool_registry import tool_registry
+from services.voice_command_engine import voice_command_engine
+from agents.jarvis_agent import (
+    JarvisAgent,
+    _SYSTEM_CONTROL_ENABLED as SYSCTRL_ENABLED,
+    _VOICE_COMMAND_ENABLED as VOICECMD_ENABLED,
+    _VISION_VERIFY_ENABLED as VISIONVERIFY_ENABLED,
+)
+
 # ==========================================
 # SECURITY: API Key Authentication Middleware
 # ==========================================
@@ -2134,6 +2144,90 @@ async def api_voice_stop_listener():
     """Stop continuous voice listener."""
     result = voice_input.stop_desktop_listener()
     return JSONResponse(content=result)
+
+
+# ==========================================
+# SYSTEM CONTROL ENDPOINTS (function calling + risk tiers + wake word + vision)
+# ==========================================
+
+@app.get("/api/system-control/tools")
+async def api_system_control_tools():
+    """List all tools available for LLM function calling."""
+    from services.tool_registry import tool_registry
+    return JSONResponse(content=tool_registry.get_stats())
+
+@app.get("/api/system-control/status")
+async def api_system_control_status():
+    """Status of the full system-control stack."""
+    from services.risk_engine import risk_engine
+    from services.vision_verify import vision_verify
+    return JSONResponse(content={
+        "orchestrator_enabled": SYSCTRL_ENABLED,
+        "voice_command_enabled": VOICECMD_ENABLED,
+        "vision_verify_enabled": VISIONVERIFY_ENABLED,
+        "voice_engine": voice_command_engine.get_status() if VOICECMD_ENABLED else None,
+        "risk_engine": risk_engine.get_status(),
+        "vision_verify": vision_verify.get_status() if VISIONVERIFY_ENABLED else None,
+        "tools": tool_registry.get_stats(),
+    })
+
+@app.post("/api/voice-command/start")
+async def api_voice_command_start():
+    """Start always-listening wake word engine ('Hey Stonic' / 'Suno')."""
+    if not VOICECMD_ENABLED:
+        return JSONResponse(content={"success": False, "error": "Voice command engine not loaded"})
+
+    jarvis = agent
+
+    async def on_voice_command(transcript: str):
+        """Voice transcript → system control → Stonic speaks the result."""
+        try:
+            result = await jarvis.execute_command(transcript)
+            reply = result.get("response", "")
+            if reply and jarvis.ws_manager:
+                await jarvis.ws_manager.broadcast(json.dumps({
+                    "type": "voice_command_result",
+                    "transcript": transcript,
+                    "reply": reply,
+                }))
+        except Exception as e:
+            print(f"[VoiceCommand] execution failed: {e}")
+
+    result = voice_command_engine.start(on_voice_command)
+    return JSONResponse(content=result)
+
+@app.post("/api/voice-command/stop")
+async def api_voice_command_stop():
+    """Stop always-listening voice command engine."""
+    result = voice_command_engine.stop()
+    return JSONResponse(content=result)
+
+@app.get("/api/voice-command/status")
+async def api_voice_command_status():
+    """Voice command engine status."""
+    return JSONResponse(content=voice_command_engine.get_status())
+
+@app.post("/api/voice-command/download-vosk")
+async def api_voice_command_download_vosk():
+    """Download the small Vosk wake-word model (~40MB)."""
+    result = await asyncio.to_thread(voice_command_engine.download_vosk_model)
+    return JSONResponse(content=result)
+
+@app.post("/api/system-command")
+async def api_system_command(payload: dict = Body(...)):
+    """Execute a system-control command via the orchestrator (text entry point)."""
+    command = payload.get("command", "").strip()
+    if not command:
+        return JSONResponse(content={"success": False, "error": "Empty command"})
+    jarvis = agent
+    result = await jarvis.process_system_command(command)
+    return JSONResponse(content=result if result else {"success": False, "error": "Not a system command"})
+
+@app.get("/api/system-command/confirmation")
+async def api_system_command_confirmation():
+    """Get pending risk-tier confirmation (if Stonic asked 'karun?' and is waiting)."""
+    from services.risk_engine import risk_engine
+    return JSONResponse(content=risk_engine.get_status())
 
 # ==========================================
 # 1. GMAIL API ENDPOINTS

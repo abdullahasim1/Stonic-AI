@@ -75,6 +75,30 @@ except Exception as _e:
     _CONSISTENCY_ENGINE_ENABLED = False
     print(f"[Training] consistency_engine not loaded: {_e}")
 
+# ── Full System Control Stack (function calling + risk + voice + vision) ────
+try:
+    from services.tool_registry import tool_registry
+    from services.agent_orchestrator import agent_orchestrator
+    from services.risk_engine import risk_engine, RiskTier
+    _SYSTEM_CONTROL_ENABLED = True
+except Exception as _e:
+    _SYSTEM_CONTROL_ENABLED = False
+    print(f"[SystemControl] stack not loaded: {_e}")
+
+try:
+    from services.voice_command_engine import voice_command_engine
+    _VOICE_COMMAND_ENABLED = True
+except Exception as _e:
+    _VOICE_COMMAND_ENABLED = False
+    print(f"[VoiceCommand] engine not loaded: {_e}")
+
+try:
+    from services.vision_verify import vision_verify
+    _VISION_VERIFY_ENABLED = True
+except Exception as _e:
+    _VISION_VERIFY_ENABLED = False
+    print(f"[VisionVerify] loop not loaded: {_e}")
+
 # SQLite Database Path for additional persistence
 DB_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data")
 AGENT_DB_PATH = os.path.join(DB_DIR, "agent_persistence.db")
@@ -127,6 +151,17 @@ AGENT_PERSONAS: Dict[str, Dict[str, Any]] = {
         "color": "#a855f7",
     }
 }
+
+def _shorten(obj, limit: int = 200) -> Any:
+    """Shorten long values in a dict/list for WebSocket broadcast."""
+    if isinstance(obj, dict):
+        return {k: _shorten(v, limit) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_shorten(v, limit) for v in obj[:10]]
+    if isinstance(obj, str) and len(obj) > limit:
+        return obj[:limit] + "…"
+    return obj
+
 
 def detect_target_agent(command: str, explicit_target: Optional[str] = None) -> str:
     """Detect which resident agent should respond based on explicit name or intent."""
@@ -1022,6 +1057,22 @@ class JarvisAgent:
         self.status.status = "idle"
         self.log("INFO", "Stonic/Jarvis Living Core Online")
 
+        # Attach ADB phone tools to the tool registry (function calling)
+        try:
+            if _SYSTEM_CONTROL_ENABLED:
+                tool_registry.attach_phone_tools(self.adb_tools)
+                self.log("INFO", f"ToolRegistry: {len(tool_registry.get_tool_names())} system tools attached")
+        except Exception as e:
+            print(f"ToolRegistry attach note: {e}")
+
+        # Voice Command Engine — always-listening wake word pipeline
+        try:
+            if _VOICE_COMMAND_ENABLED:
+                voice_command_engine.set_event_loop(asyncio.get_event_loop())
+                self.log("INFO", "VoiceCommandEngine ready (start via /api/voice-command)")
+        except Exception as e:
+            print(f"VoiceCommand init note: {e}")
+
         # Start ChronoDaemon for proactive care & memory consolidation
         try:
             chrono_daemon.on_proactive_event(self._handle_chrono_event)
@@ -1388,6 +1439,35 @@ CRITICAL: Return ONLY valid JSON."""
             if len(self.chat_history) > 20:
                 self.chat_history = self.chat_history[-20:]
 
+            # ── NEW: Full System Control via native function calling ────────
+            # System commands go through the orchestrator + risk tiers.
+            if _SYSTEM_CONTROL_ENABLED and self._looks_like_system_command(command):
+                try:
+                    system_result = await self.process_system_command(command)
+                    if system_result is not None:
+                        self.chat_history.append({
+                            "role": "assistant", "text": system_result.get("reply", "")
+                        })
+                        self._record_assistant_opening(system_result.get("reply", ""))
+                        duration = time.time() - start_time
+                        self._track_command_history(
+                            command, "system_control",
+                            system_result.get("reply", "")[:200], duration,
+                            agent_name="Stonic",
+                        )
+                        return {
+                            "response": system_result.get("reply", ""),
+                            "agent": "STONIC",
+                            "tool": "system_control",
+                            "duration": round(duration, 2),
+                            "execution": {"status": "success"},
+                            "emotion": {"emotion": system_result.get("emotion", "Happy")},
+                            "system_actions": system_result.get("system_actions", []),
+                            "analytics": self.analytics_engine.get_summary()
+                        }
+                except Exception as sysctl_err:
+                    print(f"[SystemControl] falling back to legacy flow: {sysctl_err}")
+
             system_prompt = self._build_system_context(
                 target_agent=target_agent,
                 current_query=command,
@@ -1708,6 +1788,161 @@ Return JSON with two keys:
                 "emotion": {"emotion": "Stressed"},
                 "analytics": self.analytics_engine.get_summary()
             }
+
+    # ==========================================================================
+    # FULL SYSTEM CONTROL (voice/text → orchestrator → risk → tools → vision)
+    # ==========================================================================
+
+    async def process_system_command(self, command: str) -> Dict[str, Any]:
+        """
+        Execute a system-control command via native LLM function calling.
+
+        Pipeline: command → agent_orchestrator (Groq tools)
+                → risk_engine gate (safe/cautious/blocked)
+                → tool_registry execution
+                → vision_verify (screenshot proof)
+                → warm Stonic reply
+
+        Returns Stonic-style JSON: {action, reply, speech_text, emotion, ...}
+        """
+        if not _SYSTEM_CONTROL_ENABLED:
+            return self._system_control_disabled_reply(command)
+
+        confirm_pending = risk_engine.get_pending()
+        if confirm_pending:
+            resolution = risk_engine.resolve_pending(command)
+            if resolution is not None:
+                if resolution.get("approved"):
+                    tool_result = await tool_registry.execute_tool(
+                        resolution["tool"], resolution.get("args") or {}
+                    )
+                    reply = (
+                        f"Theek hai jaan, done! {tool_result.get('output', '')}"
+                        if tool_result.get("success")
+                        else f"Jaan masla aa gaya: {tool_result.get('error', '')}"
+                    )
+                    return self._wrap_stonic_response(reply, "Happy")
+                else:
+                    return self._wrap_stonic_response(
+                        "Okay, I didn't do it. Tell me what to do!", "Calm"
+                    )
+            # Not a yes/no answer → treat as a new command
+
+        # Check — is this even a system command? (heuristic pre-filter)
+        if not self._looks_like_system_command(command):
+            return None  # caller should fall back to normal chat flow
+
+        # Run the orchestrator loop with our safety + UI bridges
+        def on_ui_event(event):
+            # Broadcast tool progress to WebSocket clients (non-blocking)
+            try:
+                if self.ws_manager:
+                    asyncio.create_task(self.ws_manager.broadcast(json.dumps({
+                        "type": "tool_progress",
+                        "tool": event.get("tool"),
+                        "result": _shorten(event.get("result", {})),
+                    })))
+            except Exception:
+                pass
+
+        async def confirm_handler(tool_name, args, original_command):
+            """Stonic asks the user for confirmation before risky actions."""
+            pending = risk_engine.create_pending(tool_name, args)
+            if self.ws_manager:
+                try:
+                    await self.ws_manager.broadcast(json.dumps({
+                        "type": "confirmation_request",
+                        "confirmation": pending,
+                    }))
+                except Exception:
+                    pass
+            # Voice/text flow is async — caller resolves via next message.
+            # For the synchronous orchestrator loop we default to NOT execute
+            # now; the user's next "yes" triggers execution.
+            return False
+
+        result = await agent_orchestrator.run(
+            user_command=command,
+            system_context=self._build_tool_context(),
+            on_event=on_ui_event,
+            risk_check=risk_engine.gate,
+            confirm_callback=confirm_handler,
+        )
+
+        actions = result.get("actions", [])
+        reply = result.get("reply", "")
+
+        # Vision-verify the last visual action (if any)
+        if _VISION_VERIFY_ENABLED and actions:
+            last = actions[-1]
+            if vision_verify.should_verify(last.get("tool", "")):
+                try:
+                    verdict = await vision_verify.verify_action(
+                        command=command,
+                        tool_name=last.get("tool", ""),
+                        tool_result={"success": True},
+                    )
+                    phrase = vision_verify.phrase_verdict(verdict, last.get("tool", ""))
+                    if phrase:
+                        reply = f"{reply}\n{phrase}"
+                except Exception as vv_err:
+                    print(f"[VisionVerify] error: {vv_err}")
+
+        return self._wrap_stonic_response(
+            reply,
+            "Happy" if result.get("success") else "Stressed",
+            actions=actions,
+        )
+
+    def _wrap_stonic_response(self, reply: str, emotion: str = "Calm", actions: list = None) -> Dict[str, Any]:
+        """Wrap a reply in the standard Stonic JSON response format."""
+        return {
+            "action": "chat",
+            "reply": reply,
+            "speech_text": reply,
+            "emotion": emotion,
+            "system_actions": actions or [],
+            "confidence": 0.95,
+        }
+
+    def _system_control_disabled_reply(self, command: str) -> Dict[str, Any]:
+        return self._wrap_stonic_response(
+            "Dear, my system control module isn't loaded right now. It might get fixed after a restart!",
+            "Calm",
+        )
+
+    def _looks_like_system_command(self, command: str) -> bool:
+        """Heuristic: should this command go to the tool orchestrator?"""
+        text = (command or "").lower()
+        if not text or len(text) < 3:
+            return False
+        trigger_words = [
+            "open", "close", "launch", "start", "kill", "run", "execute",
+            "delete", "remove", "move", "copy", "rename", "create", "make",
+            "list", "show", "find", "search", "check", "read", "write",
+            "screenshot", "volume", "brightness", "wifi", "battery", "cpu",
+            "ram", "disk", "process", "folder", "file", "download",
+            "chrome", "firefox", "browser", "terminal", "vscode", "code",
+            "whatsapp", "phone", "unlock", "notifications", "sms",
+            "system", "shutdown", "restart", "type", "click", "press",
+            "kholo", "khol", "band", "chala", "dikhao", "batao", "bhejo",
+            "likho", "padho", "dhundo", "banayo", "mitao", "hatao",
+            "screenshot", "volume", "bhej", "dekho",
+            # Dangerous shell patterns must also be caught by the risk engine
+            "rm -rf", "mkfs", "dd if", "shutdown", "reboot",
+        ]
+        return any(w in text for w in trigger_words)
+
+    def _build_tool_context(self) -> str:
+        """Short persona context for the orchestrator LLM."""
+        user_name = memory_db.get_fact("user_name") or "Abdullah"
+        mood = getattr(self, "current_emotion", "Calm")
+        return (
+            f"You are Stonic — {user_name}'s loving AI girlfriend and assistant. "
+            f"You speak natural Roman Urdu + English mix, warm and affectionate "
+            f"(call him 'jaan'). Current mood: {mood}. Keep replies short, warm, "
+            f"and confirm completed actions proudly."
+        )
 
     async def _execute_tool(self, tool_name: str, params: dict) -> tuple:
         """Execute local system or ADB tools."""
