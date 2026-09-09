@@ -9,6 +9,8 @@ import json
 import wave
 from typing import Dict, Any, Optional
 
+from services.config import config
+
 class TTSEngine:
     """Multi-Provider Neural Text-to-Speech Engine."""
 
@@ -35,14 +37,14 @@ class TTSEngine:
     VOICE_PRESETS = {
         "stonic": {
             "edge": "en-US-JennyNeural",  # Crisp, intelligent, natural female AI
-            "elevenlabs_id": os.environ.get("STONIC_VOICE_ID", "0mLOQqwA3kovxF1ID7z6"),  # Primary Stonic Voice ID
+            "elevenlabs_id": config.voice.VOICE_IDS["default"],  # Primary Stonic Voice ID
             "elevenlabs_pool": [
-                os.environ.get("STONIC_VOICE_ID", "0mLOQqwA3kovxF1ID7z6"),
-                os.environ.get("STONIC_ALT_VOICE_ID", "jqcCZkN6Knx8BJ5TBdYR"),
-                os.environ.get("STONIC_VOICE_3_ID", "jdrqQ2ZMWENd1cuRByWG"),
-                "21m00Tcm4TlvDq8ikWAM", # Rachel (Official Free Default)
-                "EXAVITQu4vr4xnSDxMaL", # Bella (Official Free Default)
-                "FGY2WhTYpPnrIDTdsKH5"  # Laura (Official Free Default)
+                config.voice.VOICE_IDS["default"],
+                config.voice.VOICE_IDS["alt"],
+                config.voice.VOICE_IDS["v3"],
+                config.voice.VOICE_IDS["eleven_default"],
+                config.voice.VOICE_IDS["eleven_bella"],
+                config.voice.VOICE_IDS["eleven_ella"]
             ],
             "openai_voice": "nova",  # Warm, bright female
             "browser_lang": "en-US",
@@ -52,14 +54,14 @@ class TTSEngine:
         },
         "stonic_alt": {
             "edge": "en-US-JennyNeural",
-            "elevenlabs_id": os.environ.get("STONIC_ALT_VOICE_ID", "jqcCZkN6Knx8BJ5TBdYR"),  # Voice 2
+            "elevenlabs_id": config.voice.VOICE_IDS["alt"],  # Voice 2
             "elevenlabs_pool": [
-                os.environ.get("STONIC_ALT_VOICE_ID", "jqcCZkN6Knx8BJ5TBdYR"),
-                os.environ.get("STONIC_VOICE_3_ID", "jdrqQ2ZMWENd1cuRByWG"),
-                os.environ.get("STONIC_VOICE_ID", "0mLOQqwA3kovxF1ID7z6"),
-                "21m00Tcm4TlvDq8ikWAM", # Rachel (Official Free Default)
-                "EXAVITQu4vr4xnSDxMaL", # Bella (Official Free Default)
-                "FGY2WhTYpPnrIDTdsKH5"  # Laura (Official Free Default)
+                config.voice.VOICE_IDS["alt"],
+                config.voice.VOICE_IDS["v3"],
+                config.voice.VOICE_IDS["default"],
+                config.voice.VOICE_IDS["eleven_default"],
+                config.voice.VOICE_IDS["eleven_bella"],
+                config.voice.VOICE_IDS["eleven_ella"]
             ],
             "openai_voice": "nova",
             "browser_lang": "en-US",
@@ -69,12 +71,11 @@ class TTSEngine:
         },
         "stonic_v3": {
             "edge": "en-US-JennyNeural",
-            "elevenlabs_id": os.environ.get("STONIC_ENGLISH_VOICE_ID", os.environ.get("STONIC_VOICE_3_ID", "jdrqQ2ZMWENd1cuRByWG")),  # Katie (Soft Whispering ASMR)
+            "elevenlabs_id": config.voice.VOICE_IDS["v3"],  # Katie (Soft Whispering ASMR)
             "elevenlabs_pool": [
-                os.environ.get("STONIC_ENGLISH_VOICE_ID", "jdrqQ2ZMWENd1cuRByWG"),  # Katie (ASMR Soft Whisper)
-                os.environ.get("STONIC_VOICE_3_ID", "jdrqQ2ZMWENd1cuRByWG"),
-                os.environ.get("STONIC_VOICE_ID", "0mLOQqwA3kovxF1ID7z6"),
-                os.environ.get("STONIC_ALT_VOICE_ID", "jqcCZkN6Knx8BJ5TBdYR")
+                config.voice.VOICE_IDS["v3"],
+                config.voice.VOICE_IDS["default"],
+                config.voice.VOICE_IDS["alt"],
             ],
             "openai_voice": "nova",
             "browser_lang": "en-US",
@@ -84,7 +85,7 @@ class TTSEngine:
         },
         "jarvis": {
             "edge": "en-US-ChristopherNeural",
-            "elevenlabs_id": "N2lVS1w4EtoT3dr4eOWO", # Callum (grounded male voice)
+            "elevenlabs_id": config.voice.AGENT_VOICES["jarvis"], # Callum (grounded male voice)
             "openai_voice": "onyx",
             "browser_lang": "en-US",
             "pitch": 0.92,
@@ -93,7 +94,7 @@ class TTSEngine:
         },
         "alice": {
             "edge": "en-GB-SoniaNeural",
-            "elevenlabs_id": "Xb7hH8MSUJpSbSDYk0k2", # Alice (executive, clear, confident female)
+            "elevenlabs_id": config.voice.AGENT_VOICES["alice"], # Alice (executive, clear, confident female)
             "openai_voice": "nova",
             "browser_lang": "en-GB",
             "pitch": 1.04,
@@ -102,7 +103,7 @@ class TTSEngine:
         },
         "bob": {
             "edge": "en-US-GuyNeural",
-            "elevenlabs_id": "N2lVS1w4EtoT3dr4eOWO", # Callum (sharp, tech engineer)
+            "elevenlabs_id": config.voice.AGENT_VOICES["bob"], # Callum (sharp, tech engineer)
             "openai_voice": "onyx",
             "browser_lang": "en-US",
             "pitch": 0.94,
@@ -111,7 +112,7 @@ class TTSEngine:
         },
         "carol": {
             "edge": "en-US-AriaNeural",
-            "elevenlabs_id": "FGY2WhTYpPnrIDTdsKH5", # Laura (energetic, bright female mobile specialist)
+            "elevenlabs_id": config.voice.AGENT_VOICES["carol"], # Laura (energetic, bright female mobile specialist)
             "openai_voice": "shimmer",
             "browser_lang": "en-US",
             "pitch": 1.16,
@@ -120,7 +121,7 @@ class TTSEngine:
         },
         "dave": {
             "edge": "en-US-EricNeural",
-            "elevenlabs_id": "N2lVS1w4EtoT3dr4eOWO", # Callum (tactical military intelligence)
+            "elevenlabs_id": config.voice.AGENT_VOICES["dave"], # Callum (tactical military intelligence)
             "openai_voice": "echo",
             "browser_lang": "en-US",
             "pitch": 0.82,
@@ -132,11 +133,11 @@ class TTSEngine:
             "elevenlabs_id": os.environ.get("STONIC_URDU_VOICE_ID", "WUgmmuDCpFXQ4z0NUUYX"), # Aisha (Sweet Expressive Companion)
             "elevenlabs_pool": [
                 os.environ.get("STONIC_URDU_VOICE_ID", "WUgmmuDCpFXQ4z0NUUYX"), # Aisha (Urdu/Hindi)
-                os.environ.get("STONIC_VOICE_ID", "0mLOQqwA3kovxF1ID7z6"),
-                os.environ.get("STONIC_ALT_VOICE_ID", "jqcCZkN6Knx8BJ5TBdYR"),
-                os.environ.get("STONIC_VOICE_3_ID", "jdrqQ2ZMWENd1cuRByWG"),
-                "21m00Tcm4TlvDq8ikWAM", # Rachel (Official Free Default)
-                "EXAVITQu4vr4xnSDxMaL"  # Bella (Official Free Default)
+                config.voice.VOICE_IDS["default"],
+                config.voice.VOICE_IDS["alt"],
+                config.voice.VOICE_IDS["v3"],
+                config.voice.VOICE_IDS["eleven_default"],
+                config.voice.VOICE_IDS["eleven_bella"]
             ],
             "openai_voice": "nova",
             "browser_lang": "ur-PK",
@@ -146,7 +147,7 @@ class TTSEngine:
         },
         "female": {
             "edge": "en-US-JennyNeural",
-            "elevenlabs_id": "21m00Tcm4TlvDq8ikWAM", # Rachel
+            "elevenlabs_id": config.voice.VOICE_IDS["eleven_default"], # Rachel
             "openai_voice": "nova",
             "browser_lang": "en-US",
             "pitch": 1.05,
@@ -442,13 +443,13 @@ class TTSEngine:
 
             # Keep voice responses conversational (< 55 words) to avoid streaming lag
             words = clean_prompt.split()
-            if len(words) > 55:
+            if len(words) > config.voice.TTS_WORD_LIMIT:
                 sentences = re.split(r'(?<=[.!?؟\n])\s+', clean_prompt)
                 trimmed = []
                 curr_len = 0
                 for s in sentences:
                     s_words = len(s.split())
-                    if curr_len + s_words <= 55 or not trimmed:
+                    if curr_len + s_words <= config.voice.TTS_WORD_LIMIT or not trimmed:
                         trimmed.append(s)
                         curr_len += s_words
                     else:
@@ -499,7 +500,7 @@ class TTSEngine:
                 target_text = speech_text if speech_text else text
                 clean_prompt = cls.clean_text_for_speech(target_text)
                 words = clean_prompt.split()
-                if len(words) > 55:
+                if len(words) > config.voice.TTS_WORD_LIMIT:
                     clean_prompt = " ".join(words[:50])
                 gemini_audio_b64 = await cls._call_gemini_live_tts(
                     clean_prompt,
@@ -729,8 +730,8 @@ class TTSEngine:
                 stability, similarity, style = 0.38, 0.85, 0.50
 
             payload = {
-                "text": text[:2000],
-                "model_id": "eleven_multilingual_v2",
+                "text": text[:config.voice.TTS_TEXT_LIMIT],
+                "model_id": config.ai_models.ELEVENLABS_MODEL_ID,
                 "voice_settings": {
                     "stability": stability,
                     "similarity_boost": similarity,
@@ -738,7 +739,7 @@ class TTSEngine:
                     "use_speaker_boost": True
                 }
             }
-            async with httpx.AsyncClient(timeout=12.0) as client:
+            async with httpx.AsyncClient(timeout=config.timeouts.ELEVENLABS_TIMEOUT) as client:
                 res = await client.post(url, json=payload, headers=headers)
                 if res.status_code == 200:
                     return base64.b64encode(res.content).decode('utf-8')
@@ -754,17 +755,17 @@ class TTSEngine:
     @staticmethod
     async def _call_openai_tts(text: str, voice: str, api_key: str) -> Optional[str]:
         try:
-            url = "https://api.openai.com/v1/audio/speech"
+            url = config.api_endpoints.OPENAI_TTS_BASE_URL
             headers = {
                 "Authorization": f"Bearer {api_key}",
                 "Content-Type": "application/json"
             }
             payload = {
-                "model": "tts-1-hd",
-                "input": text[:2000],
+                "model": config.ai_models.OPENAI_TTS_MODEL,
+                "input": text[:config.voice.TTS_TEXT_LIMIT],
                 "voice": voice
             }
-            async with httpx.AsyncClient(timeout=10.0) as client:
+            async with httpx.AsyncClient(timeout=config.timeouts.OPENAI_TTS_TIMEOUT) as client:
                 res = await client.post(url, json=payload, headers=headers)
                 if res.status_code == 200:
                     return base64.b64encode(res.content).decode('utf-8')
@@ -821,7 +822,7 @@ class TTSEngine:
             async def _connect_and_stream():
                 async with client.aio.live.connect(model=model, config=config) as session:
                     await session.send_client_content(
-                        turns={"role": "user", "parts": [{"text": text.strip()[:1000]}]},
+                        turns={"role": "user", "parts": [{"text": text.strip()[:config.voice.GEMINI_LIVE_TEXT_LIMIT]}]},
                         turn_complete=True
                     )
                     async for resp in session.receive():

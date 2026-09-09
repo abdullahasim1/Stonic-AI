@@ -15,6 +15,8 @@ import json
 import random
 from typing import Optional, List, Dict, Tuple
 
+from services.config import config
+
 
 # ── Signals that suggest LLM might be fabricating ────────────────────────────
 FABRICATION_SIGNALS = [
@@ -73,7 +75,7 @@ class HallucinationGuard:
     - -0.08  : Reply is excessively long (rambling / confabulating)
     """
 
-    def __init__(self, confidence_threshold: float = 0.45):
+    def __init__(self, confidence_threshold: float = config.hallucination.CONFIDENCE_THRESHOLD):
         self.confidence_threshold = confidence_threshold
         self._call_count = 0
         self._flagged_count = 0

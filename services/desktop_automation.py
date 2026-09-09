@@ -16,6 +16,9 @@ from pathlib import Path
 from typing import Dict, List, Optional, Any
 import psutil
 
+from services.config import config
+
+
 class DesktopAutomation:
     """Complete desktop automation for full laptop control."""
 
@@ -33,7 +36,7 @@ class DesktopAutomation:
             file_path = Path(path).expanduser().resolve()
             if not file_path.exists():
                 return {"success": False, "error": f"File not found: {path}"}
-            if file_path.stat().st_size > 10 * 1024 * 1024:  # 10MB limit
+            if file_path.stat().st_size > config.limits.MAX_FILE_READ_SIZE:
                 return {"success": False, "error": "File too large (>10MB)"}
             with open(file_path, "r", encoding="utf-8", errors="ignore") as f:
                 content = f.read()

@@ -7,6 +7,9 @@ import { state, showToast } from "./state.js";
 let cameraActive = false;
 let cameraPoll = null;
 let screenPoll = null;
+let browserStream = null;
+let browserVideoElement = null;
+let browserMode = false;
 
 export function initCameraControl() {
   setupCameraModal();
@@ -53,7 +56,13 @@ function updateCameraUI(status) {
   const faceCount = document.getElementById("camera-face-count");
   const analysisStatus = document.getElementById("camera-analysis-status");
 
-  if (badge) badge.textContent = status.available ? "CAMERA READY" : "NO CAMERA";
+  if (badge) {
+    if (status.browser_mode) {
+      badge.textContent = "BROWSER CAMERA";
+    } else {
+      badge.textContent = status.available ? "CAMERA READY" : "NO CAMERA";
+    }
+  }
   if (faceCount) faceCount.textContent = status.face_count || 0;
   if (analysisStatus) {
     analysisStatus.textContent = status.last_mood || "--";
@@ -63,7 +72,8 @@ function updateCameraUI(status) {
 
 async function startCamera() {
   try {
-    const res = await fetch("/api/camera/capture");
+    // First try server camera
+    const res = await fetch("/api/camera/capture", { method: "POST" });
     const data = await res.json();
 
     if (data.success) {
@@ -74,16 +84,103 @@ async function startCamera() {
       document.getElementById("camera-modal-placeholder").style.display = "none";
       document.getElementById("camera-modal-img").style.display = "block";
       showToast("Camera activated", "success");
-    } else {
-      showToast(data.output || "Camera not available", "error");
+      return;
+    }
+
+    // If server camera fails, try browser camera
+    if (data.browser_mode || !data.success) {
+      showToast("Trying browser camera...", "info");
+      await startBrowserCamera();
     }
   } catch (e) {
-    showToast("Camera start failed", "error");
+    // Try browser camera as fallback
+    showToast("Server camera failed, trying browser camera...", "info");
+    try {
+      await startBrowserCamera();
+    } catch (browserError) {
+      showToast("Camera not available", "error");
+    }
+  }
+}
+
+async function startBrowserCamera() {
+  try {
+    // Request camera access from browser
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: { 
+        facingMode: 'user',
+        width: { ideal: 1280 },
+        height: { ideal: 720 }
+      }
+    });
+    
+    browserStream = stream;
+    browserMode = true;
+
+    // Create hidden video element
+    if (!browserVideoElement) {
+      browserVideoElement = document.createElement('video');
+      browserVideoElement.autoplay = true;
+      browserVideoElement.playsInline = true;
+      browserVideoElement.style.display = 'none';
+      document.body.appendChild(browserVideoElement);
+    }
+    
+    browserVideoElement.srcObject = stream;
+    await browserVideoElement.play();
+
+    // Wait until video metadata/dimensions are ready
+    if (browserVideoElement.readyState < 1) {
+      await new Promise((resolve) => {
+        browserVideoElement.addEventListener("loadedmetadata", resolve, { once: true });
+        setTimeout(resolve, 3000); // safety timeout
+      });
+    }
+
+    // Update UI
+    cameraActive = true;
+    document.getElementById("camera-modal-start")?.classList.add("hidden");
+    document.getElementById("camera-modal-stop")?.classList.remove("hidden");
+    document.getElementById("camera-modal-placeholder").style.display = "none";
+    document.getElementById("camera-modal-img").style.display = "block";
+    
+    // Update badge
+    const badge = document.getElementById("camera-status-badge");
+    if (badge) badge.textContent = "BROWSER CAMERA";
+    
+    showToast("Browser camera activated", "success");
+    
+    // Auto-capture first frame
+    setTimeout(() => captureBrowserFrame(), 500);
+    
+  } catch (err) {
+    console.error("Browser camera error:", err);
+    if (err.name === 'NotAllowedError') {
+      showToast("Camera permission denied. Please allow camera access.", "error");
+    } else if (err.name === 'NotFoundError') {
+      showToast("No camera found on this device", "error");
+    } else {
+      showToast("Camera not available: " + err.message, "error");
+    }
+    throw err;
   }
 }
 
 function stopCamera() {
   cameraActive = false;
+  browserMode = false;
+
+  // Stop browser stream if active
+  if (browserStream) {
+    browserStream.getTracks().forEach(track => track.stop());
+    browserStream = null;
+  }
+  
+  // Stop browser video element
+  if (browserVideoElement) {
+    browserVideoElement.srcObject = null;
+  }
+  
   document.getElementById("camera-modal-start")?.classList.remove("hidden");
   document.getElementById("camera-modal-stop")?.classList.add("hidden");
   document.getElementById("camera-modal-placeholder").style.display = "flex";
@@ -102,15 +199,64 @@ function showCameraFrame(frameBase64) {
   if (panelImg) panelImg.src = frameBase64;
 }
 
-async function captureFrame() {
+async function captureBrowserFrame() {
+  if (!browserVideoElement || !browserStream) {
+    showToast("Browser camera not active", "error");
+    return;
+  }
+
   try {
-    const res = await fetch("/api/camera/capture");
+    // Capture frame from video
+    const canvas = document.createElement('canvas');
+    canvas.width = browserVideoElement.videoWidth || 640;
+    canvas.height = browserVideoElement.videoHeight || 480;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(browserVideoElement, 0, 0);
+    
+    // Convert to base64
+    const imageData = canvas.toDataURL('image/jpeg', 0.8);
+    
+    // Send to server
+    const res = await fetch("/api/camera/browser-capture", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ image: imageData })
+    });
+    
     const data = await res.json();
     if (data.success) {
       showCameraFrame(data.frame);
       showToast("Frame captured", "success");
     } else {
       showToast(data.output || "Capture failed", "error");
+    }
+  } catch (e) {
+    showToast("Browser capture failed", "error");
+  }
+}
+
+async function captureFrame() {
+  // Try browser camera first if active
+  if (browserStream && browserVideoElement) {
+    await captureBrowserFrame();
+    return;
+  }
+  
+  try {
+    const res = await fetch("/api/camera/capture", { method: "POST" });
+    const data = await res.json();
+    if (data.success) {
+      showCameraFrame(data.frame);
+      showToast("Frame captured", "success");
+    } else {
+      // Try browser camera as fallback
+      showToast("Server capture failed, trying browser...", "info");
+      try {
+        await startBrowserCamera();
+        await captureBrowserFrame();
+      } catch (e) {
+        showToast(data.output || "Capture failed", "error");
+      }
     }
   } catch (e) {
     showToast("Capture failed", "error");

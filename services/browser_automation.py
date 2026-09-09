@@ -12,6 +12,9 @@ import webbrowser
 from pathlib import Path
 from typing import Dict, List, Optional
 
+from services.config import config
+
+
 class BrowserAutomation:
     """Full browser automation with profile access."""
 

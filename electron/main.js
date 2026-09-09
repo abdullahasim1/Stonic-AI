@@ -27,6 +27,8 @@ if (
   app.commandLine.appendSwitch("enable-zero-copy");
   app.commandLine.appendSwitch("ignore-gpu-blocklist");
   app.commandLine.appendSwitch("log-level", "3");
+  // Allow autoplay video (needed for camera preview without user gesture)
+  app.commandLine.appendSwitch("autoplay-policy", "no-user-gesture-required");
   // Fix SUID sandbox error on Linux — allow launch without root-owned chrome-sandbox
   if (!process.argv.includes("--no-sandbox")) {
     app.commandLine.appendSwitch("no-sandbox");
@@ -167,6 +169,30 @@ function createSplashWindow() {
 // ------------------------------------------------------------------------------
 function createMainWindow() {
   const iconPath = path.join(PROJECT_ROOT, "ui/static/assets/icon.png");
+
+  // Grant media permission requests (camera/mic) for our local server
+  const session = require("electron").session;
+  session.defaultSession.setPermissionRequestHandler(
+    (webContents, permission, callback) => {
+      const allowed = ["media", "camera", "microphone", "notifications"];
+      if (allowed.includes(permission)) {
+        console.log(`[Electron] Granting permission: ${permission}`);
+        callback(true);
+      } else {
+        console.log(`[Electron] Denying permission: ${permission}`);
+        callback(false);
+      }
+    },
+  );
+
+  // Also handle permission checks (Electron >= 7 checks before requesting)
+  session.defaultSession.setPermissionCheckHandler(
+    (webContents, permission, requestingOrigin) => {
+      const allowed = ["media", "camera", "microphone", "notifications"];
+      const isLocalOrigin = requestingOrigin.startsWith(SERVER_URL);
+      return allowed.includes(permission) && isLocalOrigin;
+    },
+  );
 
   mainWindow = new BrowserWindow({
     width: 1480,

@@ -11,6 +11,8 @@ from pathlib import Path
 from datetime import datetime, timedelta
 from typing import Optional, Dict, Any, List
 
+from services.config import config
+
 
 class ChronoDaemon:
     """
@@ -28,12 +30,12 @@ class ChronoDaemon:
         self._last_backup = 0
         self._proactive_callbacks: List = []
 
-        # Intervals (seconds)
-        self.MILESTONE_CHECK_INTERVAL = 3600  # Every 1 hour
-        self.CONSOLIDATION_INTERVAL = 21600   # Every 6 hours (dream cycle)
-        self.SPACED_REP_INTERVAL = 7200       # Every 2 hours
-        self.HEALTH_CHECK_INTERVAL = 1800     # Every 30 minutes
-        self.BACKUP_INTERVAL = 86400          # Every 24 hours
+        # Intervals (seconds) - from config
+        self.MILESTONE_CHECK_INTERVAL = config.chrono.MILESTONE_CHECK_INTERVAL
+        self.CONSOLIDATION_INTERVAL = config.chrono.CONSOLIDATION_INTERVAL
+        self.SPACED_REP_INTERVAL = config.chrono.SPACED_REP_INTERVAL
+        self.HEALTH_CHECK_INTERVAL = config.chrono.HEALTH_CHECK_INTERVAL
+        self.BACKUP_INTERVAL = config.chrono.BACKUP_INTERVAL
 
         # Data directory for backups
         self._data_dir = Path(__file__).parent.parent / "data"

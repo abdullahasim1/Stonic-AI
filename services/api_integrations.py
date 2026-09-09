@@ -11,6 +11,8 @@ from pathlib import Path
 from typing import Dict, List, Optional
 from datetime import datetime, timedelta
 
+from services.config import config
+
 # ==========================================
 # 1. GMAIL API
 # ==========================================
@@ -19,14 +21,14 @@ class GmailAPI:
     """Gmail API Integration - Email read/send."""
 
     def __init__(self):
-        self.credentials_file = Path("/home/abdullahasim/Jarvis AI/data/gmail_credentials.json")
-        self.token_file = Path("/home/abdullahasim/Jarvis AI/data/gmail_token.json")
+        self.credentials_file = Path(config.api_keys.GMAIL_CREDENTIALS_FILE)
+        self.token_file = Path(config.api_keys.GMAIL_TOKEN_FILE)
 
     def get_auth_url(self) -> Dict:
         """Get Google OAuth URL for Gmail."""
         try:
             from google_auth_oauthlib.flow import InstalledAppFlow
-            SCOPES = ["https://www.googleapis.com/auth/gmail.modify"]
+            SCOPES = config.security.GMAIL_SCOPES
             flow = InstalledAppFlow.from_client_secrets_file(str(self.credentials_file), SCOPES)
             auth_url, _ = flow.authorization_url(prompt="consent")
             return {"success": True, "auth_url": auth_url}
@@ -140,8 +142,8 @@ class CalendarAPI:
     """Google Calendar API - Events & Reminders."""
 
     def __init__(self):
-        self.credentials_file = Path("/home/abdullahasim/Jarvis AI/data/gmail_credentials.json")
-        self.token_file = Path("/home/abdullahasim/Jarvis AI/data/gmail_token.json")
+        self.credentials_file = Path(config.api_keys.GMAIL_CREDENTIALS_FILE)
+        self.token_file = Path(config.api_keys.GMAIL_TOKEN_FILE)
 
     def get_upcoming_events(self, max_results: int = 10) -> Dict:
         """Get upcoming calendar events."""
@@ -191,8 +193,8 @@ class CalendarAPI:
                 "summary": summary,
                 "location": location,
                 "description": description,
-                "start": {"dateTime": start_time, "timeZone": "Asia/Karachi"},
-                "end": {"dateTime": end_time, "timeZone": "Asia/Karachi"},
+                "start": {"dateTime": start_time, "timeZone": config.defaults.DEFAULT_TIMEZONE},
+                "end": {"dateTime": end_time, "timeZone": config.defaults.DEFAULT_TIMEZONE},
             }
 
             result = service.events().insert(calendarId="primary", body=event).execute()
@@ -224,9 +226,9 @@ class WhatsAppBusinessAPI:
     """WhatsApp Business API Integration."""
 
     def __init__(self):
-        self.token = os.environ.get("WHATSAPP_BUSINESS_TOKEN", "")
-        self.phone_number_id = os.environ.get("WHATSAPP_PHONE_NUMBER_ID", "")
-        self.api_url = "https://graph.facebook.com/v18.0"
+        self.token = config.api_keys.WHATSAPP_ACCESS_TOKEN
+        self.phone_number_id = config.api_keys.WHATSAPP_PHONE_NUMBER_ID
+        self.api_url = config.api_endpoints.WHATSAPP_API_URL
 
     def send_message(self, to: str, message: str) -> Dict:
         """Send WhatsApp message via Business API."""
@@ -399,10 +401,10 @@ class WeatherAPI:
     """Weather API - Current weather & forecast."""
 
     def __init__(self):
-        self.api_key = os.environ.get("OPENWEATHER_API_KEY", "")
-        self.base_url = "https://api.openweathermap.org/data/2.5"
+        self.api_key = config.api_keys.OPENWEATHER_API_KEY
+        self.base_url = config.api_endpoints.OPENWEATHER_API_URL
 
-    def get_current(self, city: str = "Lahore") -> Dict:
+    def get_current(self, city: str = config.defaults.DEFAULT_CITY) -> Dict:
         """Get current weather."""
         try:
             response = httpx.get(
@@ -422,7 +424,7 @@ class WeatherAPI:
         except Exception as e:
             return {"success": False, "error": str(e)}
 
-    def get_forecast(self, city: str = "Lahore", days: int = 5) -> Dict:
+    def get_forecast(self, city: str = config.defaults.DEFAULT_CITY, days: int = 5) -> Dict:
         """Get weather forecast."""
         try:
             response = httpx.get(
@@ -451,10 +453,10 @@ class NewsAPI:
     """News API - Latest news."""
 
     def __init__(self):
-        self.api_key = os.environ.get("NEWS_API_KEY", "")
-        self.base_url = "https://newsapi.org/v2"
+        self.api_key = config.api_keys.NEWS_API_KEY
+        self.base_url = config.api_endpoints.NEWS_API_BASE_URL
 
-    def get_headlines(self, country: str = "pk", category: str = "general", max_results: int = 10) -> Dict:
+    def get_headlines(self, country: str = config.defaults.DEFAULT_COUNTRY_CODE, category: str = "general", max_results: int = 10) -> Dict:
         """Get top headlines."""
         try:
             response = httpx.get(
@@ -581,8 +583,8 @@ class MapsAPI:
     """Google Maps API - Location services."""
 
     def __init__(self):
-        self.api_key = os.environ.get("GOOGLE_MAPS_API_KEY", "")
-        self.base_url = "https://maps.googleapis.com/maps/api"
+        self.api_key = config.api_keys.GOOGLE_MAPS_API_KEY
+        self.base_url = config.api_endpoints.GOOGLE_MAPS_API_URL
 
     def get_directions(self, origin: str, destination: str) -> Dict:
         """Get directions between two places."""
@@ -682,9 +684,9 @@ class TelegramAPI:
     """Telegram Bot API - Notifications."""
 
     def __init__(self):
-        self.bot_token = os.environ.get("TELEGRAM_BOT_TOKEN", "")
-        self.chat_id = os.environ.get("TELEGRAM_CHAT_ID", "")
-        self.api_url = f"https://api.telegram.org/bot{self.bot_token}"
+        self.bot_token = config.api_keys.TELEGRAM_BOT_TOKEN
+        self.chat_id = config.api_keys.TELEGRAM_CHAT_ID
+        self.api_url = f"{config.api_endpoints.TELEGRAM_API_BASE_URL}{self.bot_token}"
 
     def send_message(self, message: str, chat_id: str = None) -> Dict:
         """Send message via Telegram."""
@@ -721,11 +723,11 @@ class NotionAPI:
     """Notion API - Notes management."""
 
     def __init__(self):
-        self.token = os.environ.get("NOTION_TOKEN", "")
-        self.api_url = "https://api.notion.com/v1"
+        self.token = config.api_keys.NOTION_TOKEN
+        self.api_url = config.api_endpoints.NOTION_API_BASE_URL
         self.headers = {
             "Authorization": f"Bearer {self.token}",
-            "Notion-Version": "2022-06-28",
+            "Notion-Version": config.api_keys.NOTION_API_VERSION,
             "Content-Type": "application/json"
         }
 
@@ -812,8 +814,8 @@ class GitHubAPI:
     """GitHub API - Code management."""
 
     def __init__(self):
-        self.token = os.environ.get("GITHUB_TOKEN", "")
-        self.api_url = "https://api.github.com"
+        self.token = config.api_keys.GITHUB_TOKEN
+        self.api_url = config.api_endpoints.GITHUB_API_BASE_URL
         self.headers = {
             "Authorization": f"token {self.token}",
             "Accept": "application/vnd.github.v3+json"

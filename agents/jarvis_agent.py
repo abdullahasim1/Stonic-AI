@@ -26,6 +26,7 @@ load_env()
 
 import httpx
 import urllib.parse
+from services.config import config
 from agents.memory_db import memory_db
 from agents.cognitive_learner import cognitive_learner
 from agents.activity_logger import ActivityLogger
@@ -222,8 +223,8 @@ class AgentStatus:
             "level": level,
             "message": message
         })
-        if len(self.logs) > 100:
-            self.logs = self.logs[-100:]
+        if len(self.logs) > config.limits.MAX_LOG_ENTRIES:
+            self.logs = self.logs[-config.limits.MAX_LOG_ENTRIES:]
 
 @dataclass
 class CommandHistory:
@@ -239,8 +240,8 @@ class CommandHistory:
             "code_snippet": code_snippet,
             "agent": agent_name
         })
-        if len(self.commands) > 50:
-            self.commands = self.commands[-50:]
+        if len(self.commands) > config.limits.MAX_COMMAND_HISTORY:
+            self.commands = self.commands[-config.limits.MAX_COMMAND_HISTORY:]
 
 @dataclass
 class AnalyticsEngine:
@@ -263,7 +264,7 @@ class AnalyticsEngine:
             "success": success,
             "command": command[:60]
         })
-        if len(self.history_log) > 50:
+        if len(self.history_log) > config.limits.MAX_ANALYTICS_LOG:
             self.history_log.pop(0)
 
     def get_summary(self) -> dict:
@@ -420,8 +421,8 @@ class CollaborationManager:
 
     def save_stroke(self, stroke: dict):
         self.whiteboard_paths.append(stroke)
-        if len(self.whiteboard_paths) > 2000:
-            self.whiteboard_paths = self.whiteboard_paths[-2000:]
+        if len(self.whiteboard_paths) > config.limits.MAX_WHITEBOARD_PATHS:
+            self.whiteboard_paths = self.whiteboard_paths[-config.limits.MAX_WHITEBOARD_PATHS:]
 
     def clear_whiteboard(self):
         self.whiteboard_paths = []
@@ -513,10 +514,10 @@ class JarvisAgent:
                 {"name": "read_sms", "desc": "Read incoming SMS messages", "enabled": True}
             ],
             "settings": {
-                "server_port": 8000,
+                "server_port": config.defaults.SERVER_PORT,
                 "adb_polling_interval": 10,
-                "speech_rate": 1.05,
-                "speech_pitch": 0.95,
+                "speech_rate": config.voice.SPEECH_RATE,
+                "speech_pitch": config.voice.SPEECH_PITCH,
                 "theme": "cyan"
             }
         }
@@ -527,7 +528,7 @@ class JarvisAgent:
             "lights_on": True,
             "brightness": 100,
             "color": "#00f0ff",
-            "theme_sync": True
+            "theme_sync": config.features.THEME_SYNC
         }
 
         # Resident Agents in Agent Town (Extensible)
@@ -1092,7 +1093,7 @@ class JarvisAgent:
     async def _check_and_summarize_history(self):
         """Dynamic multi-turn summarizer when conversation exceeds 15 turns."""
         try:
-            if len(self.chat_history) >= 16:
+            if len(self.chat_history) >= config.limits.CONVERSATION_SUMMARY_THRESHOLD:
                 older_slice = self.chat_history[:8]
                 transcript = "\n".join([f"{m.get('role', 'user')}: {m.get('text', '')}" for m in older_slice])
                 summary_prompt = f"Summarize key facts, user preferences, context, and tasks from this conversation in 2-3 concise sentences:\n{transcript}\nReturn ONLY the summary sentences:"
@@ -1120,7 +1121,7 @@ class JarvisAgent:
                 self._recent_openings = []
             if opening and opening not in [o.lower() for o in self._recent_openings]:
                 self._recent_openings.append(opening)
-            if len(self._recent_openings) > 12:
+            if len(self._recent_openings) > config.limits.MAX_RECENT_OPENINGS:
                 self._recent_openings.pop(0)
 
     def _build_system_context(self, target_agent: str = "STONIC", current_query: str = "", audio_telemetry: Optional[dict] = None, user_emotion: Optional[str] = None) -> str:
