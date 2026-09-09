@@ -36,6 +36,7 @@ from services.chrono_daemon import chrono_daemon
 from services.vector_search import get_hybrid_search
 from agents.soul_engine import soul_engine, init_soul_engine, get_soul_engine, MoodState
 from agents.skill_registry import skill_registry
+from services.local_ai_service import local_ai
 
 # SQLite Database Path for additional persistence
 DB_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data")
@@ -412,6 +413,12 @@ class JarvisAgent:
 
         # Initialize Soul Engine — living emotional consciousness
         self.soul = init_soul_engine(memory_db)
+
+        # Initialize Local AI Service — human-like learning & emotion
+        self.local_ai = local_ai
+        user_name = memory_db.get_fact("user_name")
+        if user_name:
+            self.local_ai.set_user_name(user_name)
 
         # Conversational Memory (Multi-turn Chat History)
         self.chat_history: List[Dict[str, str]] = []
@@ -1107,6 +1114,16 @@ class JarvisAgent:
         except Exception:
             pass
 
+        # Local AI: Human-like learning & emotion context
+        local_ai_context = ""
+        try:
+            if hasattr(self, 'local_ai') and self.local_ai:
+                memory_stats = self.local_ai.get_memory_stats()
+                if memory_stats:
+                    local_ai_context = f"\nLocal AI Learning: {memory_stats.get('total_conversations', 0)} conversations learned, {memory_stats.get('patterns_learned', 0)} patterns recognized\n"
+        except Exception:
+            pass
+
         # Skill Registry: Top skills context for prompt
         skill_context = ""
         try:
@@ -1213,6 +1230,7 @@ Living Memory About User (Learned Organically from Conversations & Bio-Data):
 {user_profile}
 {recalled_memory_block}
 {soul_context}
+{local_ai_context}
 {skill_context}
 {vision_context}
 {speaker_directive}
@@ -1464,6 +1482,29 @@ Return JSON with two keys:
             emotion = self.emotion_detector.analyze(command, llm_emotion=llm_emotion, audio_telemetry=audio_telemetry)
             self.analytics_engine.record_execution(target_agent, duration, success, command)
 
+            # Local AI: Process message for human-like learning
+            local_ai_result = None
+            try:
+                if hasattr(self, 'local_ai') and self.local_ai:
+                    local_ai_result = self.local_ai.process_message(
+                        user_input=command,
+                        context={
+                            "hour": time.localtime().tm_hour,
+                            "session_id": websocket_id or "default",
+                            "agent": target_agent
+                        }
+                    )
+                    # Save assistant response to local AI memory
+                    if final_response:
+                        self.local_ai.conversation_memory.save_conversation(
+                            role="assistant",
+                            content=final_response[:500],
+                            emotion=local_ai_result.get("emotion", "neutral"),
+                            topic=local_ai_result.get("topic", "general")
+                        )
+            except Exception as local_ai_err:
+                print(f"Local AI processing note: {local_ai_err}")
+
             # Tier 5: Affective Memory Tracking
             try:
                 user_state = "stressed" if emotion.get("emotion") == "Empathetic" else ("fatigued" if "thak gaya" in command.lower() else "normal")
@@ -1495,7 +1536,8 @@ Return JSON with two keys:
                 "duration": round(duration, 2),
                 "execution": self.latest_execution,
                 "emotion": emotion,
-                "analytics": self.analytics_engine.get_summary()
+                "analytics": self.analytics_engine.get_summary(),
+                "local_ai": local_ai_result
             }
 
         except Exception as e:

@@ -35,6 +35,7 @@ from services.browser_automation import browser
 from services.auto_agent import auto_agent
 from services.voice_input import voice_input
 from services.api_integrations import gmail, calendar_api, whatsapp_business, spotify, weather, news, maps, telegram, notion, github
+from services.local_ai_service import local_ai
 from services.super_features import (
     chat_memory, smart_replies, voice_history, learning_dashboard,
     task_manager, daily_report, password_generator, image_generator,
@@ -329,6 +330,44 @@ async def whatsapp_send(payload: dict):
 @app.get("/api/whatsapp/status")
 async def whatsapp_status():
     return JSONResponse(content=whatsapp.get_status())
+
+# ==========================================
+# LOCAL AI ROUTES
+# ==========================================
+@app.get("/api/local-ai/stats")
+async def local_ai_stats():
+    return JSONResponse(content=local_ai.get_memory_stats())
+
+@app.get("/api/local-ai/profile")
+async def local_ai_profile():
+    return JSONResponse(content=local_ai.get_user_profile())
+
+@app.get("/api/local-ai/history")
+async def local_ai_history(limit: int = 20):
+    return JSONResponse(content=local_ai.get_conversation_history(limit))
+
+@app.post("/api/local-ai/process")
+async def local_ai_process(payload: dict):
+    result = local_ai.process_message(
+        user_input=payload.get("message", ""),
+        context=payload.get("context", {})
+    )
+    return JSONResponse(content=result)
+
+@app.post("/api/local-ai/feedback")
+async def local_ai_feedback(payload: dict):
+    result = local_ai.provide_feedback(
+        user_input=payload.get("user_input", ""),
+        ai_response=payload.get("ai_response", ""),
+        positive=payload.get("positive", True)
+    )
+    return JSONResponse(content=result)
+
+@app.post("/api/local-ai/set-name")
+async def local_ai_set_name(payload: dict):
+    name = payload.get("name", "Dost")
+    local_ai.set_user_name(name)
+    return JSONResponse(content={"success": True, "name": name})
 
 if __name__ == "__main__":
     import uvicorn
