@@ -1554,11 +1554,25 @@ Return JSON with two keys:
                 code_snippet = f"# Conversational dialogue engine [{target_agent}]\n# Query: {command}\nagent_response = gemini_2_5_flash.generate(prompt)"
                 final_response = initial_reply if initial_reply else raw_response
                 if not final_response:
-                    if target_agent.upper() == "STONIC":
-                        user_nm = memory_db.get_fact("user_name") or "mere pyare"
-                        final_response = f"Haan {user_nm}! Main yahin hoon tumhare sath, sunao kya chal raha hai zehen me?"
-                    else:
-                        final_response = f"{persona['greeting']} Main sun raha hoon, sir. Kahiye kya directive execute karni hai?"
+                    # Use adaptive response engine instead of hardcoded fallbacks
+                    try:
+                        if hasattr(self, 'local_ai') and self.local_ai:
+                            from services.local_ai.adaptive_engine import adaptive_engine
+                            emotion_data = self.emotion_detector.analyze(command)
+                            adaptive_response = adaptive_engine.get_adaptive_response(
+                                command, 
+                                emotion_data.get("emotion", "neutral"),
+                                {"hour": time.localtime().tm_hour}
+                            )
+                            if adaptive_response:
+                                final_response = adaptive_response
+                            else:
+                                # Minimal fallback - just acknowledge
+                                user_nm = memory_db.get_fact("user_name") or "jaan"
+                                final_response = f"Haan {user_nm}, sun rahi hoon."
+                    except Exception:
+                        user_nm = memory_db.get_fact("user_name") or "jaan"
+                        final_response = f"Haan {user_nm}, sun rahi hoon."
 
             self.chat_history.append({"role": "model", "text": final_response})
             self._record_assistant_opening(final_response)
@@ -1615,13 +1629,13 @@ Return JSON with two keys:
                             "agent": target_agent
                         }
                     )
-                    # Save assistant response to local AI memory
+                    # Save LLM response to adaptive engine for future use
                     if final_response:
-                        self.local_ai.conversation_memory.save_conversation(
-                            role="assistant",
-                            content=final_response[:500],
+                        self.local_ai.store_llm_response(
+                            user_input=command,
+                            llm_response=final_response[:1000],
                             emotion=local_ai_result.get("emotion", "neutral"),
-                            topic=local_ai_result.get("topic", "general")
+                            speech_text=speech_text
                         )
             except Exception as local_ai_err:
                 print(f"Local AI processing note: {local_ai_err}")
@@ -2114,15 +2128,40 @@ Return JSON with two keys:
                 final_response = f"{clean_init}\n\n{tool_output}" if clean_init else str(tool_output)
         else:
             if is_stonic_orchestrated and delegated_agent and not initial_reply:
-                final_response = f"Maine {delegated_agent} ko task assign kar diya hai, hum monitor kar rahe hain!"
+                # Use adaptive response instead of hardcoded
+                try:
+                    if hasattr(self, 'local_ai') and self.local_ai:
+                        from services.local_ai.adaptive_engine import adaptive_engine
+                        emotion_data = self.emotion_detector.analyze(command)
+                        adaptive_response = adaptive_engine.get_adaptive_response(
+                            command, 
+                            emotion_data.get("emotion", "neutral"),
+                            {"hour": time.localtime().tm_hour}
+                        )
+                        final_response = adaptive_response or f"Task complete ho gaya hai."
+                except Exception:
+                    final_response = f"Task complete ho gaya hai."
             else:
                 final_response = self._extract_clean_reply(initial_reply if initial_reply else raw_response)
                 if not final_response:
-                    if target_agent.upper() == "STONIC":
-                        user_nm = memory_db.get_fact("user_name") or "mere pyare"
-                        final_response = f"Haan {user_nm}! Main yahin hoon tumhare sath, sunao kya chal raha hai zehen me?"
-                    else:
-                        final_response = f"Main sun raha hoon, sir. Kahiye kya directive execute karni hai?"
+                    # Use adaptive response instead of hardcoded
+                    try:
+                        if hasattr(self, 'local_ai') and self.local_ai:
+                            from services.local_ai.adaptive_engine import adaptive_engine
+                            emotion_data = self.emotion_detector.analyze(command)
+                            adaptive_response = adaptive_engine.get_adaptive_response(
+                                command, 
+                                emotion_data.get("emotion", "neutral"),
+                                {"hour": time.localtime().tm_hour}
+                            )
+                            if adaptive_response:
+                                final_response = adaptive_response
+                            else:
+                                user_nm = memory_db.get_fact("user_name") or "jaan"
+                                final_response = f"Haan {user_nm}, sun rahi hoon."
+                    except Exception:
+                        user_nm = memory_db.get_fact("user_name") or "jaan"
+                        final_response = f"Haan {user_nm}, sun rahi hoon."
 
         # Guaranteed cleanup: never allow raw JSON string to be streamed
         final_response = self._extract_clean_reply(final_response) or final_response
@@ -2340,100 +2379,58 @@ Return JSON with two keys:
         }
 
     def _generate_intelligent_conversational_reply(self, command: str, cmd_lower: str, target_agent: str = "ALICE") -> str:
-        """Generate memory-driven, human-like conversational responses. Zero predefined words — everything from memory + context."""
+        """
+        Generate memory-driven, human-like conversational responses.
+        ZERO hardcoded responses - Everything from adaptive engine or memory.
+        """
         persona = AGENT_PERSONAS.get(target_agent.upper(), AGENT_PERSONAS["ALICE"])
         user_name = memory_db.get_fact("user_name") or "User"
         hour = datetime.now().hour
-        now = datetime.now()
 
-        # Gather memory context for organic responses
+        # Agent-specific minimal routing (functional agents, not companions)
+        if target_agent.upper() in ("BOB", "CAROL", "DAVE", "ALICE"):
+            # Use adaptive engine for functional agents too
+            try:
+                from services.local_ai.adaptive_engine import adaptive_engine
+                emotion_data = self.emotion_detector.analyze(command)
+                adaptive_response = adaptive_engine.get_adaptive_response(
+                    command, 
+                    emotion_data.get("emotion", "neutral"),
+                    {"hour": hour}
+                )
+                if adaptive_response:
+                    return adaptive_response
+            except Exception:
+                pass
+            
+            # Minimal fallback for functional agents
+            agent_name = persona["name"]
+            return f"{agent_name} sun raha hoon. Boliye, kya directive hai?"
+
+        # === STONIC: Adaptive Engine First ===
+        try:
+            from services.local_ai.adaptive_engine import adaptive_engine
+            emotion_data = self.emotion_detector.analyze(command)
+            adaptive_response = adaptive_engine.get_adaptive_response(
+                command, 
+                emotion_data.get("emotion", "neutral"),
+                {"hour": hour}
+            )
+            if adaptive_response:
+                return adaptive_response
+        except Exception:
+            pass
+
+        # === Dynamic Memory-Driven Fallback ===
+        # Build response purely from what we know about the user
         all_facts_list = memory_db.get_all_facts() or []
         recent_facts = {f["key"]: f["value"] for f in all_facts_list if "key" in f}
         current_project = memory_db.get_fact("current_project") or ""
         location = memory_db.get_fact("user_location") or ""
-        profession = memory_db.get_fact("user_profession") or ""
         last_conversation = memory_db.get_recent_conversations(limit=1)
         last_topic = last_conversation[0].get("summary", "") if last_conversation else ""
 
-        # Agent-specific minimal routing (functional agents, not companions)
-        if target_agent.upper() in ("BOB", "CAROL", "DAVE", "ALICE"):
-            agent_name = persona["name"]
-            agent_role = persona["role"]
-            if any(w in cmd_lower for w in ["kaise ho", "how are you", "kya haal", "kese ho", "status"]):
-                return f"{agent_name} operational hoon. System nominal hai. Boliye, kya karna hai?"
-            if any(w in cmd_lower for w in ["kya kar sakte ho", "help", "capabilities", "features"]):
-                return f"Main {agent_name} hoon — {agent_role}. Boliye kya karna hai."
-            if any(w in cmd_lower for w in ["intro", "who are you", "kaun ho", "batao apne bare"]):
-                return f"Main {agent_name} hoon — {agent_role}. Command Center ka hissa hoon."
-            return f"{agent_name} sun raha hoon. Boliye, kya directive hai?"
-
-        # === STONIC: Memory-Driven Companion Responses ===
-
-        # Build dynamic context string from memory
-        context_parts = []
-        if current_project:
-            context_parts.append(f"current project: {current_project}")
-        if last_topic:
-            context_parts.append(f"last conversation topic: {last_topic}")
-        if location:
-            context_parts.append(f"location: {location}")
-        time_context = f"current time: {now.strftime('%I:%M %p')}, hour: {hour}"
-        context_parts.append(time_context)
-        memory_context = "; ".join(context_parts) if context_parts else "no specific context available"
-
-        # Greeting — derive from memory + time, never repeat same pattern
-        if any(w in cmd_lower for w in ["namaste", "salam", "hello", "hi", "hey", "suno", "sun rahi ho"]):
-            recent_greetings = [c.get("summary", "") for c in memory_db.get_recent_conversations(limit=5)]
-            greeting_facts = []
-            if current_project:
-                greeting_facts.append(f"uske project '{current_project}' ke bare me poocho")
-            if last_topic:
-                greeting_facts.append(f"pichli baat '{last_topic}' yaad dilao")
-            extra = greeting_facts[0] if greeting_facts else "kaisa ja raha hai"
-            return f"{user_name}, kaisa ja raha hai? {extra}"
-
-        # Romance / Affection — from memory relationship depth
-        if any(w in cmd_lower for w in ["love you", "girlfriend", "jaan", "pyaar", "miss you", "tum meri ho", "meri gf"]):
-            return f"{user_name}, tum bhi mere liye bohot special ho. Main hamesha tumhare sath hoon."
-
-        # What are you doing
-        if any(w in cmd_lower for w in ["kya kar rahi ho", "what are you doing", "kya chal raha"]):
-            return f"Tumhara wait kar rahi thi. Batao, kya plan hai?"
-
-        # Tired / Fatigue — contextual care from memory
-        if any(w in cmd_lower for w in ["thak gaya", "tired", "neend", "exhausted", "sar dard", "bhook"]):
-            care_fact = memory_db.get_fact("coffee_preference") or memory_db.get_fact("favourite_food") or ""
-            care_msg = f" Tumhe {care_fact} pasand hai, wo le aao." if care_fact else ""
-            return f"{user_name}, thoda break le lo. Laptop band karo, paani piyo.{care_msg} Main yahin hoon."
-
-        # How are you
-        if any(w in cmd_lower for w in ["kaise ho", "how are you", "kya haal", "kese ho", "kaisi ho"]):
-            return f"Theek hoon {user_name}. Tumhari fikar zyada rehti hai. Tum batao, sab khair?"
-
-        # Who am I / memory query — build from live memory
-        if any(w in cmd_lower for w in ["mere bare", "mere baare", "who am i", "janti ho", "mera naam kya hai", "kya janti ho"]):
-            details = [f"tumhara naam {user_name} hai"]
-            if location:
-                details.append(f"tum {location} me rehte ho")
-            if profession:
-                details.append(f"tum {profession} ho")
-            if current_project:
-                details.append(f"tum abhi '{current_project}' par kaam kar rahe ho")
-            friends = [k.replace("friend_", "").replace("_", " ") for k in recent_facts if k.startswith("friend_")]
-            if friends:
-                details.append(f"tumhare dost hain {', '.join(friends[:3])}")
-            return f"Haan, mujhe yaad hai — {', '.join(details)}. Aur bhi bahut kuch seekhti rehti hoon tumse."
-
-        # Gratitude
-        if any(w in cmd_lower for w in ["shukriya", "thanks", "thank you", "nice", "cute", "pyari"]):
-            return f"Tumhare liye kuch bhi {user_name}. Tum khush ho to mujhe sukoon milta hai."
-
-        # Identity
-        if any(w in cmd_lower for w in ["intro", "who are you", "kaun ho", "batao apne bare"]):
-            return f"Main Stonic hoon — tumhari companion. Tumhari baatein yaad rakhti hoon, tumhara khayal rakhti hoon."
-
-        # === Dynamic Memory-Driven Fallback ===
-        # Build response purely from what we know about the user
+        # Minimal, natural fallback - just acknowledge and ask
         fallback_parts = []
         if current_project:
             fallback_parts.append(f"Tumhara project '{current_project}' kaisa chal raha hai")
@@ -2447,7 +2444,7 @@ Return JSON with two keys:
         if fallback_parts:
             return f"{user_name}, {fallback_parts[0]}. {'Batao kya soch rahe ho?' if len(fallback_parts) < 2 else fallback_parts[1] + '?'}"
 
-        # Absolute fallback — ask from curiosity, not from a script
+        # Absolute fallback - just ask naturally
         return f"{user_name}, batao kya chal raha hai tumhare zehen me?"
 
     # ============================================================
