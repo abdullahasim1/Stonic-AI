@@ -3,13 +3,13 @@
    ========================================================= */
 
 @media (max-width: 1200px) {
-    .hud-main-content { grid-template-columns: 1fr 1fr; }
-    .hud-column.right-col { display: none; }
+    .command-grid, .hud-main-content { grid-template-columns: 1fr 1fr; }
+    .grid-col.col-right, .hud-column.right-col { display: none; }
 }
 
 @media (max-width: 900px) {
-    .hud-main-content { grid-template-columns: 1fr; }
-    .hud-column.left-col, .hud-column.right-col { display: none; }
+    .command-grid, .hud-main-content { grid-template-columns: 1fr; }
+    .grid-col.col-left, .grid-col.col-right, .hud-column.left-col, .hud-column.right-col { display: none; }
     .cockpit-mode-nav { display: none; }
     .brand-tag { display: none; }
     .window-controls { display: none; }

@@ -129,6 +129,58 @@
 .cockpit-mode-btn.active { background: var(--bg-card); color: var(--neon-cyan); border-color: var(--border-card); box-shadow: 0 0 12px var(--neon-cyan-glow); }
 
 /* 3-Column Grid */
+.command-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.4fr) minmax(0, 1fr);
+    gap: 8px;
+    flex: 1;
+    overflow: hidden;
+    min-height: 0;
+}
+
+.grid-col {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    overflow: hidden;
+    min-height: 0;
+}
+
+.grid-col.col-left { }
+.grid-col.col-center { }
+.grid-col.col-right { }
+
+/* Cockpit: Panoramica Mode */
+.command-grid.cockpit-mode-panoramica {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.4fr) minmax(0, 1fr);
+}
+
+/* Cockpit: Companion Mode */
+.command-grid.cockpit-mode-companion {
+    grid-template-columns: 1fr;
+}
+.command-grid.cockpit-mode-companion .grid-col.col-left,
+.command-grid.cockpit-mode-companion .grid-col.col-right {
+    display: none;
+}
+
+/* Cockpit: Agents Mode */
+.command-grid.cockpit-mode-agents {
+    grid-template-columns: 0.8fr 1.2fr;
+}
+.command-grid.cockpit-mode-agents .grid-col.col-right {
+    display: none;
+}
+
+/* Cockpit: Tactical Mode */
+.command-grid.cockpit-mode-tactical {
+    grid-template-columns: 1fr 1fr;
+}
+.command-grid.cockpit-mode-tactical .grid-col.col-center {
+    display: none;
+}
+
+/* Legacy support */
 .hud-main-content {
     display: grid;
     grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.4fr) minmax(0, 1fr);
@@ -140,16 +192,13 @@
 
 .hud-column { display: flex; flex-direction: column; gap: 8px; overflow: hidden; min-height: 0; }
 
-/* Cockpit: Companion Mode */
 .hud-main-content.mode-companion { grid-template-columns: 1fr; }
 .hud-main-content.mode-companion .hud-column.left-col, .hud-main-content.mode-companion .hud-column.right-col { display: none; }
 .hud-main-content.mode-companion .hud-column.center-col { overflow-y: auto; }
 
-/* Cockpit: Agents Mode */
 .hud-main-content.mode-agents { grid-template-columns: 0.8fr 1.2fr; }
 .hud-main-content.mode-agents .hud-column.right-col { display: none; }
 
-/* Cockpit: Tactical Mode */
 .hud-main-content.mode-tactical { grid-template-columns: 1fr 1fr; }
 .hud-main-content.mode-tactical .hud-column.center-col { display: none; }
 
