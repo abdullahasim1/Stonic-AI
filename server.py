@@ -268,7 +268,7 @@ async def websocket_endpoint(websocket: WebSocket, client_id: str):
         print(f"Client {client_id} disconnected")
 
 async def handle_agent_command(command: str, websocket: WebSocket, target_agent: Optional[str] = None, audio_telemetry: Optional[dict] = None):
-    """Process command with real-time token streaming over WebSocket."""
+    """Process command with real-time token streaming and instant response + background TTS."""
     async for chunk in agent.stream_command(command, target_agent=target_agent, audio_telemetry=audio_telemetry):
         chunk_type = chunk.get("type")
         if chunk_type == "start":
@@ -296,36 +296,48 @@ async def handle_agent_command(command: str, websocket: WebSocket, target_agent:
             emotion_data = chunk.get("emotion")
             emotion_str = emotion_data.get("emotion", "calm") if isinstance(emotion_data, dict) else (emotion_data or "calm")
 
-            audio_base64 = None
-            mime_type = "audio/mpeg"
-            if reply_text:
-                try:
-                    tts_res = await TTSEngine.synthesize(
-                        reply_text,
-                        voice=agent_name.lower(),
-                        emotion=emotion_str,
-                        speech_text=speech_text
-                    )
-                    if tts_res and tts_res.get("audio_base64"):
-                        audio_base64 = tts_res.get("audio_base64")
-                        mime_type = tts_res.get("mime_type", "audio/mpeg")
-                except Exception as tts_err:
-                    print(f"[Pipelined TTS Notice]: {tts_err}")
-
+            # INSTANT: Send text response immediately (no TTS wait)
             await manager.send_personal_message({
                 "type": "command_response",
                 "command": command,
                 "response": reply_text,
                 "speech_text": speech_text,
-                "audio_base64": audio_base64,
-                "mime_type": mime_type,
+                "audio_base64": None,
+                "mime_type": "audio/mpeg",
                 "agent": agent_name,
                 "delegated_agent": chunk.get("delegated_agent"),
                 "tool": chunk.get("tool"),
                 "duration": chunk.get("duration", 0),
                 "emotion": chunk.get("emotion"),
-                "execution": agent.latest_execution
+                "execution": agent.latest_execution,
+                "audio_pending": bool(reply_text)
             }, websocket)
+
+            # BACKGROUND: Generate TTS audio and send when ready
+            if reply_text:
+                asyncio.create_task(_generate_and_send_audio(
+                    reply_text, speech_text, agent_name, emotion_str, websocket
+                ))
+
+async def _generate_and_send_audio(reply_text: str, speech_text: Optional[str], agent_name: str, emotion_str: str, websocket: WebSocket):
+    """Generate TTS audio in background and send audio_chunk when ready."""
+    try:
+        tts_res = await TTSEngine.synthesize(
+            reply_text,
+            voice=agent_name.lower(),
+            emotion=emotion_str,
+            speech_text=speech_text
+        )
+        if tts_res and tts_res.get("audio_base64"):
+            await manager.send_personal_message({
+                "type": "audio_chunk",
+                "audio_base64": tts_res.get("audio_base64"),
+                "mime_type": tts_res.get("mime_type", "audio/mpeg"),
+                "agent": agent_name,
+                "emotion": emotion_str
+            }, websocket)
+    except Exception as tts_err:
+        print(f"[Background TTS Notice]: {tts_err}")
 
 @app.get("/api/status")
 async def get_status():
