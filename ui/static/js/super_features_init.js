@@ -1,10 +1,37 @@
 /**
  * super_features_init.js
  * ======================
- * Super Features Tab Switching & Init
+ * Super Features Tab Switching & Init + Low-Light Theme Toggle
  */
 
 import { initSuperFeatures } from "./modules/super_features.js";
+
+// Low-Light Theme Toggle
+window.toggleLowLight = function() {
+  const body = document.getElementById("app-body");
+  if (!body) return;
+
+  if (body.classList.contains("theme-lowlight")) {
+    // Revert to saved theme or default
+    const saved = localStorage.getItem("stonic_theme") || "professional";
+    body.className = `stonic-body theme-${saved}`;
+    localStorage.removeItem("stonic_lowlight");
+  } else {
+    // Save current theme before switching
+    const current = localStorage.getItem("stonic_theme") || "professional";
+    localStorage.setItem("stonic_theme_before_lowlight", current);
+    body.className = "stonic-body theme-lowlight";
+    localStorage.setItem("stonic_lowlight", "true");
+  }
+};
+
+// Apply low-light on load if saved
+if (localStorage.getItem("stonic_lowlight") === "true") {
+  document.addEventListener("DOMContentLoaded", () => {
+    const body = document.getElementById("app-body");
+    if (body) body.className = "stonic-body theme-lowlight";
+  });
+}
 
 // Tab switching function
 window.switchSFTab = function(tabName) {
