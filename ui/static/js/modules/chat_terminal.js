@@ -580,14 +580,9 @@ export function setupSpeechSyncMessage(fullResponse, agent = "STONIC") {
     contentEl = msgCard.querySelector(".stream-text");
   }
 
-  // Show preparing voice indicator
+  // ── Speech-Synchronized Word-by-Word Typing ───────────────────────────────
   if (contentEl) {
-    contentEl.innerHTML = `
-      <span class="speech-sync-indicator">
-        <i class="fas fa-wave-square pulse" style="color:var(--neon-cyan); margin-right:6px;"></i>
-        <span>Preparing voice response...</span>
-      </span>
-    `;
+    contentEl.innerHTML = '<span class="speech-cursor"></span>';
   }
 
   const words = cleanResponse.split(/(\s+)/);
@@ -598,6 +593,7 @@ export function setupSpeechSyncMessage(fullResponse, agent = "STONIC") {
   const revealAll = () => {
     if (isRevealed) return;
     isRevealed = true;
+    if (safetyTimer) clearTimeout(safetyTimer);
     if (intervalId) {
       clearInterval(intervalId);
       intervalId = null;
@@ -653,7 +649,6 @@ export function setupSpeechSyncMessage(fullResponse, agent = "STONIC") {
         btn.addEventListener("mouseenter", () => btn.style.background = "rgba(255,255,255,0.15)");
         btn.addEventListener("mouseleave", () => btn.style.background = "rgba(255,255,255,0.05)");
         btn.addEventListener("click", async () => {
-          // Visual: mark selected
           feedbackBar.querySelectorAll("button").forEach(b => {
             b.style.background = "rgba(255,255,255,0.05)";
             b.style.transform = "scale(1)";
@@ -662,7 +657,6 @@ export function setupSpeechSyncMessage(fullResponse, agent = "STONIC") {
                                 : value === "like" ? "rgba(0,200,100,0.3)"
                                 : "rgba(255,80,80,0.3)";
           btn.style.transform = "scale(1.2)";
-          // Post feedback to backend
           try {
             await fetch("/api/training/feedback", {
               method: "POST",
@@ -676,28 +670,26 @@ export function setupSpeechSyncMessage(fullResponse, agent = "STONIC") {
         feedbackBar.appendChild(btn);
       });
 
-      // Append feedback bar after message card
       if (msgCard.parentNode) {
         msgCard.parentNode.insertBefore(feedbackBar, msgCard.nextSibling);
       } else if (targetStream) {
         targetStream.appendChild(feedbackBar);
       }
     }
-    // ── End RLHF Buttons ────────────────────────────────────────────────────
+    // ── End RLHF Buttons ─────────────────────────────────────────────────────
 
     if (activeSpeechSyncController === controller) {
       activeSpeechSyncController = null;
     }
   };
 
-  // Safety fallback after 12s in case audio fails or is blocked
-  const safetyTimer = setTimeout(() => {
-    revealAll();
-  }, 12000);
-
   const revealWordByWord = (durationMs) => {
     if (isRevealed) return;
-    clearTimeout(safetyTimer);
+    if (safetyTimer) clearTimeout(safetyTimer);
+    if (intervalId) {
+      clearInterval(intervalId);
+      intervalId = null;
+    }
     if (contentEl) {
       contentEl.innerHTML = '<span class="speech-cursor"></span>';
     }
@@ -712,10 +704,11 @@ export function setupSpeechSyncMessage(fullResponse, agent = "STONIC") {
         : tokenCount * 220;
     const intervalMs = Math.max(
       35,
-      Math.min(260, Math.round(targetDuration / Math.max(1, words.length))),
+      Math.min(300, Math.round(targetDuration / Math.max(1, words.length))),
     );
 
     let displayedText = "";
+    currentWordIdx = 0;
     intervalId = setInterval(() => {
       if (currentWordIdx >= words.length) {
         clearInterval(intervalId);
@@ -735,6 +728,15 @@ export function setupSpeechSyncMessage(fullResponse, agent = "STONIC") {
       }
     }, intervalMs);
   };
+
+  // Safety fallback: if audio doesn't start within 3s, type naturally
+  const safetyTimer = setTimeout(() => {
+    if (!isRevealed && currentWordIdx === 0) {
+      revealWordByWord();
+    }
+  }, 3000);
+
+
 
   const controller = {
     revealWordByWord,

@@ -2127,12 +2127,13 @@ Return JSON with two keys:
         # Guaranteed cleanup: never allow raw JSON string to be streamed
         final_response = self._extract_clean_reply(final_response) or final_response
 
-        # Word-by-word streaming yield
-        words = final_response.split(" ")
-        for i, word in enumerate(words):
-            chunk = word + (" " if i < len(words) - 1 else "")
-            yield {"type": "token", "delta": chunk}
-            await asyncio.sleep(0.002)
+        # Word-by-word streaming yield for terminal sub-agents; for STONIC, speech-sync handles it in sync with voice
+        if target_agent.upper() != "STONIC":
+            words = final_response.split(" ")
+            for i, word in enumerate(words):
+                chunk = word + (" " if i < len(words) - 1 else "")
+                yield {"type": "token", "delta": chunk}
+                await asyncio.sleep(0.002)
 
         duration = time.time() - start_time
         if target_agent in self.sub_agents:
