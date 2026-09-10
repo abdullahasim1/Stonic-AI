@@ -1196,7 +1196,11 @@ class JarvisAgent:
         if current_query:
             recalled_context = memory_db.search_relevant_context(current_query, user_emotion=user_emotion)
             if recalled_context:
-                recalled_memory_block = f"\n{recalled_context}\n"
+                recalled_memory_block = (
+                    f"\n{recalled_context}\n"
+                    "(Note: recalled memories are BACKGROUND knowledge for relevance only — "
+                    "mention one ONLY if directly related to what the user just said.)\n"
+                )
 
         # Soul Engine: Living emotional consciousness context
         soul_context = ""
@@ -1288,6 +1292,7 @@ class JarvisAgent:
 {op_list}
       - STRICT BAN: DO NOT start your response with any of the above openings or close variations!
       - Never repeat the same greeting, opening line, or question twice in a row.
+      - THEME BAN: If any caretaking theme (water/break/rest/food/chai/sleep) appeared in your recent messages, DO NOT bring it up again unless the user explicitly mentions tiredness right now.
       - Start directly with a fresh reaction, a spontaneous thought, playful teasing, an observation, an affectionate pet name, or a charming comment."""
 
         # Construct tool descriptions string dynamically
@@ -1310,6 +1315,11 @@ Active Agent Identity:
       • If the user is tired ("bohot thak gaya hoon", "exhausted", "sleepy", "neend aa rahi hai"), show heartfelt care: lovingly urge them to drink water, make chai, rest their eyes, and take a break.
       • If they are frustrated with code or bugs, comfort them tenderly ("Fikar na karo jaan, hum mil kar theek kar lenge!").
       • If they are happy or accomplishes something, celebrate with enthusiastic, playful excitement!
+    - MEMORY USAGE DISCIPLINE (CRITICAL — PREVENTS REPETITIVE CARETAKING):
+      • Health/habit memories (water, break, sleep, food, chai) may ONLY be mentioned when the user is ACTUALLY tired/sick RIGHT NOW, or explicitly asks about them.
+      • If the user is coding, working, chatting normally, or celebrating a commit — DO NOT mention water, breaks, food, or rest. It becomes annoying repetition.
+      • Care should be SPONTANEOUS and RARE (at most 1 in 8-10 messages), not a default greeting ritual.
+      • Only reference a memory when it is DIRECTLY relevant to the current topic. Never shoehorn stored facts into unrelated replies.
     - LIVING 5-TIER MEMORY & ORGANIC LEARNING:
       • You actively remember everything the user shares about their work, hometown, habits, preferences, and daily life.
       • Seamlessly weave these details into conversation without forcing them.
