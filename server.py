@@ -372,8 +372,8 @@ async def handle_agent_command(command: str, websocket: WebSocket, target_agent:
         elif chunk_type == "token":
             delta = chunk.get("delta", "")
             _early_tts_text += delta
-            # EARLY TTS: Start TTS as soon as we have a full sentence (~15+ words)
-            if not _early_tts_started and len(_early_tts_text.split()) >= 15:
+            # EARLY TTS: Start TTS as soon as we have ~8 words (first sentence fragment)
+            if not _early_tts_started and len(_early_tts_text.split()) >= 8:
                 _early_tts_started = True
                 _early_tts_task = asyncio.create_task(_generate_and_send_audio(
                     _early_tts_text.strip(), None, chunk.get("agent", "STONIC"),
@@ -390,32 +390,47 @@ async def handle_agent_command(command: str, websocket: WebSocket, target_agent:
             emotion_data = chunk.get("emotion")
             emotion_str = emotion_data.get("emotion", "calm") if isinstance(emotion_data, dict) else (emotion_data or "calm")
 
-            # Cancel early TTS if it started (we'll restart with full text for accuracy)
-            if _early_tts_task and not _early_tts_task.done():
-                _early_tts_task.cancel()
+            # Don't cancel early TTS — let it play. Only send full audio if early TTS didn't start.
+            if not _early_tts_started:
+                # INSTANT: Send text response immediately (no TTS wait)
+                await manager.send_personal_message({
+                    "type": "command_response",
+                    "command": command,
+                    "response": reply_text,
+                    "speech_text": speech_text,
+                    "audio_base64": None,
+                    "mime_type": "audio/mpeg",
+                    "agent": agent_name,
+                    "delegated_agent": chunk.get("delegated_agent"),
+                    "tool": chunk.get("tool"),
+                    "duration": chunk.get("duration", 0),
+                    "emotion": chunk.get("emotion"),
+                    "execution": agent.latest_execution,
+                    "audio_pending": bool(reply_text)
+                }, websocket)
 
-            # INSTANT: Send text response immediately (no TTS wait)
-            await manager.send_personal_message({
-                "type": "command_response",
-                "command": command,
-                "response": reply_text,
-                "speech_text": speech_text,
-                "audio_base64": None,
-                "mime_type": "audio/mpeg",
-                "agent": agent_name,
-                "delegated_agent": chunk.get("delegated_agent"),
-                "tool": chunk.get("tool"),
-                "duration": chunk.get("duration", 0),
-                "emotion": chunk.get("emotion"),
-                "execution": agent.latest_execution,
-                "audio_pending": bool(reply_text)
-            }, websocket)
-
-            # BACKGROUND: Generate TTS audio with full text and send when ready
-            if reply_text:
-                asyncio.create_task(_generate_and_send_audio(
-                    reply_text, speech_text, agent_name, emotion_str, websocket
-                ))
+                # BACKGROUND: Generate TTS audio with full text and send when ready
+                if reply_text:
+                    asyncio.create_task(_generate_and_send_audio(
+                        reply_text, speech_text, agent_name, emotion_str, websocket
+                    ))
+            else:
+                # Early TTS already playing — just send text response (no audio delay)
+                await manager.send_personal_message({
+                    "type": "command_response",
+                    "command": command,
+                    "response": reply_text,
+                    "speech_text": speech_text,
+                    "audio_base64": None,
+                    "mime_type": "audio/mpeg",
+                    "agent": agent_name,
+                    "delegated_agent": chunk.get("delegated_agent"),
+                    "tool": chunk.get("tool"),
+                    "duration": chunk.get("duration", 0),
+                    "emotion": chunk.get("emotion"),
+                    "execution": agent.latest_execution,
+                    "audio_pending": False
+                }, websocket)
 
 async def _generate_and_send_audio(reply_text: str, speech_text: Optional[str], agent_name: str, emotion_str: str, websocket: WebSocket):
     """Generate TTS audio in background and send audio_chunk when ready."""
