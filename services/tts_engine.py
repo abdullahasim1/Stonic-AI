@@ -494,8 +494,8 @@ class TTSEngine:
                             "emotion": emotion
                         }
 
-            # 2. Try Gemini Live fallback if elevenlabs failed but gemini_api_key is available
-            if provider_pref == "elevenlabs" and gemini_api_key:
+            # 2. Try Gemini Live (for ANY provider_pref — it's the most natural voice)
+            if gemini_api_key:
                 gemini_voice = os.environ.get("GEMINI_TTS_VOICE", "Kore").strip()
                 target_text = speech_text if speech_text else text
                 clean_prompt = cls.clean_text_for_speech(target_text)
@@ -631,8 +631,8 @@ class TTSEngine:
                     "emotion": emotion
                 }
 
-        # 3. Try Gemini Live fallback if elevenlabs failed but gemini_api_key is available
-        if provider_pref == "elevenlabs" and gemini_api_key and not is_urdu_spoken:
+        # 3. Try Gemini Live (English path — same natural voice, any provider_pref)
+        if gemini_api_key and not is_urdu_spoken:
             gemini_voice = os.environ.get("GEMINI_TTS_VOICE", "Kore").strip()
             clean_prompt = cls.clean_text_for_speech(target_text)
             gemini_audio_b64 = await cls._call_gemini_live_tts(
@@ -782,10 +782,14 @@ class TTSEngine:
             from google import genai
             from google.genai import types
 
+            # Text limit from OUR settings config (not the SDK config object)
+            from services.config import config as _settings
+            settings_text_limit = _settings.voice.GEMINI_LIVE_TEXT_LIMIT
+
             if not hasattr(cls, "_gemini_client") or cls._gemini_client is None:
                 cls._gemini_client = genai.Client(api_key=api_key)
             client = cls._gemini_client
-            model = "gemini-2.5-flash-native-audio-preview-12-2025"
+            model = "gemini-2.5-flash-native-audio-latest"
 
             # Map emotion to tone instruction
             tone_desc = {
@@ -821,8 +825,9 @@ class TTSEngine:
 
             async def _connect_and_stream():
                 async with client.aio.live.connect(model=model, config=config) as session:
+                    # SDK 2.x: turns accepts ContentDict format
                     await session.send_client_content(
-                        turns={"role": "user", "parts": [{"text": text.strip()[:config.voice.GEMINI_LIVE_TEXT_LIMIT]}]},
+                        turns={"role": "user", "parts": [{"text": text.strip()[:settings_text_limit]}]},
                         turn_complete=True
                     )
                     async for resp in session.receive():
