@@ -3788,6 +3788,7 @@ from services.facebook_integration import facebook
 from services.youtube_integration import youtube
 from services.vercel_integration import vercel
 from services.linkedin_integration import linkedin
+from services.whatsapp_simple_bridge import whatsapp_simple
 
 # ── WhatsApp ──
 @app.get("/api/whatsapp-full/status")
@@ -4153,6 +4154,36 @@ async def api_linkedin_like(payload: dict = Body(...)):
 async def api_linkedin_pages():
     result = await linkedin.get_company_pages()
     return JSONResponse(content=result)
+
+# ── WhatsApp Simple (No API key — QR scan) ──
+@app.get("/api/whatsapp-simple/status")
+async def api_whatsapp_simple_status():
+    return JSONResponse(content=whatsapp_simple.get_status())
+
+@app.post("/api/whatsapp-simple/start")
+async def api_whatsapp_simple_start():
+    result = await whatsapp_simple.start()
+    return JSONResponse(content=result)
+
+@app.post("/api/whatsapp-simple/stop")
+async def api_whatsapp_simple_stop():
+    result = await whatsapp_simple.stop()
+    return JSONResponse(content=result)
+
+@app.post("/api/whatsapp-simple/send")
+async def api_whatsapp_simple_send(payload: dict = Body(...)):
+    result = await whatsapp_simple.send_message(payload["phone"], payload["message"])
+    return JSONResponse(content=result)
+
+@app.get("/api/whatsapp-simple/contacts")
+async def api_whatsapp_simple_contacts():
+    contacts = await whatsapp_simple.get_contacts()
+    return JSONResponse(content={"contacts": contacts})
+
+@app.get("/api/whatsapp-simple/chats")
+async def api_whatsapp_simple_chats():
+    chats = await whatsapp_simple.get_chats()
+    return JSONResponse(content={"chats": chats})
 
 
 if __name__ == "__main__":
