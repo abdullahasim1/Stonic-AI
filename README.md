@@ -1,509 +1,390 @@
-# ⚡ JARVIS AI — Autonomous Multi-Agent Command Center & Neural OS
+# ⚡ STONIC AI — Autonomous Multi-Agent Command Center & Neural OS
 
 <p align="center">
-  <img src="ui/static/assets/icon.png" width="160" height="160" alt="Jarvis AI Arc Reactor Logo" />
+  <img src="ui/static/assets/icon.png" width="160" height="160" alt="Stonic AI Arc Reactor Logo" />
 </p>
 
 <p align="center">
-  <b>Iron-Man Level Autonomous Command Center, 2D Living "Agent Town" Simulation, Stonic Living Emotional Companion, and Multi-Agent Persona Engine with Android ADB & Linux OS Automation.</b>
+  <b>Iron-Man Level Autonomous Command Center with Full Voice-Controlled System Access, Native LLM Function Calling, 3-Tier Safety Engine, Always-Listening Wake Word, Vision Verification Loop, 2D Living "Agent Town", and Stonic — a Human-Like Emotional AI Companion with a 5-Tier Living Memory Brain.</b>
 </p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python" />
   <img src="https://img.shields.io/badge/FastAPI-0.104%2B-009688?style=for-the-badge&logo=fastapi&logoColor=white" alt="FastAPI" />
   <img src="https://img.shields.io/badge/Electron-Desktop%20App-47848F?style=for-the-badge&logo=electron&logoColor=white" alt="Electron" />
-  <img src="https://img.shields.io/badge/Linux-Windows-macOS-000?style=for-the-badge&logo=linux&logoColor=white" alt="Cross-Platform" />
+  <img src="https://img.shields.io/badge/Linux-macOS-000?style=for-the-badge&logo=linux&logoColor=white" alt="Cross-Platform" />
   <img src="https://img.shields.io/badge/Android-ADB%20Bridge-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Android" />
-  <img src="https://img.shields.io/badge/Three.js-3D%20Hologram-black?style=for-the-badge&logo=three.js&logoColor=white" alt="Three.js" />
-  <img src="https://img.shields.io/badge/Tailscale-VPN-00BFFF?style=for-the-badge&logo=tailscale&logoColor=white" alt="Tailscale" />
+  <img src="https://img.shields.io/badge/Groq-Function%20Calling-F55036?style=for-the-badge&logo=groq&logoColor=white" alt="Groq" />
+  <img src="https://img.shields.io/badge/Gemini-Vision%20Verify-4285F4?style=for-the-badge&logo=googlegemini&logoColor=white" alt="Gemini" />
+  <img src="https://img.shields.io/badge/Whisper-Local%20STT-10A37F?style=for-the-badge&logo=openai&logoColor=white" alt="Whisper" />
 </p>
 
 ---
 
 ## 🌌 Overview
 
-**Jarvis AI** is a next-generation, cyberpunk-styled autonomous desktop command center. It bridges natural language reasoning (Google Gemini / Groq) directly with **hardware automation**, **Linux kernel orchestration**, a **living, simulated 2D pixel world ("Agent Town")**, **Stonic AI — a warm, human-like emotional AI companion** powered by a persistent 5-Tier living memory brain, and **remote phone control** over WiFi, VPN, or USB.
+**Stonic AI** is a next-generation, cyberpunk-styled autonomous desktop command center. It bridges natural language reasoning (Gemini / Groq native function calling) directly with **full hardware & OS automation** — files, apps, browser, shell, phone (ADB), camera — all controllable by **voice or text**, guarded by a **3-tier safety engine**, and verified by a **screenshot-based vision loop** so Stonic *sees* that her actions actually worked.
 
-Whether controlling your connected Android phone remotely (same network or across the world via Tailscale), diagnosing rogue system processes, conducting live cyber-threat sweeps, chatting with Stonic about your daily life and routine in natural Roman Urdu/English, or watching resident AI agents interact in their virtual office, Jarvis delivers a true sci-fi AI partner experience.
+Say **"Hey Stonic"** or **"Suno"** anywhere near the mic and she wakes up, listens, plans with function calling, asks before risky actions (*"Jaan, ye file delete karun?"*), executes, then shows you proof.
 
 ---
 
 ## ✨ Key Features
 
-#### 1. 🌸 Stonic AI — Human-Like Emotional Companion & Living Memory
+### 1. 🧠 Full System Control — Voice/Text → Function Calling → Verified Execution
 
-- **Empathetic Companion Persona**: Sweet, warm, caring, and affectionate personality speaking naturally in Roman Urdu and English. Zero robotic sound bites or canned responses.
-- **Soul Engine (v4.0)**: Living emotional consciousness with 6-state Mood State Machine (Calm/Empathetic/Happy/Curious/Playful/Urgent), Relationship Depth Meter, and Personality Evolution tracking.
-- **Continuous Hands-Free Duplex Voice Loop ("START AI" ➜ "STOP AI")**:
-  - **1-Click Continuous Conversation**: Click **`START AI`** to engage. The button switches to an active pulsing cyan **`STOP AI`**.
-  - **Unbroken Hands-Free Loop**: Stonic speaks ➜ microphone automatically opens upon speech finish ➜ user speaks ➜ Stonic responds instantly (<500ms) ➜ mic reopens automatically.
-  - **No Repeated Clicks**: Conversation continues naturally turn after turn until you explicitly click **`STOP AI`**.
-- **Modern Human Chat Experience & Layout**:
-  - **Natural Chat Alignment**: User messages cleanly aligned on the **RIGHT** side with amber bubbles; Stonic responses aligned on the **LEFT** side with soft companion pink accents.
-  - **Clean Header Identity**: Uncluttered headers showing **You** and **Stonic** with timestamps.
-  - **Multi-Layer Anti-JSON-Leak Shield**: Backend regex/parser unpacker paired with frontend sanitizer guaranteeing raw JSON payloads never leak into screen text or speech.
-- **5-Tier Living Memory Brain & Cognitive Learning Architecture**:
-  - **Tier 1 (Working Memory)**: Immediate conversation state, token buffers, and multi-turn context.
-  - **Tier 2 (Episodic Timeline & Daily Journals)**: Milestone memory recording important dates, life events, and autonomous daily reflections.
-  - **Tier 3 (Semantic Knowledge Graph & Contradiction Resolution)**: User bio-data, identity, profession, location, and automatic tracking of updates over time.
-  - **Tier 4 (Procedural Habits)**: Behavioral routines (night-owl coding until 3 AM, chai/coffee preferences, observed frequencies).
-  - **Tier 5 (Affective & Mood Tracking)**: Real-time sentiment analysis and emotional trajectory adapting tone to your feelings.
-  - **Memory Brain 4.0 (Spaced Repetition & Associative Graph)**:
-    - **SM-2 Spaced Repetition**: Memory reinforcement algorithm with emotion-weighted intervals.
-    - **Emotional Context Binding**: Memories tagged with emotional state at time of creation.
-    - **Smart Decay**: Intelligent memory decay with access-count and recency weighting.
-    - **Associative Recall (Multi-Hop Graph)**: Navigate related memories through entity links.
-    - **Memory Health Scoring (A-F Grade)**: Overall brain health metrics with actionable recommendations.
-  - **Dream / Sleep Memory Consolidation**: Autonomous consolidation cycle purging decay, organizing nodes, and preparing Stonic for the next day.
-  - **Zero Predefined Words**: Organic learning like a human — no `random.choice(options)` fallbacks, builds responses from memory, time, and project context.
-  - **Skill Registry**: Expandable capability system with auto-discovery, user-taught skills, skill chaining, and contextual suggestions.
-- **Conversational Bio-Data Absorption**:
-  - Direct plain-text input area where you can paste or type your bio-data, routine, and thoughts.
-  - **Voice Dictation**: Speak in Urdu or English via microphone directly into the memory input.
-  - **Inspiration Quick Chips**: One-click starter prompts for Identity, Work, Night Routine, and Coffee.
-- **100% Spontaneous Dynamic Greetings**:
-  - Time-aware greetings acknowledging real-world habits, recent day reflections, and emotional state.
-  - High-fidelity expressive TTS voice (ElevenLabs) with audio-reactive glowing halo animation.
+The flagship stack. Every action Stonic takes flows through this pipeline:
 
----
-
-### 2. 🏢 2D Living "Agent Town" Simulation
-
-- **Autonomous Navigation & Pathfinding**: Agents walk around the office using procedural A*-like waypoint navigation.
-- **Realistic Kinematics**: Sinusoidal leg swings, body bobbing, arm stride cycles, and directional eye pupil tracking.
-- **Interactive Points of Interest (POIs)**:
-  - ☕ **Espresso Bar**: Steaming coffee mug puffs with status LEDs.
-  - 💧 **Water Cooler**: Animated rising bubble physics inside a translucent cooler.
-  - 🛋️ **Plush Sofa**: Executive reflection and energy recovery.
-  - 📚 **Tech Library**: Architecture manual and documentation reading.
-  - 🔬 **Tech Lab Workbench**: Real-time oscillating green sine-wave oscilloscope.
-  - 🖥️ **Enterprise Server Rack**: Blinking telemetry activity LEDs.
-- **Pixel Emote Bubbles**: Dynamic retro speech bubbles.
-- **Inter-Agent Dialogues**: When agents meet, they exchange contextual voice lines in Roman Urdu and English.
-- **Instant Task Sprint**: Dispatched tasks trigger the assigned agent to sprint to their desk at **2.8x speed**.
-
----
-
-### 3. 🎭 Dynamic Named Agent Personas
-
-| Agent | Specialty | Color | Focus |
-|:-----:|:---------:|:-----:|:------|
-| **STONIC** | **Human-Like Companion & Living Memory** | `#ec4899` Pink | Sweet, caring pyari female companion with 5-tier memory and Soul Engine |
-| **ALICE** | **Executive Strategy & Architecture** | `#38bdf8` Cyan | Central orchestrator, planning, workflow management |
-| **BOB** | **Linux Dev & OS Healer** | `#f97316` Orange | Terminal hacker, bash automation, diagnostics |
-| **CAROL** | **Mobile ADB & Hardware Specialist** | `#ef4444` Red | Android engineer, ADB bridge, remote phone control |
-| **DAVE** | **Cyber Threat & Global Intel Analyst** | `#a855f7` Purple | Cyber threat radar, satellite tracking, web search |
-
----
-
-### 4. 🖥️ Standalone Native Desktop Application
-
-- **Cross-Platform**: Linux, Windows, and macOS support.
-- **1-Click Desktop Icon Launch**: No terminal needed.
-- **Auto Environment Discovery**: Automatically detects Node.js and NVM paths.
-- **Managed Backend Lifecycle**: Electron automatically spawns and cleans up the Python FastAPI server.
-- **Global Summon Shortcut**: Press **`Ctrl + Alt + J`** from any application to toggle Jarvis.
-
----
-
-### 5. 🎛️ Tactical Sci-Fi HUD & Telemetry
-
-- **Telemetry Gauges**: Real-time circular liquid gauges tracking CPU, RAM, Agent Town nodes, and ADB connectivity.
-- **Spotlight Command Palette (`Ctrl + K`)**: Instant keyboard search and quick action trigger.
-- **Adaptive Emotion Theme ("Neural Flow")**: Interface ambiance dynamically shifts colors based on AI sentiment.
-- **Three.js Holographic Matrix Core**: Real-time 3D particle orb reacting to voice and commands.
-
----
-
-### 6. 📱 Remote Phone Control — WiFi, VPN & USB
-
-**Full remote phone control without USB cable — same network or across the world.**
-
-#### Connection Methods
-
-| Method | When to Use | Requirements |
-|--------|-------------|--------------|
-| **USB** | Direct cable connection | USB cable + USB debugging enabled |
-| **WiFi (Same Network)** | Phone and PC on same WiFi | Initial USB setup, then cable removed |
-| **Tailscale VPN** | Different networks, anywhere in world | Tailscale installed on both devices |
-| **Auto-Detect** | Best available method | Automatic selection |
-
-#### Remote Control Features
-
-- **Phone Status**: Battery level, WiFi signal, storage, cellular signal, screen state, device model.
-- **Remote Tap**: Tap on phone screen at any coordinate from desktop.
-- **Remote Swipe**: Swipe gestures with configurable duration.
-- **Remote Type**: Type text on phone keyboard from desktop.
-- **Remote Keys**: Send Back, Home, Volume Up/Down, Power, Enter keys.
-- **Shell Commands**: Execute any Android shell command remotely.
-- **Screenshot**: Capture phone screen and display on desktop.
-- **Screen Mirror**: Real-time screen streaming via scrcpy (480p/720p/1080p).
-- **Notifications**: Live phone notification feed on desktop.
-- **Send Alerts**: Push notifications to phone from desktop.
-
-#### Phone Control Center UI
-
-- **Connection Panel**: Select mode (USB/WiFi/Tailscale/Auto), enter IP, connect/disconnect.
-- **Status Dashboard**: Battery %, WiFi signal, Storage, Signal bars, Model name, Screen state.
-- **Quick Controls**: Back, Home, Recent Apps, Wake/Sleep, Volume Up/Down, Screenshot buttons.
-- **Screen Mirror**: Quality selector + Start/Stop mirror controls.
-- **Shell Terminal**: Execute Android commands with output display.
-- **Notification Feed**: Live phone notifications list.
-
-#### Setup Instructions
-
-**Same WiFi (No Cable):**
-```bash
-# 1. Connect phone via USB (one time only)
-adb tcpip 5555
-
-# 2. Remove USB cable
-
-# 3. Connect from desktop
-curl -X POST http://localhost:8000/api/phone/connect \
-  -H "Content-Type: application/json" \
-  -d '{"mode": "wifi", "ip": "192.168.1.100"}'
+```
+Voice ("Hey Stonic") / Text
+   → Wake word (Vosk, always-listening)
+   → Whisper (local CPU transcription)
+   → LLM native function calling (Groq gpt-oss-120b, Gemini fallback)
+   → Risk gate (safe / confirm / blocked)
+   → Tool execution (27 typed tools)
+   → Screenshot → Gemini Vision verify ("did it work?")
+   → Warm Roman Urdu reply + spoken TTS
 ```
 
-**Different Networks (Tailscale):**
-```bash
-# 1. Install Tailscale on PC
-sudo apt install tailscale
-sudo tailscale up
+| Component | File | What it does |
+|-----------|------|--------------|
+| **Tool Registry** | `services/tool_registry.py` | 27 typed tools with JSON schemas — files (9), system (10), apps (3), browser (4), phone (1+) |
+| **Agent Orchestrator** | `services/agent_orchestrator.py` | Multi-step Groq `tool_use` loop (up to 5 chained tools per command), Gemini fallback |
+| **Risk Tier Engine** | `services/risk_engine.py` | 🟢 safe auto-execute · 🟡 cautious needs confirmation · 🔴 blocked hard-refuse (`rm -rf`, `mkfs`, shutdown…) |
+| **Voice Command Engine** | `services/voice_command_engine.py` | Always-listening wake word (Vosk) + Whisper command STT — 100% local, no audio leaves the machine |
+| **Vision Verify Loop** | `services/vision_verify.py` | After visual actions: screenshot → Gemini 2.5 Flash verdict → Stonic honestly reports success/failure |
+| **Reply Engine** | `services/reply_engine.py` | Pure LLM/learned replies — zero canned text anywhere |
 
-# 2. Install Tailscale on phone (Play Store / App Store)
+#### Safety Model (Risk Tiers)
 
-# 3. Connect from desktop
-curl -X POST http://localhost:8000/api/phone/connect \
-  -H "Content-Type: application/json" \
-  -d '{"mode": "tailscale"}'
+| Tier | Examples | Behavior |
+|------|----------|----------|
+| 🟢 **Safe** | read/list/screenshot/open app/wifi status | Auto-executes instantly |
+| 🟡 **Cautious** | write/delete files, shell commands, WhatsApp send, kill process, volume | Stonic asks first — answer by voice (*"haan kar do"* / *"nahi"*) or click HAAN/NAHI buttons |
+| 🔴 **Blocked** | `rm -rf /`, `mkfs`, `dd if=`, fork bombs, shutdown | Refused outright, LLM told to suggest a safer alternative |
+
+**Example voice session:**
 ```
-
-**Screen Mirroring:**
-```bash
-# Install scrcpy on PC
-sudo apt install scrcpy
-
-# Start mirror via API
-curl -X POST http://localhost:8000/api/phone/mirror/start \
-  -H "Content-Type: application/json" \
-  -d '{"quality": "medium"}'
+You:  "Hey Stonic"
+Stonic: 🎤 (orb flashes — recording)
+You:  "Downloads folder saaf kar do aur firefox kholo"
+Stonic: "Jaan, ~/Downloads mein 47 files hain. Purani PDF aur images
+         delete karun? Ye wapas nahi aayengi — confirm?"   ← risk gate
+You:  "haan kar do"
+Stonic: [deletes] [opens firefox] [screenshot → vision: "Firefox visible"]
+       "Ho gaya jaan! 12 files delete ho gayin aur Firefox khul gaya. ✨"
 ```
 
 ---
 
-### 7. 🔒 Security & Authentication
+### 2. 🌸 Stonic — Human-Like Emotional Companion
 
-- **API Key Authentication**: Sensitive endpoints protected with `JARVIS_API_KEY` environment variable.
-- **Code Execution Sandbox**: Dangerous commands blocked, 30s timeout, 50KB output limit.
-- **AES-256 Encrypted Vault**: Military-grade encrypted memory backups stored locally.
-- **Zero Cloud Sovereignty**: All data stays on your machine, 100% offline.
+- **Empathetic Persona**: Warm, affectionate companion speaking natural Roman Urdu + English. Calls you *jaan*.
+- **Soul Engine (v4.0)**: 6-state mood machine (Calm/Empathetic/Happy/Curious/Playful/Urgent), relationship depth meter, personality drift tracking, emotional memory binding.
+- **5-Tier Living Memory Brain**:
+  - **Tier 1** Working memory — live conversation state
+  - **Tier 2** Episodic timeline — daily journals & milestones
+  - **Tier 3** Semantic graph — bio-data, identity, contradiction resolution
+  - **Tier 4** Procedural habits — night-owl coding, chai preferences
+  - **Tier 5** Affective tracking — mood trajectory adapts her tone
+  - **Memory Brain 4.0**: SM-2 spaced repetition, emotional context binding, smart decay, associative multi-hop recall, A–F health grading
+- **Dream Consolidation**: Autonomous sleep cycles purge decay and organize memories.
+- **ZERO Hardcoded Responses**: Every line Stonic speaks comes from the **live LLM** or the **adaptive engine** (learned from real conversations). No canned templates anywhere — when both are down you get an honest `[LLM unavailable]` marker instead of fake personality.
+- **Training Pipeline** (runs on every reply): Hallucination Guard → Calm Core (panic scrubber) → Consistency Engine (contradiction fixer) → Episodic Memory recording.
+- **Streaming TTS**: Reply text appears instantly; Gemini Live Audio (Kore voice) streams in seconds later. ElevenLabs / Edge-TTS fallbacks.
 
 ---
 
-### 8. 🧪 Test Suite
+### 3. 🎤 Always-Listening Voice Pipeline
 
-- **60+ Automated Tests**: Memory DB, Soul Engine, Skill Registry, Phone Services.
-- **Pytest Configuration**: `pytest.ini` with proper test discovery.
-- **CI-Ready**: Tests run in <3 seconds.
+- **Wake Words**: *"Hey Stonic"*, *"Stonic"*, *"Suno"*, *"Jarvis"* (configurable via `WAKE_WORDS`)
+- **Fully Local**: Vosk small model (~40 MB) for wake detection, Whisper `small` for command transcription — runs on CPU, zero audio cloud uploads
+- **Hands-Free Loop**: wake → auto-record until silence → transcribe → execute → Stonic replies by voice
+- **HUD Voice Orb**: bottom-right mic orb breathes while listening, pulses pink when it hears you, ripples while recording — click it to toggle on/off
+- **Voice Waveform**: canvas visualizer animates cyan-pink bars while Stonic speaks or listens
+
+---
+
+### 4. 🎨 Level 3 Sci-Fi HUD (Next-Gen FX Layer)
+
+- **Glassmorphism**: frosted-glass cards with backdrop blur, hover lift & light refraction
+- **HUD Corner Brackets**: sci-fi frames that expand on hover
+- **Action Replay Timeline**: every tool execution logged live with success dots + timestamps
+- **Risk Confirmation Card**: pops up for cautious actions — voice or click HAAN/NAHI
+- **Ripple Micro-Interactions**: every button click ripples
+- **Staggered Panel Entrances**: fluid `cubic-bezier` panel animations, cockpit-mode flash
+- **Full theme compatibility**: professional, cyberpunk, and light themes all supported
+
+---
+
+### 5. 🎭 Agent Town & Personas
+
+2D living pixel office with autonomous agents, A* pathfinding, POIs (espresso bar, water cooler, tech lab…), emote bubbles, task sprints.
+
+| Agent | Specialty | Focus |
+|:-----:|:---------:|:------|
+| **STONIC** | Companion & Memory | Loving companion, 5-tier brain, system control voice |
+| **ALICE** | Strategy & Architecture | Orchestration, planning |
+| **BOB** | Linux Dev & OS Healer | Shell automation, diagnostics |
+| **CAROL** | Mobile ADB Specialist | Android bridge, phone control |
+| **DAVE** | Cyber Threat Analyst | Global intel, security radar |
+
+---
+
+### 6. 🌐 API Integrations (10 Services)
+
+| Service | Status | Features |
+|---------|--------|----------|
+| **Gmail** | OAuth | Read/send/reply emails |
+| **Calendar** | OAuth | Events, reminders |
+| **WhatsApp Business** | Optional | Template messages |
+| **Spotify** | Premium | Playback control |
+| **Weather** | ✅ | City forecasts |
+| **News** | ✅ | Global headlines → globe hotspots |
+| **Google Maps** | ✅ | Geocoding, routes |
+| **Telegram** | ✅ | 24/7 mobile sync bridge |
+| **Notion** | ✅ | Pages, databases |
+| **GitHub** | ✅ | Repos, issues, automation |
+
+---
+
+### 7. ⚙️ Centralized Configuration (Single Source of Truth)
+
+All 300+ settings live in `.env` and load through one typed config system:
+
+```python
+from services.config import config
+
+config.api_keys.GEMINI_API_KEY      # keys
+config.ai_models.GROQ_TOOL_MODEL     # models
+config.timeouts.GROQ_API_TIMEOUT     # timeouts
+config.limits.MAX_COMMAND_HISTORY   # limits
+config.voice.VOICE_IDS              # voices
+config.features.USE_REAL_AI         # feature flags
+config.risk_tiers.BLOCKED_PATTERNS  # safety lists
+config.wake_word.WHISPER_MODEL      # wake word
+config.function_calling.MAX_EXECUTION_STEPS
+# ...and 14 config categories total
+```
+
+Setup is just: `cp .env.example .env` — every variable documented with defaults.
+
+---
+
+### 8. 🖥️ Desktop App, Mobile PWA & Remote Phone
+
+- **Electron Desktop App**: auto-spawns backend, global **Ctrl+Alt+J** summon, tray, dev tools, media/camera permissions pre-granted
+- **Mobile PWA**: installable dashboard (`/mobile`) with voice input, camera, chat
+- **Remote Phone Control**: WiFi / Tailscale VPN / USB — tap, swipe, type, screenshot, scrcpy mirror, notifications, WhatsApp automation
+- **Camera System**: multi-device detection (index 0–4) with automatic browser-camera fallback (`getUserMedia`)
+- **Super Features**: task manager, reminders, daily reports, image generation, doc summarizer, activity monitor, call log, SMS automation, tab manager, YouTube control, and more
+
+---
+
+## 🔌 System Control API
+
+```bash
+# Text command → orchestrator (function calling + risk gate)
+curl -X POST http://localhost:8000/api/system-command \
+  -H "Content-Type: application/json" \
+  -d '{"command": "wifi ka status batao"}'
+
+# List all 27 tools
+curl http://localhost:8000/api/system-control/tools
+
+# Full stack status
+curl http://localhost:8000/api/system-control/status
+
+# Always-listening voice engine
+curl -X POST http://localhost:8000/api/voice-command/start   # say "Hey Stonic"
+curl -X POST http://localhost:8000/api/voice-command/stop
+curl http://localhost:8000/api/voice-command/status
+
+# Download the Vosk wake model (~40MB, one time)
+curl -X POST http://localhost:8000/api/voice-command/download-vosk
+
+# Pending risk confirmation (when Stonic asked "karun?")
+curl http://localhost:8000/api/system-command/confirmation
+```
 
 ---
 
 ## 📁 Repository Structure
 
 ```
-Jarvis AI/
+Stonic AI/
 ├── agents/                          # Agent Personas, Logic & Memory
-│   ├── jarvis_agent.py              # Core Agent Orchestrator & Persona Engine
-│   ├── memory_db.py                 # SQLite 5-Tier Persistent Living Memory DB (v4.0)
-│   ├── soul_engine.py               # Living Emotional Consciousness Engine
-│   ├── skill_registry.py            # Expandable Skill System
-│   └── cognitive_learner.py         # Organic Fact Learner
-├── data/                            # Persistent Databases & Cache
-│   ├── jarvis_memory.db             # SQLite Knowledge Graph & Memory
-│   ├── skill_registry.db            # Skill Registry Database
-│   ├── phone_connection.json        # Phone Connection Config
-│   └── notification_filters.json    # Notification App Filters
-├── electron/                        # Desktop Application Core
-│   ├── main.js                      # Electron Main Process (Cross-Platform)
-│   └── splash.html                  # Holographic Boot Splash Screen
-├── services/                        # Specialized Microservices
-│   ├── llm_gateway.py               # Multi-Model AI Gateway (Gemini, Groq)
-│   ├── tts_engine.py                # Natural Expressive TTS (ElevenLabs, Edge-TTS)
-│   ├── vector_search.py             # Vector + Hybrid Search Engine
-│   ├── chrono_daemon.py             # Proactive Care & Memory Maintenance
-│   ├── network_bridge.py            # Remote Phone Connection Manager
-│   ├── screen_mirror.py             # Phone Screen Streaming
-│   ├── notification_relay.py        # Phone to Desktop Notifications
-│   ├── passive_ingestor.py          # Background Data Ingestion
-│   ├── vault_manager.py             # AES-256 Encrypted Backups
-│   └── logger.py                    # Structured Logging Utility
-├── tests/                           # Test Suite (60+ Tests)
-│   ├── test_memory_db.py            # Memory Engine Tests
-│   ├── test_soul_engine.py          # Soul Engine Tests
-│   ├── test_skill_registry.py       # Skill Registry Tests
-│   └── test_phone_services.py       # Phone Control Tests
-├── tools/                           # Autonomous Tool Libraries
-│   ├── adb_tools.py                 # Android Debug Bridge Automation
-│   └── system_tools.py              # Linux OS Kernel & File System Tools
-├── ui/                              # Frontend Command Center Interface
+│   ├── jarvis_agent.py              # Core Orchestrator + System Control wiring
+│   ├── memory_db.py                 # 5-Tier Persistent Memory DB (v4.0)
+│   ├── soul_engine.py               # Living Emotional Consciousness
+│   ├── skill_registry.py            # User-Taught Skills & Chains
+│   ├── episodic_memory.py           # Episode Recording & Recall
+│   ├── cognitive_learner.py         # Organic Fact Learner
+│   └── activity_logger.py           # Action Logging
+├── data/                            # SQLite DBs, configs, backups (gitignored)
+├── electron/                        # Desktop App (main.js, splash)
+├── services/                        # Microservices
+│   ├── config.py                    # ★ Centralized config (300+ env vars)
+│   ├── tool_registry.py             # ★ 27 typed tools for LLM function calling
+│   ├── agent_orchestrator.py        # ★ Groq tool_use multi-step loop
+│   ├── risk_engine.py               # ★ 3-tier safety gate + voice confirm
+│   ├── voice_command_engine.py      # ★ Wake word (Vosk) + Whisper STT
+│   ├── vision_verify.py             # ★ Screenshot → Gemini verify loop
+│   ├── reply_engine.py              # ★ Pure LLM reply generation
+│   ├── llm_gateway.py               # Multi-Model Gateway (Gemini, Groq)
+│   ├── tts_engine.py                # Gemini Live Audio TTS (+fallbacks)
+│   ├── camera_service.py            # Multi-cam + browser fallback
+│   ├── desktop_automation.py        # Files, apps, input, shell, system
+│   ├── browser_automation.py        # Chrome profiles, tabs
+│   ├── api_integrations.py          # 10 external APIs
+│   ├── local_ai/                    # Adaptive engine, emotion NN, profiler
+│   ├── chrono_daemon.py             # Proactive care & consolidation
+│   ├── hallucination_guard.py       # Confidence scoring
+│   ├── calm_core.py                 # Panic/robotic phrase scrubber
+│   ├── consistency_engine.py        # Contradiction prevention
+│   └── ...                          # vault, reminders, telegram, etc.
+├── tools/                           # adb_tools, system_tools
+├── ui/
 │   ├── static/
-│   │   ├── assets/                  # High-Res Arc Reactor Icons
-│   │   ├── css/style.css            # Sci-Fi Cyberpunk HUD Stylesheet
-│   │   └── js/                      # Modular ES6 JavaScript
-│   │       ├── modules/
-│   │       │   ├── agent_town.js         # 2D Canvas Living Simulation
-│   │       │   ├── phone_control.js      # Phone Control Center UI
-│   │       │   ├── chat_terminal.js      # Persona Streaming Chat
-│   │       │   ├── circuit_modals.js     # Living Memory Notebook
-│   │       │   ├── voice_assistant.js    # Mic & Audio Reactive Halo
-│   │       │   ├── websocket.js          # WebSocket Pipeline
-│   │       │   └── state.js              # Central State Store
-│   │       └── dashboard.js              # Modular Initializer
-│   └── templates/
-│       └── dashboard.html           # Command Center HTML Template
-├── build.sh                         # Linux/macOS Build Script
-├── build.bat                        # Windows Build Script
-├── build-mac.sh                     # macOS Build Script
-├── install_desktop_icon.sh          # 1-Click Desktop Installer
-├── opencode.json                    # OpenCode Plugin Config
-├── package.json                     # Desktop App Dependencies & Build Targets
-├── requirements.txt                 # Python Backend Dependencies
-├── pytest.ini                       # Pytest Configuration
-├── run_desktop.sh                   # GUI-Ready Desktop Launcher
-└── server.py                        # FastAPI Web & WebSocket Server
+│   │   ├── css/style.css            # Core HUD stylesheet
+│   │   ├── css/effects.css          # ★ Level 3 FX (glass, orbs, timeline)
+│   │   └── js/modules/              # 20 ES6 modules
+│   │       ├── hud_fx.js            # ★ Waveform, wake orb, timeline, ripples
+│   │       ├── voice_assistant.js   # Mic & duplex loop
+│   │       ├── websocket.js         # WS pipeline (streams tool events)
+│   │       └── ...
+│   └── templates/                   # dashboard.html, mobile.html
+├── tests/                           # 60+ automated tests
+├── .env.example                     # ★ Full documented config template
+├── requirements.txt
+└── server.py                        # FastAPI + WebSocket server
 ```
 
 ---
 
-## 🚀 Quick Start Guide
+## 🚀 Quick Start
 
 ### 1. Prerequisites
 
-- **Operating System**: Linux (Ubuntu 20.04+), Windows 10+, or macOS 12+
-- **Python**: 3.10 or higher
-- **Node.js**: v18 or higher
-- **ADB (Optional)**: For Android phone control
-  ```bash
-  # Linux
-  sudo apt update && sudo apt install -y android-tools-adb
-  
-  # macOS
-  brew install android-platform-tools
-  
-  # Windows: Download Android SDK Platform Tools
-  ```
+- **OS**: Linux (Ubuntu 20.04+ recommended), macOS 12+, Windows 10+
+- **Python** 3.10+, **Node.js** 18+
+- **ADB** (optional, phone control): `sudo apt install android-tools-adb`
+- **Audio stack** (voice): `sudo apt install portaudio19-dev` then `pip install pyaudio`
 
-### 2. Installation & Setup
-
-1. **Clone the repository**:
-
-   ```bash
-   git clone https://github.com/abdullahasim1/Jarvis-AI.git
-   cd "Jarvis AI"
-   ```
-
-2. **Set up Python Virtual Environment**:
-
-   ```bash
-   python3 -m venv venv
-   source venv/bin/activate  # Linux/macOS
-   # or
-   venv\Scripts\activate     # Windows
-   
-   pip install -r requirements.txt
-   ```
-
-3. **Install Desktop Dependencies**:
-
-   ```bash
-   npm install
-   ```
-
-4. **Install Desktop Launcher** (Linux only):
-
-   ```bash
-   ./install_desktop_icon.sh
-   ```
-
-5. **Configure Environment Variables**:
-   Create a `.env` file in the root directory:
-
-   ```env
-   # LLM API Keys (At least one required)
-   GEMINI_API_KEY=your_gemini_api_key_here
-   GROQ_API_KEY=your_groq_api_key_here
-
-   # Ultra-Realistic Voice (ElevenLabs)
-   ELEVENLABS_API_KEY=your_elevenlabs_key_here
-   STONIC_VOICE_ID=your_voice_id_here
-
-   # Server Security (Optional)
-   JARVIS_API_KEY=your_secret_api_key_here
-
-   # Optional Settings
-   PORT=8000
-   HOST=0.0.0.0
-   ```
-
----
-
-## 🖥️ Running the Application
-
-### Option A: Desktop App (Recommended)
-
-**Linux:**
-```bash
-./run_desktop.sh
-# or
-npm start
-```
-
-**Windows:**
-```cmd
-build.bat
-# or double-click run_desktop.bat
-```
-
-**macOS:**
-```bash
-./build-mac.sh
-# or
-npm start
-```
-
-### Option B: Web Browser
+### 2. Install
 
 ```bash
+git clone https://github.com/abdullahasim1/Stonic-AI.git
+cd "Stonic AI"
+
+python3 -m venv venv
 source venv/bin/activate
-python server.py
+pip install -r requirements.txt
+
+npm install                    # desktop app deps
 ```
 
-Navigate to `http://127.0.0.1:8000/`
+### 3. Configure
+
+```bash
+cp .env.example .env
+nano .env                      # add your API keys (see below)
+```
+
+**Minimum required keys:**
+
+```env
+GEMINI_API_KEY=...             # companion chat + vision verify + TTS
+GROQ_API_KEY=...               # function calling (gpt-oss-120b)
+# Optional but recommended:
+ELEVENLABS_API_KEY=...         # premium voice (Gemini used otherwise)
+JARVIS_API_KEY=...             # protect sensitive endpoints
+```
+
+### 4. Download Wake Model (one time)
+
+```bash
+curl -X POST http://localhost:8000/api/voice-command/download-vosk
+# or: models/ folder auto-downloads on first voice start
+```
+
+### 5. Run
+
+```bash
+# Desktop app (recommended)
+./run_desktop.sh               # or: npm start
+
+# Or web only
+source venv/bin/activate
+python server.py               # → http://127.0.0.1:8000
+```
+
+Then click the **mic orb** (bottom-right) and say **"Hey Stonic"**.
 
 ---
 
-## 🔨 Building Desktop Installers
+## ⌨️ Example Commands
 
-### Linux
+### Voice (after "Hey Stonic")
+- *"wifi ka status batao"* — safe, instant
+- *"firefox kholo aur GitHub pe jao"* — multi-step + vision verify
+- *"Downloads folder ke purani files delete karo"* — asks confirmation first
+- *"volume 50 percent kar do"* — cautious tier
+- *"rm -rf slash kar do"* — **blocked**, offers safer path
+
+### Text Chat
+- *"Stonic, aaj mera din kaisa raha?"* — memory recall
+- *"meri routine yaad hai?"* — habits tier
+- *"Bob, top processes dikhao"* — agent addressing
+
+### API
 ```bash
-./build.sh linux
-# Output: dist/JarvisAI-2.0.0.AppImage, .deb, .rpm
-```
+# System command via REST
+curl -X POST localhost:8000/api/system-command \
+  -d '{"command":"battery aur disk status batao"}' \
+  -H "Content-Type: application/json"
 
-### Windows
-```bash
-./build.sh win
-# or
-build.bat win
-# Output: dist/JarvisAI-2.0.0-win-x64.exe (NSIS installer)
-```
-
-### macOS
-```bash
-./build.sh mac
-# or
-./build-mac.sh
-# Output: dist/JarvisAI-2.0.0-mac-x64.dmg
-```
-
-### All Platforms
-```bash
-./build.sh all
-```
-
----
-
-## ⌨️ Example Commands & Interactions
-
-### Stonic AI Companion
-- _"Stonic, mera naam Abdullah hai aur main Lahore me AI develop karta hoon"_
-- _"Stonic, meri routine aur habits kya hain?"_
-- _"Stonic, aaj mera mood thora thaka hua hai, kuch pyari baat karo"_
-
-### Agent Addressing
-- `"Bob, check CPU load and list top processes"`
-- `"Carol, unlock my phone and check battery status"`
-- `"Dave, what is the latest global cyber security news?"`
-- `"Alice, what is our strategic roadmap today?"`
-
-### System OS & Shell
-- `"take a screenshot"`
-- `"kill firefox"`
-- `"system info"`
-- `"run ls -la"`
-
-### Android Phone
-- `"check phone"`
-- `"unlock phone"`
-- `"send whatsapp to +923001234567 saying Meeting in 10 minutes"`
-
-### Remote Phone Control (API)
-```bash
-# Connect phone
-curl -X POST http://localhost:8000/api/phone/connect \
-  -H "Content-Type: application/json" \
-  -d '{"mode": "wifi", "ip": "192.168.1.100"}'
-
-# Get phone status
-curl http://localhost:8000/api/phone/status
-
-# Take screenshot
-curl -X POST http://localhost:8000/api/phone/screenshot
-
-# Start screen mirror
-curl -X POST http://localhost:8000/api/phone/mirror/start \
-  -H "Content-Type: application/json" \
-  -d '{"quality": "high"}'
-
-# Execute shell command
-curl -X POST http://localhost:8000/api/phone/shell \
-  -H "Content-Type: application/json" \
-  -d '{"command": "pm list packages | grep whatsapp"}'
+# Phone connect
+curl -X POST localhost:8000/api/phone/connect \
+  -d '{"mode":"wifi","ip":"192.168.1.100"}' \
+  -H "Content-Type: application/json"
 ```
 
 ---
 
-## ⌨️ Desktop Shortcuts Cheatsheet
+## ⌨️ Shortcuts
 
 | Shortcut | Action |
 |----------|--------|
-| **`Ctrl + Alt + J`** | Global Summon / Hide Jarvis Window |
-| **`Ctrl + K`** | Open Spotlight Command Palette |
-| **`F12`** | Open Developer DevTools Inspector |
-| **`Ctrl + Shift + R`** | Instant Hard Reload & Clear Cache |
-| **`F11`** | Toggle Fullscreen Command Center |
+| **Ctrl + Alt + J** | Global summon/hide |
+| **Ctrl + K** | Spotlight command palette |
+| **F11** | Fullscreen |
+| **F12** | DevTools |
+| **Ctrl + Shift + R** | Hard reload |
 
 ---
 
 ## 🛡️ Privacy & Security
 
-- **Local Execution**: Tools, ADB commands, shell processes, and SQLite databases run strictly on your local machine.
-- **API Key Protection**: Environment variables in `.env` protected by `.gitignore` — never committed.
-- **Encrypted Vault**: Memory backups encrypted with AES-256 (Fernet/PBKDF2).
-- **Code Sandbox**: Dangerous commands blocked, timeouts enforced, output truncated.
-- **Zero Cloud**: All data stays on your machine, 100% offline sovereignty.
+- **Local-First**: audio, memory DBs, tools, screenshots — all on your machine
+- **Risk Gate**: dangerous actions hard-blocked regardless of LLM output; confirmation data is deterministically templated so no generation layer can soften it
+- **API Key Auth**: `JARVIS_API_KEY` protects sensitive endpoints
+- **AES-256 Vault**: encrypted memory backups
+- **`.env` gitignored** — keys never committed (rotate any previously exposed keys!)
 
 ---
 
-## 🧪 Running Tests
+## 🧪 Tests
 
 ```bash
-# Run all tests
 python -m pytest tests/ -v
-
-# Run specific test file
-python -m pytest tests/test_memory_db.py -v
-
-# Run with coverage
-python -m pytest tests/ --cov=agents --cov=services
 ```
 
 ---
 
 ## 📜 License
 
-This project is licensed under the **MIT License** — see the `LICENSE` file for details.
+**MIT License** — see `LICENSE`.
 
 ---
 
