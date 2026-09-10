@@ -280,6 +280,10 @@ templates = Jinja2Templates(directory=str(config.paths["templates_dir"]))
 @app.get("/", response_class=HTMLResponse)
 @app.get("/dashboard", response_class=HTMLResponse)
 async def dashboard(request: Request):
+    return templates.TemplateResponse(request, "dashboard-v2.html", {"request": request})
+
+@app.get("/v1", response_class=HTMLResponse)
+async def dashboard_v1(request: Request):
     return templates.TemplateResponse(request, "dashboard.html", {"request": request})
 
 @app.get("/mobile", response_class=HTMLResponse)
@@ -2331,6 +2335,16 @@ async def api_system_control_status():
         "risk_engine": risk_engine.get_status(),
         "vision_verify": vision_verify.get_status() if VISIONVERIFY_ENABLED else None,
         "tools": tool_registry.get_stats(),
+    })
+
+@app.get("/api/system/status")
+async def api_system_status():
+    """System resource usage: CPU, RAM, Disk."""
+    import psutil
+    return JSONResponse(content={
+        "cpu": psutil.cpu_percent(interval=0.1),
+        "ram": psutil.virtual_memory().percent,
+        "disk": psutil.disk_usage('/').percent if hasattr(psutil, 'disk_usage') else 0,
     })
 
 @app.post("/api/voice-command/start")
