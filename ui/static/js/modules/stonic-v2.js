@@ -7,7 +7,7 @@
   'use strict';
 
   // ── Config ──
-  const WS_URL = `ws://${window.location.hostname || 'localhost'}:${window.location.port || 8000}/ws`;
+  const WS_URL = `ws://${location.host}/ws`;
   const RECONNECT_DELAY = 3000;
   const MAX_TIMELINE = 50;
   const MAX_FEED = 30;
@@ -416,22 +416,21 @@
   async function fetchStats() {
     try {
       const [memRes, goalRes, routineRes] = await Promise.all([
-        fetch('/api/memory/overview').catch(() => null),
+        fetch('/api/memory/stats').catch(() => null),
         fetch('/api/goals').catch(() => null),
         fetch('/api/routines').catch(() => null),
       ]);
 
       if (memRes && memRes.ok) {
         const mem = await memRes.json();
-        const count = mem.total_facts || mem.total_memories || mem.total || 0;
+        const count = mem.total_facts || mem.total_memories || 0;
         els.statMemories.textContent = count;
         $('#ovMemory').textContent = count + ' memories';
       }
 
       if (goalRes && goalRes.ok) {
         const goals = await goalRes.json();
-        const list = goals.goals || goals || [];
-        const active = Array.isArray(list) ? list.filter(g => g.status === 'active').length : 0;
+        const active = Array.isArray(goals) ? goals.filter(g => g.status === 'active').length : 0;
         $('#ovGoals').textContent = active + ' active';
       }
 
