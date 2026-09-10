@@ -55,7 +55,6 @@ import {
 import { initThemeAndAccessibility, applyTheme } from "./modules/theme.js";
 import { initLayoutManager } from "./modules/layout_manager.js";
 import { initHudFx } from "./modules/hud_fx.js";
-import { initAvatar } from "./modules/avatar.js";
 
 const COMMAND_SUGGESTIONS = [
   "system info",
@@ -606,9 +605,6 @@ function init() {
 
   // Next-Gen Sci-Fi HUD FX Layer (Level 3: waveform, wake-word orb, timeline, ripples)
   safeRun("HUD FX", initHudFx);
-
-  // Stonic Avatar — live face with lip-sync + emotions
-  safeRun("Stonic Avatar", initAvatar);
 
   // Next-Gen Sci-Fi Systems (v5.0)
   safeRun("Command Palette", () => initCommandPalette(sendCommand));
