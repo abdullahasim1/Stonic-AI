@@ -823,9 +823,37 @@ class TTSEngine:
 
             chunks = bytearray()
 
+            # Reuse persistent session if available, otherwise create new one
+            _session_key = f"{model}:{voice_name}"
+            _cached = getattr(cls, "_gemini_live_sessions", {})
+            _session = _cached.get(_session_key)
+
             async def _connect_and_stream():
+                nonlocal _session
+                # Try reusing cached session
+                if _session is not None:
+                    try:
+                        await _session.send_client_content(
+                            turns={"role": "user", "parts": [{"text": text.strip()[:settings_text_limit]}]},
+                            turn_complete=True
+                        )
+                        async for resp in _session.receive():
+                            if resp.server_content and resp.server_content.model_turn:
+                                for part in resp.server_content.model_turn.parts:
+                                    if part.inline_data and part.inline_data.data:
+                                        chunks.extend(part.inline_data.data)
+                            if resp.server_content and resp.server_content.turn_complete:
+                                break
+                        return  # success with cached session
+                    except Exception:
+                        _session = None  # session died, reconnect
+
+                # Create new session
                 async with client.aio.live.connect(model=model, config=config) as session:
-                    # SDK 2.x: turns accepts ContentDict format
+                    _session = session
+                    if not hasattr(cls, "_gemini_live_sessions"):
+                        cls._gemini_live_sessions = {}
+                    cls._gemini_live_sessions[_session_key] = session
                     await session.send_client_content(
                         turns={"role": "user", "parts": [{"text": text.strip()[:settings_text_limit]}]},
                         turn_complete=True
