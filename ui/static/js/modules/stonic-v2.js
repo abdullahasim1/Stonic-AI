@@ -66,7 +66,6 @@
     connectWebSocket();
     bindEvents();
     fetchStats();
-    init3DTilt();
     setInterval(fetchStats, 30000);
     setInterval(updateUptime, 60000);
 
@@ -75,40 +74,6 @@
       els.loading.classList.add('hidden');
       setTimeout(() => els.loading.remove(), 500);
     }, 1500);
-  }
-
-  // ── 3D Tilt Effect on Cards ──
-  function init3DTilt() {
-    const cards = document.querySelectorAll('.wire-card, .overview-card, .llm-card');
-    cards.forEach(card => {
-      card.addEventListener('mousemove', (e) => {
-        const rect = card.getBoundingClientRect();
-        const x = e.clientX - rect.left;
-        const y = e.clientY - rect.top;
-        const centerX = rect.width / 2;
-        const centerY = rect.height / 2;
-        const rotateX = ((y - centerY) / centerY) * -5;
-        const rotateY = ((x - centerX) / centerX) * 5;
-        card.style.transform = `perspective(800px) rotateX(${rotateX}deg) rotateY(${rotateY}deg) translateZ(8px)`;
-      });
-      card.addEventListener('mouseleave', () => {
-        card.style.transform = '';
-      });
-    });
-
-    // AI Core orb special parallax
-    const orb = document.querySelector('.ai-core-orb');
-    if (orb) {
-      orb.addEventListener('mousemove', (e) => {
-        const rect = orb.getBoundingClientRect();
-        const x = (e.clientX - rect.left - rect.width/2) / rect.width;
-        const y = (e.clientY - rect.top - rect.height/2) / rect.height;
-        orb.style.transform = `translateY(-5px) rotateX(${y * -15}deg) rotateY(${x * 15}deg)`;
-      });
-      orb.addEventListener('mouseleave', () => {
-        orb.style.transform = '';
-      });
-    }
   }
 
   // ── Particles Background ──
