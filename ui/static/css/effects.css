@@ -538,3 +538,161 @@ body.theme-light .hud-corners::after { border-color: #0891b2; }
   }
 }
 
+
+/* ==========================================
+   13. SETTINGS SUITE (Soul / Memory / Skills / Risk)
+   ========================================== */
+
+.settings-suite-btn {
+  position: fixed;
+  bottom: 24px;
+  left: 24px;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 9500;
+  background: radial-gradient(circle at 30% 30%, rgba(168, 85, 247, 0.35), rgba(8, 12, 22, 0.9));
+  border: 1px solid rgba(168, 85, 247, 0.4);
+  box-shadow: 0 0 18px rgba(168, 85, 247, 0.25), inset 0 0 12px rgba(168, 85, 247, 0.15);
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.settings-suite-btn:hover { transform: scale(1.08) rotate(15deg); }
+.settings-suite-btn i { font-size: 19px; color: #c084fc; text-shadow: 0 0 10px rgba(168, 85, 247, 0.8); }
+
+.settings-overlay {
+  position: fixed; inset: 0;
+  background: rgba(2, 5, 12, 0.7);
+  backdrop-filter: blur(6px);
+  z-index: 9700;
+  display: flex; align-items: center; justify-content: center;
+  animation: hudFlash 0.4s ease;
+}
+.settings-overlay.hidden { display: none; }
+
+.settings-panel {
+  width: min(680px, calc(100vw - 32px));
+  max-height: min(82vh, 720px);
+  border-radius: 20px;
+  display: flex; flex-direction: column;
+  overflow: hidden;
+  animation: slideUpFade 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.settings-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 16px 20px;
+  border-bottom: 1px solid rgba(0, 240, 255, 0.12);
+}
+.settings-title { font-family: "Chakra Petch", sans-serif; font-size: 16px; color: #00f0ff; letter-spacing: 0.08em; }
+.settings-close {
+  background: none; border: none; color: rgba(226,232,240,0.7);
+  font-size: 18px; cursor: pointer; padding: 4px 10px; border-radius: 8px;
+}
+.settings-close:hover { color: #ff6b9d; background: rgba(255,45,117,0.1); }
+
+.settings-tabs { display: flex; gap: 4px; padding: 10px 16px 0; }
+.settings-tab {
+  flex: 1; padding: 10px 6px; border: none; border-radius: 10px 10px 0 0;
+  background: rgba(10, 16, 28, 0.5);
+  color: rgba(226, 232, 240, 0.6);
+  font-family: "Rajdhani", sans-serif; font-weight: 600; font-size: 13px;
+  letter-spacing: 0.06em; cursor: pointer;
+  transition: all 0.25s ease;
+}
+.settings-tab.active { background: rgba(0, 240, 255, 0.1); color: #00f0ff; }
+.settings-tab i { margin-right: 6px; }
+
+.settings-body { padding: 18px 20px 24px; overflow-y: auto; flex: 1; }
+.settings-content { display: none; }
+.settings-content.active { display: block; animation: slideUpFade 0.3s ease; }
+.settings-loading, .settings-error, .settings-empty {
+  text-align: center; padding: 36px 10px; color: rgba(148, 163, 184, 0.8);
+}
+.settings-empty i { font-size: 32px; color: rgba(0,240,255,0.4); margin-bottom: 10px; display: block; }
+
+/* Soul */
+.soul-stage-card { padding: 18px; border-radius: 14px; background: rgba(255,45,117,0.06); border: 1px solid rgba(255,45,117,0.2); margin-bottom: 16px; }
+.soul-stage-badge { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
+.soul-stage-badge i { font-size: 30px; color: #ff2d75; text-shadow: 0 0 16px rgba(255,45,117,0.6); }
+.soul-stage-name { font-family: "Orbitron", sans-serif; font-size: 18px; color: #fff; letter-spacing: 0.1em; }
+.soul-stage-sub { font-size: 11px; color: rgba(255,255,255,0.5); letter-spacing: 0.1em; }
+.soul-depth-bar { height: 8px; border-radius: 4px; background: rgba(255,255,255,0.08); overflow: hidden; }
+.soul-depth-fill { height: 100%; border-radius: 4px; background: linear-gradient(90deg, #ff2d75, #ff9bb5); box-shadow: 0 0 12px rgba(255,45,117,0.6); transition: width 1s ease; }
+.soul-depth-label { font-size: 11px; color: rgba(255,255,255,0.6); margin-top: 6px; letter-spacing: 0.08em; }
+.soul-traits { font-size: 12px; color: rgba(226,232,240,0.7); font-style: italic; margin-top: 10px; line-height: 1.5; }
+.soul-metrics-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.soul-metric {
+  display: flex; align-items: center; gap: 10px; padding: 12px;
+  border-radius: 12px; background: rgba(10,16,28,0.7); border: 1px solid rgba(0,240,255,0.1);
+}
+.soul-metric i { color: #00f0ff; font-size: 15px; }
+.soul-metric-val { font-family: "JetBrains Mono", monospace; font-size: 15px; color: #e2e8f0; }
+.soul-metric-lbl { font-size: 10px; color: rgba(148,163,184,0.8); letter-spacing: 0.05em; text-transform: uppercase; }
+
+/* Memory */
+.memory-intro { font-size: 12px; color: rgba(148,163,184,0.9); margin-bottom: 14px; line-height: 1.5; }
+.memory-category { margin-bottom: 16px; }
+.memory-cat-title { font-family: "Chakra Petch", sans-serif; font-size: 12px; color: #00f0ff; letter-spacing: 0.12em; margin-bottom: 8px; }
+.memory-cat-title span { color: rgba(0,240,255,0.5); }
+.memory-item {
+  display: flex; align-items: center; gap: 10px; padding: 10px 12px;
+  border-radius: 10px; background: rgba(10,16,28,0.6);
+  border: 1px solid rgba(0,240,255,0.08); margin-bottom: 6px;
+  transition: border-color 0.2s ease;
+}
+.memory-item:hover { border-color: rgba(0,240,255,0.25); }
+.memory-text { flex: 1; min-width: 0; }
+.memory-key { font-size: 12px; color: #e2e8f0; font-weight: 600; text-transform: capitalize; }
+.memory-value { font-size: 11px; color: rgba(148,163,184,0.85); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.memory-delete {
+  background: none; border: none; color: rgba(255,107,157,0.5);
+  cursor: pointer; padding: 6px; border-radius: 6px;
+}
+.memory-delete:hover { color: #ff2d75; background: rgba(255,45,117,0.1); }
+
+/* Skills */
+.skill-item {
+  display: flex; align-items: center; gap: 10px; padding: 10px 12px;
+  border-radius: 10px; background: rgba(10,16,28,0.6);
+  border: 1px solid rgba(0,240,255,0.08); margin-bottom: 6px;
+}
+.skill-name { font-size: 13px; color: #e2e8f0; font-weight: 600; text-transform: capitalize; }
+.skill-dream, .skill-taught { font-size: 9px; padding: 2px 6px; border-radius: 4px; margin-left: 6px; letter-spacing: 0.05em; }
+.skill-dream { background: rgba(168,85,247,0.2); color: #c084fc; }
+.skill-taught { background: rgba(0,240,255,0.12); color: #00f0ff; }
+.skill-desc { font-size: 11px; color: rgba(148,163,184,0.85); margin-top: 2px; }
+.skill-stats { font-size: 10px; color: rgba(34,211,160,0.8); font-family: "JetBrains Mono", monospace; margin-top: 3px; }
+.skill-actions { display: flex; gap: 6px; align-items: center; }
+.skill-toggle {
+  border: 1px solid rgba(148,163,184,0.3); background: none; border-radius: 6px;
+  color: rgba(148,163,184,0.6); font-family: "Rajdhani", sans-serif; font-weight: 700;
+  font-size: 11px; padding: 4px 10px; cursor: pointer; letter-spacing: 0.06em;
+}
+.skill-toggle.on { color: #22d3a0; border-color: rgba(34,211,160,0.5); }
+.skills-tools-note { font-size: 11px; color: rgba(148,163,184,0.7); margin-top: 14px; text-align: center; }
+
+/* Risk */
+.risk-option {
+  display: flex; align-items: center; gap: 14px; padding: 16px;
+  border-radius: 14px; border: 1px solid rgba(0,240,255,0.1);
+  background: rgba(10,16,28,0.6); margin-bottom: 10px; cursor: pointer;
+  transition: all 0.25s ease;
+}
+.risk-option:hover { border-color: rgba(0,240,255,0.35); transform: translateX(3px); }
+.risk-option.active { border-color: #22d3a0; background: rgba(34,211,160,0.07); box-shadow: 0 0 18px rgba(34,211,160,0.12); }
+.risk-option > i { font-size: 22px; color: #00f0ff; }
+.risk-name { font-family: "Chakra Petch", sans-serif; font-size: 14px; color: #e2e8f0; letter-spacing: 0.06em; }
+.risk-desc { font-size: 12px; color: rgba(148,163,184,0.85); margin-top: 2px; }
+.risk-check { margin-left: auto; color: #22d3a0; font-size: 18px; }
+.risk-option.active > i { color: #22d3a0; }
+
+@media (max-width: 768px) {
+  .settings-suite-btn { width: 48px; height: 48px; bottom: 18px; left: 18px; }
+  .soul-metrics-grid { grid-template-columns: repeat(2, 1fr); }
+  .settings-tab { font-size: 11px; padding: 8px 4px; }
+  .settings-tab span { display: none; }
+}

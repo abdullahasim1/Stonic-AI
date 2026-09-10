@@ -304,6 +304,20 @@ class ChronoDaemon:
             # Run consolidation
             result = memory_db.consolidate_memories()
 
+            # ── Skill Reflection: Stonic learns new skills from the day ──────
+            reflection_result = {"learned": 0}
+            try:
+                from agents.skill_registry import skill_registry
+                reflection_result = await skill_registry.reflect_and_learn()
+                if reflection_result.get("learned", 0) > 0:
+                    await self._emit_event({
+                        "type": "skill_learned",
+                        "skills": reflection_result.get("skills", []),
+                        "summary": reflection_result.get("summary", ""),
+                    })
+            except Exception as refl_err:
+                print(f"[Chrono] skill reflection note: {refl_err}")
+
             if result.get("fragile_memories", 0) > 3:
                 await self._emit_event({
                     "type": "dream_consolidation",

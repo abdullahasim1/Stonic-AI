@@ -29,9 +29,70 @@ class RiskTier(str, Enum):
 class RiskTierEngine:
     """3-tier safety gate for all system-control actions."""
 
+    # Risk level presets — user-selectable via API/UI
+    RISK_LEVELS = {
+        "conservative": {
+            "description": "Confirm before ALL write/destructive actions",
+            "confirm_safe_writes": True,   # even writes/opens ask
+        },
+        "balanced": {
+            "description": "Auto-execute safe reads/opens; confirm writes",
+            "confirm_safe_writes": False,
+        },
+        "fearless": {
+            "description": "Auto-execute everything except hard-blocked",
+            "confirm_safe_writes": False,
+            "auto_confirm_cautious": True,
+        },
+    }
+
     def __init__(self):
         self._pending: Dict[str, Dict[str, Any]] = {}
         self._pending_ttl = 120  # seconds a confirmation stays valid
+        self._risk_level = "balanced"
+        self._load_risk_level()
+
+    def _load_risk_level(self):
+        """Load persisted risk level from data/risk_level.json."""
+        import json as _json
+        from pathlib import Path as _Path
+        try:
+            p = _Path(__file__).parent.parent / "data" / "risk_level.json"
+            if p.exists():
+                lvl = _json.loads(p.read_text()).get("level", "balanced")
+                if lvl in self.RISK_LEVELS:
+                    self._risk_level = lvl
+        except Exception:
+            pass
+
+    def _save_risk_level(self):
+        import json as _json
+        from pathlib import Path as _Path
+        try:
+            p = _Path(__file__).parent.parent / "data" / "risk_level.json"
+            p.parent.mkdir(exist_ok=True)
+            p.write_text(_json.dumps({"level": self._risk_level}, indent=2))
+        except Exception:
+            pass
+
+    def get_risk_level(self) -> Dict[str, Any]:
+        """Current risk level + description."""
+        return {
+            "level": self._risk_level,
+            **self.RISK_LEVELS.get(self._risk_level, self.RISK_LEVELS["balanced"]),
+        }
+
+    def set_risk_level(self, level: str) -> Dict[str, Any]:
+        """Set risk level: conservative | balanced | fearless."""
+        level = (level or "").lower().strip()
+        if level not in self.RISK_LEVELS:
+            return {"success": False, "error": f"Invalid level '{level}'. Use: {list(self.RISK_LEVELS)}"}
+        self._risk_level = level
+        self._save_risk_level()
+        # Fearless clears any pending confirmation
+        if level == "fearless":
+            self.clear_pending()
+        return {"success": True, **self.get_risk_level()}
 
     # ==========================================================================
     # Classification
@@ -75,6 +136,11 @@ class RiskTierEngine:
             return "block"
         if tier == RiskTier.SAFE:
             return "allow"
+
+        # Cautious tier — risk level decides behavior
+        preset = self.RISK_LEVELS.get(self._risk_level, self.RISK_LEVELS["balanced"])
+        if preset.get("auto_confirm_cautious"):
+            return "allow"  # fearless mode
         return "confirm"
 
     def confirmation_question(self, tool_name: str, args: Dict[str, Any]) -> str:

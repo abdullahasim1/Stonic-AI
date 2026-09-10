@@ -33,18 +33,32 @@ _PERSONA_FILES = {
 }
 
 
-def get_persona_layers(agent_key: str) -> PersonaLayers:
-    """Load and return the 3 layers for an agent persona."""
+def get_persona_layers(agent_key: str, evolution: dict = None) -> PersonaLayers:
+    """Load and return the 3 layers for an agent persona.
+
+    Args:
+        agent_key: STONIC/ALICE/BOB/CAROL/DAVE
+        evolution: optional soul_engine.get_evolution_stage() dict — Stonic's
+                   Relation layer unlocks deeper voice traits as the
+                   relationship grows (personality evolution).
+    """
     key = (agent_key or "STONIC").upper()
     module_name = _PERSONA_FILES.get(key, "stonic")
     try:
         import importlib
         mod = importlib.import_module(f"agents.personas.{module_name}")
-        return mod.build_layers()
+        # Stonic accepts evolution; functional agents ignore it
+        try:
+            return mod.build_layers(evolution=evolution)
+        except TypeError:
+            return mod.build_layers()
     except Exception as e:
         print(f"[Personas] {key} failed to load ({e}) — falling back to Stonic")
         import agents.personas.stonic as fallback
-        return fallback.build_layers()
+        try:
+            return fallback.build_layers(evolution=evolution)
+        except TypeError:
+            return fallback.build_layers()
 
 
 def list_personas() -> List[str]:

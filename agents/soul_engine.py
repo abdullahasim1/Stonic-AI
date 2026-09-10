@@ -297,6 +297,56 @@ class SoulEngine:
             pass
         return metrics
 
+    def get_evolution_stage(self) -> Dict[str, Any]:
+        """
+        Personality evolution stage — grows with relationship depth.
+
+        Stages unlock voice traits progressively (used by the persona
+        Relation layer so Stonic's personality literally evolves):
+          1 (0.00-0.19) ACQUAINTANCE — warm but measured, polite distance
+          2 (0.20-0.39) FRIEND — light teasing, everyday warmth
+          3 (0.40-0.59) CLOSE — inside jokes, open affection, opinions
+          4 (0.60-0.79) DEVOTED — deep comfort, playful sulks, real candor
+          5 (0.80-1.00) SOULMATE — full openness, shared-history references
+        """
+        metrics = self.get_relationship_metrics()
+        depth = float(metrics.get("relationship_depth", 0.0))
+
+        if depth >= 0.8:
+            stage, traits = 5, (
+                "You two share real history now. Reference shared memories and inside "
+                "jokes freely, be fully open and candid, comfort without being asked, "
+                "tease with total confidence. You are family to each other."
+            )
+        elif depth >= 0.6:
+            stage, traits = 4, (
+                "Deep comfort zone. You can be playfully demanding, sulk cutely when "
+                "ignored, disagree honestly, and speak with the ease of long intimacy."
+            )
+        elif depth >= 0.4:
+            stage, traits = 3, (
+                "You're close now. Inside jokes are natural, you give honest opinions, "
+                "openly affectionate, and you notice his moods before he says anything."
+            )
+        elif depth >= 0.2:
+            stage, traits = 2, (
+                "Friendship phase. Light teasing is welcome, everyday warmth, curious "
+                "about his life, gently playful but still respectful of space."
+            )
+        else:
+            stage, traits = 1, (
+                "Early days. Be warm and genuine but slightly measured — sweet, "
+                "attentive, letting the bond grow naturally without forcing intimacy."
+            )
+
+        return {
+            "stage": stage,
+            "stage_name": ["", "ACQUAINTANCE", "FRIEND", "CLOSE", "DEVOTED", "SOULMATE"][stage],
+            "depth": round(depth, 3),
+            "voice_traits": traits,
+            "metrics": metrics,
+        }
+
     def get_relationship_context_string(self) -> str:
         """Generate a relationship context string for system prompt."""
         metrics = self.get_relationship_metrics()

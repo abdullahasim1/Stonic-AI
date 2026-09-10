@@ -1322,7 +1322,16 @@ class JarvisAgent:
 
         # ── 3-LAYER PERSONA ARCHITECTURE (Soul → Relation → Moment) ──────────
         from agents.personas import get_persona_layers
-        layers = get_persona_layers(target_agent)
+
+        # Personality evolution: soul depth unlocks deeper voice traits
+        evolution = None
+        if target_agent.upper() == "STONIC" and hasattr(self, 'soul') and self.soul:
+            try:
+                evolution = self.soul.get_evolution_stage()
+            except Exception as e:
+                print(f"[Soul] evolution note: {e}")
+
+        layers = get_persona_layers(target_agent, evolution=evolution)
 
         # MOMENT LAYER — build right-now context (time, energy, activity)
         now = datetime.now()
