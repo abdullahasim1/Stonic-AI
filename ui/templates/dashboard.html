@@ -1306,13 +1306,35 @@
 
           <!-- WhatsApp Tab -->
           <div class="comm-tab-pane active" id="pane-whatsapp">
+            <!-- WhatsApp Simple Connection -->
+            <div class="whatsapp-connect" id="whatsapp-connect-section">
+              <div style="text-align:center; margin-bottom:12px;">
+                <i class="fab fa-whatsapp" style="font-size:32px; color:#25D366;"></i>
+                <h4 style="margin:8px 0 4px;">WhatsApp Web Connect</h4>
+                <p style="font-size:11px; color:var(--text-dim);">No API key needed — scan QR from phone</p>
+              </div>
+              <div id="whatsapp-qr-container" style="text-align:center; min-height:120px; display:flex; align-items:center; justify-content:center;">
+                <span style="color:var(--text-dim); font-size:12px;">Click "Start" to generate QR code</span>
+              </div>
+              <div style="display:flex; gap:8px; margin-top:12px;">
+                <button class="modal-submit-btn" id="btn-whatsapp-start" style="flex:1; background:#25D366;">
+                  <i class="fas fa-play"></i> Start WhatsApp
+                </button>
+                <button class="modal-submit-btn" id="btn-whatsapp-stop" style="flex:1; background:#ff4444;" disabled>
+                  <i class="fas fa-stop"></i> Stop
+                </button>
+              </div>
+              <div id="whatsapp-status" style="margin-top:8px; font-size:11px; text-align:center; color:var(--text-dim);"></div>
+            </div>
+            <hr style="border-color:var(--border-color); margin:12px 0;">
+            <!-- Send Message -->
             <div class="form-group">
               <label>Phone Number (with Country Code):</label>
               <input
                 type="text"
                 id="comm-wa-phone"
                 class="modal-input"
-                placeholder="+923001234567"
+                placeholder="923001234567"
               />
             </div>
             <div class="form-group">
@@ -1321,12 +1343,14 @@
                 id="comm-wa-msg"
                 class="modal-input modal-textarea"
                 rows="3"
-                placeholder="Type WhatsApp dispatch..."
+                placeholder="Type WhatsApp message..."
               ></textarea>
             </div>
             <button class="modal-submit-btn" id="btn-send-wa">
-              TRANSMIT VIA ANDROID ADB
+              <i class="fab fa-whatsapp"></i> Send WhatsApp Message
             </button>
+            <!-- Contacts List -->
+            <div id="whatsapp-contacts" style="margin-top:12px; max-height:200px; overflow-y:auto;"></div>
           </div>
 
           <!-- SMS Tab -->
