@@ -23,6 +23,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <link rel="stylesheet" href="/static/css/style.css" />
     <link rel="stylesheet" href="/static/css/effects.css?v=1.0" />
+    <link rel="stylesheet" href="/static/css/automation.css?v=1.0" />
   </head>
   <body class="stonic-body theme-professional" id="app-body">
     <!-- Toast Notification Container -->
@@ -2084,7 +2085,16 @@ Select a report type above and click Generate Report.</pre
       </button>
     </nav>
 
+    <!-- Automation Dashboard Panel -->
+    <div id="automation-panel" class="automation-panel"></div>
+
+    <!-- Automation FAB Trigger -->
+    <button class="auto-fab" id="auto-fab-btn" title="Automation Dashboard">
+      <i class="fas fa-cogs"></i>
+    </button>
+
     <script type="module" src="/static/js/dashboard.js?v=5.0"></script>
+    <script defer src="/static/js/automation_dashboard.js?v=1.0"></script>
     <script type="module" src="/static/js/super_features_init.js?v=1.0"></script>
   </body>
 </html>

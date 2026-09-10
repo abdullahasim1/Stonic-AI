@@ -1,0 +1,1705 @@
+/* ==============================================================================
+   STONIC AI — AUTOMATION DASHBOARD CSS (automation.css)
+   Dark glassmorphism theme. 35 feature components.
+   Loaded AFTER effects.css — matches existing visual language.
+   ============================================================================== */
+
+:root {
+  --auto-bg: #0a0a1a;
+  --auto-card: rgba(20, 20, 40, 0.8);
+  --auto-accent: #00d4ff;
+  --auto-accent2: #7c3aed;
+  --auto-success: #10b981;
+  --auto-warning: #f59e0b;
+  --auto-danger: #ef4444;
+  --auto-text: #e2e8f0;
+  --auto-text2: #94a3b8;
+  --auto-radius: 12px;
+  --auto-blur: 20px;
+  --auto-transition: 0.3s ease;
+}
+
+/* ==========================================
+   1. OVERLAY & LAYOUT
+   ========================================== */
+
+.automation-panel {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: var(--auto-bg);
+  backdrop-filter: blur(30px);
+  -webkit-backdrop-filter: blur(30px);
+  display: flex;
+  flex-direction: column;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--auto-transition);
+}
+
+.automation-panel.active {
+  opacity: 1;
+  pointer-events: all;
+}
+
+.automation-panel .auto-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 24px;
+  border-bottom: 1px solid rgba(0, 212, 255, 0.12);
+  background: rgba(10, 10, 26, 0.9);
+  flex-shrink: 0;
+}
+
+.automation-panel .auto-header-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.automation-panel .auto-header h1 {
+  font-family: 'Orbitron', 'Chakra Petch', sans-serif;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--auto-accent);
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  margin: 0;
+}
+
+.automation-panel .auto-header-sub {
+  font-size: 11px;
+  color: var(--auto-text2);
+  font-family: 'Fira Code', monospace;
+}
+
+.automation-panel .auto-close-btn {
+  background: transparent;
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  color: var(--auto-danger);
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  transition: all var(--auto-transition);
+}
+
+.automation-panel .auto-close-btn:hover {
+  background: rgba(239, 68, 68, 0.15);
+  border-color: var(--auto-danger);
+}
+
+.automation-panel .auto-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 20px 24px;
+}
+
+/* ==========================================
+   2. TAB NAVIGATION
+   ========================================== */
+
+.auto-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 0 24px 0 24px;
+  background: rgba(10, 10, 26, 0.6);
+  border-bottom: 1px solid rgba(0, 212, 255, 0.08);
+  overflow-x: auto;
+  flex-shrink: 0;
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.auto-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.auto-tab {
+  padding: 10px 16px;
+  background: transparent;
+  border: none;
+  color: var(--auto-text2);
+  font-family: 'Fira Code', monospace;
+  font-size: 11px;
+  letter-spacing: 0.5px;
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  transition: all var(--auto-transition);
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  position: relative;
+}
+
+.auto-tab:hover {
+  color: var(--auto-text);
+  background: rgba(0, 212, 255, 0.04);
+}
+
+.auto-tab.active {
+  color: var(--auto-accent);
+  border-bottom-color: var(--auto-accent);
+  background: rgba(0, 212, 255, 0.06);
+}
+
+.auto-tab .tab-badge {
+  background: var(--auto-accent);
+  color: var(--auto-bg);
+  font-size: 9px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 8px;
+  min-width: 16px;
+  text-align: center;
+  line-height: 1.4;
+}
+
+.auto-tab .tab-badge.badge-success {
+  background: var(--auto-success);
+}
+
+.auto-tab .tab-badge.badge-warning {
+  background: var(--auto-warning);
+}
+
+.auto-tab .tab-badge.badge-danger {
+  background: var(--auto-danger);
+}
+
+/* ==========================================
+   3. CARD GRID LAYOUT
+   ========================================== */
+
+.auto-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 16px;
+}
+
+/* ==========================================
+   4. GLASSMORPHISM CARDS
+   ========================================== */
+
+.auto-card {
+  background: var(--auto-card);
+  backdrop-filter: blur(var(--auto-blur));
+  -webkit-backdrop-filter: blur(var(--auto-blur));
+  border: 1px solid rgba(0, 212, 255, 0.1);
+  border-radius: var(--auto-radius);
+  padding: 20px;
+  transition: all var(--auto-transition);
+  position: relative;
+  overflow: hidden;
+}
+
+.auto-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--auto-radius);
+  padding: 1px;
+  background: linear-gradient(135deg, rgba(0, 212, 255, 0.15), rgba(124, 58, 237, 0.1));
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+}
+
+.auto-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(0, 212, 255, 0.25);
+  box-shadow:
+    0 12px 40px rgba(0, 0, 0, 0.4),
+    0 0 20px rgba(0, 212, 255, 0.06);
+}
+
+.auto-card-title {
+  font-family: 'Chakra Petch', sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--auto-text);
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.auto-card-title i {
+  color: var(--auto-accent);
+  font-size: 14px;
+}
+
+/* ==========================================
+   5. PROGRESS BARS
+   ========================================== */
+
+.auto-progress-wrap {
+  margin-bottom: 12px;
+}
+
+.auto-progress-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--auto-text2);
+  margin-bottom: 6px;
+  font-family: 'Fira Code', monospace;
+}
+
+.auto-progress-bar {
+  height: 6px;
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.auto-progress-fill {
+  height: 100%;
+  border-radius: 4px;
+  background: linear-gradient(90deg, var(--auto-accent), var(--auto-accent2));
+  transition: width 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+  position: relative;
+}
+
+.auto-progress-fill::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.15), transparent);
+  animation: progress-shine 2s ease-in-out infinite;
+}
+
+@keyframes progress-shine {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(100%); }
+}
+
+.auto-progress-fill.fill-success {
+  background: linear-gradient(90deg, var(--auto-success), #34d399);
+}
+
+.auto-progress-fill.fill-warning {
+  background: linear-gradient(90deg, var(--auto-warning), #fbbf24);
+}
+
+.auto-progress-fill.fill-danger {
+  background: linear-gradient(90deg, var(--auto-danger), #f87171);
+}
+
+/* ==========================================
+   6. STREAK BADGES
+   ========================================== */
+
+.auto-streak {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.25);
+  border-radius: 20px;
+  font-size: 12px;
+  color: var(--auto-warning);
+  font-family: 'Fira Code', monospace;
+}
+
+.auto-streak .streak-fire {
+  font-size: 14px;
+  line-height: 1;
+}
+
+.auto-streak .streak-count {
+  font-weight: 700;
+}
+
+.auto-streak.streak-hot {
+  background: rgba(239, 68, 68, 0.12);
+  border-color: rgba(239, 68, 68, 0.25);
+  color: var(--auto-danger);
+}
+
+/* ==========================================
+   7. CHART CANVAS CONTAINERS
+   ========================================== */
+
+.auto-chart-wrap {
+  background: rgba(0, 0, 0, 0.2);
+  border-radius: 8px;
+  padding: 12px;
+  margin-top: 10px;
+}
+
+.auto-chart-wrap canvas {
+  width: 100% !important;
+  height: 200px !important;
+}
+
+.auto-chart-title {
+  font-size: 10px;
+  color: var(--auto-text2);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  margin-bottom: 8px;
+  font-family: 'Fira Code', monospace;
+}
+
+/* ==========================================
+   8. FORM INPUTS
+   ========================================== */
+
+.auto-input,
+.auto-select,
+.auto-textarea {
+  width: 100%;
+  padding: 10px 14px;
+  background: rgba(0, 0, 0, 0.3);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 8px;
+  color: var(--auto-text);
+  font-family: 'Fira Code', monospace;
+  font-size: 12px;
+  outline: none;
+  transition: border-color var(--auto-transition), box-shadow var(--auto-transition);
+  box-sizing: border-box;
+}
+
+.auto-input:focus,
+.auto-select:focus,
+.auto-textarea:focus {
+  border-color: var(--auto-accent);
+  box-shadow: 0 0 0 2px rgba(0, 212, 255, 0.12);
+}
+
+.auto-input::placeholder,
+.auto-textarea::placeholder {
+  color: var(--auto-text2);
+  opacity: 0.6;
+}
+
+.auto-select {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  padding-right: 32px;
+  cursor: pointer;
+}
+
+.auto-textarea {
+  resize: vertical;
+  min-height: 80px;
+}
+
+.auto-label {
+  display: block;
+  font-size: 11px;
+  color: var(--auto-text2);
+  margin-bottom: 6px;
+  font-family: 'Fira Code', monospace;
+  letter-spacing: 0.5px;
+}
+
+.auto-form-group {
+  margin-bottom: 14px;
+}
+
+/* ==========================================
+   9. BUTTONS
+   ========================================== */
+
+.auto-btn {
+  padding: 8px 16px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  font-family: 'Fira Code', monospace;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: all var(--auto-transition);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.auto-btn:active {
+  transform: scale(0.97);
+}
+
+.auto-btn-primary {
+  background: linear-gradient(135deg, var(--auto-accent), var(--auto-accent2));
+  color: var(--auto-bg);
+  border-color: var(--auto-accent);
+}
+
+.auto-btn-primary:hover {
+  box-shadow: 0 0 16px rgba(0, 212, 255, 0.3);
+  filter: brightness(1.1);
+}
+
+.auto-btn-success {
+  background: rgba(16, 185, 129, 0.15);
+  color: var(--auto-success);
+  border-color: rgba(16, 185, 129, 0.3);
+}
+
+.auto-btn-success:hover {
+  background: rgba(16, 185, 129, 0.25);
+  box-shadow: 0 0 16px rgba(16, 185, 129, 0.2);
+}
+
+.auto-btn-danger {
+  background: rgba(239, 68, 68, 0.15);
+  color: var(--auto-danger);
+  border-color: rgba(239, 68, 68, 0.3);
+}
+
+.auto-btn-danger:hover {
+  background: rgba(239, 68, 68, 0.25);
+  box-shadow: 0 0 16px rgba(239, 68, 68, 0.2);
+}
+
+.auto-btn-ghost {
+  background: transparent;
+  color: var(--auto-text2);
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+.auto-btn-ghost:hover {
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--auto-text);
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+.auto-btn-sm {
+  padding: 5px 10px;
+  font-size: 10px;
+}
+
+.auto-btn-lg {
+  padding: 12px 24px;
+  font-size: 12px;
+}
+
+/* ==========================================
+   10. TOAST NOTIFICATIONS
+   ========================================== */
+
+.auto-toast-container {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  z-index: 10001;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.auto-toast {
+  background: rgba(20, 20, 40, 0.95);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(0, 212, 255, 0.15);
+  border-radius: 10px;
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--auto-text);
+  font-size: 12px;
+  font-family: 'Fira Code', monospace;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+  pointer-events: all;
+  animation: toast-in 0.3s ease forwards;
+  min-width: 260px;
+}
+
+.auto-toast.toast-out {
+  animation: toast-out 0.3s ease forwards;
+}
+
+.auto-toast .toast-icon {
+  font-size: 16px;
+  flex-shrink: 0;
+}
+
+.auto-toast.toast-success {
+  border-color: rgba(16, 185, 129, 0.3);
+}
+
+.auto-toast.toast-success .toast-icon {
+  color: var(--auto-success);
+}
+
+.auto-toast.toast-error {
+  border-color: rgba(239, 68, 68, 0.3);
+}
+
+.auto-toast.toast-error .toast-icon {
+  color: var(--auto-danger);
+}
+
+.auto-toast.toast-warning {
+  border-color: rgba(245, 158, 11, 0.3);
+}
+
+.auto-toast.toast-warning .toast-icon {
+  color: var(--auto-warning);
+}
+
+.auto-toast.toast-info {
+  border-color: rgba(0, 212, 255, 0.3);
+}
+
+.auto-toast.toast-info .toast-icon {
+  color: var(--auto-accent);
+}
+
+@keyframes toast-in {
+  from { opacity: 0; transform: translateX(40px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes toast-out {
+  from { opacity: 1; transform: translateX(0); }
+  to { opacity: 0; transform: translateX(40px); }
+}
+
+/* ==========================================
+   11. LOADING SPINNER
+   ========================================== */
+
+.auto-spinner {
+  display: inline-block;
+  width: 24px;
+  height: 24px;
+  border: 2px solid rgba(0, 212, 255, 0.15);
+  border-top-color: var(--auto-accent);
+  border-radius: 50%;
+  animation: auto-spin 0.7s linear infinite;
+}
+
+.auto-spinner.spinner-sm {
+  width: 14px;
+  height: 14px;
+  border-width: 2px;
+}
+
+.auto-spinner.spinner-lg {
+  width: 40px;
+  height: 40px;
+  border-width: 3px;
+}
+
+.auto-spinner-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 30px;
+  gap: 10px;
+}
+
+.auto-spinner-text {
+  font-size: 11px;
+  color: var(--auto-text2);
+  font-family: 'Fira Code', monospace;
+}
+
+@keyframes auto-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* ==========================================
+   12. SKELETON LOADER
+   ========================================== */
+
+.auto-skeleton {
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.03) 25%,
+    rgba(255, 255, 255, 0.07) 50%,
+    rgba(255, 255, 255, 0.03) 75%
+  );
+  background-size: 200% 100%;
+  animation: skeleton-pulse 1.5s ease-in-out infinite;
+  border-radius: 6px;
+}
+
+.auto-skeleton-line {
+  height: 12px;
+  margin-bottom: 8px;
+}
+
+.auto-skeleton-line:last-child {
+  width: 60%;
+}
+
+.auto-skeleton-circle {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+}
+
+.auto-skeleton-card {
+  padding: 16px;
+}
+
+@keyframes skeleton-pulse {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+/* ==========================================
+   13. BADGE COUNTERS
+   ========================================== */
+
+.auto-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  font-size: 9px;
+  font-weight: 700;
+  font-family: 'Fira Code', monospace;
+  line-height: 1;
+}
+
+.auto-badge.badge-accent {
+  background: var(--auto-accent);
+  color: var(--auto-bg);
+}
+
+.auto-badge.badge-success {
+  background: var(--auto-success);
+  color: var(--auto-bg);
+}
+
+.auto-badge.badge-warning {
+  background: var(--auto-warning);
+  color: var(--auto-bg);
+}
+
+.auto-badge.badge-danger {
+  background: var(--auto-danger);
+  color: #fff;
+}
+
+.auto-badge.badge-outline {
+  background: transparent;
+  border: 1px solid var(--auto-accent);
+  color: var(--auto-accent);
+}
+
+/* ==========================================
+   14. TOGGLE SWITCH
+   ========================================== */
+
+.auto-toggle {
+  position: relative;
+  width: 40px;
+  height: 22px;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.auto-toggle input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+  position: absolute;
+}
+
+.auto-toggle-slider {
+  position: absolute;
+  inset: 0;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 11px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  cursor: pointer;
+  transition: all var(--auto-transition);
+}
+
+.auto-toggle-slider::before {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  background: var(--auto-text2);
+  border-radius: 50%;
+  transition: all var(--auto-transition);
+}
+
+.auto-toggle input:checked + .auto-toggle-slider {
+  background: rgba(0, 212, 255, 0.2);
+  border-color: var(--auto-accent);
+}
+
+.auto-toggle input:checked + .auto-toggle-slider::before {
+  transform: translateX(18px);
+  background: var(--auto-accent);
+  box-shadow: 0 0 8px rgba(0, 212, 255, 0.4);
+}
+
+/* ==========================================
+   15. TIMELINE LAYOUT
+   ========================================== */
+
+.auto-timeline {
+  position: relative;
+  padding-left: 24px;
+}
+
+.auto-timeline::before {
+  content: '';
+  position: absolute;
+  left: 6px;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: linear-gradient(to bottom, var(--auto-accent), transparent);
+}
+
+.auto-timeline-item {
+  position: relative;
+  padding-bottom: 16px;
+}
+
+.auto-timeline-item::before {
+  content: '';
+  position: absolute;
+  left: -21px;
+  top: 4px;
+  width: 8px;
+  height: 8px;
+  background: var(--auto-accent);
+  border-radius: 50%;
+  border: 2px solid var(--auto-bg);
+}
+
+.auto-timeline-item.item-success::before {
+  background: var(--auto-success);
+}
+
+.auto-timeline-item.item-warning::before {
+  background: var(--auto-warning);
+}
+
+.auto-timeline-item.item-danger::before {
+  background: var(--auto-danger);
+}
+
+.auto-timeline-time {
+  font-size: 10px;
+  color: var(--auto-text2);
+  font-family: 'Fira Code', monospace;
+  margin-bottom: 4px;
+}
+
+.auto-timeline-content {
+  font-size: 12px;
+  color: var(--auto-text);
+  line-height: 1.5;
+}
+
+/* ==========================================
+   16. TABLE STYLING
+   ========================================== */
+
+.auto-table-wrap {
+  overflow-x: auto;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.auto-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+  font-family: 'Fira Code', monospace;
+}
+
+.auto-table th {
+  background: rgba(0, 0, 0, 0.3);
+  color: var(--auto-text2);
+  font-weight: 600;
+  text-align: left;
+  padding: 10px 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  border-bottom: 1px solid rgba(0, 212, 255, 0.1);
+  white-space: nowrap;
+}
+
+.auto-table td {
+  padding: 8px 12px;
+  color: var(--auto-text);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+}
+
+.auto-table tbody tr:hover {
+  background: rgba(0, 212, 255, 0.03);
+}
+
+.auto-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+/* ==========================================
+   17. MODAL OVERLAY
+   ========================================== */
+
+.auto-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.7);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  z-index: 10000;
+  display: none;
+  align-items: center;
+  justify-content: center;
+}
+
+.auto-modal-overlay.active {
+  display: flex;
+}
+
+.auto-modal {
+  background: rgba(16, 16, 32, 0.98);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid rgba(0, 212, 255, 0.15);
+  border-radius: 14px;
+  width: 90%;
+  max-width: 520px;
+  max-height: 80vh;
+  overflow-y: auto;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.6);
+}
+
+.auto-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px;
+  border-bottom: 1px solid rgba(0, 212, 255, 0.08);
+}
+
+.auto-modal-header h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--auto-text);
+  font-family: 'Chakra Petch', sans-serif;
+  letter-spacing: 0.5px;
+}
+
+.auto-modal-close {
+  background: transparent;
+  border: none;
+  color: var(--auto-text2);
+  font-size: 16px;
+  cursor: pointer;
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  transition: all var(--auto-transition);
+}
+
+.auto-modal-close:hover {
+  background: rgba(239, 68, 68, 0.15);
+  color: var(--auto-danger);
+}
+
+.auto-modal-body {
+  padding: 20px;
+}
+
+.auto-modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 20px;
+  border-top: 1px solid rgba(0, 212, 255, 0.08);
+}
+
+/* ==========================================
+   18. STAT CARDS / KPI
+   ========================================== */
+
+.auto-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.auto-stat {
+  background: rgba(0, 0, 0, 0.2);
+  border-radius: 10px;
+  padding: 14px;
+  text-align: center;
+  border: 1px solid rgba(255, 255, 255, 0.04);
+}
+
+.auto-stat-value {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--auto-accent);
+  font-family: 'Orbitron', sans-serif;
+  display: block;
+  margin-bottom: 4px;
+}
+
+.auto-stat-label {
+  font-size: 10px;
+  color: var(--auto-text2);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  font-family: 'Fira Code', monospace;
+}
+
+.auto-stat.stat-success .auto-stat-value { color: var(--auto-success); }
+.auto-stat.stat-warning .auto-stat-value { color: var(--auto-warning); }
+.auto-stat.stat-danger .auto-stat-value { color: var(--auto-danger); }
+
+/* ==========================================
+   19. EMPTY STATE
+   ========================================== */
+
+.auto-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 20px;
+  color: var(--auto-text2);
+  text-align: center;
+}
+
+.auto-empty i {
+  font-size: 36px;
+  margin-bottom: 12px;
+  opacity: 0.3;
+  color: var(--auto-accent);
+}
+
+.auto-empty p {
+  font-size: 12px;
+  font-family: 'Fira Code', monospace;
+  margin: 0;
+}
+
+/* ==========================================
+   20. TAGS & CHIPS
+   ========================================== */
+
+.auto-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-size: 10px;
+  font-family: 'Fira Code', monospace;
+  background: rgba(0, 212, 255, 0.1);
+  color: var(--auto-accent);
+  border: 1px solid rgba(0, 212, 255, 0.2);
+}
+
+.auto-tag.tag-success {
+  background: rgba(16, 185, 129, 0.1);
+  color: var(--auto-success);
+  border-color: rgba(16, 185, 129, 0.2);
+}
+
+.auto-tag.tag-warning {
+  background: rgba(245, 158, 11, 0.1);
+  color: var(--auto-warning);
+  border-color: rgba(245, 158, 11, 0.2);
+}
+
+.auto-tag.tag-danger {
+  background: rgba(239, 68, 68, 0.1);
+  color: var(--auto-danger);
+  border-color: rgba(239, 68, 68, 0.2);
+}
+
+/* ==========================================
+   21. DIVIDER
+   ========================================== */
+
+.auto-divider {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(0, 212, 255, 0.12), transparent);
+  margin: 16px 0;
+}
+
+/* ==========================================
+   22. SCROLLBAR STYLING
+   ========================================== */
+
+.auto-body::-webkit-scrollbar,
+.auto-table-wrap::-webkit-scrollbar,
+.auto-modal::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.auto-body::-webkit-scrollbar-track,
+.auto-table-wrap::-webkit-scrollbar-track,
+.auto-modal::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.auto-body::-webkit-scrollbar-thumb,
+.auto-table-wrap::-webkit-scrollbar-thumb,
+.auto-modal::-webkit-scrollbar-thumb {
+  background: rgba(0, 212, 255, 0.2);
+  border-radius: 3px;
+}
+
+.auto-body::-webkit-scrollbar-thumb:hover,
+.auto-table-wrap::-webkit-scrollbar-thumb:hover,
+.auto-modal::-webkit-scrollbar-thumb:hover {
+  background: rgba(0, 212, 255, 0.35);
+}
+
+/* ==========================================
+   23. PANEL SECTIONS
+   ========================================== */
+
+.auto-section {
+  margin-bottom: 20px;
+}
+
+.auto-section-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--auto-text2);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  font-family: 'Chakra Petch', sans-serif;
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.auto-section-title i {
+  color: var(--auto-accent);
+  font-size: 12px;
+}
+
+/* ==========================================
+   24. LIST ITEMS
+   ========================================== */
+
+.auto-list-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  border-radius: 8px;
+  transition: background var(--auto-transition);
+  gap: 10px;
+}
+
+.auto-list-item:hover {
+  background: rgba(0, 212, 255, 0.04);
+}
+
+.auto-list-item + .auto-list-item {
+  border-top: 1px solid rgba(255, 255, 255, 0.04);
+}
+
+.auto-list-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  flex-shrink: 0;
+  background: rgba(0, 212, 255, 0.1);
+  color: var(--auto-accent);
+}
+
+.auto-list-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.auto-list-name {
+  font-size: 12px;
+  color: var(--auto-text);
+  font-family: 'Inter', sans-serif;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.auto-list-desc {
+  font-size: 10px;
+  color: var(--auto-text2);
+  font-family: 'Fira Code', monospace;
+}
+
+/* ==========================================
+   25. FLOATING ACTION BUTTON (for panel trigger)
+   ========================================== */
+
+.auto-fab {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, var(--auto-accent), var(--auto-accent2));
+  border: none;
+  color: var(--auto-bg);
+  font-size: 18px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 20px rgba(0, 212, 255, 0.3);
+  transition: all var(--auto-transition);
+  z-index: 9998;
+}
+
+.auto-fab:hover {
+  transform: scale(1.08);
+  box-shadow: 0 6px 28px rgba(0, 212, 255, 0.45);
+}
+
+/* ==========================================
+   26. HELPER UTILITIES
+   ========================================== */
+
+.auto-flex { display: flex; }
+.auto-flex-col { display: flex; flex-direction: column; }
+.auto-flex-center { display: flex; align-items: center; justify-content: center; }
+.auto-flex-between { display: flex; align-items: center; justify-content: space-between; }
+.auto-flex-gap-8 { gap: 8px; }
+.auto-flex-gap-12 { gap: 12px; }
+.auto-flex-gap-16 { gap: 16px; }
+.auto-flex-wrap { flex-wrap: wrap; }
+.auto-flex-1 { flex: 1; }
+.auto-mt-8 { margin-top: 8px; }
+.auto-mt-12 { margin-top: 12px; }
+.auto-mt-16 { margin-top: 16px; }
+.auto-mb-8 { margin-bottom: 8px; }
+.auto-mb-12 { margin-bottom: 12px; }
+.auto-mb-16 { margin-bottom: 16px; }
+.auto-p-12 { padding: 12px; }
+.auto-p-16 { padding: 16px; }
+.auto-text-center { text-align: center; }
+.auto-text-xs { font-size: 10px; }
+.auto-text-sm { font-size: 11px; }
+.auto-text-accent { color: var(--auto-accent); }
+.auto-text-success { color: var(--auto-success); }
+.auto-text-warning { color: var(--auto-warning); }
+.auto-text-danger { color: var(--auto-danger); }
+.auto-text-muted { color: var(--auto-text2); }
+.auto-font-mono { font-family: 'Fira Code', monospace; }
+.auto-hidden { display: none; }
+.auto-w-full { width: 100%; }
+
+/* ==========================================
+   27. GLOW / HOVER EFFECTS
+   ========================================== */
+
+.auto-card.glow-accent:hover {
+  box-shadow:
+    0 12px 40px rgba(0, 0, 0, 0.4),
+    0 0 30px rgba(0, 212, 255, 0.1);
+}
+
+.auto-card.glow-success:hover {
+  box-shadow:
+    0 12px 40px rgba(0, 0, 0, 0.4),
+    0 0 30px rgba(16, 185, 129, 0.1);
+}
+
+.auto-card.glow-warning:hover {
+  box-shadow:
+    0 12px 40px rgba(0, 0, 0, 0.4),
+    0 0 30px rgba(245, 158, 11, 0.1);
+}
+
+.auto-card.glow-danger:hover {
+  box-shadow:
+    0 12px 40px rgba(0, 0, 0, 0.4),
+    0 0 30px rgba(239, 68, 68, 0.1);
+}
+
+/* ==========================================
+   28. SCHEDULE / CRON DISPLAY
+   ========================================== */
+
+.auto-cron-display {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-family: 'Fira Code', monospace;
+  font-size: 12px;
+  color: var(--auto-accent);
+  background: rgba(0, 212, 255, 0.06);
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 1px solid rgba(0, 212, 255, 0.12);
+}
+
+.auto-cron-segment {
+  background: rgba(0, 0, 0, 0.3);
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+/* ==========================================
+   29. DROPDOWN / MENU
+   ========================================== */
+
+.auto-dropdown {
+  position: relative;
+  display: inline-block;
+}
+
+.auto-dropdown-menu {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  margin-top: 4px;
+  background: rgba(16, 16, 32, 0.98);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(0, 212, 255, 0.12);
+  border-radius: 10px;
+  min-width: 180px;
+  z-index: 10002;
+  display: none;
+  padding: 4px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+}
+
+.auto-dropdown-menu.open {
+  display: block;
+}
+
+.auto-dropdown-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  font-size: 11px;
+  color: var(--auto-text);
+  cursor: pointer;
+  transition: background var(--auto-transition);
+  font-family: 'Fira Code', monospace;
+  border: none;
+  background: none;
+  width: 100%;
+  text-align: left;
+}
+
+.auto-dropdown-item:hover {
+  background: rgba(0, 212, 255, 0.06);
+}
+
+.auto-dropdown-item i {
+  width: 14px;
+  text-align: center;
+  color: var(--auto-text2);
+  font-size: 11px;
+}
+
+.auto-dropdown-item.danger {
+  color: var(--auto-danger);
+}
+
+.auto-dropdown-item.danger i {
+  color: var(--auto-danger);
+}
+
+.auto-dropdown-divider {
+  height: 1px;
+  background: rgba(255, 255, 255, 0.06);
+  margin: 4px 8px;
+}
+
+/* ==========================================
+   30. HORIZONTAL SCROLL LIST
+   ========================================== */
+
+.auto-scroll-row {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.auto-scroll-row::-webkit-scrollbar {
+  display: none;
+}
+
+.auto-scroll-row .auto-card {
+  flex-shrink: 0;
+  min-width: 200px;
+}
+
+/* ==========================================
+   31. STATUS DOT INDICATORS
+   ========================================== */
+
+.auto-status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.auto-status-dot.dot-active {
+  background: var(--auto-success);
+  box-shadow: 0 0 6px rgba(16, 185, 129, 0.5);
+}
+
+.auto-status-dot.dot-paused {
+  background: var(--auto-warning);
+}
+
+.auto-status-dot.dot-error {
+  background: var(--auto-danger);
+  box-shadow: 0 0 6px rgba(239, 68, 68, 0.5);
+}
+
+.auto-status-dot.dot-idle {
+  background: var(--auto-text2);
+}
+
+/* ==========================================
+   32. CODE BLOCK
+   ========================================== */
+
+.auto-code {
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 6px;
+  padding: 10px 12px;
+  font-family: 'Fira Code', monospace;
+  font-size: 11px;
+  color: var(--auto-accent);
+  overflow-x: auto;
+  white-space: pre;
+  line-height: 1.6;
+}
+
+/* ==========================================
+   33. SWITCH GROUP ROW
+   ========================================== */
+
+.auto-switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 0;
+}
+
+.auto-switch-row + .auto-switch-row {
+  border-top: 1px solid rgba(255, 255, 255, 0.04);
+}
+
+.auto-switch-label {
+  font-size: 12px;
+  color: var(--auto-text);
+  font-family: 'Inter', sans-serif;
+}
+
+.auto-switch-sublabel {
+  font-size: 10px;
+  color: var(--auto-text2);
+  font-family: 'Fira Code', monospace;
+  margin-top: 2px;
+}
+
+/* ==========================================
+   34. LOG VIEWER
+   ========================================== */
+
+.auto-log-viewer {
+  background: rgba(0, 0, 0, 0.4);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 8px;
+  padding: 12px;
+  max-height: 240px;
+  overflow-y: auto;
+  font-family: 'Fira Code', monospace;
+  font-size: 11px;
+  line-height: 1.8;
+}
+
+.auto-log-line {
+  display: flex;
+  gap: 8px;
+}
+
+.auto-log-time {
+  color: var(--auto-text2);
+  flex-shrink: 0;
+  opacity: 0.6;
+}
+
+.auto-log-msg {
+  color: var(--auto-text);
+}
+
+.auto-log-msg.log-success { color: var(--auto-success); }
+.auto-log-msg.log-error { color: var(--auto-danger); }
+.auto-log-msg.log-warn { color: var(--auto-warning); }
+
+/* ==========================================
+   35. PRINT STYLESHEET
+   ========================================== */
+
+@media print {
+  .automation-panel {
+    position: static;
+    background: #fff;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .auto-fab,
+  .auto-close-btn,
+  .auto-tabs,
+  .auto-toast-container,
+  .auto-modal-overlay {
+    display: none !important;
+  }
+
+  .auto-body {
+    overflow: visible;
+  }
+
+  .auto-card {
+    background: #fff;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    border: 1px solid #ccc;
+    box-shadow: none;
+    break-inside: avoid;
+  }
+
+  .auto-card::before {
+    display: none;
+  }
+
+  .auto-card:hover {
+    transform: none;
+    box-shadow: none;
+  }
+
+  .auto-progress-fill {
+    background: #333;
+    animation: none;
+  }
+
+  .auto-progress-fill::after {
+    display: none;
+  }
+
+  .auto-text,
+  .auto-card-title,
+  .auto-section-title,
+  .auto-label,
+  .auto-list-name,
+  .auto-stat-value,
+  .auto-table td,
+  .auto-table th {
+    color: #1a1a1a !important;
+  }
+
+  .auto-text2,
+  .auto-list-desc,
+  .auto-stat-label {
+    color: #666 !important;
+  }
+
+  .auto-toast {
+    background: #fff;
+    border: 1px solid #ccc;
+    box-shadow: none;
+  }
+
+  .auto-btn {
+    border: 1px solid #ccc;
+    color: #333 !important;
+  }
+
+  .auto-btn-primary {
+    background: #333 !important;
+    color: #fff !important;
+  }
+
+  .auto-toggle-slider {
+    background: #ddd;
+  }
+
+  .auto-toggle input:checked + .auto-toggle-slider {
+    background: #333;
+  }
+
+  .auto-toggle input:checked + .auto-toggle-slider::before {
+    background: #fff;
+    box-shadow: none;
+  }
+
+  .auto-code,
+  .auto-log-viewer {
+    background: #f5f5f5;
+    border-color: #ddd;
+  }
+
+  .auto-status-dot.dot-active {
+    box-shadow: none;
+    background: #333;
+  }
+
+  .auto-spinner {
+    border-color: #ddd;
+    border-top-color: #333;
+  }
+}
+
+/* ==========================================
+   RESPONSIVE BREAKPOINTS
+   ========================================== */
+
+@media (max-width: 1200px) {
+  .auto-card-grid {
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  }
+}
+
+@media (max-width: 1024px) {
+  .auto-card-grid {
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  }
+
+  .auto-panel .auto-body {
+    padding: 16px;
+  }
+}
+
+@media (max-width: 768px) {
+  .auto-card-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .automation-panel .auto-header {
+    padding: 10px 16px;
+  }
+
+  .automation-panel .auto-header h1 {
+    font-size: 13px;
+    letter-spacing: 1px;
+  }
+
+  .auto-tabs {
+    padding: 0 12px;
+  }
+
+  .auto-tab {
+    padding: 8px 12px;
+    font-size: 10px;
+  }
+
+  .auto-body {
+    padding: 12px;
+  }
+
+  .auto-stat-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .auto-fab {
+    bottom: 16px;
+    right: 16px;
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+  }
+
+  .auto-modal {
+    width: 95%;
+    max-height: 85vh;
+  }
+}
+
+@media (max-width: 480px) {
+  .auto-stat-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .auto-stat {
+    padding: 10px;
+  }
+
+  .auto-stat-value {
+    font-size: 18px;
+  }
+
+  .auto-card {
+    padding: 14px;
+  }
+
+  .auto-card-title {
+    font-size: 11px;
+  }
+
+  .auto-btn {
+    padding: 6px 12px;
+    font-size: 10px;
+  }
+
+  .auto-table-wrap {
+    font-size: 10px;
+  }
+
+  .auto-timeline {
+    padding-left: 18px;
+  }
+
+  .auto-timeline-item::before {
+    left: -15px;
+    width: 6px;
+    height: 6px;
+  }
+}

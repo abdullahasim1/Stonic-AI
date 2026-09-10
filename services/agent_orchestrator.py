@@ -286,7 +286,12 @@ class AgentOrchestrator:
                 self._learn_reply(user_command, reply, actions_log)
                 return {"reply": reply, "actions": actions_log, "success": True}
 
-            # Execute each requested tool call
+            # ── Parallel tool execution ─────────────────────────────────────────
+            # All tool calls in one assistant turn run simultaneously via
+            # asyncio.gather (3 tools → ~3x faster). Risk gating happens per
+            # tool BEFORE execution; results return in original order so the
+            # LLM message chain stays coherent.
+            parsed_calls = []
             for tc in tool_calls:
                 fn = tc.get("function", {})
                 name = fn.get("name", "")
@@ -294,37 +299,47 @@ class AgentOrchestrator:
                     args = json.loads(fn.get("arguments") or "{}")
                 except json.JSONDecodeError:
                     args = {}
+                parsed_calls.append((tc, name, args))
 
+            async def _execute_one(tc, name, args):
+                """Risk-gated single tool execution (safe to run in parallel)."""
                 if not tool_registry.has_tool(name):
-                    tool_result = {"success": False, "error": f"Unknown tool {name}"}
-                else:
-                    # Risk gate
-                    decision = "allow"
-                    if risk_check:
-                        decision = risk_check(name, args)
-                    if decision == "block":
-                        tool_result = {
-                            "success": False,
-                            "error": "Blocked for safety — this action is not allowed.",
-                        }
-                    elif decision == "confirm" and confirm_callback:
+                    return {"success": False, "error": f"Unknown tool {name}"}, "unknown"
+                decision = "allow"
+                if risk_check:
+                    decision = risk_check(name, args)
+                if decision == "block":
+                    return {"success": False, "error": "Blocked for safety — this action is not allowed."}, "block"
+                if decision == "confirm":
+                    if confirm_callback:
                         approved = await confirm_callback(name, args, user_command)
-                        tool_result = (
-                            await tool_registry.execute_tool(name, args)
-                            if approved
-                            else {"success": False, "error": "User cancelled the action."}
-                        )
-                    elif decision == "confirm":
-                        tool_result = {"success": False, "error": "Confirmation required but no callback available."}
-                    else:
-                        tool_result = await tool_registry.execute_tool(name, args)
+                        if approved:
+                            return await tool_registry.execute_tool(name, args), "confirmed"
+                        return {"success": False, "error": "User cancelled the action."}, "cancelled"
+                    return {"success": False, "error": "Confirmation required but no callback available."}, "confirm"
+                return await tool_registry.execute_tool(name, args), "allow"
+
+            # Fire all tool calls in parallel
+            outcomes = await asyncio.gather(
+                *[_execute_one(tc, name, args) for tc, name, args in parsed_calls],
+                return_exceptions=True,
+            )
+
+            # Collect in original order
+            for (tc, name, args), outcome in zip(parsed_calls, outcomes):
+                if isinstance(outcome, Exception):
+                    tool_result = {"success": False, "error": f"{type(outcome).__name__}: {outcome}"}
+                    decision = "error"
+                else:
+                    tool_result, decision = outcome
 
                 actions_log.append({
                     "step": step + 1,
                     "tool": name,
                     "args": args,
                     "result_summary": _summarize(tool_result),
-                    "approved": decision != "block",
+                    "approved": decision not in ("block",),
+                    "parallel": len(parsed_calls) > 1,
                 })
 
                 if on_event:
@@ -338,7 +353,7 @@ class AgentOrchestrator:
                     except Exception:
                         pass
 
-                # Feed the result back to the LLM
+                # Feed the result back to the LLM (order preserved)
                 messages.append({
                     "role": "assistant",
                     "content": None,

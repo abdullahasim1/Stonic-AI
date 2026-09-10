@@ -52,6 +52,37 @@ from services.voice_command_engine import voice_command_engine
 # Main event loop reference — used by voice stream callbacks (from mic thread)
 _voice_loop: asyncio.AbstractEventLoop = None
 from agents.skill_registry import skill_registry
+from services.routine_engine import routine_engine
+
+# ── TIER 1: Real Feel ────────────────────────────────────────────────────────
+from services.goal_engine import goal_engine
+from services.context_memory import context_memory
+from services.pattern_engine import pattern_engine
+from services.notification_filter import notification_filter
+
+# ── TIER 2: Full Automation ──────────────────────────────────────────────────
+from services.email_processor import email_processor
+from services.calendar_engine import calendar_engine
+from services.file_watcher import file_watcher
+from services.auto_reply import auto_reply_engine
+from services.weather_traffic import weather_traffic
+
+# ── TIER 3: Independent Agent ────────────────────────────────────────────────
+from services.workflow_engine import workflow_engine
+from services.skill_learner import skill_learner
+from services.self_diagnosis import self_diagnosis
+from services.preference_engine import preference_engine
+
+# ── TIER 4: Physical World ───────────────────────────────────────────────────
+from services.phone_integration import phone_integration
+from services.smart_home import smart_home
+
+# ── TIER 5: Proactive Intelligence ───────────────────────────────────────────
+from services.mood_tracker import mood_tracker
+from services.habit_builder import habit_builder
+from services.knowledge_graph import knowledge_graph
+from services.night_mode import night_mode
+
 from agents.jarvis_agent import (
     JarvisAgent,
     _SYSTEM_CONTROL_ENABLED as SYSCTRL_ENABLED,
@@ -176,6 +207,26 @@ async def lifespan(app: FastAPI):
     _voice_loop = asyncio.get_running_loop()
 
     await agent.start()
+
+    # Routine Engine — NL scheduled jobs (deferred while user is mid-turn)
+    try:
+        def user_active() -> bool:
+            return agent.status.status in ("thinking", "executing")
+        routine_engine.set_user_active_fn(user_active)
+
+        async def on_routine_result(routine, summary):
+            """Routine finished → broadcast result as a proactive message."""
+            if agent.ws_manager:
+                steps_txt = "\n".join(summary.get("steps", [])[:5])
+                await agent.ws_manager.broadcast(json.dumps({
+                    "type": "proactive_alert",
+                    "agent": "ROUTINE",
+                    "message": f"📋 Routine '{routine['name']}' complete:\n{steps_txt}",
+                }))
+        routine_engine.on_result(on_routine_result)
+        await routine_engine.start()
+    except Exception as e:
+        print(f"Routine engine startup note: {e}")
     sentry_task = asyncio.create_task(sentry_worker())
     telegram_task = asyncio.create_task(telegram_bridge.start())
     ingestor_task = asyncio.create_task(passive_ingestor.start())
@@ -2356,6 +2407,55 @@ async def api_set_risk_level(payload: dict = Body(...)):
     return JSONResponse(content=result)
 
 # ==========================================
+# ROUTINES — natural language scheduling
+# ==========================================
+
+@app.get("/api/routines")
+async def api_list_routines():
+    """List all routines with schedules and last results."""
+    return JSONResponse(content=routine_engine.get_status())
+
+@app.post("/api/routines")
+async def api_create_routine(payload: dict = Body(...)):
+    """Create a routine from natural language.
+
+    Body: {"name": "Morning briefing", "steps": ["check unread email",
+          "summarize urgent items"], "when": "har subah"}
+    """
+    steps = payload.get("steps") or []
+    # Accept single string step too
+    if isinstance(steps, str):
+        steps = [steps]
+    when_text = payload.get("when") or payload.get("schedule") or ""
+    if not steps or not when_text:
+        return JSONResponse(content={
+            "success": False,
+            "error": "steps (list) aur when (natural language schedule) required",
+        })
+    result = await routine_engine.create_routine(
+        name=payload.get("name", ""),
+        steps=steps,
+        when_text=when_text,
+    )
+    return JSONResponse(content=result)
+
+@app.post("/api/routines/{routine_id}/pause")
+async def api_pause_routine(routine_id: str):
+    return JSONResponse(content=routine_engine.pause(routine_id))
+
+@app.post("/api/routines/{routine_id}/resume")
+async def api_resume_routine(routine_id: str):
+    return JSONResponse(content=routine_engine.resume(routine_id))
+
+@app.post("/api/routines/{routine_id}/run")
+async def api_run_routine_now(routine_id: str):
+    return JSONResponse(content=routine_engine.run_now(routine_id))
+
+@app.delete("/api/routines/{routine_id}")
+async def api_delete_routine(routine_id: str):
+    return JSONResponse(content=routine_engine.delete(routine_id))
+
+# ==========================================
 # 1. GMAIL API ENDPOINTS
 # ==========================================
 
@@ -3056,6 +3156,589 @@ async def trigger_reward_training():
         return JSONResponse(content=result)
     except Exception as e:
         return JSONResponse(content={"trained": False, "error": str(e)}, status_code=500)
+
+
+# ═════════════════════════════════════════════════════════════════════════════
+#  AUTOMATION ENGINE API — 35 Features (70+ endpoints)
+# ═════════════════════════════════════════════════════════════════════════════
+
+# ── TIER 1: GOALS ───────────────────────────────────────────────────────────
+
+@app.get("/api/goals")
+async def api_list_goals():
+    return JSONResponse(content={"goals": await goal_engine.list_goals()})
+
+@app.post("/api/goals")
+async def api_create_goal(payload: dict = Body(...)):
+    result = await goal_engine.add_goal(
+        title=payload["title"],
+        description=payload.get("description", ""),
+        deadline=payload.get("deadline", ""),
+        milestones=payload.get("milestones"),
+    )
+    return JSONResponse(content=result)
+
+@app.get("/api/goals/{goal_id}")
+async def api_get_goal(goal_id: str):
+    goal = await goal_engine.get_goal(goal_id)
+    if not goal:
+        return JSONResponse(content={"error": "not found"}, status_code=404)
+    return JSONResponse(content=goal)
+
+@app.post("/api/goals/{goal_id}/progress")
+async def api_update_goal_progress(goal_id: str, payload: dict = Body(...)):
+    return JSONResponse(content=await goal_engine.update_progress(
+        goal_id, payload.get("progress", 0), payload.get("note", "")
+    ))
+
+@app.post("/api/goals/{goal_id}/milestone/{index}")
+async def api_complete_milestone(goal_id: str, index: int):
+    return JSONResponse(content=await goal_engine.complete_milestone(goal_id, index))
+
+@app.delete("/api/goals/{goal_id}")
+async def api_delete_goal(goal_id: str):
+    return JSONResponse(content=await goal_engine.delete_goal(goal_id))
+
+@app.get("/api/goals/focus/today")
+async def api_daily_focus():
+    return JSONResponse(content=await goal_engine.get_daily_focus())
+
+@app.get("/api/goals/report")
+async def api_goal_report():
+    return JSONResponse(content=await goal_engine.get_progress_report())
+
+# ── TIER 1: CONTEXT MEMORY ─────────────────────────────────────────────────
+
+@app.get("/api/context/recent")
+async def api_recent_context(n: int = 10):
+    return JSONResponse(content={"turns": await context_memory.get_recent_context(n)})
+
+@app.get("/api/context/search")
+async def api_search_context(q: str, n: int = 5):
+    return JSONResponse(content={"results": await context_memory.search_context(q, n)})
+
+@app.get("/api/context/corrections")
+async def api_corrections():
+    return JSONResponse(content={"corrections": await context_memory.get_corrections()})
+
+@app.get("/api/context/preferences")
+async def api_context_preferences():
+    return JSONResponse(content=await context_memory.get_user_preferences())
+
+@app.get("/api/context/summary")
+async def api_context_summary():
+    return JSONResponse(content=await context_memory.get_context_summary())
+
+@app.get("/api/context/topics")
+async def api_topics_timeline():
+    return JSONResponse(content=await context_memory.get_topics_timeline())
+
+# ── TIER 1: PATTERNS ───────────────────────────────────────────────────────
+
+@app.get("/api/patterns")
+async def api_list_patterns():
+    return JSONResponse(content={"patterns": await pattern_engine.get_active_patterns()})
+
+@app.post("/api/patterns/activity")
+async def api_record_activity(payload: dict = Body(...)):
+    await pattern_engine.record_activity(payload["activity"], payload.get("metadata"))
+    return JSONResponse(content={"success": True})
+
+@app.post("/api/patterns/detect")
+async def api_detect_patterns():
+    return JSONResponse(content=await pattern_engine.detect_patterns())
+
+@app.get("/api/patterns/schedule")
+async def api_schedule_suggestion():
+    return JSONResponse(content=await pattern_engine.get_schedule_suggestion())
+
+@app.post("/api/patterns/mood")
+async def api_record_mood(payload: dict = Body(...)):
+    await pattern_engine.record_mood(payload["mood"], payload.get("intensity", 5))
+    return JSONResponse(content={"success": True})
+
+@app.get("/api/patterns/mood/trend")
+async def api_mood_trend(days: int = 7):
+    return JSONResponse(content=await pattern_engine.get_mood_trend(days))
+
+@app.get("/api/patterns/streak/{habit}")
+async def api_habit_streak(habit: str):
+    return JSONResponse(content=await pattern_engine.get_habit_streak(habit))
+
+# ── TIER 1: NOTIFICATIONS ──────────────────────────────────────────────────
+
+@app.get("/api/notifications")
+async def api_list_notifications(priority: str = None, category: str = None, unread: bool = False):
+    return JSONResponse(content={"notifications": await notification_filter.get_notifications(priority, category, unread)})
+
+@app.post("/api/notifications")
+async def api_add_notification(payload: dict = Body(...)):
+    result = await notification_filter.add_notification(
+        payload["source"], payload["title"], payload["body"]
+    )
+    return JSONResponse(content=result)
+
+@app.get("/api/notifications/summary")
+async def api_notification_summary():
+    return JSONResponse(content=await notification_filter.get_summary())
+
+@app.get("/api/notifications/digest")
+async def api_notification_digest(hours: int = 24):
+    return JSONResponse(content=await notification_filter.get_digest(hours))
+
+@app.post("/api/notifications/{nid}/read")
+async def api_mark_notification_read(nid: str):
+    return JSONResponse(content=await notification_filter.mark_read(nid))
+
+# ── TIER 2: EMAIL ──────────────────────────────────────────────────────────
+
+@app.get("/api/email")
+async def api_list_emails(max_results: int = 20):
+    return JSONResponse(content=await email_processor.fetch_emails(max_results))
+
+@app.get("/api/email/urgent")
+async def api_urgent_emails():
+    return JSONResponse(content=await email_processor.get_urgent_emails())
+
+@app.post("/api/email/process")
+async def api_process_inbox():
+    return JSONResponse(content=await email_processor.process_inbox())
+
+@app.get("/api/email/summary")
+async def api_email_summary(hours: int = 24):
+    return JSONResponse(content=await email_processor.get_email_summary(hours))
+
+@app.post("/api/email/{eid}/archive")
+async def api_archive_email(eid: str):
+    return JSONResponse(content=await email_processor.archive_email(eid))
+
+@app.post("/api/email/{eid}/reply")
+async def api_auto_reply_email(eid: str, payload: dict = Body(...)):
+    return JSONResponse(content=await email_processor.auto_reply(eid, payload.get("tone", "professional")))
+
+# ── TIER 2: CALENDAR ───────────────────────────────────────────────────────
+
+@app.get("/api/calendar")
+async def api_list_events(days: int = 7):
+    return JSONResponse(content=await calendar_engine.get_events(days))
+
+@app.post("/api/calendar")
+async def api_create_event(payload: dict = Body(...)):
+    return JSONResponse(content=await calendar_engine.create_event(
+        payload["title"], payload["start"], payload["end"],
+        payload.get("description", ""), payload.get("attendees")
+    ))
+
+@app.get("/api/calendar/today")
+async def api_today_events():
+    return JSONResponse(content=await calendar_engine.get_today_events())
+
+@app.get("/api/calendar/next")
+async def api_next_meeting():
+    return JSONResponse(content=await calendar_engine.get_next_meeting())
+
+@app.get("/api/calendar/free")
+async def api_free_slots(days: int = 7):
+    return JSONResponse(content=await calendar_engine.get_free_slots(days))
+
+@app.get("/api/calendar/weekly")
+async def api_weekly_summary():
+    return JSONResponse(content=await calendar_engine.get_weekly_summary())
+
+@app.post("/api/calendar/{eid}/notes")
+async def api_meeting_notes(eid: str):
+    return JSONResponse(content=await calendar_engine.generate_meeting_notes(eid))
+
+# ── TIER 2: FILE WATCHER ───────────────────────────────────────────────────
+
+@app.get("/api/files/watched")
+async def api_watched_folders():
+    return JSONResponse(content=file_watcher.get_watched_folders())
+
+@app.post("/api/files/watch")
+async def api_add_watch(payload: dict = Body(...)):
+    file_watcher.add_folder(payload["path"], payload.get("patterns"), payload.get("actions"))
+    return JSONResponse(content={"success": True})
+
+@app.post("/api/files/scan")
+async def api_scan_files(payload: dict = Body(...)):
+    return JSONResponse(content=file_watcher.scan_folder(payload.get("path")))
+
+@app.post("/api/files/organize")
+async def api_organize_files(payload: dict = Body(...)):
+    return JSONResponse(content=file_watcher.auto_organize(payload["file_path"], payload.get("rules")))
+
+@app.get("/api/files/recent")
+async def api_recent_files(hours: int = 24):
+    return JSONResponse(content=file_watcher.get_recent_files(hours))
+
+# ── TIER 2: AUTO-REPLY ─────────────────────────────────────────────────────
+
+@app.get("/api/auto-reply/rules")
+async def api_auto_reply_rules():
+    return JSONResponse(content=auto_reply_engine.list_rules())
+
+@app.post("/api/auto-reply/rules")
+async def api_create_auto_reply(payload: dict = Body(...)):
+    result = auto_reply_engine.add_rule(payload["trigger"], payload["reply_template"], payload.get("channel", "email"))
+    return JSONResponse(content=result)
+
+@app.post("/api/auto-reply/rules/{rid}/toggle")
+async def api_toggle_auto_reply(rid: str):
+    return JSONResponse(content=auto_reply_engine.toggle_rule(rid))
+
+@app.delete("/api/auto-reply/rules/{rid}")
+async def api_delete_auto_reply(rid: str):
+    return JSONResponse(content=auto_reply_engine.delete_rule(rid))
+
+@app.get("/api/auto-reply/history")
+async def api_auto_reply_history(n: int = 50):
+    return JSONResponse(content=auto_reply_engine.get_reply_history(n))
+
+@app.post("/api/auto-reply/check")
+async def api_check_auto_reply(payload: dict = Body(...)):
+    return JSONResponse(content=await auto_reply_engine.check_and_reply(payload["message"], payload.get("channel", "email")))
+
+# ── TIER 2: WEATHER + TRAFFIC ───────────────────────────────────────────────
+
+@app.get("/api/weather")
+async def api_weather(location: str = None):
+    return JSONResponse(content=await weather_traffic.get_weather(location))
+
+@app.get("/api/weather/forecast")
+async def api_forecast(days: int = 3):
+    return JSONResponse(content=await weather_traffic.get_forecast(days))
+
+@app.get("/api/traffic")
+async def api_traffic(from_loc: str = None, to_loc: str = None):
+    return JSONResponse(content=await weather_traffic.get_traffic(from_loc, to_loc))
+
+@app.get("/api/weather/briefing")
+async def api_morning_briefing():
+    return JSONResponse(content=await weather_traffic.get_morning_briefing())
+
+# ── TIER 3: WORKFLOWS ──────────────────────────────────────────────────────
+
+@app.get("/api/workflows")
+async def api_list_workflows():
+    return JSONResponse(content=workflow_engine.list_workflows())
+
+@app.post("/api/workflows")
+async def api_create_workflow(payload: dict = Body(...)):
+    result = workflow_engine.create_workflow(payload["name"], payload["steps"], payload.get("trigger", "manual"))
+    return JSONResponse(content=result)
+
+@app.get("/api/workflows/{wid}")
+async def api_get_workflow(wid: str):
+    return JSONResponse(content=workflow_engine.get_workflow(wid))
+
+@app.post("/api/workflows/{wid}/run")
+async def api_run_workflow(wid: str, payload: dict = Body(...)):
+    result = await workflow_engine.run_workflow(wid, payload.get("context"))
+    return JSONResponse(content=result)
+
+@app.delete("/api/workflows/{wid}")
+async def api_delete_workflow(wid: str):
+    return JSONResponse(content=workflow_engine.delete_workflow(wid))
+
+@app.get("/api/workflows/history")
+async def api_workflow_history():
+    return JSONResponse(content=workflow_engine.get_run_history())
+
+# ── TIER 3: SKILL LEARNING ─────────────────────────────────────────────────
+
+@app.get("/api/skills/learned")
+async def api_learned_skills():
+    return JSONResponse(content=skill_learner.get_skills())
+
+@app.post("/api/skills/learn")
+async def api_learn_skill(payload: dict = Body(...)):
+    result = skill_learner.learn_skill(payload["name"], payload.get("description", ""), payload.get("examples"))
+    return JSONResponse(content=result)
+
+@app.post("/api/skills/{sid}/use")
+async def api_record_skill_use(sid: str, payload: dict = Body(...)):
+    return JSONResponse(content=skill_learner.record_use(sid, payload.get("context", ""), payload.get("success", True)))
+
+@app.post("/api/skills/{sid}/improve")
+async def api_improve_skill(sid: str, payload: dict = Body(...)):
+    return JSONResponse(content=await skill_learner.improve_skill(sid, payload["example"]))
+
+@app.delete("/api/skills/learned/{sid}")
+async def api_delete_learned_skill(sid: str):
+    return JSONResponse(content=skill_learner.delete_skill(sid))
+
+@app.get("/api/skills/stats")
+async def api_skill_stats():
+    return JSONResponse(content=skill_learner.get_usage_stats())
+
+# ── TIER 3: SELF-DIAGNOSIS ─────────────────────────────────────────────────
+
+@app.get("/api/health/full")
+async def api_full_health():
+    return JSONResponse(content=await self_diagnosis.run_full_check())
+
+@app.get("/api/health/report")
+async def api_health_report():
+    return JSONResponse(content=self_diagnosis.get_health_report())
+
+@app.get("/api/health/alerts")
+async def api_health_alerts(severity: str = None):
+    return JSONResponse(content=self_diagnosis.get_alerts(severity))
+
+@app.post("/api/health/fix/{alert_id}")
+async def api_auto_fix(alert_id: str):
+    return JSONResponse(content=await self_diagnosis.auto_fix(alert_id))
+
+@app.get("/api/health/info")
+async def api_system_info():
+    return JSONResponse(content=self_diagnosis.get_system_info())
+
+# ── TIER 3: PREFERENCES ────────────────────────────────────────────────────
+
+@app.get("/api/preferences")
+async def api_list_preferences(category: str = None):
+    return JSONResponse(content=preference_engine.get_all_preferences() if not category else preference_engine.get_preference(category))
+
+@app.post("/api/preferences")
+async def api_set_preference(payload: dict = Body(...)):
+    preference_engine.set_preference(payload["category"], payload["key"], payload["value"], payload.get("source", "explicit"))
+    return JSONResponse(content={"success": True})
+
+@app.get("/api/preferences/style")
+async def api_response_style():
+    return JSONResponse(content=preference_engine.get_response_style())
+
+@app.get("/api/preferences/hours")
+async def api_active_hours():
+    return JSONResponse(content=preference_engine.get_active_hours())
+
+@app.get("/api/preferences/topics")
+async def api_topic_interests():
+    return JSONResponse(content=preference_engine.get_topic_interests())
+
+# ── TIER 4: PHONE (ADB) ────────────────────────────────────────────────────
+
+@app.get("/api/phone/devices")
+async def api_phone_devices():
+    return JSONResponse(content=await phone_integration.list_devices())
+
+@app.get("/api/phone/notifications")
+async def api_phone_notifications():
+    return JSONResponse(content=await phone_integration.get_notifications())
+
+@app.post("/api/phone/sms")
+async def api_phone_sms(payload: dict = Body(...)):
+    return JSONResponse(content=await phone_integration.send_sms(payload["number"], payload["message"]))
+
+@app.post("/api/phone/call")
+async def api_phone_call(payload: dict = Body(...)):
+    return JSONResponse(content=await phone_integration.make_call(payload["number"]))
+
+@app.post("/api/phone/end-call")
+async def api_phone_end_call():
+    return JSONResponse(content=await phone_integration.end_call())
+
+@app.get("/api/phone/contacts")
+async def api_phone_contacts(query: str = None):
+    return JSONResponse(content=await phone_integration.get_contacts(query))
+
+@app.get("/api/phone/battery")
+async def api_phone_battery():
+    return JSONResponse(content=await phone_integration.get_battery())
+
+@app.get("/api/phone/screenshot")
+async def api_phone_screenshot():
+    return JSONResponse(content=await phone_integration.screenshot())
+
+# ── TIER 4: SMART HOME ─────────────────────────────────────────────────────
+
+@app.get("/api/smarthome/devices")
+async def api_smarthome_devices():
+    return JSONResponse(content=await smart_home.get_devices())
+
+@app.post("/api/smarthome/control")
+async def api_smarthome_control(payload: dict = Body(...)):
+    return JSONResponse(content=await smart_home.control_device(
+        payload["device_id"], payload["action"], payload.get("params")
+    ))
+
+@app.get("/api/smarthome/scenes")
+async def api_smarthome_scenes():
+    return JSONResponse(content=smart_home.get_scenes())
+
+@app.post("/api/smarthome/scene")
+async def api_set_scene(payload: dict = Body(...)):
+    return JSONResponse(content=await smart_home.set_scene(payload["name"]))
+
+@app.post("/api/smarthome/auto")
+async def api_smarthome_auto(payload: dict = Body(...)):
+    return JSONResponse(content=await smart_home.auto_mode(payload.get("enabled", True)))
+
+# ── TIER 5: MOOD TRACKER ───────────────────────────────────────────────────
+
+@app.get("/api/mood")
+async def api_mood_history(days: int = 30):
+    return JSONResponse(content=mood_tracker.get_mood_history(days))
+
+@app.post("/api/mood")
+async def api_record_mood(payload: dict = Body(...)):
+    mood_tracker.record_mood(payload["mood"], payload.get("intensity", 5), payload.get("source", "manual"), payload.get("context", ""))
+    return JSONResponse(content={"success": True})
+
+@app.post("/api/mood/analyze")
+async def api_analyze_mood(payload: dict = Body(...)):
+    return JSONResponse(content=await mood_tracker.analyze_text_mood(payload["text"]))
+
+@app.get("/api/mood/trend")
+async def api_mood_trend(days: int = 7):
+    return JSONResponse(content=mood_tracker.get_mood_trend(days))
+
+@app.get("/api/mood/summary")
+async def api_mood_summary():
+    return JSONResponse(content=mood_tracker.get_mood_summary())
+
+@app.get("/api/mood/chart")
+async def api_mood_chart(days: int = 7):
+    return JSONResponse(content=mood_tracker.get_mood_chart_data(days))
+
+@app.get("/api/mood/suggest")
+async def api_mood_suggest(mood: str = "neutral"):
+    return JSONResponse(content=await mood_tracker.suggest_mood_action(mood))
+
+# ── TIER 5: HABITS ─────────────────────────────────────────────────────────
+
+@app.get("/api/habits")
+async def api_list_habits():
+    return JSONResponse(content=habit_builder.list_habits())
+
+@app.post("/api/habits")
+async def api_create_habit(payload: dict = Body(...)):
+    result = habit_builder.add_habit(payload["name"], payload.get("frequency", "daily"), payload.get("target_count", 1), payload.get("reminders"))
+    return JSONResponse(content=result)
+
+@app.post("/api/habits/{hid}/complete")
+async def api_complete_habit(hid: str, payload: dict = Body(...)):
+    return JSONResponse(content=habit_builder.complete_habit(hid, payload.get("note", "")))
+
+@app.get("/api/habits/daily")
+async def api_daily_habits():
+    return JSONResponse(content=habit_builder.get_daily_summary())
+
+@app.get("/api/habits/weekly")
+async def api_weekly_habits():
+    return JSONResponse(content=habit_builder.get_weekly_report())
+
+@app.post("/api/habits/suggest")
+async def api_suggest_habits():
+    return JSONResponse(content=await habit_builder.suggest_habits())
+
+@app.delete("/api/habits/{hid}")
+async def api_delete_habit(hid: str):
+    return JSONResponse(content=habit_builder.delete_habit(hid))
+
+# ── TIER 5: KNOWLEDGE GRAPH ────────────────────────────────────────────────
+
+@app.get("/api/knowledge")
+async def api_knowledge_entities(entity_type: str = None):
+    if entity_type:
+        return JSONResponse(content=knowledge_graph.get_entity_type(entity_type))
+    return JSONResponse(content=knowledge_graph.get_stats())
+
+@app.post("/api/knowledge/entity")
+async def api_add_entity(payload: dict = Body(...)):
+    result = knowledge_graph.add_entity(payload["name"], payload["type"], payload.get("properties"))
+    return JSONResponse(content=result)
+
+@app.post("/api/knowledge/edge")
+async def api_add_edge(payload: dict = Body(...)):
+    result = knowledge_graph.add_edge(payload["from_id"], payload["to_id"], payload["relationship"], payload.get("context", ""))
+    return JSONResponse(content=result)
+
+@app.get("/api/knowledge/entity/{eid}")
+async def api_get_entity(eid: str):
+    return JSONResponse(content=knowledge_graph.get_entity(eid))
+
+@app.get("/api/knowledge/search")
+async def api_search_knowledge(q: str, entity_type: str = None):
+    return JSONResponse(content=knowledge_graph.search_entities(q, entity_type))
+
+@app.post("/api/knowledge/extract")
+async def api_extract_knowledge(payload: dict = Body(...)):
+    return JSONResponse(content=await knowledge_graph.extract_from_conversation(payload["text"]))
+
+# ── TIER 5: NIGHT MODE ─────────────────────────────────────────────────────
+
+@app.get("/api/night/status")
+async def api_night_status():
+    return JSONResponse(content={"active": night_mode.is_active()})
+
+@app.post("/api/night/activate")
+async def api_night_activate():
+    return JSONResponse(content=await night_mode.activate())
+
+@app.post("/api/night/deactivate")
+async def api_night_deactivate():
+    return JSONResponse(content=await night_mode.deactivate())
+
+@app.post("/api/night/routine")
+async def api_night_routine():
+    return JSONResponse(content=await night_mode.run_night_routine())
+
+@app.get("/api/night/log")
+async def api_night_log():
+    return JSONResponse(content=night_mode.get_night_log())
+
+@app.post("/api/night/schedule")
+async def api_night_schedule(payload: dict = Body(...)):
+    await night_mode.schedule_auto_night(payload.get("night_time", "23:00"))
+    await night_mode.schedule_auto_morning(payload.get("morning_time", "7:00"))
+    return JSONResponse(content={"success": True})
+
+# ── UNIFIED AUTOMATION DASHBOARD ────────────────────────────────────────────
+
+@app.get("/api/automation/dashboard")
+async def api_automation_dashboard():
+    """Complete overview of all 35 automation features."""
+    goals = await goal_engine.list_goals()
+    patterns = await pattern_engine.get_active_patterns()
+    corrections = await context_memory.get_corrections()
+    notifications = await notification_filter.get_notifications()
+    watched = file_watcher.get_watched_folders()
+    rules = auto_reply_engine.list_rules()
+    skills = skill_learner.get_skills()
+    alerts = self_diagnosis.get_alerts()
+    prefs = preference_engine.get_all_preferences()
+    habits = habit_builder.list_habits()
+    stats = knowledge_graph.get_stats()
+    return JSONResponse(content={
+        "tier_1_real_feel": {
+            "goals": len(goals),
+            "patterns": len(patterns),
+            "corrections": len(corrections),
+            "notifications": len(notifications),
+        },
+        "tier_2_automation": {
+            "watched_folders": len(watched),
+            "auto_reply_rules": len(rules),
+        },
+        "tier_3_independent": {
+            "workflows": len(workflow_engine.list_workflows()),
+            "learned_skills": len(skills),
+            "health_alerts": len(alerts),
+            "preferences": len(prefs),
+        },
+        "tier_4_physical": {
+            "phone_devices": 0,
+            "smart_home_devices": 0,
+        },
+        "tier_5_proactive": {
+            "habits": len(habits),
+            "knowledge_entities": stats.get("total_entities", 0),
+            "night_mode": night_mode.is_active(),
+        },
+        "total_features": 35,
+    })
 
 
 if __name__ == "__main__":
