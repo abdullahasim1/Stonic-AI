@@ -472,17 +472,6 @@ export { WaveformEngine, WakeWordOrb, ActionTimeline, ConfirmationCard };
 
 // WebSocket event hooks — called from websocket.js
 export function handleHudWsEvent(msg) {
-  // Avatar mirrors Stonic's state
-  try {
-    if (msg.type === "assistant_speaking" || msg.type === "audio_chunk") {
-      import("./avatar.js").then(m => m.avatarSpeaking(true));
-    } else if (msg.type === "assistant_silent") {
-      import("./avatar.js").then(m => m.avatarSpeaking(false));
-    } else if (msg.emotion) {
-      import("./avatar.js").then(m => m.avatarSetEmotion(msg.emotion));
-    }
-  } catch {}
-
   switch (msg.type) {
     case "tool_progress":
       ActionTimeline.add(msg.tool, msg.result || {});
