@@ -349,6 +349,10 @@ async def websocket_endpoint(websocket: WebSocket, client_id: str):
 
 async def handle_agent_command(command: str, websocket: WebSocket, target_agent: Optional[str] = None, audio_telemetry: Optional[dict] = None):
     """Process command with real-time token streaming and instant response + background TTS."""
+    _early_tts_task = None
+    _early_tts_text = ""
+    _early_tts_started = False
+
     async for chunk in agent.stream_command(command, target_agent=target_agent, audio_telemetry=audio_telemetry):
         chunk_type = chunk.get("type")
         if chunk_type == "start":
@@ -365,9 +369,18 @@ async def handle_agent_command(command: str, websocket: WebSocket, target_agent:
                 "task": chunk.get("task")
             }, websocket)
         elif chunk_type == "token":
+            delta = chunk.get("delta", "")
+            _early_tts_text += delta
+            # EARLY TTS: Start TTS as soon as we have a full sentence (~15+ words)
+            if not _early_tts_started and len(_early_tts_text.split()) >= 15:
+                _early_tts_started = True
+                _early_tts_task = asyncio.create_task(_generate_and_send_audio(
+                    _early_tts_text.strip(), None, chunk.get("agent", "STONIC"),
+                    "calm", websocket
+                ))
             await manager.send_personal_message({
                 "type": "stream_token",
-                "delta": chunk.get("delta", "")
+                "delta": delta
             }, websocket)
         elif chunk_type == "done":
             reply_text = chunk.get("reply", "")
@@ -375,6 +388,10 @@ async def handle_agent_command(command: str, websocket: WebSocket, target_agent:
             agent_name = chunk.get("agent", "STONIC")
             emotion_data = chunk.get("emotion")
             emotion_str = emotion_data.get("emotion", "calm") if isinstance(emotion_data, dict) else (emotion_data or "calm")
+
+            # Cancel early TTS if it started (we'll restart with full text for accuracy)
+            if _early_tts_task and not _early_tts_task.done():
+                _early_tts_task.cancel()
 
             # INSTANT: Send text response immediately (no TTS wait)
             await manager.send_personal_message({
@@ -393,7 +410,7 @@ async def handle_agent_command(command: str, websocket: WebSocket, target_agent:
                 "audio_pending": bool(reply_text)
             }, websocket)
 
-            # BACKGROUND: Generate TTS audio and send when ready
+            # BACKGROUND: Generate TTS audio with full text and send when ready
             if reply_text:
                 asyncio.create_task(_generate_and_send_audio(
                     reply_text, speech_text, agent_name, emotion_str, websocket
