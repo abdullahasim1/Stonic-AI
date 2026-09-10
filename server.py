@@ -3774,6 +3774,418 @@ async def api_automation_dashboard():
     })
 
 
+# ═══════════════════════════════════════════════════════════
+# INTEGRATIONS — WhatsApp, Notion, GitHub, Home Assistant, Google Sheets
+# ═══════════════════════════════════════════════════════════
+
+from services.whatsapp_integration import whatsapp
+from services.notion_integration import notion_integration
+from services.github_integration import github
+from services.home_assistant_integration import home_assistant
+from services.google_sheets_integration import google_sheets
+from services.instagram_integration import instagram
+from services.facebook_integration import facebook
+from services.youtube_integration import youtube
+from services.vercel_integration import vercel
+from services.linkedin_integration import linkedin
+from services.whatsapp_simple_bridge import whatsapp_simple
+
+# ── WhatsApp ──
+@app.get("/api/whatsapp-full/status")
+async def api_whatsapp_full_status():
+    return JSONResponse(content=whatsapp.get_status())
+
+@app.post("/api/whatsapp-full/send")
+async def api_whatsapp_full_send(payload: dict = Body(...)):
+    result = await whatsapp.send_message(payload["to"], payload["message"], payload.get("type", "text"))
+    return JSONResponse(content=result)
+
+@app.post("/api/whatsapp-full/template")
+async def api_whatsapp_full_template(payload: dict = Body(...)):
+    result = await whatsapp.send_template(payload["to"], payload["template"], payload.get("lang", "en_US"), payload.get("params"))
+    return JSONResponse(content=result)
+
+@app.get("/api/whatsapp-full/history")
+async def api_whatsapp_full_history(phone: str, limit: int = 20):
+    result = await whatsapp.get_chat_history(phone, limit)
+    return JSONResponse(content={"messages": result})
+
+@app.get("/api/whatsapp-full/unread")
+async def api_whatsapp_full_unread():
+    result = await whatsapp.get_unread()
+    return JSONResponse(content={"unread": result})
+
+@app.post("/api/whatsapp-full/webhook")
+async def api_whatsapp_full_webhook(payload: dict = Body(...)):
+    result = await whatsapp.process_webhook(payload)
+    return JSONResponse(content=result)
+
+# ── Notion ──
+@app.get("/api/notion/status")
+async def api_notion_status():
+    return JSONResponse(content=notion_integration.get_status())
+
+@app.get("/api/notion/search")
+async def api_notion_search(q: str, type: str = "", limit: int = 10):
+    result = await notion_integration.search(q, type, limit)
+    return JSONResponse(content=result)
+
+@app.get("/api/notion/page/{page_id}")
+async def api_notion_page(page_id: str):
+    result = await notion_integration.get_page(page_id)
+    return JSONResponse(content=result)
+
+@app.get("/api/notion/page/{page_id}/content")
+async def api_notion_page_content(page_id: str):
+    result = await notion_integration.get_page_content(page_id)
+    return JSONResponse(content=result)
+
+@app.post("/api/notion/page")
+async def api_notion_create_page(payload: dict = Body(...)):
+    result = await notion_integration.create_page(payload["database_id"], payload["title"], payload.get("properties"))
+    return JSONResponse(content=result)
+
+@app.get("/api/notion/database/{db_id}/query")
+async def api_notion_query_db(db_id: str, limit: int = 10):
+    result = await notion_integration.query_database(db_id, page_size=limit)
+    return JSONResponse(content=result)
+
+# ── GitHub ──
+@app.get("/api/github/status")
+async def api_github_status():
+    return JSONResponse(content=github.get_status())
+
+@app.get("/api/github/user")
+async def api_github_user():
+    result = await github.get_user()
+    return JSONResponse(content=result)
+
+@app.get("/api/github/repos")
+async def api_github_repos(sort: str = "updated", limit: int = 10):
+    result = await github.list_repos(sort, limit)
+    return JSONResponse(content=result)
+
+@app.get("/api/github/repos/{full_name}")
+async def api_github_repo(full_name: str):
+    result = await github.get_repo(full_name)
+    return JSONResponse(content=result)
+
+@app.get("/api/github/repos/{repo}/issues")
+async def api_github_issues(repo: str, state: str = "open", limit: int = 10):
+    result = await github.list_issues(repo, state, limit)
+    return JSONResponse(content=result)
+
+@app.post("/api/github/repos/{repo}/issues")
+async def api_github_create_issue(repo: str, payload: dict = Body(...)):
+    result = await github.create_issue(repo, payload["title"], payload.get("body", ""), payload.get("labels"))
+    return JSONResponse(content=result)
+
+@app.get("/api/github/repos/{repo}/pulls")
+async def api_github_pulls(repo: str, state: str = "open", limit: int = 10):
+    result = await github.list_pulls(repo, state, limit)
+    return JSONResponse(content=result)
+
+@app.get("/api/github/repos/{repo}/commits")
+async def api_github_commits(repo: str, limit: int = 10):
+    result = await github.get_commits(repo, limit)
+    return JSONResponse(content=result)
+
+@app.get("/api/github/repos/{repo}/actions")
+async def api_github_actions(repo: str, limit: int = 5):
+    result = await github.get_actions(repo, limit)
+    return JSONResponse(content=result)
+
+# ── Home Assistant ──
+@app.get("/api/homeassistant/status")
+async def api_ha_status():
+    return JSONResponse(content=home_assistant.get_status())
+
+@app.get("/api/homeassistant/states")
+async def api_ha_states(domain: str = ""):
+    result = await home_assistant.get_states(domain)
+    return JSONResponse(content=result)
+
+@app.get("/api/homeassistant/entity/{entity_id:path}")
+async def api_ha_entity(entity_id: str):
+    result = await home_assistant.get_entity(entity_id)
+    return JSONResponse(content=result)
+
+@app.post("/api/homeassistant/service")
+async def api_ha_service(payload: dict = Body(...)):
+    result = await home_assistant.call_service(payload["domain"], payload["service"], payload["entity_id"], payload.get("data"))
+    return JSONResponse(content=result)
+
+@app.post("/api/homeassistant/light")
+async def api_ha_light(payload: dict = Body(...)):
+    result = await home_assistant.toggle_light(payload["entity_id"], payload.get("state", "toggle"), payload.get("brightness"), payload.get("color"))
+    return JSONResponse(content=result)
+
+@app.post("/api/homeassistant/switch")
+async def api_ha_switch(payload: dict = Body(...)):
+    result = await home_assistant.toggle_switch(payload["entity_id"], payload.get("state", "toggle"))
+    return JSONResponse(content=result)
+
+@app.post("/api/homeassistant/climate")
+async def api_ha_climate(payload: dict = Body(...)):
+    result = await home_assistant.set_climate(payload["entity_id"], payload.get("temperature"), payload.get("mode"))
+    return JSONResponse(content=result)
+
+@app.get("/api/homeassistant/automations")
+async def api_ha_automations():
+    result = await home_assistant.get_automations()
+    return JSONResponse(content=result)
+
+@app.post("/api/homeassistant/automation/trigger")
+async def api_ha_trigger(payload: dict = Body(...)):
+    result = await home_assistant.trigger_automation(payload["entity_id"])
+    return JSONResponse(content=result)
+
+@app.post("/api/homeassistant/notification")
+async def api_ha_notification(payload: dict = Body(...)):
+    result = await home_assistant.send_notification(payload["title"], payload["message"], payload.get("target", ""))
+    return JSONResponse(content=result)
+
+# ── Google Sheets ──
+@app.get("/api/sheets/status")
+async def api_sheets_status():
+    return JSONResponse(content=google_sheets.get_status())
+
+@app.get("/api/sheets/{spreadsheet_id}")
+async def api_sheets_get(spreadsheet_id: str):
+    result = await google_sheets.get_spreadsheet(spreadsheet_id)
+    return JSONResponse(content=result)
+
+@app.get("/api/sheets/{spreadsheet_id}/read")
+async def api_sheets_read(spreadsheet_id: str, range: str = "Sheet1!A1:Z100"):
+    result = await google_sheets.read_range(spreadsheet_id, range)
+    return JSONResponse(content=result)
+
+@app.post("/api/sheets/{spreadsheet_id}/write")
+async def api_sheets_write(spreadsheet_id: str, payload: dict = Body(...)):
+    result = await google_sheets.write_range(spreadsheet_id, payload["range"], payload["values"])
+    return JSONResponse(content=result)
+
+@app.post("/api/sheets/{spreadsheet_id}/append")
+async def api_sheets_append(spreadsheet_id: str, payload: dict = Body(...)):
+    result = await google_sheets.append_rows(spreadsheet_id, payload["range"], payload["values"])
+    return JSONResponse(content=result)
+
+@app.post("/api/sheets/create")
+async def api_sheets_create(payload: dict = Body(...)):
+    result = await google_sheets.create_spreadsheet(payload["title"])
+    return JSONResponse(content=result)
+
+# ── Instagram ──
+@app.get("/api/instagram/status")
+async def api_instagram_status():
+    return JSONResponse(content=instagram.get_status())
+
+@app.get("/api/instagram/profile")
+async def api_instagram_profile():
+    result = await instagram.get_profile()
+    return JSONResponse(content=result)
+
+@app.get("/api/instagram/media")
+async def api_instagram_media(limit: int = 10, type: str = ""):
+    result = await instagram.get_media(limit, type)
+    return JSONResponse(content=result)
+
+@app.get("/api/instagram/stories")
+async def api_instagram_stories():
+    result = await instagram.get_stories()
+    return JSONResponse(content=result)
+
+@app.get("/api/instagram/insights")
+async def api_instagram_insights(media_id: str = None):
+    result = await instagram.get_insights(media_id)
+    return JSONResponse(content=result)
+
+@app.get("/api/instagram/comments/{media_id}")
+async def api_instagram_comments(media_id: str):
+    result = await instagram.get_comments(media_id)
+    return JSONResponse(content=result)
+
+@app.post("/api/instagram/comment/reply")
+async def api_instagram_reply(payload: dict = Body(...)):
+    result = await instagram.reply_comment(payload["comment_id"], payload["message"])
+    return JSONResponse(content=result)
+
+@app.get("/api/instagram/conversations")
+async def api_instagram_conversations(limit: int = 10):
+    result = await instagram.get_conversations(limit)
+    return JSONResponse(content=result)
+
+# ── Facebook ──
+@app.get("/api/facebook/status")
+async def api_facebook_status():
+    return JSONResponse(content=facebook.get_status())
+
+@app.get("/api/facebook/page")
+async def api_facebook_page():
+    result = await facebook.get_page_info()
+    return JSONResponse(content=result)
+
+@app.get("/api/facebook/posts")
+async def api_facebook_posts(limit: int = 10):
+    result = await facebook.get_posts(limit)
+    return JSONResponse(content=result)
+
+@app.get("/api/facebook/insights/{post_id}")
+async def api_facebook_insights(post_id: str):
+    result = await facebook.get_post_insights(post_id)
+    return JSONResponse(content=result)
+
+@app.get("/api/facebook/comments/{post_id}")
+async def api_facebook_comments(post_id: str, limit: int = 20):
+    result = await facebook.get_comments(post_id, limit)
+    return JSONResponse(content=result)
+
+@app.post("/api/facebook/comment/reply")
+async def api_facebook_reply(payload: dict = Body(...)):
+    result = await facebook.reply_comment(payload["comment_id"], payload["message"])
+    return JSONResponse(content=result)
+
+@app.get("/api/facebook/conversations")
+async def api_facebook_conversations(limit: int = 10):
+    result = await facebook.get_conversations(limit)
+    return JSONResponse(content=result)
+
+@app.post("/api/facebook/message")
+async def api_facebook_message(payload: dict = Body(...)):
+    result = await facebook.send_message(payload["recipient_id"], payload["message"])
+    return JSONResponse(content=result)
+
+# ── YouTube ──
+@app.get("/api/youtube/status")
+async def api_youtube_status():
+    return JSONResponse(content=youtube.get_status())
+
+@app.get("/api/youtube/search")
+async def api_youtube_search(q: str, limit: int = 10):
+    result = await youtube.search(q, limit)
+    return JSONResponse(content=result)
+
+@app.get("/api/youtube/video/{video_id}")
+async def api_youtube_video(video_id: str):
+    result = await youtube.get_video(video_id)
+    return JSONResponse(content=result)
+
+@app.get("/api/youtube/channel/{channel_id}")
+async def api_youtube_channel(channel_id: str):
+    result = await youtube.get_channel(channel_id)
+    return JSONResponse(content=result)
+
+@app.get("/api/youtube/playlist/{playlist_id}")
+async def api_youtube_playlist(playlist_id: str, limit: int = 10):
+    result = await youtube.get_playlist_items(playlist_id, limit)
+    return JSONResponse(content=result)
+
+@app.get("/api/youtube/comments/{video_id}")
+async def api_youtube_comments(video_id: str, limit: int = 20):
+    result = await youtube.get_comments(video_id, limit)
+    return JSONResponse(content=result)
+
+# ── Vercel ──
+@app.get("/api/vercel/status")
+async def api_vercel_status():
+    return JSONResponse(content=vercel.get_status())
+
+@app.get("/api/vercel/user")
+async def api_vercel_user():
+    result = await vercel.get_user()
+    return JSONResponse(content=result)
+
+@app.get("/api/vercel/projects")
+async def api_vercel_projects(limit: int = 20):
+    result = await vercel.list_projects(limit)
+    return JSONResponse(content=result)
+
+@app.get("/api/vercel/projects/{project_id}")
+async def api_vercel_project(project_id: str):
+    result = await vercel.get_project(project_id)
+    return JSONResponse(content=result)
+
+@app.get("/api/vercel/deployments")
+async def api_vercel_deployments(project_id: str = None, limit: int = 10):
+    result = await vercel.list_deployments(project_id, limit)
+    return JSONResponse(content=result)
+
+@app.get("/api/vercel/deployments/{deploy_id}")
+async def api_vercel_deployment(deploy_id: str):
+    result = await vercel.get_deployment(deploy_id)
+    return JSONResponse(content=result)
+
+@app.post("/api/vercel/deploy")
+async def api_vercel_create_deploy(payload: dict = Body(...)):
+    result = await vercel.create_deploy(payload["project_id"], payload["name"], payload.get("files"))
+    return JSONResponse(content=result)
+
+# ── LinkedIn ──
+@app.get("/api/linkedin/status")
+async def api_linkedin_status():
+    return JSONResponse(content=linkedin.get_status())
+
+@app.get("/api/linkedin/profile")
+async def api_linkedin_profile():
+    result = await linkedin.get_profile()
+    return JSONResponse(content=result)
+
+@app.get("/api/linkedin/posts")
+async def api_linkedin_posts(limit: int = 10):
+    result = await linkedin.get_posts(limit)
+    return JSONResponse(content=result)
+
+@app.post("/api/linkedin/post")
+async def api_linkedin_create_post(payload: dict = Body(...)):
+    result = await linkedin.create_post(payload["text"], payload.get("visibility", "PUBLIC"))
+    return JSONResponse(content=result)
+
+@app.get("/api/linkedin/comments/{post_id}")
+async def api_linkedin_comments(post_id: str, limit: int = 20):
+    result = await linkedin.get_post_comments(post_id, limit)
+    return JSONResponse(content=result)
+
+@app.post("/api/linkedin/like")
+async def api_linkedin_like(payload: dict = Body(...)):
+    result = await linkedin.like_post(payload["post_id"])
+    return JSONResponse(content=result)
+
+@app.get("/api/linkedin/pages")
+async def api_linkedin_pages():
+    result = await linkedin.get_company_pages()
+    return JSONResponse(content=result)
+
+# ── WhatsApp Simple (No API key — QR scan) ──
+@app.get("/api/whatsapp-simple/status")
+async def api_whatsapp_simple_status():
+    return JSONResponse(content=whatsapp_simple.get_status())
+
+@app.post("/api/whatsapp-simple/start")
+async def api_whatsapp_simple_start():
+    result = await whatsapp_simple.start()
+    return JSONResponse(content=result)
+
+@app.post("/api/whatsapp-simple/stop")
+async def api_whatsapp_simple_stop():
+    result = await whatsapp_simple.stop()
+    return JSONResponse(content=result)
+
+@app.post("/api/whatsapp-simple/send")
+async def api_whatsapp_simple_send(payload: dict = Body(...)):
+    result = await whatsapp_simple.send_message(payload["phone"], payload["message"])
+    return JSONResponse(content=result)
+
+@app.get("/api/whatsapp-simple/contacts")
+async def api_whatsapp_simple_contacts():
+    contacts = await whatsapp_simple.get_contacts()
+    return JSONResponse(content={"contacts": contacts})
+
+@app.get("/api/whatsapp-simple/chats")
+async def api_whatsapp_simple_chats():
+    chats = await whatsapp_simple.get_chats()
+    return JSONResponse(content={"chats": chats})
+
+
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run(app, host="0.0.0.0", port=config.defaults.SERVER_PORT)
