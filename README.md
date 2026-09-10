@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <b>Iron-Man Level Autonomous Command Center with Full Voice-Controlled System Access, Native LLM Function Calling, 3-Tier Safety Engine, Always-Listening Wake Word, Vision Verification Loop, 2D Living "Agent Town", and Stonic — a Human-Like Emotional AI Companion with a 5-Tier Living Memory Brain.</b>
+  <b>Iron-Man Level Autonomous Command Center with Full Voice-Controlled System Access, Native LLM Function Calling, 3-Tier Safety Engine, Always-Listening Wake Word, Vision Verification Loop, 2D Living "Agent Town", 35 Automation Features across 5 Tiers, and Stonic — a Human-Like Emotional AI Companion with a 5-Tier Living Memory Brain.</b>
 </p>
 
 <p align="center">
@@ -26,6 +26,18 @@
 **Stonic AI** is a next-generation, cyberpunk-styled autonomous desktop command center. It bridges natural language reasoning (Gemini / Groq native function calling) directly with **full hardware & OS automation** — files, apps, browser, shell, phone (ADB), camera — all controllable by **voice or text**, guarded by a **3-tier safety engine**, and verified by a **screenshot-based vision loop** so Stonic *sees* that her actions actually worked.
 
 Say **"Hey Stonic"** or **"Suno"** anywhere near the mic and she wakes up, listens, plans with function calling, asks before risky actions (*"Jaan, ye file delete karun?"*), executes, then shows you proof.
+
+### 🆕 35 Automation Features (5 Tiers)
+
+Stonic now automates your **entire digital life** across 5 tiers:
+
+| Tier | Name | Features | Focus |
+|------|------|----------|-------|
+| 🎯 **Tier 1** | Real Feel | Goals, Context Memory, Patterns, Notifications | Agent ko REAL feel |
+| ⚡ **Tier 2** | Full Automation | Email, Calendar, Files, Auto-Reply, Weather | Complete automation |
+| 🤖 **Tier 3** | Independent Agent | Workflows, Skill Learning, Self-Diagnosis, Preferences | Agent becomes independent |
+| 🏠 **Tier 4** | Physical World | Phone (ADB), Smart Home (MQTT) | Real world control |
+| 🧠 **Tier 5** | Proactive Intelligence | Mood, Habits, Knowledge Graph, Night Mode | Next-level AI |
 
 ---
 
@@ -49,77 +61,104 @@ Voice ("Hey Stonic") / Text
 | Component | File | What it does |
 |-----------|------|--------------|
 | **Tool Registry** | `services/tool_registry.py` | 27 typed tools with JSON schemas — files (9), system (10), apps (3), browser (4), phone (1+) |
-| **Agent Orchestrator** | `services/agent_orchestrator.py` | Multi-step Groq `tool_use` loop (up to 5 chained tools per command), Gemini fallback |
-| **Risk Tier Engine** | `services/risk_engine.py` | 🟢 safe auto-execute · 🟡 cautious needs confirmation · 🔴 blocked hard-refuse (`rm -rf`, `mkfs`, shutdown…) |
-| **Voice Command Engine** | `services/voice_command_engine.py` | Always-listening wake word (Vosk) + Whisper command STT — 100% local, no audio leaves the machine |
-| **Vision Verify Loop** | `services/vision_verify.py` | After visual actions: screenshot → Gemini 2.5 Flash verdict → Stonic honestly reports success/failure |
+| **Agent Orchestrator** | `services/agent_orchestrator.py` | Multi-step Groq `tool_use` loop with **parallel execution** (asyncio.gather, 3x speedup) |
+| **Risk Tier Engine** | `services/risk_engine.py` | 🟢 safe auto-execute · 🟡 cautious needs confirmation · 🔴 blocked hard-refuse |
+| **Voice Command Engine** | `services/voice_command_engine.py` | Always-listening wake word (Vosk) + Whisper STT — 100% local |
+| **Vision Verify Loop** | `services/vision_verify.py` | Screenshot → Gemini 2.5 Flash verdict → Stonic reports success/failure |
 | **Reply Engine** | `services/reply_engine.py` | Pure LLM/learned replies — zero canned text anywhere |
-
-#### Safety Model (Risk Tiers)
-
-| Tier | Examples | Behavior |
-|------|----------|----------|
-| 🟢 **Safe** | read/list/screenshot/open app/wifi status | Auto-executes instantly |
-| 🟡 **Cautious** | write/delete files, shell commands, WhatsApp send, kill process, volume | Stonic asks first — answer by voice (*"haan kar do"* / *"nahi"*) or click HAAN/NAHI buttons |
-| 🔴 **Blocked** | `rm -rf /`, `mkfs`, `dd if=`, fork bombs, shutdown | Refused outright, LLM told to suggest a safer alternative |
-
-**Example voice session:**
-```
-You:  "Hey Stonic"
-Stonic: 🎤 (orb flashes — recording)
-You:  "Downloads folder saaf kar do aur firefox kholo"
-Stonic: "Jaan, ~/Downloads mein 47 files hain. Purani PDF aur images
-         delete karun? Ye wapas nahi aayengi — confirm?"   ← risk gate
-You:  "haan kar do"
-Stonic: [deletes] [opens firefox] [screenshot → vision: "Firefox visible"]
-       "Ho gaya jaan! 12 files delete ho gayin aur Firefox khul gaya. ✨"
-```
 
 ---
 
-### 2. 🌸 Stonic — Human-Like Emotional Companion
+### 2. 🎯 Tier 1: Real Feel — Goal Tracking + Context + Patterns
+
+| Feature | Endpoint | What it does |
+|---------|----------|--------------|
+| **Goal Engine** | `GET/POST /api/goals` | NL goal tracking with auto-generated milestones, deadline alerts, daily focus scoring, progress reports |
+| **Context Memory** | `GET /api/context/*` | Conversation carryover — search by topic, correction learning, topic timeline, preference extraction |
+| **Pattern Engine** | `GET/POST /api/patterns/*` | Habit detection from behavior, mood trends, schedule suggestions, streak tracking |
+| **Notification Filter** | `GET/POST /api/notifications*` | Smart categorization (urgent/normal/low/spam), daily digests, auto-actions |
+
+---
+
+### 3. ⚡ Tier 2: Full Automation — Email + Calendar + Files + Weather
+
+| Feature | Endpoint | What it does |
+|---------|----------|--------------|
+| **Email Processor** | `GET/POST /api/email/*` | Gmail/IMAP auto-categorize (urgent/newsletter/spam), archive, LLM auto-reply |
+| **Calendar Intelligence** | `GET/POST /api/calendar/*` | Today's events, next meeting, free slots, weekly summary, meeting notes generation |
+| **File Watcher** | `GET/POST /api/files/*` | Folder monitoring, auto-organize rules (move/copy/recent files) |
+| **Auto-Reply Engine** | `GET/POST /api/auto-reply/*` | Rule-based triggers + LLM reply generation for email/WhatsApp |
+| **Weather + Traffic** | `GET /api/weather/*` | Live weather, forecasts, morning briefing, commute time |
+
+---
+
+### 4. 🤖 Tier 3: Independent Agent — Workflows + Self-Improvement
+
+| Feature | Endpoint | What it does |
+|---------|----------|--------------|
+| **Workflow Engine** | `GET/POST /api/workflows/*` | Multi-step automation with dependencies, parallel execution, run history |
+| **Skill Learning** | `GET/POST /api/skills/learned` | Self-improvement pipeline — learn, track proficiency, suggest new skills |
+| **Self-Diagnosis** | `GET /api/health/*` | System health checks (CPU/RAM/Disk/Network), alerts, auto-fix |
+| **Preference Learning** | `GET/POST /api/preferences/*` | User behavior analysis — response style, active hours, topic interests |
+
+---
+
+### 5. 🏠 Tier 4: Physical World — Phone + Smart Home
+
+| Feature | Endpoint | What it does |
+|---------|----------|--------------|
+| **Phone Integration (ADB)** | `GET/POST /api/phone/*` | Calls, SMS, WhatsApp, contacts, battery, screenshots, notifications |
+| **Smart Home (MQTT)** | `GET/POST /api/smarthome/*` | Device control (lights/AC/fan), scenes, energy usage, auto-mode |
+
+---
+
+### 6. 🧠 Tier 5: Proactive Intelligence — Mood + Habits + Knowledge
+
+| Feature | Endpoint | What it does |
+|---------|----------|--------------|
+| **Mood Tracker** | `GET/POST /api/mood/*` | Voice tone + text sentiment analysis, mood trends, chart data, suggestions |
+| **Habit Builder** | `GET/POST /api/habits/*` | Habit tracking with streaks, completion rates, weekly reports, LLM suggestions |
+| **Knowledge Graph** | `GET/POST /api/knowledge/*` | Entity-relationship mapping from conversations, relationship visualization |
+| **Night Mode** | `POST /api/night/*` | Auto DND, system cleanup, backup, next-day prep, daily summary |
+
+---
+
+### 7. 🌸 Stonic — Human-Like Emotional Companion
 
 - **Empathetic Persona**: Warm, affectionate companion speaking natural Roman Urdu + English. Calls you *jaan*.
 - **Soul Engine (v4.0)**: 6-state mood machine (Calm/Empathetic/Happy/Curious/Playful/Urgent), relationship depth meter, personality drift tracking, emotional memory binding.
-- **5-Tier Living Memory Brain**:
-  - **Tier 1** Working memory — live conversation state
-  - **Tier 2** Episodic timeline — daily journals & milestones
-  - **Tier 3** Semantic graph — bio-data, identity, contradiction resolution
-  - **Tier 4** Procedural habits — night-owl coding, chai preferences
-  - **Tier 5** Affective tracking — mood trajectory adapts her tone
-  - **Memory Brain 4.0**: SM-2 spaced repetition, emotional context binding, smart decay, associative multi-hop recall, A–F health grading
-- **Dream Consolidation**: Autonomous sleep cycles purge decay and organize memories.
-- **ZERO Hardcoded Responses**: Every line Stonic speaks comes from the **live LLM** or the **adaptive engine** (learned from real conversations). No canned templates anywhere — when both are down you get an honest `[LLM unavailable]` marker instead of fake personality.
-- **Training Pipeline** (runs on every reply): Hallucination Guard → Calm Core (panic scrubber) → Consistency Engine (contradiction fixer) → Episodic Memory recording.
-- **Streaming TTS**: Reply text appears instantly; Gemini Live Audio (Kore voice) streams in seconds later. ElevenLabs / Edge-TTS fallbacks.
+- **3-Layer Persona Architecture**: Soul layer (core identity) + Relation layer (how she talks to you) + Moment layer (time/activity/energy-aware responses).
+- **5-Tier Living Memory Brain**: Working memory → Episodic timeline → Semantic graph → Procedural habits → Affective tracking. SM-2 spaced repetition, emotional context binding, associative multi-hop recall.
+- **Dream Consolidation**: Autonomous sleep cycles purge decay and organize memories. Skill reflection learns from recent command history.
+- **ZERO Hardcoded Responses**: Every line Stonic speaks comes from the **live LLM** or the **adaptive engine**. No canned templates anywhere.
+- **Streaming TTS**: Gemini Live Audio (Kore voice) streams responses. ElevenLabs / Edge-TTS fallbacks.
 
 ---
 
-### 3. 🎤 Always-Listening Voice Pipeline
+### 8. 🎤 Always-Listening Voice Pipeline
 
-- **Wake Words**: *"Hey Stonic"*, *"Stonic"*, *"Suno"*, *"Jarvis"* (configurable via `WAKE_WORDS`)
-- **Fully Local**: Vosk small model (~40 MB) for wake detection, Whisper `small` for command transcription — runs on CPU, zero audio cloud uploads
-- **Hands-Free Loop**: wake → auto-record until silence → transcribe → execute → Stonic replies by voice
-- **HUD Voice Orb**: bottom-right mic orb breathes while listening, pulses pink when it hears you, ripples while recording — click it to toggle on/off
-- **Voice Waveform**: canvas visualizer animates cyan-pink bars while Stonic speaks or listens
+- **Wake Words**: *"Hey Stonic"*, *"Stonic"*, *"Suno"*, *"Jarvis"* (configurable)
+- **Fully Local**: Vosk small model (~40 MB) for wake detection, Whisper `small` for command transcription
+- **Streaming Transcripts**: Partial results appear in real-time via WebSocket
+- **Barge-In Support**: Say "ruko" / "chup" / "stop" while Stonic speaks to interrupt
+- **HUD Voice Orb**: bottom-right mic orb breathes while listening, pulses pink when recording
 
 ---
 
-### 4. 🎨 Level 3 Sci-Fi HUD (Next-Gen FX Layer)
+### 9. 🎨 Level 3 Sci-Fi HUD (Next-Gen FX Layer)
 
 - **Glassmorphism**: frosted-glass cards with backdrop blur, hover lift & light refraction
 - **HUD Corner Brackets**: sci-fi frames that expand on hover
 - **Action Replay Timeline**: every tool execution logged live with success dots + timestamps
 - **Risk Confirmation Card**: pops up for cautious actions — voice or click HAAN/NAHI
 - **Ripple Micro-Interactions**: every button click ripples
-- **Staggered Panel Entrances**: fluid `cubic-bezier` panel animations, cockpit-mode flash
-- **Full theme compatibility**: professional, cyberpunk, and light themes all supported
+- **Settings Suite**: 4-tab panel — Soul evolution, Memory browser, Skills manager, Risk levels
 
 ---
 
-### 5. 🎭 Agent Town & Personas
+### 10. 🎭 Agent Town & Personas
 
-2D living pixel office with autonomous agents, A* pathfinding, POIs (espresso bar, water cooler, tech lab…), emote bubbles, task sprints.
+2D living pixel office with autonomous agents, A* pathfinding, POIs, emote bubbles, task sprints.
 
 | Agent | Specialty | Focus |
 |:-----:|:---------:|:------|
@@ -131,80 +170,90 @@ Stonic: [deletes] [opens firefox] [screenshot → vision: "Firefox visible"]
 
 ---
 
-### 6. 🌐 API Integrations (10 Services)
+### 11. 📅 Natural Language Routines
 
-| Service | Status | Features |
-|---------|--------|----------|
-| **Gmail** | OAuth | Read/send/reply emails |
-| **Calendar** | OAuth | Events, reminders |
-| **WhatsApp Business** | Optional | Template messages |
-| **Spotify** | Premium | Playback control |
-| **Weather** | ✅ | City forecasts |
-| **News** | ✅ | Global headlines → globe hotspots |
-| **Google Maps** | ✅ | Geocoding, routes |
-| **Telegram** | ✅ | 24/7 mobile sync bridge |
-| **Notion** | ✅ | Pages, databases |
-| **GitHub** | ✅ | Repos, issues, automation |
-
----
-
-### 7. ⚙️ Centralized Configuration (Single Source of Truth)
-
-All 300+ settings live in `.env` and load through one typed config system:
-
-```python
-from services.config import config
-
-config.api_keys.GEMINI_API_KEY      # keys
-config.ai_models.GROQ_TOOL_MODEL     # models
-config.timeouts.GROQ_API_TIMEOUT     # timeouts
-config.limits.MAX_COMMAND_HISTORY   # limits
-config.voice.VOICE_IDS              # voices
-config.features.USE_REAL_AI         # feature flags
-config.risk_tiers.BLOCKED_PATTERNS  # safety lists
-config.wake_word.WHISPER_MODEL      # wake word
-config.function_calling.MAX_EXECUTION_STEPS
-# ...and 14 config categories total
+```
+"Har subah mujhe email summary bhejo"
+"Every 2 hours system health check karo"
+"Har shaam mood check karo"
 ```
 
-Setup is just: `cp .env.example .env` — every variable documented with defaults.
+Schedule any automation with natural language. Routine engine parses time (Urdu + English), runs in background, defers when user is active.
 
 ---
 
-### 8. 🖥️ Desktop App, Mobile PWA & Remote Phone
+### 12. 🖥️ Desktop App, Mobile PWA & Remote Phone
 
 - **Electron Desktop App**: auto-spawns backend, global **Ctrl+Alt+J** summon, tray, dev tools, media/camera permissions pre-granted
 - **Mobile PWA**: installable dashboard (`/mobile`) with voice input, camera, chat
-- **Remote Phone Control**: WiFi / Tailscale VPN / USB — tap, swipe, type, screenshot, scrcpy mirror, notifications, WhatsApp automation
-- **Camera System**: multi-device detection (index 0–4) with automatic browser-camera fallback (`getUserMedia`)
-- **Super Features**: task manager, reminders, daily reports, image generation, doc summarizer, activity monitor, call log, SMS automation, tab manager, YouTube control, and more
+- **Remote Phone Control**: WiFi / Tailscale VPN / USB — tap, swipe, type, screenshot, notifications
+- **Camera System**: multi-device detection with automatic browser-camera fallback
 
 ---
 
-## 🔌 System Control API
+## 🔌 API Reference (70+ Endpoints)
 
+### Core System
 ```bash
-# Text command → orchestrator (function calling + risk gate)
-curl -X POST http://localhost:8000/api/system-command \
-  -H "Content-Type: application/json" \
-  -d '{"command": "wifi ka status batao"}'
+# Health check
+curl http://localhost:8000/api/health
+
+# Full automation dashboard (all 35 features overview)
+curl http://localhost:8000/api/automation/dashboard
+
+# System command via function calling
+curl -X POST localhost:8000/api/system-command \
+  -d '{"command":"wifi ka status batao"}' -H "Content-Type: application/json"
 
 # List all 27 tools
 curl http://localhost:8000/api/system-control/tools
+```
 
-# Full stack status
-curl http://localhost:8000/api/system-control/status
+### Goals & Context
+```bash
+# Create a goal with auto-milestones
+curl -X POST localhost:8000/api/goals \
+  -d '{"title":"FYP Complete","deadline":"2026-12-31","milestones":["Proposal","Implementation"]}' \
+  -H "Content-Type: application/json"
 
-# Always-listening voice engine
-curl -X POST http://localhost:8000/api/voice-command/start   # say "Hey Stonic"
-curl -X POST http://localhost:8000/api/voice-command/stop
-curl http://localhost:8000/api/voice-command/status
+# Search conversation history
+curl "http://localhost:8000/api/context/search?q=FYP"
 
-# Download the Vosk wake model (~40MB, one time)
-curl -X POST http://localhost:8000/api/voice-command/download-vosk
+# Get daily focus
+curl http://localhost:8000/api/goals/focus/today
+```
 
-# Pending risk confirmation (when Stonic asked "karun?")
-curl http://localhost:8000/api/system-command/confirmation
+### Habits & Mood
+```bash
+# Create a habit
+curl -X POST localhost:8000/api/habits \
+  -d '{"name":"Exercise","frequency":"daily"}' -H "Content-Type: application/json"
+
+# Record mood
+curl -X POST localhost:8000/api/mood \
+  -d '{"mood":"happy","intensity":8}' -H "Content-Type: application/json"
+
+# Get mood trend
+curl http://localhost:8000/api/mood/trend?days=7
+```
+
+### Workflows
+```bash
+# Create a workflow
+curl -X POST localhost:8000/api/workflows \
+  -d '{"name":"Deploy","steps":["build","test","push"]}' -H "Content-Type: application/json"
+
+# Run workflow
+curl -X POST localhost:8000/api/workflows/{id}/run
+```
+
+### Night Mode
+```bash
+# Activate night mode
+curl -X POST localhost:8000/api/night/activate
+
+# Run night routine (backup + cleanup + prep)
+curl -X POST localhost:8000/api/night/routine
 ```
 
 ---
@@ -220,44 +269,80 @@ Stonic AI/
 │   ├── skill_registry.py            # User-Taught Skills & Chains
 │   ├── episodic_memory.py           # Episode Recording & Recall
 │   ├── cognitive_learner.py         # Organic Fact Learner
-│   └── activity_logger.py           # Action Logging
+│   └── personas/                    # 3-Layer Persona Architecture
+│       ├── stonic.py                # Soul + Relation + Moment layers
+│       ├── alice.py, bob.py, carol.py, dave.py
+│       └── __init__.py              # Persona registry with evolution
 ├── data/                            # SQLite DBs, configs, backups (gitignored)
 ├── electron/                        # Desktop App (main.js, splash)
-├── services/                        # Microservices
+├── services/                        # Microservices (35+ files)
 │   ├── config.py                    # ★ Centralized config (300+ env vars)
 │   ├── tool_registry.py             # ★ 27 typed tools for LLM function calling
-│   ├── agent_orchestrator.py        # ★ Groq tool_use multi-step loop
-│   ├── risk_engine.py               # ★ 3-tier safety gate + voice confirm
-│   ├── voice_command_engine.py      # ★ Wake word (Vosk) + Whisper STT
+│   ├── agent_orchestrator.py        # ★ Groq tool_use + parallel execution
+│   ├── risk_engine.py               # ★ 3-tier safety + 3 risk levels
+│   ├── voice_command_engine.py      # ★ Wake word + streaming + barge-in
 │   ├── vision_verify.py             # ★ Screenshot → Gemini verify loop
 │   ├── reply_engine.py              # ★ Pure LLM reply generation
-│   ├── llm_gateway.py               # Multi-Model Gateway (Gemini, Groq)
-│   ├── tts_engine.py                # Gemini Live Audio TTS (+fallbacks)
+│   ├── routine_engine.py            # ★ NL scheduling engine
+│   │
+│   │── TIER 1: Real Feel
+│   ├── goal_engine.py               # Goal tracking + milestones + deadlines
+│   ├── context_memory.py            # Conversation carryover + corrections
+│   ├── pattern_engine.py            # Habit detection + mood trends
+│   ├── notification_filter.py       # Smart categorization + digests
+│   │
+│   │── TIER 2: Full Automation
+│   ├── email_processor.py           # Gmail/IMAP + auto-categorize
+│   ├── calendar_engine.py           # Meetings + free slots + notes
+│   ├── file_watcher.py              # Folder monitor + auto-organize
+│   ├── auto_reply.py                # Rule-based + LLM auto-replies
+│   ├── weather_traffic.py           # Live weather + commute + briefing
+│   │
+│   │── TIER 3: Independent Agent
+│   ├── workflow_engine.py           # Multi-step automation with deps
+│   ├── skill_learner.py             # Self-improvement pipeline
+│   ├── self_diagnosis.py            # System health + auto-fix
+│   ├── preference_engine.py         # User behavior analysis
+│   │
+│   │── TIER 4: Physical World
+│   ├── phone_integration.py         # ADB calls/SMS/contacts/WhatsApp
+│   ├── smart_home.py                # MQTT device control + scenes
+│   │
+│   │── TIER 5: Proactive Intelligence
+│   ├── mood_tracker.py              # Voice + text sentiment tracking
+│   ├── habit_builder.py             # Habit streaks + weekly reports
+│   ├── knowledge_graph.py           # Entity-relationship mapping
+│   ├── night_mode.py                # Auto DND + cleanup + prep
+│   │
+│   ├── llm_gateway.py               # Multi-Model Gateway
+│   ├── tts_engine.py                # Gemini Live Audio TTS
 │   ├── camera_service.py            # Multi-cam + browser fallback
-│   ├── desktop_automation.py        # Files, apps, input, shell, system
+│   ├── desktop_automation.py        # Files, apps, input, shell
 │   ├── browser_automation.py        # Chrome profiles, tabs
 │   ├── api_integrations.py          # 10 external APIs
-│   ├── local_ai/                    # Adaptive engine, emotion NN, profiler
-│   ├── chrono_daemon.py             # Proactive care & consolidation
+│   ├── chrono_daemon.py             # Proactive care + skill reflection
 │   ├── hallucination_guard.py       # Confidence scoring
 │   ├── calm_core.py                 # Panic/robotic phrase scrubber
 │   ├── consistency_engine.py        # Contradiction prevention
 │   └── ...                          # vault, reminders, telegram, etc.
-├── tools/                           # adb_tools, system_tools
 ├── ui/
 │   ├── static/
-│   │   ├── css/style.css            # Core HUD stylesheet
-│   │   ├── css/effects.css          # ★ Level 3 FX (glass, orbs, timeline)
-│   │   └── js/modules/              # 20 ES6 modules
+│   │   ├── css/
+│   │   │   ├── style.css            # Core HUD stylesheet
+│   │   │   ├── effects.css          # ★ Level 3 FX (glass, orbs, timeline)
+│   │   │   └── automation.css       # ★ Automation dashboard (35 features)
+│   │   └── js/modules/
 │   │       ├── hud_fx.js            # ★ Waveform, wake orb, timeline, ripples
+│   │       ├── automation_dashboard.js  # ★ 1865-line 5-tab dashboard
 │   │       ├── voice_assistant.js   # Mic & duplex loop
 │   │       ├── websocket.js         # WS pipeline (streams tool events)
+│   │       ├── settings_panel.js    # 4-tab Settings Suite
 │   │       └── ...
 │   └── templates/                   # dashboard.html, mobile.html
 ├── tests/                           # 60+ automated tests
 ├── .env.example                     # ★ Full documented config template
 ├── requirements.txt
-└── server.py                        # FastAPI + WebSocket server
+└── server.py                        # FastAPI + WebSocket server (70+ API endpoints)
 ```
 
 ---
@@ -305,7 +390,6 @@ JARVIS_API_KEY=...             # protect sensitive endpoints
 
 ```bash
 curl -X POST http://localhost:8000/api/voice-command/download-vosk
-# or: models/ folder auto-downloads on first voice start
 ```
 
 ### 5. Run
@@ -329,26 +413,16 @@ Then click the **mic orb** (bottom-right) and say **"Hey Stonic"**.
 - *"wifi ka status batao"* — safe, instant
 - *"firefox kholo aur GitHub pe jao"* — multi-step + vision verify
 - *"Downloads folder ke purani files delete karo"* — asks confirmation first
-- *"volume 50 percent kar do"* — cautious tier
+- *"FYP ka goal banao December tak"* — creates goal with auto-milestones
+- *"aaj mera mood kaisa hai?"* — mood analysis + suggestion
+- *"exercise habit banao"* — streak tracking
 - *"rm -rf slash kar do"* — **blocked**, offers safer path
 
 ### Text Chat
 - *"Stonic, aaj mera din kaisa raha?"* — memory recall
 - *"meri routine yaad hai?"* — habits tier
 - *"Bob, top processes dikhao"* — agent addressing
-
-### API
-```bash
-# System command via REST
-curl -X POST localhost:8000/api/system-command \
-  -d '{"command":"battery aur disk status batao"}' \
-  -H "Content-Type: application/json"
-
-# Phone connect
-curl -X POST localhost:8000/api/phone/connect \
-  -d '{"mode":"wifi","ip":"192.168.1.100"}' \
-  -H "Content-Type: application/json"
-```
+- *"night mode on karo"* — system cleanup + DND + next-day prep
 
 ---
 
@@ -367,10 +441,11 @@ curl -X POST localhost:8000/api/phone/connect \
 ## 🛡️ Privacy & Security
 
 - **Local-First**: audio, memory DBs, tools, screenshots — all on your machine
-- **Risk Gate**: dangerous actions hard-blocked regardless of LLM output; confirmation data is deterministically templated so no generation layer can soften it
+- **Risk Gate**: dangerous actions hard-blocked; confirmation data is deterministically templated
 - **API Key Auth**: `JARVIS_API_KEY` protects sensitive endpoints
 - **AES-256 Vault**: encrypted memory backups
 - **`.env` gitignored** — keys never committed (rotate any previously exposed keys!)
+- **3 Risk Levels**: Conservative (max safety), Balanced (default), Fearless (auto-execute everything except hard-blocked)
 
 ---
 
@@ -379,6 +454,24 @@ curl -X POST localhost:8000/api/phone/connect \
 ```bash
 python -m pytest tests/ -v
 ```
+
+---
+
+## 📊 Stats
+
+| Metric | Count |
+|--------|-------|
+| Service Files | 35+ |
+| API Endpoints | 70+ |
+| Typed Tools | 27 |
+| Automation Features | 35 |
+| Risk Tiers | 3 (safe/cautious/blocked) |
+| Risk Levels | 3 (conservative/balanced/fearless) |
+| Persona Layers | 3 (soul/relation/moment) |
+| Soul Evolution Stages | 5 (acquaintance → soulmate) |
+| Memory Tiers | 5 (working/episodic/semantic/procedural/affective) |
+| Dashboard JS Lines | 1865 |
+| Dashboard CSS Lines | 400+ |
 
 ---
 
