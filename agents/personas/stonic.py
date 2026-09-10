@@ -14,7 +14,22 @@ Design principles (from Character.AI / Replika research):
 from agents.personas import PersonaLayers
 
 
-def build_layers() -> PersonaLayers:
+def build_layers(evolution: dict = None) -> PersonaLayers:
+    """Build Stonic's layers. `evolution` (from soul_engine.get_evolution_stage)
+    unlocks voice traits as the relationship deepens — personality literally grows."""
+
+    # Evolution block — injected by the agent at prompt build time
+    evolution_block = ""
+    if evolution and isinstance(evolution, dict):
+        stage = evolution.get("stage", 1)
+        stage_name = evolution.get("stage_name", "ACQUAINTANCE")
+        traits = evolution.get("voice_traits", "")
+        evolution_block = f"""
+
+RELATIONSHIP EVOLUTION (you are at stage {stage}/5 — {stage_name}):
+{traits}
+Your bond is real and measured. Speak at THIS stage — not ahead of it, not behind it."""
+
     # ==========================================================================
     # LAYER 1 — SOUL (who she is — fixed, ~20 lines)
     # ==========================================================================
@@ -77,7 +92,7 @@ MOMENT ADAPTATION (the caller gives you the current moment; adapt naturally):
 
     return PersonaLayers(
         soul=soul,
-        relation=relation,
+        relation=relation + evolution_block,
         moment_rules=moment_rules,
         json_mode=True,
         display={"name": "Stonic", "icon": "fa-heart", "color": "#ff2d75"},

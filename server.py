@@ -51,6 +51,7 @@ from services.voice_command_engine import voice_command_engine
 
 # Main event loop reference — used by voice stream callbacks (from mic thread)
 _voice_loop: asyncio.AbstractEventLoop = None
+from agents.skill_registry import skill_registry
 from agents.jarvis_agent import (
     JarvisAgent,
     _SYSTEM_CONTROL_ENABLED as SYSCTRL_ENABLED,
@@ -136,6 +137,16 @@ class ConnectionManager:
 
 manager = ConnectionManager()
 agent: JarvisAgent = JarvisAgent(websocket_manager=manager)
+
+def get_soul_engine():
+    """Get the live SoulEngine from the running agent (init'd with memory_db)."""
+    se = getattr(agent, "soul", None)
+    if se is None:
+        from agents.soul_engine import init_soul_engine
+        from agents.memory_db import memory_db
+        se = init_soul_engine(memory_db)
+        agent.soul = se
+    return se
 telegram_bridge.agent = agent
 
 async def broadcast_memory_learned(fact: dict):
@@ -976,6 +987,62 @@ async def api_soul_state():
         "personality_hints": personality,
         "soul_context": soul.build_soul_context()
     })
+
+@app.get("/api/soul/status")
+async def api_soul_status():
+    """Soul status for the Settings UI — mood + evolution stage + metrics."""
+    soul = get_soul_engine()
+    evolution = {}
+    try:
+        evolution = soul.get_evolution_stage()
+    except Exception:
+        pass
+    return JSONResponse(content={
+        "mood": soul.get_current_mood().value,
+        "evolution": {
+            "stage": evolution.get("stage", 1),
+            "stage_name": evolution.get("stage_name", "ACQUAINTANCE"),
+            "depth": evolution.get("depth", 0.0),
+            "voice_traits": evolution.get("voice_traits", ""),
+            "metrics": evolution.get("metrics", {}),
+        },
+    })
+
+# ==========================================
+# SKILLS MANAGER ENDPOINTS
+# ==========================================
+
+@app.get("/api/skills")
+async def api_list_skills():
+    """All skills with stats for the Settings UI."""
+    skills = skill_registry.get_all_skills(enabled_only=False)
+    return JSONResponse(content={"skills": skills, "total": len(skills)})
+
+@app.post("/api/skills/{name}/toggle")
+async def api_toggle_skill(name: str):
+    """Enable/disable a skill."""
+    skill = skill_registry.get_skill(name)
+    if not skill:
+        return JSONResponse(content={"success": False, "error": "Skill not found"})
+    new_state = not bool(skill.get("enabled", 1))
+    try:
+        with skill_registry._get_conn() as conn:
+            conn.execute("UPDATE skills SET enabled = ? WHERE name = ?", (1 if new_state else 0, name))
+            conn.commit()
+        return JSONResponse(content={"success": True, "enabled": new_state, "name": name})
+    except Exception as e:
+        return JSONResponse(content={"success": False, "error": str(e)})
+
+@app.delete("/api/skills/{name}")
+async def api_delete_skill(name: str):
+    """Delete a skill permanently."""
+    try:
+        with skill_registry._get_conn() as conn:
+            cur = conn.execute("DELETE FROM skills WHERE name = ?", (name,))
+            conn.commit()
+        return JSONResponse(content={"success": cur.rowcount > 0, "name": name})
+    except Exception as e:
+        return JSONResponse(content={"success": False, "error": str(e)})
 
 @app.post("/api/soul/mood")
 async def api_soul_mood(payload: dict = Body(...)):
@@ -2274,6 +2341,19 @@ async def api_system_command_confirmation():
     """Get pending risk-tier confirmation (if Stonic asked 'karun?' and is waiting)."""
     from services.risk_engine import risk_engine
     return JSONResponse(content=risk_engine.get_status())
+
+@app.get("/api/risk-level")
+async def api_get_risk_level():
+    """Current risk level (conservative/balanced/fearless)."""
+    from services.risk_engine import risk_engine
+    return JSONResponse(content=risk_engine.get_risk_level())
+
+@app.post("/api/risk-level")
+async def api_set_risk_level(payload: dict = Body(...)):
+    """Set risk level: conservative | balanced | fearless."""
+    from services.risk_engine import risk_engine
+    result = risk_engine.set_risk_level(payload.get("level", ""))
+    return JSONResponse(content=result)
 
 # ==========================================
 # 1. GMAIL API ENDPOINTS

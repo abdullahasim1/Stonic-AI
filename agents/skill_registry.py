@@ -221,10 +221,10 @@ class SkillRegistry:
     # ==========================================
 
     def teach_skill(self, name: str, trigger_phrase: str, action_steps: List[Dict],
-                    description: str = "") -> bool:
+                    description: str = "", category: str = "user_taught") -> bool:
         """
         Teach Stonic a new skill from user instruction.
-        
+
         Args:
             name: Skill name (e.g., "night_coding_mode")
             trigger_phrase: What the user says to activate it (e.g., "night coding")
@@ -233,14 +233,15 @@ class SkillRegistry:
                  {"tool": "run_shell", "params": {"command": "gsettings set org.gnome.desktop.interface gtk-theme 'Dark'"}}
                 ]
             description: What the skill does
+            category: user_taught | reflection (dream-learned)
         """
         return self.register_skill(
             name=name,
-            description=description or f"User-taught skill: {trigger_phrase}",
-            category="user_taught",
+            description=description or f"Skill: {trigger_phrase}",
+            category=category,
             trigger_patterns=[trigger_phrase.lower()],
             parameters={"steps": action_steps},
-            source="user_taught"
+            source=category
         )
 
     def get_user_taught_skills(self) -> List[Dict]:
@@ -470,6 +471,100 @@ class SkillRegistry:
             success_rate = (s["success_count"] / s["total_calls"] * 100) if s["total_calls"] > 0 else 0
             lines.append(f"- {s['name']}: {s['description']} (success: {success_rate:.0f}%)")
         return "\n".join(lines)
+
+    # ==========================================================================
+    # SKILL REFLECTION — self-learning from recent command history
+    # ==========================================================================
+
+    async def reflect_and_learn(self) -> dict:
+        """
+        Dream-cycle skill reflection: analyze recent command history with the
+        LLM and let Stonic propose new/updated skills from patterns.
+
+        Flow:
+          1. Pull recent failed + successful tool executions from memory task log
+          2. Ask the LLM to detect repeated patterns worth turning into skills
+          3. Register proposed skills (marked source='reflection') — Stonic
+             reports what she learned the next morning via proactive message.
+
+        All LLM-generated — no canned skill templates.
+        """
+        import json as _json
+        try:
+            from agents.memory_db import memory_db
+            from services.llm_gateway import llm_gateway
+        except Exception:
+            return {"success": False, "learned": 0}
+
+        try:
+            # 1. Recent task history (last 24h-ish window)
+            tasks = memory_db.get_task_history(limit=40) or []
+            if not tasks:
+                return {"success": True, "learned": 0, "note": "no history"}
+
+            # 2. Existing skills so we don't duplicate
+            existing = {s["name"].lower() for s in self.get_all_skills(enabled_only=False) or []}
+
+            # 3. Ask the LLM what patterns deserve to become skills
+            history_text = "\n".join(
+                f"- {t.get('agent','?')} ran {t.get('command','')[:80]} → {t.get('result','')[:40]}"
+                for t in tasks[:35]
+            )
+            existing_text = ", ".join(sorted(existing)[:30]) or "none"
+            prompt = (
+                "You are a skill-learning engine for an AI assistant. Given recent "
+                "command history and existing skills, identify UP TO 2 recurring "
+                "patterns worth registering as new skills. A skill = {name, "
+                "trigger_phrase, description}. Only propose genuinely recurring "
+                "patterns (seen 2+ times or clearly valuable), never duplicates of "
+                "existing skills.\n\n"
+                f"EXISTING SKILLS: {existing_text}\n\n"
+                f"RECENT HISTORY:\n{history_text}\n\n"
+                'Return ONLY JSON: {"skills": [{"name": "...", "trigger_phrase": '
+                '"...", "description": "..."}], "learned_summary": "one line"}'
+            )
+            raw = await llm_gateway.generate_content(prompt, temperature=0.4)
+            if not raw:
+                return {"success": True, "learned": 0, "note": "LLM unavailable — skipped silently"}
+
+            try:
+                js = raw[raw.index("{"):raw.rindex("}") + 1]
+                parsed = _json.loads(js)
+            except Exception:
+                return {"success": True, "learned": 0, "note": "unparseable reflection"}
+
+            # 4. Register learned skills (source='reflection')
+            learned = 0
+            learned_names = []
+            for sk in (parsed.get("skills") or [])[:2]:
+                name = str(sk.get("name", "")).strip().lower().replace(" ", "_")[:40]
+                trigger = str(sk.get("trigger_phrase", "")).strip()[:100]
+                desc = str(sk.get("description", "")).strip()[:150]
+                if not name or not trigger or name in existing:
+                    continue
+                try:
+                    self.teach_skill(
+                        name=name,
+                        trigger_phrase=trigger,
+                        action_steps=[{"tool": "run_shell", "params": {"command": ""}}],  # placeholder — LLM routes at runtime
+                        description=desc,
+                        category="reflection",
+                    )
+                    learned += 1
+                    learned_names.append(name)
+                except Exception:
+                    continue
+
+            return {
+                "success": True,
+                "learned": learned,
+                "skills": learned_names,
+                "summary": str(parsed.get("learned_summary", ""))[:200],
+            }
+
+        except Exception as e:
+            print(f"[SkillReflection] error: {e}")
+            return {"success": False, "learned": 0, "error": str(e)}
 
 
 # Singleton instance

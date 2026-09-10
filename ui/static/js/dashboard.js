@@ -55,6 +55,7 @@ import {
 import { initThemeAndAccessibility, applyTheme } from "./modules/theme.js";
 import { initLayoutManager } from "./modules/layout_manager.js";
 import { initHudFx } from "./modules/hud_fx.js";
+import { initSettingsPanel } from "./modules/settings_panel.js";
 
 const COMMAND_SUGGESTIONS = [
   "system info",
@@ -605,6 +606,9 @@ function init() {
 
   // Next-Gen Sci-Fi HUD FX Layer (Level 3: waveform, wake-word orb, timeline, ripples)
   safeRun("HUD FX", initHudFx);
+
+  // Settings Suite — Soul evolution, Memory browser, Skills manager, Risk levels
+  safeRun("Settings Suite", initSettingsPanel);
 
   // Next-Gen Sci-Fi Systems (v5.0)
   safeRun("Command Palette", () => initCommandPalette(sendCommand));
