@@ -42,6 +42,13 @@ class ChronoDaemon:
         self._backup_dir = self._data_dir / "backups"
         self._backup_dir.mkdir(exist_ok=True)
 
+        # Proactive companionship state
+        self._last_user_interaction = 0.0
+        self._last_proactive = 0.0
+        self._last_daily_checkin_day = None
+        self._PROACTIVE_COOLDOWN = 45 * 60      # min 45 min between proactive msgs
+        self._CODING_BREAK_AFTER = 2.5 * 3600   # coding marathon threshold
+
     def on_proactive_event(self, callback):
         """Register callback for proactive events (alerts, care messages)."""
         self._proactive_callbacks.append(callback)
@@ -75,6 +82,12 @@ class ChronoDaemon:
             try:
                 now = time.time()
 
+                # 0. Proactive Companionship (checked every loop, 30s tick)
+                try:
+                    await self._proactive_companionship(now)
+                except Exception as pc_err:
+                    print(f"[Chrono] proactive note: {pc_err}")
+
                 # 1. Milestone & Date Checks (every hour)
                 if now - self._last_milestone_check >= self.MILESTONE_CHECK_INTERVAL:
                     await self._check_milestones()
@@ -107,6 +120,102 @@ class ChronoDaemon:
             except Exception as e:
                 print(f"ChronoDaemon loop error: {e}")
                 await asyncio.sleep(60)
+
+    async def _proactive_companionship(self, now: float):
+        """
+        Stonic proactively checks in — fully LLM-generated (zero canned text).
+
+        Triggers (all optional, all cooldown-gated):
+          - Coding marathon: user active 2.5h+ without a break → gentle nudge
+          - Daily check-in: one warm message per evening (once per day)
+          - Long silence: 3h+ since last interaction → a miss-you line
+        Every message is generated live with current memory + time context.
+        """
+        try:
+            from agents.memory_db import memory_db
+            from services.reply_engine import reply_engine
+        except Exception:
+            return
+
+        # ── Gather signals (fail-safe defaults) ─────────────────────────────
+        last_user_msg = 0.0
+        try:
+            recent = memory_db.get_recent_history(limit=1)
+            if recent:
+                ts = recent[0].get("timestamp")
+                if isinstance(ts, (int, float)):
+                    last_user_msg = ts
+        except Exception:
+            pass
+        if hasattr(self, "_last_user_interaction") and self._last_user_interaction:
+            last_user_msg = max(last_user_msg, self._last_user_interaction)
+
+        # Track user activity via activity_logger (newest activity timestamp)
+        try:
+            from agents.activity_logger import ActivityLogger
+        except Exception:
+            pass
+
+        now_dt = datetime.now()
+        hour = now_dt.hour
+        idle_secs = (now - last_user_msg) if last_user_msg else 0
+
+        # ── Global cooldown ────────────────────────────────────────────────
+        if now - self._last_proactive < self._PROACTIVE_COOLDOWN:
+            return
+
+        # ── Decide which proactive moment (if any) ─────────────────────────
+        situation = None
+        context = f"hour: {hour}"
+
+        # 1) Long coding session → break nudge (only evening/night coding)
+        try:
+            tasks = memory_db.get_task_history(limit=5)
+            recent_tools = [t.get("command", "") for t in tasks if now - float(t.get("timestamp", 0)) < self._CODING_BREAK_AFTER]
+            if len(recent_tools) >= 3 and hour >= 20:
+                situation = "coding_marathon_break_nudge"
+                context += "; user has been issuing system commands continuously for hours"
+        except Exception:
+            pass
+
+        # 2) Daily evening check-in (once per day, 17-22h window)
+        today = now_dt.strftime("%Y-%m-%d")
+        if not situation and 17 <= hour <= 22 and self._last_daily_checkin_day != today:
+            situation = "daily_checkin"
+            context += "; natural evening check-in moment"
+            self._last_daily_checkin_day = today  # claim the day even on failure
+
+        # 3) Long silence → miss-you
+        if not situation and last_user_msg and idle_secs > 3 * 3600:
+            situation = "long_silence_miss_you"
+            context += f"; user has been away for {int(idle_secs // 3600)} hours"
+
+        if not situation:
+            return
+
+        # ── Generate the message live (LLM only — no canned text) ──────────
+        try:
+            # Memory context for personalization
+            current_project = memory_db.get_fact("current_project") or ""
+            if current_project:
+                context += f"; their current project: {current_project}"
+        except Exception:
+            pass
+
+        message = await reply_engine.generate(
+            situation=situation,
+            context=context,
+            emotion="empathetic" if "break" in situation or "silence" in situation else "happy",
+        )
+        if not message or len(message.strip()) < 4:
+            return  # LLM down → skip silently rather than fake it
+
+        self._last_proactive = now
+        await self._emit_event({
+            "type": "proactive_message",
+            "situation": situation,
+            "message": message.strip(),
+        })
 
     async def _check_milestones(self):
         """Check for upcoming and past milestones from memory DB."""
