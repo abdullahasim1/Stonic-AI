@@ -11,7 +11,7 @@ class GitHubIntegration:
     """GitHub API integration — repos, issues, PRs, actions."""
 
     def __init__(self):
-        self.token = os.getenv("GITHUB_TOKEN", "")
+        self.token = os.getenv("GITHUB_TOKEN", os.getenv("GH_TOKEN", ""))
         self.base_url = "https://api.github.com"
 
     @property

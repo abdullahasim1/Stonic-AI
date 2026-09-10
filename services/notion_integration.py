@@ -12,7 +12,7 @@ class NotionIntegration:
     """Notion API integration — pages, databases, blocks."""
 
     def __init__(self):
-        self.api_key = os.getenv("NOTION_API_KEY", "")
+        self.api_key = os.getenv("NOTION_API_KEY", os.getenv("NOTION_TOKEN", ""))
         self.base_url = "https://api.notion.com/v1"
         self.headers = {
             "Authorization": f"Bearer {self.api_key}",
