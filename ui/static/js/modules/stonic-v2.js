@@ -7,7 +7,8 @@
   'use strict';
 
   // ── Config ──
-  const WS_URL = `ws://${window.location.hostname || 'localhost'}:${window.location.port || 8000}/ws`;
+  const CLIENT_ID = 'web_' + Math.random().toString(36).substring(2, 8);
+  const WS_URL = `ws://${window.location.hostname || 'localhost'}:${window.location.port || 8000}/ws/${CLIENT_ID}`;
   const RECONNECT_DELAY = 3000;
   const MAX_TIMELINE = 50;
   const MAX_FEED = 30;
