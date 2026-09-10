@@ -18,6 +18,7 @@ from services.config import config
 from agents.jarvis_agent import JarvisAgent
 from agents.memory_db import memory_db
 from agents.cognitive_learner import cognitive_learner
+from agents.soul_engine import MoodState
 from services.llm_gateway import llm_gateway
 from services.tts_engine import TTSEngine
 from services.telegram_bridge import telegram_bridge
@@ -1626,7 +1627,7 @@ async def api_reminders_pending():
     return JSONResponse(content={"reminders": reminders})
 
 @app.get("/api/reminders/upcoming")
-async def api_reminders_upcoming():
+async def api_reminders_upcoming(request: Request):
     """Get reminders due in next 24 hours."""
     hours = request.query_params.get("hours", 24)
     reminders = reminder_service.get_upcoming(int(hours))

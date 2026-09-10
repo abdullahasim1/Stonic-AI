@@ -94,14 +94,14 @@ class LLMGateway:
                         print(f"Groq API notice ({groq_model}): {e}, falling back.")
                         continue
 
-            # 2. Google Gemini (Primary Brain: Ultra-fast Flash-Lite with non-blocking async thread)
+            # 2. Google Gemini (Primary Brain: Ultra-fast Flash-Lite with chat interface)
             if self.gemini_client:
                 for model in self.gemini_models:
                     try:
+                        chat = self.gemini_client.chats.create(model=model)
                         response = await asyncio.to_thread(
-                            self.gemini_client.models.generate_content,
-                            model=model,
-                            contents=prompt
+                            chat.send_message,
+                            prompt
                         )
                         if response and response.text:
                             return response.text.strip()
@@ -175,10 +175,8 @@ class LLMGateway:
                 part = types.Part.from_bytes(data=image_bytes, mime_type=mime_type)
                 for model in self.gemini_models:
                     try:
-                        response = self.gemini_client.models.generate_content(
-                            model=model,
-                            contents=[prompt, part]
-                        )
+                        chat = self.gemini_client.chats.create(model=model)
+                        response = chat.send_message([prompt, part])
                         if response and response.text:
                             return response.text.strip()
                     except Exception as e:

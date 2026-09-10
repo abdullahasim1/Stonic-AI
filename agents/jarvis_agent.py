@@ -2101,7 +2101,7 @@ Return JSON with two keys:
             elif tool_name == "capture_screen":
                 res = self.system_tools['capture_screen']()
                 if res.get("success") and res.get("bytes"):
-                    user_cmd = params.get("instruction") or command or "Describe and analyze what is on the desktop screen."
+                    user_cmd = params.get("instruction") or "Describe and analyze what is on the desktop screen."
                     vision_prompt = f"""You are Stonic, an articulate, sweet, caring Pakistani female AI companion and expert tech partner.
 The user requested screen vision analysis: "{user_cmd}"
 
