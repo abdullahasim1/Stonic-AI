@@ -17,6 +17,16 @@ from typing import Any, Callable, Dict, List, Optional
 from services.config import config
 from services.desktop_automation import DesktopAutomation
 from services.browser_automation import BrowserAutomation
+from services.whatsapp_integration import whatsapp
+from services.notion_integration import notion_integration
+from services.github_integration import github
+from services.home_assistant_integration import home_assistant
+from services.google_sheets_integration import google_sheets
+from services.instagram_integration import instagram
+from services.facebook_integration import facebook
+from services.youtube_integration import youtube
+from services.vercel_integration import vercel
+from services.linkedin_integration import linkedin
 
 
 class ToolRegistry:
@@ -244,6 +254,245 @@ class ToolRegistry:
         self._register(
             "check_phone_connection", "Check if the Android phone is connected via ADB",
             self._phone_not_available, category="phone",
+        )
+
+        # ── Integration Tools ─────────────────────────────────────────────
+        # WhatsApp
+        self._register(
+            "whatsapp_send", "Send a WhatsApp message to a phone number",
+            whatsapp.send_message,
+            {"to": {"type": "string", "description": "Phone number with country code"}, "message": {"type": "string", "description": "Message text"}},
+            required=["to", "message"], category="integrations",
+        )
+        self._register(
+            "whatsapp_history", "Get WhatsApp chat history for a phone number",
+            whatsapp.get_chat_history,
+            {"phone": {"type": "string", "description": "Phone number"}, "limit": {"type": "integer", "default": 20}},
+            required=["phone"], category="integrations",
+        )
+        self._register(
+            "whatsapp_unread", "Get unread WhatsApp messages",
+            whatsapp.get_unread, category="integrations",
+        )
+
+        # Notion
+        self._register(
+            "notion_search", "Search Notion pages and databases",
+            notion_integration.search,
+            {"query": {"type": "string", "description": "Search query"}, "filter_type": {"type": "string", "default": ""}},
+            required=["query"], category="integrations",
+        )
+        self._register(
+            "notion_get_page", "Get Notion page content",
+            notion_integration.get_page,
+            {"page_id": {"type": "string", "description": "Notion page ID"}},
+            required=["page_id"], category="integrations",
+        )
+        self._register(
+            "notion_create_page", "Create a new page in a Notion database",
+            notion_integration.create_page,
+            {"database_id": {"type": "string"}, "title": {"type": "string"}},
+            required=["database_id", "title"], category="integrations",
+        )
+        self._register(
+            "notion_query_db", "Query a Notion database",
+            notion_integration.query_database,
+            {"database_id": {"type": "string"}, "page_size": {"type": "integer", "default": 10}},
+            required=["database_id"], category="integrations",
+        )
+
+        # GitHub
+        self._register(
+            "github_list_repos", "List your GitHub repositories",
+            github.list_repos,
+            {"sort": {"type": "string", "default": "updated"}, "per_page": {"type": "integer", "default": 10}},
+            category="integrations",
+        )
+        self._register(
+            "github_list_issues", "List issues in a GitHub repository",
+            github.list_issues,
+            {"repo": {"type": "string", "description": "owner/repo format"}, "state": {"type": "string", "default": "open"}},
+            required=["repo"], category="integrations",
+        )
+        self._register(
+            "github_create_issue", "Create a new GitHub issue",
+            github.create_issue,
+            {"repo": {"type": "string"}, "title": {"type": "string"}, "body": {"type": "string", "default": ""}},
+            required=["repo", "title"], category="integrations",
+        )
+        self._register(
+            "github_list_prs", "List pull requests in a GitHub repository",
+            github.list_pulls,
+            {"repo": {"type": "string"}, "state": {"type": "string", "default": "open"}},
+            required=["repo"], category="integrations",
+        )
+        self._register(
+            "github_commits", "Get recent commits in a GitHub repository",
+            github.get_commits,
+            {"repo": {"type": "string"}, "per_page": {"type": "integer", "default": 10}},
+            required=["repo"], category="integrations",
+        )
+
+        # Home Assistant
+        self._register(
+            "ha_get_states", "Get all smart home device states",
+            home_assistant.get_states,
+            {"domain": {"type": "string", "description": "Filter by domain: light, switch, sensor, etc", "default": ""}},
+            category="integrations",
+        )
+        self._register(
+            "ha_toggle_light", "Turn on/off/toggle a smart light",
+            home_assistant.toggle_light,
+            {"entity_id": {"type": "string", "description": "light entity_id"}, "state": {"type": "string", "default": "toggle"}},
+            required=["entity_id"], category="integrations",
+        )
+        self._register(
+            "ha_toggle_switch", "Turn on/off/toggle a smart switch",
+            home_assistant.toggle_switch,
+            {"entity_id": {"type": "string"}, "state": {"type": "string", "default": "toggle"}},
+            required=["entity_id"], category="integrations",
+        )
+        self._register(
+            "ha_set_climate", "Set thermostat temperature",
+            home_assistant.set_climate,
+            {"entity_id": {"type": "string"}, "temperature": {"type": "number"}},
+            required=["entity_id", "temperature"], category="integrations",
+        )
+        self._register(
+            "ha_notify", "Send a notification via Home Assistant",
+            home_assistant.send_notification,
+            {"title": {"type": "string"}, "message": {"type": "string"}},
+            required=["title", "message"], category="integrations",
+        )
+
+        # Google Sheets
+        self._register(
+            "sheets_read", "Read data from a Google Sheet",
+            google_sheets.read_range,
+            {"spreadsheet_id": {"type": "string"}, "range": {"type": "string", "default": "Sheet1!A1:Z100"}},
+            required=["spreadsheet_id"], category="integrations",
+        )
+        self._register(
+            "sheets_write", "Write data to a Google Sheet",
+            google_sheets.write_range,
+            {"spreadsheet_id": {"type": "string"}, "range": {"type": "string"}, "values": {"type": "array"}},
+            required=["spreadsheet_id", "range", "values"], category="integrations",
+        )
+        self._register(
+            "sheets_append", "Append rows to a Google Sheet",
+            google_sheets.append_rows,
+            {"spreadsheet_id": {"type": "string"}, "range": {"type": "string"}, "values": {"type": "array"}},
+            required=["spreadsheet_id", "range", "values"], category="integrations",
+        )
+        self._register(
+            "sheets_create", "Create a new Google Spreadsheet",
+            google_sheets.create_spreadsheet,
+            {"title": {"type": "string"}},
+            required=["title"], category="integrations",
+        )
+
+        # Instagram
+        self._register(
+            "instagram_profile", "Get Instagram business profile",
+            instagram.get_profile, category="integrations",
+        )
+        self._register(
+            "instagram_media", "Get recent Instagram posts",
+            instagram.get_media,
+            {"limit": {"type": "integer", "default": 10}},
+            category="integrations",
+        )
+        self._register(
+            "instagram_insights", "Get Instagram account insights",
+            instagram.get_insights, category="integrations",
+        )
+        self._register(
+            "instagram_comments", "Get comments on an Instagram post",
+            instagram.get_comments,
+            {"media_id": {"type": "string"}},
+            required=["media_id"], category="integrations",
+        )
+
+        # Facebook
+        self._register(
+            "facebook_page_info", "Get Facebook page info",
+            facebook.get_page_info, category="integrations",
+        )
+        self._register(
+            "facebook_posts", "Get recent Facebook page posts",
+            facebook.get_posts,
+            {"limit": {"type": "integer", "default": 10}},
+            category="integrations",
+        )
+        self._register(
+            "facebook_send_message", "Send a Facebook message",
+            facebook.send_message,
+            {"recipient_id": {"type": "string"}, "message": {"type": "string"}},
+            required=["recipient_id", "message"], category="integrations",
+        )
+
+        # YouTube
+        self._register(
+            "youtube_search", "Search YouTube videos",
+            youtube.search,
+            {"query": {"type": "string"}, "max_results": {"type": "integer", "default": 10}},
+            required=["query"], category="integrations",
+        )
+        self._register(
+            "youtube_video", "Get YouTube video details",
+            youtube.get_video,
+            {"video_id": {"type": "string"}},
+            required=["video_id"], category="integrations",
+        )
+        self._register(
+            "youtube_channel", "Get YouTube channel details",
+            youtube.get_channel,
+            {"channel_id": {"type": "string"}},
+            required=["channel_id"], category="integrations",
+        )
+
+        # Vercel
+        self._register(
+            "vercel_projects", "List Vercel projects",
+            vercel.list_projects,
+            {"limit": {"type": "integer", "default": 20}},
+            category="integrations",
+        )
+        self._register(
+            "vercel_deployments", "List recent Vercel deployments",
+            vercel.list_deployments,
+            {"project_id": {"type": "string", "default": ""}, "limit": {"type": "integer", "default": 10}},
+            category="integrations",
+        )
+        self._register(
+            "vercel_deploy", "Create a new Vercel deployment",
+            vercel.create_deploy,
+            {"project_id": {"type": "string"}, "name": {"type": "string"}},
+            required=["project_id", "name"], category="integrations",
+        )
+
+        # LinkedIn
+        self._register(
+            "linkedin_profile", "Get LinkedIn profile",
+            linkedin.get_profile, category="integrations",
+        )
+        self._register(
+            "linkedin_posts", "Get recent LinkedIn posts",
+            linkedin.get_posts,
+            {"limit": {"type": "integer", "default": 10}},
+            category="integrations",
+        )
+        self._register(
+            "linkedin_create_post", "Create a LinkedIn post",
+            linkedin.create_post,
+            {"text": {"type": "string", "description": "Post content"}, "visibility": {"type": "string", "default": "PUBLIC"}},
+            required=["text"], category="integrations",
+        )
+        self._register(
+            "linkedin_like", "Like a LinkedIn post",
+            linkedin.like_post,
+            {"post_id": {"type": "string"}},
+            required=["post_id"], category="integrations",
         )
 
     def _phone_not_available(self, *args, **kwargs):
