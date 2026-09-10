@@ -11,7 +11,8 @@ class WhatsAppSimple {
             authStrategy: new LocalAuth({ dataPath: './.wwebjs_auth' }),
             puppeteer: {
                 headless: true,
-                args: ['--no-sandbox', '--disable-setuid-sandbox']
+                executablePath: '/usr/bin/google-chrome',
+                args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage']
             }
         });
         this.connected = false;
