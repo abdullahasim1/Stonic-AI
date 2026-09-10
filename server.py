@@ -3783,6 +3783,11 @@ from services.notion_integration import notion_integration
 from services.github_integration import github
 from services.home_assistant_integration import home_assistant
 from services.google_sheets_integration import google_sheets
+from services.instagram_integration import instagram
+from services.facebook_integration import facebook
+from services.youtube_integration import youtube
+from services.vercel_integration import vercel
+from services.linkedin_integration import linkedin
 
 # ── WhatsApp ──
 @app.get("/api/whatsapp-full/status")
@@ -3967,6 +3972,186 @@ async def api_sheets_append(spreadsheet_id: str, payload: dict = Body(...)):
 @app.post("/api/sheets/create")
 async def api_sheets_create(payload: dict = Body(...)):
     result = await google_sheets.create_spreadsheet(payload["title"])
+    return JSONResponse(content=result)
+
+# ── Instagram ──
+@app.get("/api/instagram/status")
+async def api_instagram_status():
+    return JSONResponse(content=instagram.get_status())
+
+@app.get("/api/instagram/profile")
+async def api_instagram_profile():
+    result = await instagram.get_profile()
+    return JSONResponse(content=result)
+
+@app.get("/api/instagram/media")
+async def api_instagram_media(limit: int = 10, type: str = ""):
+    result = await instagram.get_media(limit, type)
+    return JSONResponse(content=result)
+
+@app.get("/api/instagram/stories")
+async def api_instagram_stories():
+    result = await instagram.get_stories()
+    return JSONResponse(content=result)
+
+@app.get("/api/instagram/insights")
+async def api_instagram_insights(media_id: str = None):
+    result = await instagram.get_insights(media_id)
+    return JSONResponse(content=result)
+
+@app.get("/api/instagram/comments/{media_id}")
+async def api_instagram_comments(media_id: str):
+    result = await instagram.get_comments(media_id)
+    return JSONResponse(content=result)
+
+@app.post("/api/instagram/comment/reply")
+async def api_instagram_reply(payload: dict = Body(...)):
+    result = await instagram.reply_comment(payload["comment_id"], payload["message"])
+    return JSONResponse(content=result)
+
+@app.get("/api/instagram/conversations")
+async def api_instagram_conversations(limit: int = 10):
+    result = await instagram.get_conversations(limit)
+    return JSONResponse(content=result)
+
+# ── Facebook ──
+@app.get("/api/facebook/status")
+async def api_facebook_status():
+    return JSONResponse(content=facebook.get_status())
+
+@app.get("/api/facebook/page")
+async def api_facebook_page():
+    result = await facebook.get_page_info()
+    return JSONResponse(content=result)
+
+@app.get("/api/facebook/posts")
+async def api_facebook_posts(limit: int = 10):
+    result = await facebook.get_posts(limit)
+    return JSONResponse(content=result)
+
+@app.get("/api/facebook/insights/{post_id}")
+async def api_facebook_insights(post_id: str):
+    result = await facebook.get_post_insights(post_id)
+    return JSONResponse(content=result)
+
+@app.get("/api/facebook/comments/{post_id}")
+async def api_facebook_comments(post_id: str, limit: int = 20):
+    result = await facebook.get_comments(post_id, limit)
+    return JSONResponse(content=result)
+
+@app.post("/api/facebook/comment/reply")
+async def api_facebook_reply(payload: dict = Body(...)):
+    result = await facebook.reply_comment(payload["comment_id"], payload["message"])
+    return JSONResponse(content=result)
+
+@app.get("/api/facebook/conversations")
+async def api_facebook_conversations(limit: int = 10):
+    result = await facebook.get_conversations(limit)
+    return JSONResponse(content=result)
+
+@app.post("/api/facebook/message")
+async def api_facebook_message(payload: dict = Body(...)):
+    result = await facebook.send_message(payload["recipient_id"], payload["message"])
+    return JSONResponse(content=result)
+
+# ── YouTube ──
+@app.get("/api/youtube/status")
+async def api_youtube_status():
+    return JSONResponse(content=youtube.get_status())
+
+@app.get("/api/youtube/search")
+async def api_youtube_search(q: str, limit: int = 10):
+    result = await youtube.search(q, limit)
+    return JSONResponse(content=result)
+
+@app.get("/api/youtube/video/{video_id}")
+async def api_youtube_video(video_id: str):
+    result = await youtube.get_video(video_id)
+    return JSONResponse(content=result)
+
+@app.get("/api/youtube/channel/{channel_id}")
+async def api_youtube_channel(channel_id: str):
+    result = await youtube.get_channel(channel_id)
+    return JSONResponse(content=result)
+
+@app.get("/api/youtube/playlist/{playlist_id}")
+async def api_youtube_playlist(playlist_id: str, limit: int = 10):
+    result = await youtube.get_playlist_items(playlist_id, limit)
+    return JSONResponse(content=result)
+
+@app.get("/api/youtube/comments/{video_id}")
+async def api_youtube_comments(video_id: str, limit: int = 20):
+    result = await youtube.get_comments(video_id, limit)
+    return JSONResponse(content=result)
+
+# ── Vercel ──
+@app.get("/api/vercel/status")
+async def api_vercel_status():
+    return JSONResponse(content=vercel.get_status())
+
+@app.get("/api/vercel/user")
+async def api_vercel_user():
+    result = await vercel.get_user()
+    return JSONResponse(content=result)
+
+@app.get("/api/vercel/projects")
+async def api_vercel_projects(limit: int = 20):
+    result = await vercel.list_projects(limit)
+    return JSONResponse(content=result)
+
+@app.get("/api/vercel/projects/{project_id}")
+async def api_vercel_project(project_id: str):
+    result = await vercel.get_project(project_id)
+    return JSONResponse(content=result)
+
+@app.get("/api/vercel/deployments")
+async def api_vercel_deployments(project_id: str = None, limit: int = 10):
+    result = await vercel.list_deployments(project_id, limit)
+    return JSONResponse(content=result)
+
+@app.get("/api/vercel/deployments/{deploy_id}")
+async def api_vercel_deployment(deploy_id: str):
+    result = await vercel.get_deployment(deploy_id)
+    return JSONResponse(content=result)
+
+@app.post("/api/vercel/deploy")
+async def api_vercel_create_deploy(payload: dict = Body(...)):
+    result = await vercel.create_deploy(payload["project_id"], payload["name"], payload.get("files"))
+    return JSONResponse(content=result)
+
+# ── LinkedIn ──
+@app.get("/api/linkedin/status")
+async def api_linkedin_status():
+    return JSONResponse(content=linkedin.get_status())
+
+@app.get("/api/linkedin/profile")
+async def api_linkedin_profile():
+    result = await linkedin.get_profile()
+    return JSONResponse(content=result)
+
+@app.get("/api/linkedin/posts")
+async def api_linkedin_posts(limit: int = 10):
+    result = await linkedin.get_posts(limit)
+    return JSONResponse(content=result)
+
+@app.post("/api/linkedin/post")
+async def api_linkedin_create_post(payload: dict = Body(...)):
+    result = await linkedin.create_post(payload["text"], payload.get("visibility", "PUBLIC"))
+    return JSONResponse(content=result)
+
+@app.get("/api/linkedin/comments/{post_id}")
+async def api_linkedin_comments(post_id: str, limit: int = 20):
+    result = await linkedin.get_post_comments(post_id, limit)
+    return JSONResponse(content=result)
+
+@app.post("/api/linkedin/like")
+async def api_linkedin_like(payload: dict = Body(...)):
+    result = await linkedin.like_post(payload["post_id"])
+    return JSONResponse(content=result)
+
+@app.get("/api/linkedin/pages")
+async def api_linkedin_pages():
+    result = await linkedin.get_company_pages()
     return JSONResponse(content=result)
 
 
