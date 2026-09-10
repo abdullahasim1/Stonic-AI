@@ -28,6 +28,7 @@ class CognitiveMemoryLearner:
 
     def __init__(self):
         self._listeners = []
+        self.memory_db = memory_db
 
     def on_memory_learned(self, callback):
         """Register a callback when a new memory fact or habit is acquired."""
@@ -364,7 +365,7 @@ Return ONLY valid JSON:"""
         if len(recent_turns) < 3:
             return None
 
-        conv_text = "\n".join([f"{t['role'].upper()}: {t['message']}" for t in reversed(recent_turns)])
+        conv_text = "\n".join([f"{t.get('role', 'user').upper()}: {t.get('message') or t.get('text') or ''}" for t in reversed(recent_turns)])
         today_date = datetime.now().strftime("%d %b %Y")
 
         prompt = f"""You are Stonic's Daily Episodic Reflection Engine.
