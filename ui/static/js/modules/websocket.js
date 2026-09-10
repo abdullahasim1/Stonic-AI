@@ -368,8 +368,12 @@ export function handleServerMessage(data, callbacks = {}) {
     data.type === "tool_progress" ||
     data.type === "confirmation_request" ||
     data.type === "voice_command_result" ||
+    data.type === "voice_partial_transcript" ||
+    data.type === "voice_wake_word" ||
+    data.type === "voice_barge_in" ||
     data.type === "assistant_speaking" ||
-    data.type === "assistant_silent"
+    data.type === "assistant_silent" ||
+    data.emotion
   ) {
     try {
       handleHudWsEvent(data);

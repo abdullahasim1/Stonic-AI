@@ -36,13 +36,17 @@ class VoiceCommandEngine:
         self._whisper_model = None
         self._whisper_lock = threading.Lock()
         self._last_processed = 0.0
+        self._stream_callbacks: list = []
         self._status = {
             "wake_listening": False,
             "recording": False,
             "transcribing": False,
+            "stonic_speaking": False,
             "last_wake_word": None,
             "last_transcript": None,
             "last_command_result": None,
+            "last_partial_transcript": None,
+            "last_barge_in": None,
         }
         self._project_root = Path(__file__).parent.parent
 
@@ -90,6 +94,28 @@ class VoiceCommandEngine:
         except Exception as e:
             print(f"[VoiceCommand] Whisper load failed: {e}")
             return None
+
+    # ==========================================================================
+    # Streaming events (partial transcripts, wake words, barge-in)
+    # ==========================================================================
+
+    def _emit_stream_event(self, event_type: str, text: str):
+        """Emit a voice-stream event to registered UI callbacks."""
+        self._status[f"last_{event_type}"] = text
+        for cb in self._stream_callbacks:
+            try:
+                cb(event_type, text)
+            except Exception:
+                pass
+
+    def on_stream_event(self, callback):
+        """Register callback(event_type, text) for live voice events."""
+        if callback not in self._stream_callbacks:
+            self._stream_callbacks.append(callback)
+
+    def set_speaking(self, speaking: bool):
+        """Agent calls this during TTS playback — enables barge-in detection."""
+        self._status["stonic_speaking"] = speaking
 
     # ==========================================================================
     # Lifecycle
@@ -151,6 +177,8 @@ class VoiceCommandEngine:
             audio = pyaudio.PyAudio()
             rate = config.wake_word.VOSK_SAMPLE_RATE
             rec = KaldiRecognizer(vosk_model, rate)
+            # Enable partial results for live streaming captions
+            rec.SetWords(True)
 
             stream = audio.open(
                 format=pyaudio.paInt16,
@@ -163,6 +191,7 @@ class VoiceCommandEngine:
             print("[VoiceCommand] Always-listening active — waiting for wake word")
 
             wake_words = [w.lower() for w in config.wake_word.WAKE_WORDS]
+            barge_words = ["stop", "ruko", "band", "chup", "quiet", "bas", "khatam"]
 
             while self._running:
                 try:
@@ -176,6 +205,15 @@ class VoiceCommandEngine:
                 else:
                     result_json = json.loads(rec.PartialResult())
                     text = (result_json.get("partial_result") or "").lower().strip()
+                    # ── STREAMING: live partial captions to UI ────────────────
+                    if text and len(text) >= 2:
+                        self._emit_stream_event("partial_transcript", text)
+                    # ── BARGE-IN: interrupt Stonic mid-speech ─────────────────
+                    if self._status.get("stonic_speaking"):
+                        if any(w in text for w in barge_words):
+                            self._emit_stream_event("barge_in", text)
+                            text = ""
+                            continue
 
                 if not text:
                     continue
@@ -185,6 +223,7 @@ class VoiceCommandEngine:
                 if matched and time.time() - self._last_processed > 2.0:
                     self._last_processed = time.time()
                     self._status["last_wake_word"] = text
+                    self._emit_stream_event("wake_word", text)
                     print(f"[VoiceCommand] Wake word detected: '{text}'")
 
                     # Record the actual command after the wake word

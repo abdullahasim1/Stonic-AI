@@ -48,6 +48,9 @@ from services.local_ai_service import local_ai
 # Full system-control stack (function calling + risk tiers + wake word + vision)
 from services.tool_registry import tool_registry
 from services.voice_command_engine import voice_command_engine
+
+# Main event loop reference — used by voice stream callbacks (from mic thread)
+_voice_loop: asyncio.AbstractEventLoop = None
 from agents.jarvis_agent import (
     JarvisAgent,
     _SYSTEM_CONTROL_ENABLED as SYSCTRL_ENABLED,
@@ -157,6 +160,10 @@ async def sentry_worker():
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # Capture main event loop for voice stream callbacks (mic thread → WS broadcast)
+    global _voice_loop
+    _voice_loop = asyncio.get_running_loop()
+
     await agent.start()
     sentry_task = asyncio.create_task(sentry_worker())
     telegram_task = asyncio.create_task(telegram_bridge.start())
@@ -333,6 +340,16 @@ async def handle_agent_command(command: str, websocket: WebSocket, target_agent:
 async def _generate_and_send_audio(reply_text: str, speech_text: Optional[str], agent_name: str, emotion_str: str, websocket: WebSocket):
     """Generate TTS audio in background and send audio_chunk when ready."""
     try:
+        # Voice barge-in: mark Stonic as speaking (wake-word 'stop/ruko' can interrupt)
+        try:
+            voice_command_engine.set_speaking(True)
+        except Exception:
+            pass
+        await manager.send_personal_message({
+            "type": "assistant_speaking",
+            "agent": agent_name,
+            "emotion": emotion_str,
+        }, websocket)
         tts_res = await TTSEngine.synthesize(
             reply_text,
             voice=agent_name.lower(),
@@ -349,6 +366,16 @@ async def _generate_and_send_audio(reply_text: str, speech_text: Optional[str], 
             }, websocket)
     except Exception as tts_err:
         print(f"[Background TTS Notice]: {tts_err}")
+    finally:
+        # Speaking done — barge-in window closed
+        try:
+            voice_command_engine.set_speaking(False)
+            await manager.send_personal_message({
+                "type": "assistant_silent",
+                "agent": agent_name,
+            }, websocket)
+        except Exception:
+            pass
 
 @app.get("/api/status")
 async def get_status():
@@ -2193,6 +2220,25 @@ async def api_voice_command_start():
         except Exception as e:
             print(f"[VoiceCommand] execution failed: {e}")
 
+    # Stream live voice events (partial transcripts, wake word, barge-in) to all clients
+    def on_stream_event(event_type: str, text: str):
+        try:
+            payload = json.dumps({"type": f"voice_{event_type}", "text": text})
+            if jarvis.ws_manager:
+                # Fire-and-forget broadcast from the audio thread
+                asyncio.get_event_loop().create_task(
+                    jarvis.ws_manager.broadcast(payload)
+                )
+        except RuntimeError:
+            # No running loop in this thread — use the stored loop
+            try:
+                asyncio.run_coroutine_threadsafe(
+                    jarvis.ws_manager.broadcast(payload), _voice_loop
+                )
+            except Exception:
+                pass
+
+    voice_command_engine.on_stream_event(on_stream_event)
     result = voice_command_engine.start(on_voice_command)
     return JSONResponse(content=result)
 

@@ -1109,6 +1109,26 @@ class JarvisAgent:
                     "data": event
                 })
 
+            # Proactive companion message → show in chat + speak
+            if event_type == "proactive_message":
+                message = event.get("message", "")
+                if message:
+                    # Log into persistent conversation history
+                    try:
+                        self.chat_history.append({"role": "assistant", "text": message})
+                        self._record_assistant_opening(message)
+                        memory_db.save_message("assistant", message, agent="STONIC")
+                    except Exception:
+                        pass
+                    # Broadcast as a proper chat message (with TTS trigger)
+                    if self.ws_manager:
+                        await self.ws_manager.broadcast(json.dumps({
+                            "type": "proactive_alert",
+                            "agent": "STONIC",
+                            "message": message,
+                            "situation": event.get("situation", ""),
+                        }))
+
             # Log the event
             self.log("INFO", f"ChronoDaemon [{event_type}]: {event.get('message', '')}")
 
