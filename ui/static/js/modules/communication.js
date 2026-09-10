@@ -84,8 +84,27 @@ export function initCommunicationHub(onSendCommand) {
           return;
         }
         if (data.qr_available) {
-          // QR available — fetch and display
-          whatsappStatus.textContent = "📱 Scan QR code from your phone";
+          // Get QR from server and display
+          const qrRes = await fetch("/api/whatsapp-simple/status");
+          const qrData = await qrRes.json();
+          if (qrData.qr_available) {
+            whatsappStatus.textContent = "📱 Scan QR code from your phone";
+            whatsappQR.innerHTML = '';
+            // Generate QR code image
+            if (typeof QRCode !== 'undefined') {
+              QRCode.toCanvas(document.createElement('canvas'), qrData.qr || 'waiting', {
+                width: 200,
+                margin: 1,
+                color: { dark: '#000000', light: '#ffffff' }
+              }, (err, canvas) => {
+                if (!err && canvas) {
+                  whatsappQR.appendChild(canvas);
+                }
+              });
+            } else {
+              whatsappQR.innerHTML = '<pre style="font-size:8px; overflow:auto; max-height:200px;">' + (qrData.qr || 'Loading...') + '</pre>';
+            }
+          }
         }
       } catch (e) {}
       await new Promise(r => setTimeout(r, 2000));
