@@ -164,9 +164,6 @@
     const type = msg.type;
 
     switch(type) {
-      case 'init':
-        if (msg.agents) $('#ovAgents').textContent = Object.keys(msg.agents).length + ' ready';
-        break;
       case 'stream_start':
         onStreamStart(msg);
         break;
@@ -178,28 +175,6 @@
         break;
       case 'agent_delegation':
         onDelegation(msg);
-        break;
-      case 'agent_status':
-        // Agent status update (voice, process, etc)
-        if (msg.status === 'listening') setVoiceStatus('listening');
-        else if (msg.status === 'thinking') setVoiceStatus('processing');
-        else if (msg.status === 'speaking') setVoiceStatus('processing');
-        else if (msg.status === 'idle') setVoiceStatus('ready');
-        break;
-      case 'assistant_speaking':
-        setVoiceStatus('processing');
-        els.voiceLabel.textContent = 'Speaking...';
-        break;
-      case 'assistant_silent':
-        setVoiceStatus('ready');
-        break;
-      case 'proactive_alert':
-        addFeedItem(msg.message || msg.text || 'Proactive alert', 'warning', 'AUTO');
-        addTimelineItem('info', 'Proactive', msg.message || msg.text || '', '');
-        break;
-      case 'audio_chunk':
-        // Streaming audio chunk
-        if (msg.audio_base64) playAudio(msg.audio_base64, msg.mime_type || 'audio/mpeg');
         break;
       case 'voice_listening':
         setVoiceStatus('listening');
@@ -214,7 +189,10 @@
         setVoiceStatus('ready');
         break;
       case 'audio_response':
-        if (msg.audio_base64) playAudio(msg.audio_base64, msg.mime_type || 'audio/mpeg');
+        // Audio received - play it
+        if (msg.audio_base64) {
+          playAudio(msg.audio_base64, msg.mime_type || 'audio/mpeg');
+        }
         break;
       case 'proactive_result':
         onProactiveResult(msg);
@@ -223,8 +201,7 @@
         updateSystemStats(msg);
         break;
       default:
-        // Unknown type — log once, don't spam
-        break;
+        console.log('Unknown message type:', type);
     }
   }
 
