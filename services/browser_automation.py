@@ -95,10 +95,10 @@ class BrowserAutomation:
             return {"success": False, "error": str(e)}
 
     def close_all_tabs(self) -> Dict:
-        """Close all Chrome windows."""
+        """Close Chrome windows opened by automation only (not user's browser)."""
         try:
-            subprocess.run(["pkill", "-f", "google-chrome"], capture_output=True)
-            return {"success": True, "output": "All Chrome tabs closed"}
+            subprocess.run(["pkill", "-f", "google-chrome.*automation-user-data"], capture_output=True)
+            return {"success": True, "output": "Automation Chrome tabs closed"}
         except Exception as e:
             return {"success": False, "error": str(e)}
 
