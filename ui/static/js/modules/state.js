@@ -37,6 +37,7 @@ export const state = {
   _pendingAudioCallbacks: null,
   _pendingAudioEmotion: null,
   _pendingAudioSpeechText: null,
+  _pendingAudioTimer: null,
 };
 
 // --- Web Audio API (Futuristic Sci-Fi Sound FX) ---

@@ -209,12 +209,34 @@ export function handleServerMessage(data, callbacks = {}) {
     if (callbacks.onSpeakVoice) {
       if (data.audio_pending) {
         // Audio is being generated in background - show text, store sync controller for later
+        if (state._pendingAudioTimer) clearTimeout(state._pendingAudioTimer);
         state._pendingAudioSync = syncController;
         state._pendingAudioTarget = targetAgent;
         state._pendingAudioText = cleanText;
         state._pendingAudioCallbacks = callbacks;
         state._pendingAudioEmotion = data.emotion;
         state._pendingAudioSpeechText = data.speech_text;
+
+        // Safety timer: If audio doesn't arrive within 2000ms, speak via browser fallback immediately
+        state._pendingAudioTimer = setTimeout(() => {
+          if (state._pendingAudioText && callbacks.onFallbackTTS) {
+            callbacks.onFallbackTTS(
+              state._pendingAudioText,
+              state._pendingAudioTarget || "STONIC",
+              null,
+              null,
+              state._pendingAudioEmotion,
+              state._pendingAudioSync
+            );
+            state._pendingAudioSync = null;
+            state._pendingAudioTarget = null;
+            state._pendingAudioText = null;
+            state._pendingAudioCallbacks = null;
+            state._pendingAudioEmotion = null;
+            state._pendingAudioSpeechText = null;
+          }
+        }, 2000);
+
         // Reveal text immediately without waiting for audio
         if (syncController) syncController.revealAll();
       } else if (data.audio_base64) {
@@ -242,6 +264,10 @@ export function handleServerMessage(data, callbacks = {}) {
     }
   } else if (data.type === "audio_chunk") {
     // AUDIO READY: Play immediately when TTS completes in background
+    if (state._pendingAudioTimer) {
+      clearTimeout(state._pendingAudioTimer);
+      state._pendingAudioTimer = null;
+    }
     const preloaded = {
       audio_base64: data.audio_base64,
       mime_type: data.mime_type
@@ -264,6 +290,31 @@ export function handleServerMessage(data, callbacks = {}) {
       );
     }
     // Clear pending state
+    state._pendingAudioSync = null;
+    state._pendingAudioTarget = null;
+    state._pendingAudioText = null;
+    state._pendingAudioCallbacks = null;
+    state._pendingAudioEmotion = null;
+    state._pendingAudioSpeechText = null;
+  } else if (data.type === "audio_fallback") {
+    // AUDIO FALLBACK: Instantly trigger browser speech synthesis (0ms delay)
+    if (state._pendingAudioTimer) {
+      clearTimeout(state._pendingAudioTimer);
+      state._pendingAudioTimer = null;
+    }
+    const targetAgent = data.agent || state._pendingAudioTarget || "STONIC";
+    const textToSpeak = data.text || state._pendingAudioText || "";
+    const emo = data.emotion || state._pendingAudioEmotion || "Calm";
+    const sync = state._pendingAudioSync;
+    const cbs = state._pendingAudioCallbacks || callbacks;
+
+    if (textToSpeak && cbs) {
+      if (cbs.onFallbackTTS) {
+        cbs.onFallbackTTS(textToSpeak, targetAgent, data.speech_params, null, emo, sync);
+      } else if (cbs.onSpeakVoice) {
+        cbs.onSpeakVoice(textToSpeak, targetAgent, null, emo, sync, null, null);
+      }
+    }
     state._pendingAudioSync = null;
     state._pendingAudioTarget = null;
     state._pendingAudioText = null;

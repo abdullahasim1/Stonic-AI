@@ -21,6 +21,7 @@ import {
   initSpeechRecognition,
   toggleVoiceInput,
   speakVoice,
+  fallbackBrowserTTS,
   startAiWithGreeting,
 } from "./modules/voice_assistant.js";
 import {
@@ -38,7 +39,10 @@ import {
   closeAgentMissionDrawer,
 } from "./modules/agent_town.js";
 import { initWhiteboard } from "./modules/whiteboard.js";
-import { initPhoneControl, setupPhoneTapHandler } from "./modules/phone_control.js";
+import {
+  initPhoneControl,
+  setupPhoneTapHandler,
+} from "./modules/phone_control.js";
 import { initCameraControl } from "./modules/camera_control.js";
 import { initCodeRunner } from "./modules/code_runner.js";
 import { initCommunicationHub } from "./modules/communication.js";
@@ -546,6 +550,7 @@ function init() {
 
   const callbacks = {
     onSpeakVoice: speakVoice,
+    onFallbackTTS: fallbackBrowserTTS,
     onTownSpeech: triggerTownSpeech,
     onCircuitsUpdated: (circuits) => {
       renderMemoryItems();

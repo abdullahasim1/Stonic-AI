@@ -985,7 +985,7 @@ export async function speakVoice(
   fallbackBrowserTTS(text, agentKey, null, callback, emoKey, sync);
 }
 
-function fallbackBrowserTTS(
+export function fallbackBrowserTTS(
   text,
   agent = "STONIC",
   params = null,

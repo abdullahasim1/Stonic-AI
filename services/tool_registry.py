@@ -260,25 +260,40 @@ class ToolRegistry:
         # WhatsApp
         async def _smart_whatsapp_send(to: str, message: str):
             from services.whatsapp_simple_bridge import whatsapp_simple
-            if whatsapp_simple.connected:
+            if await whatsapp_simple.ensure_connected():
                 return await whatsapp_simple.send_to_contact_or_number(to, message)
             return await whatsapp.send_message(to, message)
 
         self._register(
             "whatsapp_send", "Send a WhatsApp message to a contact name (e.g. Ali, Mama) or phone number",
             _smart_whatsapp_send,
-            {"to": {"type": "string", "description": "Contact name or phone number"}, "message": {"type": "string", "description": "Message text"}},
+            {"to": {"type": "string", "description": "Contact name or phone number with country code"}, "message": {"type": "string"}},
             required=["to", "message"], category="integrations",
         )
         self._register(
             "whatsapp_history", "Get WhatsApp chat history for a phone number",
             whatsapp.get_chat_history,
-            {"phone": {"type": "string", "description": "Phone number"}, "limit": {"type": "integer", "default": 20}},
+            {"phone": {"type": "string"}},
             required=["phone"], category="integrations",
         )
         self._register(
             "whatsapp_unread", "Get unread WhatsApp messages",
             whatsapp.get_unread, category="integrations",
+        )
+
+        async def _smart_whatsapp_contacts(query: str = ""):
+            from services.whatsapp_simple_bridge import whatsapp_simple
+            if await whatsapp_simple.ensure_connected():
+                if query:
+                    return await whatsapp_simple.search_contacts(query)
+                return await whatsapp_simple.get_frequent_contacts()
+            return await whatsapp.get_contacts(query)
+
+        self._register(
+            "whatsapp_contacts", "Search or list WhatsApp contacts and recent chats by name or number",
+            _smart_whatsapp_contacts,
+            {"query": {"type": "string", "description": "Name, nickname, or number to search (leave empty for recent contacts)", "default": ""}},
+            category="integrations",
         )
 
         # Notion
@@ -381,13 +396,13 @@ class ToolRegistry:
         self._register(
             "sheets_write", "Write data to a Google Sheet",
             google_sheets.write_range,
-            {"spreadsheet_id": {"type": "string"}, "range": {"type": "string"}, "values": {"type": "array"}},
+            {"spreadsheet_id": {"type": "string"}, "range": {"type": "string"}, "values": {"type": "array", "items": {"type": "array", "items": {"type": "string"}}}},
             required=["spreadsheet_id", "range", "values"], category="integrations",
         )
         self._register(
             "sheets_append", "Append rows to a Google Sheet",
             google_sheets.append_rows,
-            {"spreadsheet_id": {"type": "string"}, "range": {"type": "string"}, "values": {"type": "array"}},
+            {"spreadsheet_id": {"type": "string"}, "range": {"type": "string"}, "values": {"type": "array", "items": {"type": "array", "items": {"type": "string"}}}},
             required=["spreadsheet_id", "range", "values"], category="integrations",
         )
         self._register(

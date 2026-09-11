@@ -15,6 +15,8 @@ class TTSEngine:
     """Multi-Provider Neural Text-to-Speech Engine."""
 
     _failed_voice_ids = set()
+    _gemini_live_disabled = False
+    _elevenlabs_disabled = False
 
     @classmethod
     def _ensure_env_loaded(cls):
@@ -432,15 +434,14 @@ class TTSEngine:
         elevenlabs_key = os.environ.get("ELEVENLABS_API_KEY", "").strip() or os.environ.get("ELEVEN_API_KEY", "").strip()
         openai_key = os.environ.get("OPENAI_API_KEY", "").strip()
         gemini_api_key = os.environ.get("GEMINI_API_KEY", "").strip()
-        provider_pref = os.environ.get("STONIC_TTS_PROVIDER", "gemini").lower().strip()
+        provider_pref = os.environ.get("STONIC_TTS_PROVIDER", "edge").lower().strip()
 
         # 0. Primary Choice: Google Gemini Live Native Audio (Real-time, Warm Companion Voice)
-        if provider_pref == "gemini" and gemini_api_key:
-            gemini_voice = os.environ.get("GEMINI_TTS_VOICE", "Kore").strip()
-            # Prioritize concise speech_text over full UI text
-            target_text = speech_text if speech_text else text
-            clean_prompt = cls.clean_text_for_speech(target_text)
+        target_text = text if text else (speech_text or "")
+        clean_prompt = cls.clean_text_for_speech(target_text)
 
+        if provider_pref == "gemini" and gemini_api_key and not cls._gemini_live_disabled:
+            gemini_voice = os.environ.get("GEMINI_TTS_VOICE", "Kore").strip()
             # Keep voice responses conversational (< 55 words) to avoid streaming lag
             words = clean_prompt.split()
             if len(words) > config.voice.TTS_WORD_LIMIT:
@@ -477,11 +478,11 @@ class TTSEngine:
 
         # When speaking Urdu/Roman Urdu:
         if is_urdu_spoken:
-            # 1. Try ElevenLabs Aisha (WUgmmuDCpFXQ4z0NUUYX) if configured and account has paid access
-            if elevenlabs_key:
+            # 1. Try ElevenLabs Aisha if configured and account has paid access
+            if elevenlabs_key and not cls._elevenlabs_disabled:
                 primary_voice = preset.get("elevenlabs_id") or os.environ.get("STONIC_URDU_VOICE_ID", "WUgmmuDCpFXQ4z0NUUYX")
                 if primary_voice not in cls._failed_voice_ids:
-                    urdu_eleven_text = speech_text if speech_text else text
+                    urdu_eleven_text = target_text
                     audio_base64 = await cls._call_elevenlabs(urdu_eleven_text, primary_voice, elevenlabs_key, emotion=emo_key)
                     if audio_base64:
                         return {
@@ -494,33 +495,7 @@ class TTSEngine:
                             "emotion": emotion
                         }
 
-            # 2. Try Gemini Live (for ANY provider_pref — it's the most natural voice)
-            if gemini_api_key:
-                gemini_voice = os.environ.get("GEMINI_TTS_VOICE", "Kore").strip()
-                target_text = speech_text if speech_text else text
-                clean_prompt = cls.clean_text_for_speech(target_text)
-                words = clean_prompt.split()
-                if len(words) > config.voice.TTS_WORD_LIMIT:
-                    clean_prompt = " ".join(words[:50])
-                gemini_audio_b64 = await cls._call_gemini_live_tts(
-                    clean_prompt,
-                    gemini_api_key,
-                    voice_name=gemini_voice,
-                    emotion=emo_key,
-                    is_urdu=True
-                )
-                if gemini_audio_b64:
-                    return {
-                        "success": True,
-                        "provider": "gemini-live-audio",
-                        "voice": gemini_voice,
-                        "voice_name": f"Gemini {gemini_voice} (Natural Companion Voice)",
-                        "audio_base64": gemini_audio_b64,
-                        "mime_type": "audio/wav",
-                        "emotion": emotion
-                    }
-
-            # 3. Native Edge-TTS Soft Companion / Urdu Voice (Swara or Uzma)
+            # 2. Native Edge-TTS Soft Companion / Urdu Voice (Swara or Uzma) with 2.5s fast timeout
             try:
                 import edge_tts
                 edge_voice = os.environ.get("STONIC_URDU_EDGE_VOICE") or preset.get("edge", "hi-IN-SwaraNeural")
@@ -539,21 +514,13 @@ class TTSEngine:
                     edge_pitch = swara_prosody["pitch"]
 
                     # For Swara, speak clean Roman Urdu text with natural warmth
-                    spoken_text = cls.clean_text_for_speech(text if text else (speech_text or ""))
+                    spoken_text = clean_prompt
                     accent_desc = "Soft Companion (Sweet Expressive Natural)"
                 else:
                     edge_rate = prosody["edge_rate"]
                     edge_pitch = prosody["edge_pitch"]
-                    # Priority 1: Use authentic LLM-generated speech_text if present
-                    if speech_text:
-                        spoken_text = speech_text
-                        if not any('\u0600' <= c <= '\u06FF' for c in spoken_text):
-                            spoken_text = cls.to_urdu_script(spoken_text)
-                    else:
-                        # Priority 2: Fallback transliteration of Roman Urdu text
-                        spoken_text = cls.to_urdu_script(text)
-
-                    # Priority 3: Apply exact phonetic lexicon replacements (names, tech words)
+                    # Convert exact approved text to Urdu script
+                    spoken_text = cls.to_urdu_script(clean_prompt)
                     spoken_text = cls.apply_phonetic_lexicon(spoken_text)
                     accent_desc = "Pakistani Urdu (Authentic)"
 
@@ -564,9 +531,12 @@ class TTSEngine:
                     pitch=edge_pitch
                 )
                 buffer = io.BytesIO()
-                async for chunk in communicate.stream():
-                    if chunk["type"] == "audio":
-                        buffer.write(chunk["data"])
+                async def _fetch_edge():
+                    async for chunk in communicate.stream():
+                        if chunk["type"] == "audio":
+                            buffer.write(chunk["data"])
+
+                await asyncio.wait_for(_fetch_edge(), timeout=2.5)
                 audio_bytes = buffer.getvalue()
                 if audio_bytes:
                     return {
@@ -667,9 +637,12 @@ class TTSEngine:
                 pitch=prosody["edge_pitch"]
             )
             buffer = io.BytesIO()
-            async for chunk in communicate.stream():
-                if chunk["type"] == "audio":
-                    buffer.write(chunk["data"])
+            async def _fetch_edge_en():
+                async for chunk in communicate.stream():
+                    if chunk["type"] == "audio":
+                        buffer.write(chunk["data"])
+
+            await asyncio.wait_for(_fetch_edge_en(), timeout=2.5)
             audio_bytes = buffer.getvalue()
             if audio_bytes:
                 return {
@@ -708,6 +681,8 @@ class TTSEngine:
 
     @classmethod
     async def _call_elevenlabs(cls, text: str, voice_id: str, api_key: str, emotion: str = "calm") -> Optional[str]:
+        if getattr(cls, "_elevenlabs_disabled", False):
+            return None
         try:
             url = f"https://api.elevenlabs.io/v1/text-to-speech/{voice_id}"
             headers = {
@@ -743,9 +718,10 @@ class TTSEngine:
                 res = await client.post(url, json=payload, headers=headers)
                 if res.status_code == 200:
                     return base64.b64encode(res.content).decode('utf-8')
-                elif res.status_code == 402:
+                elif res.status_code in (401, 402):
                     cls._failed_voice_ids.add(voice_id)
-                    print(f"ElevenLabs notice: Voice '{voice_id}' requires paid plan (402). Cached as unavailable.")
+                    cls._elevenlabs_disabled = True
+                    print(f"ElevenLabs notice: API returned {res.status_code}. Disabling ElevenLabs for this session.")
                 else:
                     print(f"ElevenLabs TTS returned status {res.status_code} for voice {voice_id}: {res.text[:150]}")
         except Exception as e:
@@ -777,6 +753,8 @@ class TTSEngine:
     async def _call_gemini_live_tts(cls, text: str, api_key: str, voice_name: str = "Kore", emotion: str = "calm", is_urdu: bool = True) -> Optional[str]:
         """Calls Google Gemini Live Native Audio API via google-genai SDK to generate high-fidelity companion audio."""
         if not text or not text.strip() or not api_key:
+            return None
+        if getattr(cls, "_gemini_live_disabled", False):
             return None
         try:
             from google import genai
@@ -867,7 +845,7 @@ class TTSEngine:
                             break
 
             word_count = len(text.split())
-            stream_timeout = min(16.0, max(8.0, word_count * 0.4 + 6.0))
+            stream_timeout = min(3.5, max(1.8, word_count * 0.1 + 1.5))
             await asyncio.wait_for(_connect_and_stream(), timeout=stream_timeout)
 
             if chunks:
@@ -881,5 +859,6 @@ class TTSEngine:
                 return base64.b64encode(wav_bytes).decode('utf-8')
         except Exception as e:
             err_msg = str(e) or type(e).__name__
-            print(f"Gemini Live TTS attempt notice (falling back): {err_msg}")
+            cls._gemini_live_disabled = True
+            print(f"Gemini Live TTS disabled due to notice ({err_msg}). Falling back to next available provider.")
         return None

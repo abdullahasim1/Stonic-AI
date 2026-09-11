@@ -413,11 +413,7 @@ async def websocket_endpoint(websocket: WebSocket, client_id: str):
         print(f"Client {client_id} disconnected")
 
 async def handle_agent_command(command: str, websocket: WebSocket, target_agent: Optional[str] = None, audio_telemetry: Optional[dict] = None):
-    """Process command with real-time token streaming and instant response + background TTS."""
-    _early_tts_task = None
-    _early_tts_text = ""
-    _early_tts_started = False
-
+    """Process command with real-time token streaming and instant response + synchronized background TTS."""
     async for chunk in agent.stream_command(command, target_agent=target_agent, audio_telemetry=audio_telemetry):
         chunk_type = chunk.get("type")
         if chunk_type == "start":
@@ -435,66 +431,39 @@ async def handle_agent_command(command: str, websocket: WebSocket, target_agent:
             }, websocket)
         elif chunk_type == "token":
             delta = chunk.get("delta", "")
-            _early_tts_text += delta
-            # EARLY TTS: Start TTS as soon as we have ~8 words (first sentence fragment)
-            if not _early_tts_started and len(_early_tts_text.split()) >= 8:
-                _early_tts_started = True
-                _early_tts_task = asyncio.create_task(_generate_and_send_audio(
-                    _early_tts_text.strip(), None, chunk.get("agent", "STONIC"),
-                    "calm", websocket
-                ))
             await manager.send_personal_message({
                 "type": "stream_token",
                 "delta": delta
             }, websocket)
         elif chunk_type == "done":
             reply_text = chunk.get("reply", "")
-            speech_text = chunk.get("speech_text")
+            speech_text = chunk.get("speech_text") or reply_text
             agent_name = chunk.get("agent", "STONIC")
             emotion_data = chunk.get("emotion")
             emotion_str = emotion_data.get("emotion", "calm") if isinstance(emotion_data, dict) else (emotion_data or "calm")
 
-            # Don't cancel early TTS — let it play. Only send full audio if early TTS didn't start.
-            if not _early_tts_started:
-                # INSTANT: Send text response immediately (no TTS wait)
-                await manager.send_personal_message({
-                    "type": "command_response",
-                    "command": command,
-                    "response": reply_text,
-                    "speech_text": speech_text,
-                    "audio_base64": None,
-                    "mime_type": "audio/mpeg",
-                    "agent": agent_name,
-                    "delegated_agent": chunk.get("delegated_agent"),
-                    "tool": chunk.get("tool"),
-                    "duration": chunk.get("duration", 0),
-                    "emotion": chunk.get("emotion"),
-                    "execution": agent.latest_execution,
-                    "audio_pending": bool(reply_text)
-                }, websocket)
+            # INSTANT: Send text response immediately to UI (0ms delay)
+            await manager.send_personal_message({
+                "type": "command_response",
+                "command": command,
+                "response": reply_text,
+                "speech_text": speech_text,
+                "audio_base64": None,
+                "mime_type": "audio/mpeg",
+                "agent": agent_name,
+                "delegated_agent": chunk.get("delegated_agent"),
+                "tool": chunk.get("tool"),
+                "duration": chunk.get("duration", 0),
+                "emotion": chunk.get("emotion"),
+                "execution": agent.latest_execution,
+                "audio_pending": bool(reply_text)
+            }, websocket)
 
-                # BACKGROUND: Generate TTS audio with full text and send when ready
-                if reply_text:
-                    asyncio.create_task(_generate_and_send_audio(
-                        reply_text, speech_text, agent_name, emotion_str, websocket
-                    ))
-            else:
-                # Early TTS already playing — just send text response (no audio delay)
-                await manager.send_personal_message({
-                    "type": "command_response",
-                    "command": command,
-                    "response": reply_text,
-                    "speech_text": speech_text,
-                    "audio_base64": None,
-                    "mime_type": "audio/mpeg",
-                    "agent": agent_name,
-                    "delegated_agent": chunk.get("delegated_agent"),
-                    "tool": chunk.get("tool"),
-                    "duration": chunk.get("duration", 0),
-                    "emotion": chunk.get("emotion"),
-                    "execution": agent.latest_execution,
-                    "audio_pending": False
-                }, websocket)
+            # BACKGROUND: Generate full matching TTS audio and dispatch
+            if reply_text:
+                asyncio.create_task(_generate_and_send_audio(
+                    reply_text, speech_text, agent_name, emotion_str, websocket
+                ))
 
 async def _generate_and_send_audio(reply_text: str, speech_text: Optional[str], agent_name: str, emotion_str: str, websocket: WebSocket):
     """Generate TTS audio in background and send audio_chunk when ready."""
@@ -522,6 +491,14 @@ async def _generate_and_send_audio(reply_text: str, speech_text: Optional[str], 
                 "mime_type": tts_res.get("mime_type", "audio/mpeg"),
                 "agent": agent_name,
                 "emotion": emotion_str
+            }, websocket)
+        else:
+            await manager.send_personal_message({
+                "type": "audio_fallback",
+                "text": reply_text,
+                "agent": agent_name,
+                "emotion": emotion_str,
+                "speech_params": tts_res.get("speech_params") if tts_res else None
             }, websocket)
     except Exception as tts_err:
         print(f"[Background TTS Notice]: {tts_err}")
@@ -4231,6 +4208,12 @@ async def api_whatsapp_simple_start():
 @app.post("/api/whatsapp-simple/stop")
 async def api_whatsapp_simple_stop():
     result = await whatsapp_simple.stop()
+    return JSONResponse(content=result)
+
+@app.post("/api/whatsapp-simple/reset")
+async def api_whatsapp_simple_reset():
+    """Clear session and restart fresh to generate new QR code."""
+    result = await whatsapp_simple.reset()
     return JSONResponse(content=result)
 
 @app.post("/api/whatsapp-simple/send")

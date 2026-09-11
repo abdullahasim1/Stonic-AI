@@ -79,14 +79,28 @@ class AgentOrchestrator:
         """Call Gemini with function declarations (fallback path)."""
         if not self._gemini_key:
             return None
+
+        def _sanitize_gemini_schema(schema: Any) -> Any:
+            if not isinstance(schema, dict):
+                return schema
+            s = dict(schema)
+            if s.get("type") == "array" and "items" not in s:
+                s["items"] = {"type": "string"}
+            if "properties" in s and isinstance(s["properties"], dict):
+                s["properties"] = {k: _sanitize_gemini_schema(v) for k, v in s["properties"].items()}
+            if "items" in s and isinstance(s["items"], dict):
+                s["items"] = _sanitize_gemini_schema(s["items"])
+            return s
+
         # Convert OpenAI-style tools → Gemini function_declarations
         declarations = []
         for t in tools:
             fn = t.get("function", {})
+            params = _sanitize_gemini_schema(fn.get("parameters", {}))
             declarations.append({
                 "name": fn.get("name"),
                 "description": fn.get("description"),
-                "parameters": fn.get("parameters", {}),
+                "parameters": params,
             })
 
         # Convert messages → Gemini contents
@@ -146,7 +160,10 @@ class AgentOrchestrator:
                 # Normalize Gemini response → OpenAI-ish structure
                 return self._normalize_gemini(data)
         except Exception as e:
-            print(f"[Orchestrator] Gemini tool call failed: {e}")
+            err_text = ""
+            if hasattr(e, "response") and e.response is not None:
+                err_text = f" Response: {e.response.text[:300]}"
+            print(f"[Orchestrator] Gemini tool call failed: {e}{err_text}")
             return None
 
     def _normalize_gemini(self, data: Dict[str, Any]) -> Dict[str, Any]:
