@@ -1,27 +1,26 @@
 """
 WhatsApp Simple Integration — Node.js bridge
 Uses whatsapp-web.js for QR-based connection (like WhatsApp Web)
+Async I/O — no blocking select calls.
 """
 import os
 import json
 import asyncio
-import subprocess
-import select
 from typing import Optional, Dict, List
 from pathlib import Path
 
 
 class WhatsAppSimpleBridge:
-    """Bridge to whatsapp-web.js Node.js process."""
+    """Bridge to whatsapp-web.js Node.js process using asyncio subprocess."""
 
     def __init__(self):
-        self.process = None
+        self.process: Optional[asyncio.subprocess.Process] = None
         self.connected = False
         self.qr = None
         self.contacts = []
         self._js_file = Path(__file__).parent / "whatsapp_simple.js"
         self._auth_dir = Path(__file__).parent.parent / ".wwebjs_auth"
-        self._callbacks = {}
+        self._reader_task: Optional[asyncio.Task] = None
 
     @property
     def is_configured(self) -> bool:
@@ -39,27 +38,26 @@ class WhatsAppSimpleBridge:
 
     async def start(self) -> Dict:
         """Start the WhatsApp Web.js process."""
-        if self.process and self.process.poll() is None:
+        if self.process and self.process.returncode is None:
             return {"success": True, "message": "Already running"}
 
         try:
-            self.process = subprocess.Popen(
-                ["node", str(self._js_file)],
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                stdin=subprocess.PIPE,
+            env = {**os.environ, "NODE_PATH": str(Path(__file__).parent.parent / "node_modules")}
+            self.process = await asyncio.create_subprocess_exec(
+                "node", str(self._js_file),
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE,
+                stdin=asyncio.subprocess.PIPE,
                 cwd=str(Path(__file__).parent.parent),
-                env={**os.environ, "NODE_PATH": str(Path(__file__).parent.parent / "node_modules")},
-                bufsize=1
+                env=env
             )
 
-            # Start reading output in background
-            asyncio.create_task(self._read_output())
+            self._reader_task = asyncio.create_task(self._read_output())
 
-            await asyncio.sleep(2)
+            await asyncio.sleep(3)
 
-            if self.process.poll() is not None:
-                stderr = self.process.stderr.read().decode()
+            if self.process.returncode is not None:
+                stderr = (await self.process.stderr.read()).decode()
                 return {"success": False, "error": f"Process died: {stderr[:300]}"}
 
             return {"success": True, "message": "WhatsApp Web started — scan QR code"}
@@ -67,45 +65,57 @@ class WhatsAppSimpleBridge:
             return {"success": False, "error": str(e)}
 
     async def _read_output(self):
-        """Read JSON output from Node.js process."""
-        while self.process and self.process.poll() is None:
-            try:
-                ready = select.select([self.process.stdout], [], [], 1)
-                if ready[0]:
-                    line = self.process.stdout.readline()
-                    if not line:
-                        break
-                    try:
-                        msg = json.loads(line.decode().strip())
-                        msg_type = msg.get("type")
-                        if msg_type == "qr":
-                            self.qr = msg.get("data")
-                        elif msg_type == "ready":
-                            self.connected = True
-                            self.qr = None
-                        elif msg_type == "disconnected":
-                            self.connected = False
-                        elif msg_type == "result":
-                            # Store result for callbacks
-                            pass
-                    except json.JSONDecodeError:
+        """Read JSON lines from Node.js process stdout."""
+        try:
+            while self.process and self.process.returncode is None:
+                line = await self.process.stdout.readline()
+                if not line:
+                    break
+                try:
+                    msg = json.loads(line.decode().strip())
+                    msg_type = msg.get("type")
+                    if msg_type == "qr":
+                        self.qr = msg.get("data")
+                    elif msg_type == "ready":
+                        self.connected = True
+                        self.qr = None
+                    elif msg_type == "disconnected":
+                        self.connected = False
+                    elif msg_type == "authenticated":
                         pass
-            except Exception:
-                break
+                    elif msg_type == "error":
+                        pass
+                except json.JSONDecodeError:
+                    pass
+        except asyncio.CancelledError:
+            pass
+        except Exception:
+            pass
 
     async def stop(self) -> Dict:
         """Stop the WhatsApp process."""
         if self.process:
             try:
-                self.process.stdin.write(json.dumps({"action": "stop"}) + "\n")
-                self.process.stdin.flush()
+                self.process.stdin.write(json.dumps({"action": "stop"}).encode() + b"\n")
+                await self.process.stdin.drain()
                 await asyncio.sleep(1)
-            except:
+            except Exception:
                 pass
-            self.process.terminate()
+            try:
+                if self.process.returncode is None:
+                    self.process.terminate()
+                    await asyncio.wait_for(self.process.wait(), timeout=5)
+            except (asyncio.TimeoutError, ProcessLookupError):
+                try:
+                    self.process.kill()
+                except ProcessLookupError:
+                    pass
             self.process = None
             self.connected = False
             self.qr = None
+            if self._reader_task:
+                self._reader_task.cancel()
+                self._reader_task = None
             return {"success": True, "message": "WhatsApp stopped"}
         return {"success": True, "message": "Not running"}
 
@@ -124,26 +134,22 @@ class WhatsAppSimpleBridge:
         return result.get("chats", [])
 
     async def _send_action(self, cmd: Dict) -> Dict:
-        """Send action to Node.js process via stdin."""
-        if not self.process or self.process.poll() is not None:
+        """Send action to Node.js process via stdin and wait for result line."""
+        if not self.process or self.process.returncode is not None:
             return {"success": False, "error": "WhatsApp not running"}
 
         try:
-            self.process.stdin.write(json.dumps(cmd) + "\n")
-            self.process.stdin.flush()
+            self.process.stdin.write(json.dumps(cmd).encode() + b"\n")
+            await self.process.stdin.drain()
 
-            # Wait for response
-            for _ in range(50):  # 5 seconds max
-                ready = select.select([self.process.stdout], [], [], 0.1)
-                if ready[0]:
-                    line = self.process.stdout.readline().decode().strip()
-                    if line:
-                        try:
-                            msg = json.loads(line)
-                            if msg.get("type") == "result":
-                                return msg.get("data", {})
-                        except:
-                            pass
+            try:
+                line = await asyncio.wait_for(self.process.stdout.readline(), timeout=10)
+                if line:
+                    msg = json.loads(line.decode().strip())
+                    if msg.get("type") == "result":
+                        return msg.get("data", {})
+            except asyncio.TimeoutError:
+                pass
             return {"success": False, "error": "Response timeout"}
         except Exception as e:
             return {"success": False, "error": str(e)}
