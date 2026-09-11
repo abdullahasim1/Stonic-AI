@@ -403,6 +403,18 @@ async def websocket_endpoint(websocket: WebSocket, client_id: str):
                             "circuits": agent.circuits
                         })
 
+                elif message.get("type") == "sync_circuits":
+                    await manager.send_personal_message({
+                        "type": "circuits_updated",
+                        "circuits": agent.circuits
+                    }, websocket)
+
+                elif message.get("type") == "whiteboard_draw":
+                    await manager.broadcast({
+                        "type": "whiteboard_draw",
+                        "data": message.get("data")
+                    })
+
             except asyncio.TimeoutError:
                 continue
             except json.JSONDecodeError:
@@ -621,6 +633,28 @@ async def api_terminate_process(payload: dict = Body(...)):
     target = payload.get("target")
     res = agent.system_tools['terminate_process'](target)
     return res
+
+@app.get("/api/processes")
+async def api_list_processes():
+    """List running system processes."""
+    try:
+        import psutil
+        procs = []
+        for p in psutil.process_iter(['pid', 'name', 'cpu_percent', 'memory_percent']):
+            try:
+                info = p.info
+                procs.append({
+                    'pid': info['pid'],
+                    'name': info['name'],
+                    'cpu': round(info['cpu_percent'] or 0, 1),
+                    'memory': round(info['memory_percent'] or 0, 1),
+                })
+            except (psutil.NoSuchProcess, psutil.AccessDenied):
+                continue
+        procs.sort(key=lambda x: x['cpu'], reverse=True)
+        return {"success": True, "processes": procs[:50]}
+    except Exception as e:
+        return {"success": False, "error": str(e)}
 
 # =========================================================
 # PROFESSIONAL ENTERPRISE API SUITE
@@ -3476,6 +3510,15 @@ async def api_phone_notifications():
 @app.post("/api/phone/sms")
 async def api_phone_sms(payload: dict = Body(...)):
     return JSONResponse(content=await phone_integration.send_sms(payload["number"], payload["message"]))
+
+@app.get("/api/phone/sms/history")
+async def api_phone_sms_history(limit: int = 20):
+    """Get SMS history from phone."""
+    try:
+        result = await phone_integration.get_sms(limit=limit)
+        return JSONResponse(content={"success": True, "messages": result.get("messages", []) if isinstance(result, dict) else []})
+    except Exception as e:
+        return JSONResponse(content={"success": False, "error": str(e)})
 
 @app.post("/api/phone/call")
 async def api_phone_call(payload: dict = Body(...)):

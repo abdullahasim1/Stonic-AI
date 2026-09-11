@@ -89,11 +89,11 @@ async function getCallLog(limit = 10) {
 }
 
 async function sendSMS(number, message) {
-  return api("/api/phone/sms/send", "POST", { number, message });
+  return api("/api/phone/sms", "POST", { number, message });
 }
 
 async function getSMS(limit = 10) {
-  return api(`/api/phone/sms?limit=${limit}`);
+  return api(`/api/phone/sms/history?limit=${limit}`);
 }
 
 async function getBatteryStatus() {
@@ -208,7 +208,7 @@ async function getTaskStats() {
 // ==========================================
 
 async function addNotification(title, message, category = "info") {
-  return api("/api/notifications/add", "POST", { title, message, category });
+  return api("/api/notifications", "POST", { title, message, category });
 }
 
 async function getNotifications(unreadOnly = false) {
