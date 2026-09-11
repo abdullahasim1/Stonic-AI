@@ -699,7 +699,10 @@ class RiskTierConfig:
 class WakeWordConfig:
     """Wake word + always-listening voice pipeline configuration."""
 
-    ENABLED: bool = get_env("WAKE_WORD_ENABLED", True, bool)
+    # DISABLED by default — browser SpeechRecognition (mic button) is the
+    # primary voice pipeline; local Vosk+Whisper engine holds the system mic
+    # and conflicts with browser mic access.
+    ENABLED: bool = get_env("WAKE_WORD_ENABLED", False, bool)
     WAKE_WORDS: List[str] = field(default_factory=lambda: get_env_list(
         "WAKE_WORDS", "hey stonic,stonic,suno,jarvis"
     ))

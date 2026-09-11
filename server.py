@@ -306,14 +306,6 @@ async def lifespan(app: FastAPI):
     except Exception as wa_boot_err:
         print(f" [WhatsApp Auto-Boot Warning]: {wa_boot_err}")
 
-    # Auto-start voice command engine (always-listening wake word)
-    if VOICECMD_ENABLED:
-        try:
-            asyncio.create_task(_auto_start_voice())
-            print(" [Voice] Auto-starting wake-word engine ('Hey Stonic' / 'Suno')...")
-        except Exception as vc_boot_err:
-            print(f" [Voice Auto-Boot Warning]: {vc_boot_err}")
-
     print(" Stonic/Jarvis Living Core, Proactive Sentry, Mobile Bridge, Passive Ingestor & ChronoDaemon Online!")
     yield
     chrono_daemon.stop()
@@ -2524,13 +2516,6 @@ async def _start_voice_engine():
     result = voice_command_engine.start(on_voice_command)
     return result
 
-
-async def _auto_start_voice():
-    """Auto-boot helper called from lifespan startup."""
-    try:
-        await _start_voice_engine()
-    except Exception as e:
-        print(f" [Voice Auto-Start Warning]: {e}")
 
 @app.post("/api/voice-command/stop")
 async def api_voice_command_stop():
