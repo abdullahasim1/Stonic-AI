@@ -508,7 +508,7 @@ class NewsAPI:
             return {"success": False, "error": str(e)}
 
     def get_news_by_region(self, country_code: str, max_results: int = 8) -> Dict:
-        """Get news for a specific region/country."""
+        """Get news for a specific region/country (NewsAPI with Tavily fallback)."""
         try:
             response = httpx.get(
                 f"{self.base_url}/top-headlines",
@@ -529,9 +529,42 @@ class NewsAPI:
                     "published": article.get("publishedAt", ""),
                     "image": article.get("urlToImage", "")
                 })
-            return {"success": True, "articles": articles, "count": len(articles), "region": country_code}
-        except Exception as e:
-            return {"success": False, "error": str(e)}
+            if articles:
+                return {"success": True, "articles": articles, "count": len(articles), "region": country_code}
+        except Exception:
+            pass
+
+        # Tavily fallback (when NewsAPI is rate-limited or down)
+        tavily_key = os.getenv("TAVILY_API_KEY", "")
+        if tavily_key:
+            try:
+                response = httpx.post(
+                    "https://api.tavily.com/search",
+                    json={
+                        "api_key": tavily_key,
+                        "query": f"top news headlines {country_code}",
+                        "max_results": max_results,
+                        "topic": "news",
+                    },
+                    timeout=15,
+                )
+                data = response.json()
+                articles = []
+                for r in data.get("results", []):
+                    articles.append({
+                        "title": r.get("title", ""),
+                        "description": (r.get("content", "") or "")[:200],
+                        "url": r.get("url", ""),
+                        "source": r.get("domain", ""),
+                        "published": r.get("published_date", ""),
+                        "image": "",
+                    })
+                if articles:
+                    return {"success": True, "articles": articles, "count": len(articles), "region": country_code}
+            except Exception:
+                pass
+
+        return {"success": False, "error": "No news sources available"}
 
     def get_world_news(self) -> Dict:
         """Get world news from multiple regions for globe display."""

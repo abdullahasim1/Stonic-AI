@@ -824,12 +824,16 @@ export async function speakVoice(
       : typeof onEnd === "string"
         ? onEnd
         : null;
-  const sync =
+  const syncCandidate =
     syncController ||
     (onEnd && typeof onEnd.revealWordByWord === "function" ? onEnd : null) ||
     (emotion && typeof emotion.revealWordByWord === "function"
       ? emotion
       : null);
+  const sync =
+    syncCandidate && typeof syncCandidate.revealAll === "function"
+      ? syncCandidate
+      : null;
 
   if (!text) {
     if (sync) sync.revealAll();
@@ -1254,7 +1258,6 @@ export async function startAiWithGreeting(customGreeting = null) {
   speakVoice(
     greeting,
     "STONIC",
-    null,
     () => {
       // When she finishes speaking, activate microphone so user can speak back
       if (isDuplexConversationActive) {
