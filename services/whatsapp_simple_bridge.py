@@ -22,6 +22,7 @@ class WhatsAppSimpleBridge:
         self.contacts: List[Dict] = []
         self._contacts_cache: List[Dict] = []
         self._last_sender: Optional[Dict] = None
+        self._last_error: Optional[str] = None
         self._message_callbacks: List[Callable] = []
         self._js_file = Path(__file__).parent / "whatsapp_simple.js"
         self._auth_dir = Path(__file__).parent.parent / ".wwebjs_auth"
@@ -52,12 +53,51 @@ class WhatsAppSimpleBridge:
         """Get info about the most recent incoming message sender."""
         return self._last_sender
 
+    async def ensure_connected(self, timeout: float = 20.0) -> bool:
+        """Ensure WhatsApp Web process is running and connected, auto-starting if auth exists."""
+        if self.connected:
+            return True
+        if not self._auth_dir.exists():
+            return False
+        if not self.process or self.process.returncode is not None:
+            await self.start()
+        for _ in range(int(timeout * 2)):
+            if self.connected:
+                return True
+            await asyncio.sleep(0.5)
+        return self.connected
+
+    async def reset(self) -> Dict:
+        """Completely reset session to allow fresh QR scan."""
+        await self.stop()
+        try:
+            import shutil
+            if self._auth_dir.exists():
+                shutil.rmtree(self._auth_dir, ignore_errors=True)
+        except Exception as e:
+            print(f"[WhatsApp Reset Warning]: {e}")
+        return await self.start()
+
     async def start(self) -> Dict:
         """Start the WhatsApp Web.js process."""
         if self.process and self.process.returncode is None:
             return {"success": True, "message": "Already running"}
 
+        # Clean up any orphaned chrome processes or locks from previous runs
+        try:
+            import subprocess
+            subprocess.run(["pkill", "-9", "-f", "chrome.*wwebjs"], check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            lock_file = self._auth_dir / "session" / "SingletonLock"
+            if lock_file.exists() or lock_file.is_symlink():
+                lock_file.unlink(missing_ok=True)
+            socket_file = self._auth_dir / "session" / "SingletonSocket"
+            if socket_file.exists() or socket_file.is_symlink():
+                socket_file.unlink(missing_ok=True)
+        except Exception:
+            pass
+
         self._result_queue = asyncio.Queue()
+        self._last_error = None
 
         try:
             env = {**os.environ, "NODE_PATH": str(Path(__file__).parent.parent / "node_modules")}
@@ -67,7 +107,8 @@ class WhatsAppSimpleBridge:
                 stderr=asyncio.subprocess.PIPE,
                 stdin=asyncio.subprocess.PIPE,
                 cwd=str(Path(__file__).parent.parent),
-                env=env
+                env=env,
+                limit=10 * 1024 * 1024
             )
 
             self._reader_task = asyncio.create_task(self._read_output())
@@ -76,7 +117,8 @@ class WhatsAppSimpleBridge:
 
             if self.process.returncode is not None:
                 stderr = (await self.process.stderr.read()).decode()
-                return {"success": False, "error": f"Process died: {stderr[:300]}"}
+                err_msg = self._last_error or stderr.strip() or "Process died on startup"
+                return {"success": False, "error": err_msg}
 
             return {"success": True, "message": "WhatsApp Web started — scan QR code"}
         except Exception as e:
@@ -94,6 +136,8 @@ class WhatsAppSimpleBridge:
                     msg_type = msg.get("type")
                     if msg_type == "qr":
                         self.qr = msg.get("data")
+                    elif msg_type == "error":
+                        self._last_error = msg.get("data")
                     elif msg_type == "ready":
                         self.connected = True
                         self.qr = None
@@ -165,34 +209,103 @@ class WhatsAppSimpleBridge:
         return contacts
 
     async def get_chats(self) -> List[Dict]:
-        """Get recent chats."""
+        """Get recent chats and cache them."""
         result = await self._send_action({"action": "get_chats"})
-        return result.get("chats", [])
+        chats = result.get("chats", [])
+        if chats:
+            self._chats_cache = chats
+        return chats
 
-    async def find_contact(self, query: str) -> Optional[Dict]:
-        """Search contacts by name, pushname, or phone number."""
-        if not query:
-            return None
+    @staticmethod
+    def _normalize(text: str) -> str:
+        """Strip emojis, symbols, and extra whitespace for fuzzy matching."""
+        if not text:
+            return ""
+        return re.sub(r"[^\w\s]", "", text).lower().strip()
 
-        clean_q = query.strip().lower()
+    async def get_all_people(self) -> List[Dict]:
+        """Return combined list of active chats and contacts."""
         if not self._contacts_cache:
             await self.get_contacts()
+        if not getattr(self, "_chats_cache", None):
+            await self.get_chats()
 
-        # 1. Exact match on name or number
-        for c in self._contacts_cache:
+        combined = []
+        seen_ids = set()
+
+        # Prioritize active chats (people the user actually talks to)
+        for c in (getattr(self, "_chats_cache", None) or []):
+            cid = c.get("id")
+            if cid and cid not in seen_ids and not c.get("isGroup"):
+                seen_ids.add(cid)
+                combined.append(c)
+
+        for c in (self._contacts_cache or []):
+            cid = c.get("id")
+            if cid and cid not in seen_ids:
+                seen_ids.add(cid)
+                combined.append(c)
+
+        return combined
+
+    async def search_contacts(self, query: str, limit: int = 20) -> List[Dict]:
+        """Search contacts and chats matching query."""
+        if not query:
+            return await self.get_frequent_contacts(limit)
+
+        clean_q = query.strip().lower()
+        norm_q = self._normalize(query)
+        all_people = await self.get_all_people()
+
+        matches = []
+        for c in all_people:
             name = (c.get("name") or "").lower()
             push = (c.get("pushname") or "").lower()
             num = (c.get("number") or "")
-            if clean_q == name or clean_q == push or clean_q == num:
-                return c
+            norm_name = self._normalize(name)
+            norm_push = self._normalize(push)
 
-        # 2. Substring match on name
-        for c in self._contacts_cache:
-            name = (c.get("name") or "").lower()
-            push = (c.get("pushname") or "").lower()
-            if clean_q in name or clean_q in push:
-                return c
+            score = 0
+            if clean_q == name or norm_q == norm_name or clean_q == num:
+                score = 100
+            elif clean_q in name or norm_q in norm_name or (push and norm_q in norm_push):
+                score = 50
+            elif clean_q in num:
+                score = 40
 
+            if score > 0:
+                matches.append((score, c))
+
+        matches.sort(key=lambda x: x[0], reverse=True)
+        return [m[1] for m in matches[:limit]]
+
+    async def get_frequent_contacts(self, limit: int = 20) -> List[Dict]:
+        """Get top recent non-group contacts from chats."""
+        chats = await self.get_chats()
+        recent = [c for c in chats if not c.get("isGroup") and c.get("name")]
+        if len(recent) >= limit:
+            return recent[:limit]
+
+        # Fill with cached contacts
+        if not self._contacts_cache:
+            await self.get_contacts()
+        seen = {c.get("id") for c in recent}
+        for c in (self._contacts_cache or []):
+            if c.get("id") not in seen and (c.get("name") or c.get("pushname")):
+                recent.append(c)
+                seen.add(c.get("id"))
+                if len(recent) >= limit:
+                    break
+        return recent
+
+    async def find_contact(self, query: str) -> Optional[Dict]:
+        """Search contacts and chats by name, pushname, or phone number with fuzzy matching."""
+        if not query:
+            return None
+
+        results = await self.search_contacts(query, limit=1)
+        if results:
+            return results[0]
         return None
 
     async def send_to_contact_or_number(self, target: str, message: str) -> Dict:
@@ -209,7 +322,7 @@ class WhatsAppSimpleBridge:
         if is_direct_number:
             return await self.send_message(digits_only, message)
 
-        # It's a contact name -> search in contacts
+        # It's a contact name -> search in contacts & chats
         contact = await self.find_contact(target_clean)
         if contact:
             chat_id = contact.get("id") or contact.get("number")

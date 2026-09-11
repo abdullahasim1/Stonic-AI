@@ -1390,10 +1390,11 @@ TOOLS AVAILABLE (use when he asks for real actions):
 5. unlock_phone (pin?) -> Wake + unlock phone
 6. send_whatsapp (target, message) -> Send WhatsApp message to a contact name (e.g. "Ali", "Mama") or phone number
 7. reply_whatsapp (message) -> Reply to the most recent incoming WhatsApp message
-8. run_shell (command) -> Execute shell commands
-9. web_search (query) -> Live internet search
-10. store_fact (key, value) -> Save a permanent fact
-11. recall_fact (query) -> Search memory
+8. get_whatsapp_contacts (query?) -> Search or list WhatsApp contacts/chats to find names, phone numbers, or recent chats
+9. run_shell (command) -> Execute shell commands
+10. web_search (query) -> Live internet search
+11. store_fact (key, value) -> Save a permanent fact
+12. recall_fact (query) -> Search memory
 {plugin_tool_desc}
 
 ────────────────────────────────────────
@@ -1810,7 +1811,7 @@ Return JSON with two keys:
 
             return {
                 "response": final_response,
-                "speech_text": speech_text,
+                "speech_text": final_response,
                 "agent": target_agent,
                 "tool": tool_name,
                 "duration": round(duration, 2),
@@ -2084,7 +2085,7 @@ Return JSON with two keys:
                 # 1. Primary: WhatsApp Web (QR session)
                 try:
                     from services.whatsapp_simple_bridge import whatsapp_simple
-                    if whatsapp_simple.connected:
+                    if await whatsapp_simple.ensure_connected():
                         wa_res = await whatsapp_simple.send_to_contact_or_number(phone, msg)
                         if wa_res.get("success"):
                             recipient = wa_res.get("recipient_name") or phone
@@ -2115,6 +2116,9 @@ Return JSON with two keys:
 
                 try:
                     from services.whatsapp_simple_bridge import whatsapp_simple
+                    if not await whatsapp_simple.ensure_connected():
+                        return "WhatsApp Web connect nahi hai. Kripya Settings se QR code scan kar ke connect karein.", "# WhatsApp Web offline"
+
                     last_sender = whatsapp_simple.get_last_sender()
                     if not last_sender:
                         return "Koi recent incoming WhatsApp message nahi mila jise reply kiya ja sake.", "# No recent sender"
@@ -2132,6 +2136,36 @@ Return JSON with two keys:
                         return result, code
                 except Exception as wa_err:
                     return f"WhatsApp reply error: {wa_err}", f"# Error: {wa_err}"
+
+            elif tool_name in ["get_whatsapp_contacts", "whatsapp_contacts", "list_contacts", "search_contacts"]:
+                query = params.get("query") or params.get("search") or params.get("name") or params.get("target", "")
+                try:
+                    from services.whatsapp_simple_bridge import whatsapp_simple
+                    if not await whatsapp_simple.ensure_connected():
+                        return "WhatsApp Web connect nahi hai. Kripya Settings se QR code scan kar ke connect karein.", "# WhatsApp Web offline"
+
+                    if query:
+                        people = await whatsapp_simple.search_contacts(query, limit=10)
+                    else:
+                        people = await whatsapp_simple.get_frequent_contacts(limit=10)
+
+                    if not people:
+                        result = f"'{query}' ke mutabiq koi WhatsApp contact ya chat nahi mila." if query else "Koi WhatsApp contacts nahi milay."
+                        code = f"# No matches for: {query}"
+                        return result, code
+
+                    items = []
+                    for p in people:
+                        name = p.get("name") or p.get("pushname") or "Unknown"
+                        num = p.get("number") or ""
+                        tag = " (Group)" if p.get("isGroup") else ""
+                        items.append(f"• {name}{tag} - {num}")
+
+                    result = ("WhatsApp Contacts:\n" if not query else f"'{query}' ke mutabiq WhatsApp contacts:\n") + "\n".join(items)
+                    code = f"# WhatsApp contacts query: {query}\npeople = await whatsapp_simple.search_contacts('{query}')"
+                    return result, code
+                except Exception as c_err:
+                    return f"Contacts access karne mein error aaya: {c_err}", f"# Error: {c_err}"
 
             elif tool_name == "run_shell":
                 cmd = params.get("command", "")
@@ -2582,7 +2616,7 @@ Return JSON with two keys:
         yield {
             "type": "done",
             "reply": final_response,
-            "speech_text": speech_text,
+            "speech_text": final_response,
             "agent": target_agent,
             "delegated_agent": delegated_agent,
             "tool": tool_name,

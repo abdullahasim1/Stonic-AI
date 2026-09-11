@@ -138,55 +138,89 @@ async function handleCommand(cmd) {
   } else if (action === "get_contacts") {
     try {
       let contacts = [];
-      try {
-        const rawContacts = await client.getContacts();
-        if (rawContacts && rawContacts.length > 0) {
-          contacts = rawContacts.map((c) => ({
-            id: c.id?._serialized || c.id,
-            name: c.name || c.pushname || "",
-            number: c.number || (c.id?.user || ""),
-            isMyContact: c.isMyContact,
-          })).filter(c => c.name || c.number);
+      if (client.pupPage) {
+        try {
+          contacts = await client.pupPage.evaluate(() => {
+            try {
+              const collections = window.require("WAWebCollections");
+              const raw = collections.Contact.getModelsArray();
+              return raw
+                .filter((c) => !c.isGroup && (c.name || c.pushname || c.formattedName))
+                .slice(0, 3000)
+                .map((c) => ({
+                  id: c.id?._serialized || c.id?.user || "",
+                  name: c.name || c.pushname || c.formattedName || c.shortName || "",
+                  pushname: c.pushname || "",
+                  number: c.id?.user || (c.number || "").replace(/[^\d]/g, ""),
+                  isMyContact: Boolean(c.isMyContact),
+                }))
+                .filter((c) => c.name || c.number);
+            } catch (_) {
+              return [];
+            }
+          });
+        } catch (e) {
+          console.error("Direct evaluate contacts error:", e.message);
         }
-      } catch (e) {
-        console.error("getContacts error:", e.message);
       }
 
       // Fallback: Extract contacts from active chats
-      if (contacts.length === 0) {
+      if (!contacts || contacts.length === 0) {
         try {
-          const chats = await client.getChats();
-          contacts = (chats || []).map((c) => ({
-            id: c.id?._serialized || c.id,
-            name: c.name || (c.id?.user || ""),
-            number: (c.id?.user || "").replace(/[^\d]/g, ""),
-            isMyContact: !c.isGroup,
-          })).filter(c => c.name || c.number);
+          if (client.pupPage) {
+            contacts = await client.pupPage.evaluate(() => {
+              try {
+                const collections = window.require("WAWebCollections");
+                const raw = collections.Chat.getModelsArray();
+                return raw
+                  .map((c) => ({
+                    id: c.id?._serialized || c.id?.user || "",
+                    name: c.formattedTitle || c.name || (c.contact && (c.contact.name || c.contact.pushname)) || "",
+                    number: (c.id?.user || "").replace(/[^\d]/g, ""),
+                    isMyContact: !c.isGroup,
+                  }))
+                  .filter((c) => c.name || c.number);
+              } catch (_) {
+                return [];
+              }
+            });
+          }
         } catch (e) {
-          console.error("getChats fallback error:", e.message);
+          console.error("Chats fallback contacts error:", e.message);
         }
       }
 
       console.log(
-        JSON.stringify({ type: "result", data: { contacts: contacts } }),
+        JSON.stringify({ type: "result", data: { contacts: contacts || [] } }),
       );
     } catch (e) {
       console.log(JSON.stringify({ type: "result", data: { contacts: [] } }));
     }
   } else if (action === "get_chats") {
     try {
-      let chats = await client.getChats();
-      if (!chats || chats.length === 0) {
-        await new Promise(r => setTimeout(r, 1500));
-        chats = await client.getChats();
+      let chats = [];
+      if (client.pupPage) {
+        try {
+          chats = await client.pupPage.evaluate(() => {
+            try {
+              const collections = window.require("WAWebCollections");
+              const raw = collections.Chat.getModelsArray();
+              return raw.map((c) => ({
+                id: c.id?._serialized || c.id?.user || "",
+                name: c.formattedTitle || c.name || (c.contact && (c.contact.name || c.contact.pushname)) || "",
+                number: (c.id?.user || "").replace(/[^\d]/g, ""),
+                isGroup: Boolean(c.isGroup),
+                unreadCount: c.unreadCount || 0,
+              })).filter((c) => c.name || c.id);
+            } catch (_) {
+              return [];
+            }
+          });
+        } catch (e) {
+          console.error("Direct evaluate chats error:", e.message);
+        }
       }
-      const result = (chats || []).map((c) => ({
-        id: c.id?._serialized || c.id,
-        name: c.name || (c.id?.user || ""),
-        isGroup: c.isGroup,
-        unreadCount: c.unreadCount || 0,
-      }));
-      console.log(JSON.stringify({ type: "result", data: { chats: result } }));
+      console.log(JSON.stringify({ type: "result", data: { chats: chats || [] } }));
     } catch (e) {
       console.log(JSON.stringify({ type: "result", data: { chats: [] } }));
     }
