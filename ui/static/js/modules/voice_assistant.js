@@ -824,12 +824,16 @@ export async function speakVoice(
       : typeof onEnd === "string"
         ? onEnd
         : null;
-  const sync =
+  const syncCandidate =
     syncController ||
     (onEnd && typeof onEnd.revealWordByWord === "function" ? onEnd : null) ||
     (emotion && typeof emotion.revealWordByWord === "function"
       ? emotion
       : null);
+  const sync =
+    syncCandidate && typeof syncCandidate.revealAll === "function"
+      ? syncCandidate
+      : null;
 
   if (!text) {
     if (sync) sync.revealAll();
@@ -1046,11 +1050,12 @@ export function fallbackBrowserTTS(
   // Persona pitch and rate defaults
   if (agentKey === "STONIC") {
     // Dynamic emotion modulation for Stonic
-    const normEmo = (
-      emotion ||
+    const rawEmo =
+      (typeof emotion === "string" && emotion) ||
+      (emotion && typeof emotion.emotion === "string" && emotion.emotion) ||
       state.currentEmotion?.emotion ||
-      "Calm"
-    ).toUpperCase();
+      "Calm";
+    const normEmo = String(rawEmo).toUpperCase();
     if (normEmo === "HAPPY") {
       utterance.pitch = 1.2;
       utterance.rate = 1.06;
@@ -1254,7 +1259,6 @@ export async function startAiWithGreeting(customGreeting = null) {
   speakVoice(
     greeting,
     "STONIC",
-    null,
     () => {
       // When she finishes speaking, activate microphone so user can speak back
       if (isDuplexConversationActive) {

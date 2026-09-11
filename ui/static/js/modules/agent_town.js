@@ -945,15 +945,26 @@ export function initAgentHoverTooltip() {
     if (dist < 25) {
       // Hover threshold
       hoveredAgentKey = agentKey;
-      const status = sub_agent_statuses[agentKey] || "Idle";
-      const task = agent.current_task || agent.speech || status;
+      const raw = sub_agent_statuses[agentKey];
+      const status =
+        typeof raw === "string"
+          ? raw
+          : (raw && typeof raw.status === "string" && raw.status) ||
+            agent.status ||
+            "Idle";
+      const task =
+        (raw && raw.current_task) ||
+        agent.current_task ||
+        agent.speech ||
+        "Idle";
+      const statusClass = String(status).toLowerCase();
       tooltip.style.left = `${event.clientX + 12}px`;
       tooltip.style.top = `${event.clientY + 12}px`;
       tooltip.style.display = "block";
       tooltip.innerHTML = `
         <strong>${agent.name}</strong><br>
         <small>${agent.role}</small><br>
-        <span class="status-${status.toLowerCase()}">${status}</span><br>
+        <span class="status-${statusClass}">${status}</span><br>
         <small>${task}</small>
       `;
     } else {
