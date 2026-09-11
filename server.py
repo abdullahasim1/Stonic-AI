@@ -31,6 +31,7 @@ from services.notification_relay import notification_relay
 from services.camera_service import camera_service
 from services.screen_capture import screen_capture
 from services.whatsapp_service import whatsapp
+from services.whatsapp_simple_bridge import whatsapp_simple
 from services.reminder_service import reminder_service
 from services.desktop_automation import desktop
 from services.browser_automation import browser
@@ -189,6 +190,60 @@ async def broadcast_memory_learned(fact: dict):
 
 cognitive_learner.on_memory_learned(broadcast_memory_learned)
 
+async def handle_whatsapp_incoming(data: dict):
+    """Handle incoming WhatsApp message: broadcast to UI and speak with Stonic voice."""
+    sender_name = data.get("sender_name") or "Someone"
+    body = data.get("body") or ""
+    from_id = data.get("from") or ""
+    is_group = data.get("is_group", False)
+    group_name = data.get("group_name", "")
+
+    if not body:
+        return
+
+    # Text to speak aloud in companion voice
+    if is_group:
+        spoken_text = f"WhatsApp group {group_name} mein {sender_name} ka message aaya hai: {body}"
+    else:
+        user_name = memory_db.get_fact("user_name") or "Commander"
+        spoken_text = f"{user_name}, aapko {sender_name} ka WhatsApp message aaya hai: {body}"
+
+    # Save to memory_db so Stonic has context for replies
+    try:
+        memory_db.save_message("user", f"[WhatsApp from {sender_name}]: {body}", agent="STONIC")
+    except Exception:
+        pass
+
+    # Synthesize Stonic companion voice for the alert
+    audio_base64 = None
+    mime_type = "audio/mpeg"
+    try:
+        tts_res = await TTSEngine.synthesize(spoken_text, voice="stonic", emotion="caring")
+        if tts_res and tts_res.get("audio_base64"):
+            audio_base64 = tts_res.get("audio_base64")
+            mime_type = tts_res.get("mime_type", "audio/mpeg")
+    except Exception as tts_err:
+        print(f"[WhatsApp TTS Alert Notice]: {tts_err}")
+
+    # Broadcast to frontend
+    try:
+        await manager.broadcast({
+            "type": "whatsapp_incoming",
+            "sender": sender_name,
+            "from": from_id,
+            "body": body,
+            "is_group": is_group,
+            "group_name": group_name,
+            "timestamp": data.get("timestamp"),
+            "speech_text": spoken_text,
+            "audio_base64": audio_base64,
+            "mime_type": mime_type,
+        })
+    except Exception as bc_err:
+        print(f"[WhatsApp Broadcast Error]: {bc_err}")
+
+whatsapp_simple.on_message(handle_whatsapp_incoming)
+
 async def sentry_worker():
     """Autonomous proactive sentry running in the background."""
     await asyncio.sleep(12)
@@ -240,6 +295,15 @@ async def lifespan(app: FastAPI):
         hs.rebuild_index()
     except Exception as e:
         print(f"Vector search rebuild warning: {e}")
+
+    # Auto-start WhatsApp Web if session exists
+    try:
+        auth_dir = Path(__file__).parent / ".wwebjs_auth"
+        if auth_dir.exists():
+            asyncio.create_task(whatsapp_simple.start())
+            print(" [WhatsApp] Auto-resuming saved WhatsApp Web session in background...")
+    except Exception as wa_boot_err:
+        print(f" [WhatsApp Auto-Boot Warning]: {wa_boot_err}")
 
     print(" Stonic/Jarvis Living Core, Proactive Sentry, Mobile Bridge, Passive Ingestor & ChronoDaemon Online!")
     yield
@@ -3788,7 +3852,6 @@ from services.facebook_integration import facebook
 from services.youtube_integration import youtube
 from services.vercel_integration import vercel
 from services.linkedin_integration import linkedin
-from services.whatsapp_simple_bridge import whatsapp_simple
 
 # ── WhatsApp ──
 @app.get("/api/whatsapp-full/status")

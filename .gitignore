@@ -65,3 +65,4 @@ models/
 # ChronoDaemon DB backups
 data/backups/
 .wwebjs_auth/
+.wwebjs_cache/
