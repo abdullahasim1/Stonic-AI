@@ -1,7 +1,7 @@
 """
 WhatsApp Simple Integration — Node.js bridge
 Uses whatsapp-web.js for QR-based connection (like WhatsApp Web)
-Async I/O — no blocking select calls.
+Async I/O — result-based communication via asyncio.Queue.
 """
 import os
 import json
@@ -21,6 +21,7 @@ class WhatsAppSimpleBridge:
         self._js_file = Path(__file__).parent / "whatsapp_simple.js"
         self._auth_dir = Path(__file__).parent.parent / ".wwebjs_auth"
         self._reader_task: Optional[asyncio.Task] = None
+        self._result_queue: asyncio.Queue = asyncio.Queue()
 
     @property
     def is_configured(self) -> bool:
@@ -40,6 +41,8 @@ class WhatsAppSimpleBridge:
         """Start the WhatsApp Web.js process."""
         if self.process and self.process.returncode is None:
             return {"success": True, "message": "Already running"}
+
+        self._result_queue = asyncio.Queue()
 
         try:
             env = {**os.environ, "NODE_PATH": str(Path(__file__).parent.parent / "node_modules")}
@@ -65,7 +68,7 @@ class WhatsAppSimpleBridge:
             return {"success": False, "error": str(e)}
 
     async def _read_output(self):
-        """Read JSON lines from Node.js process stdout."""
+        """Read JSON lines from Node.js stdout. Route results to queue, events to state."""
         try:
             while self.process and self.process.returncode is None:
                 line = await self.process.stdout.readline()
@@ -81,10 +84,8 @@ class WhatsAppSimpleBridge:
                         self.qr = None
                     elif msg_type == "disconnected":
                         self.connected = False
-                    elif msg_type == "authenticated":
-                        pass
-                    elif msg_type == "error":
-                        pass
+                    elif msg_type == "result":
+                        await self._result_queue.put(msg.get("data", {}))
                 except json.JSONDecodeError:
                     pass
         except asyncio.CancelledError:
@@ -134,7 +135,7 @@ class WhatsAppSimpleBridge:
         return result.get("chats", [])
 
     async def _send_action(self, cmd: Dict) -> Dict:
-        """Send action to Node.js process via stdin and wait for result line."""
+        """Send action to Node.js and wait for result from queue."""
         if not self.process or self.process.returncode is not None:
             return {"success": False, "error": "WhatsApp not running"}
 
@@ -142,14 +143,9 @@ class WhatsAppSimpleBridge:
             self.process.stdin.write(json.dumps(cmd).encode() + b"\n")
             await self.process.stdin.drain()
 
-            try:
-                line = await asyncio.wait_for(self.process.stdout.readline(), timeout=10)
-                if line:
-                    msg = json.loads(line.decode().strip())
-                    if msg.get("type") == "result":
-                        return msg.get("data", {})
-            except asyncio.TimeoutError:
-                pass
+            result = await asyncio.wait_for(self._result_queue.get(), timeout=15)
+            return result
+        except asyncio.TimeoutError:
             return {"success": False, "error": "Response timeout"}
         except Exception as e:
             return {"success": False, "error": str(e)}
