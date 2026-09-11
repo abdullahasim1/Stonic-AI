@@ -1301,6 +1301,12 @@
             <button class="comm-tab" data-tab="sms">
               <i class="fas fa-sms"></i> SMS Gateway
             </button>
+            <button class="comm-tab" data-tab="instagram">
+              <i class="fab fa-instagram"></i> Instagram
+            </button>
+            <button class="comm-tab" data-tab="facebook">
+              <i class="fab fa-facebook"></i> Facebook
+            </button>
             <button class="comm-tab" data-tab="email">
               <i class="fas fa-envelope"></i> Quick Email
             </button>
@@ -1383,6 +1389,76 @@
                 <i class="fas fa-inbox"></i> Read Inbox
               </button>
             </div>
+          </div>
+
+          <!-- Instagram Tab (personal account, browser-based) -->
+          <div class="comm-tab-pane hidden" id="pane-instagram">
+            <div style="text-align:center; margin-bottom:12px;">
+              <i class="fab fa-instagram" style="font-size:32px; color:#E4405F;"></i>
+              <h4 style="margin:8px 0 4px;">Instagram (Personal)</h4>
+              <p style="font-size:11px; color:var(--text-dim);">No API key — browser login once, session persists</p>
+            </div>
+            <div style="display:flex; gap:8px; margin-bottom:8px;">
+              <button class="modal-submit-btn" id="btn-ig-login" style="flex:1; background:#E4405F;">
+                <i class="fas fa-sign-in-alt"></i> Open Browser Login
+              </button>
+              <button class="modal-pill-btn" id="btn-ig-status" style="flex:1;">
+                <i class="fas fa-check-circle"></i> Check Status
+              </button>
+            </div>
+            <div id="ig-status" style="margin-bottom:10px; font-size:11px; text-align:center; color:var(--text-dim);"></div>
+            <hr style="border-color:var(--border-color); margin:12px 0;">
+            <div class="form-group">
+              <label>Instagram Username (DM target):</label>
+              <input type="text" id="comm-ig-target" class="modal-input" placeholder="username (without @)" />
+            </div>
+            <div class="form-group">
+              <label>Message:</label>
+              <textarea id="comm-ig-msg" class="modal-input modal-textarea" rows="3" placeholder="Instagram DM text..."></textarea>
+            </div>
+            <button class="modal-submit-btn" id="btn-send-ig-dm">
+              <i class="fab fa-instagram"></i> Send Instagram DM
+            </button>
+            <div class="flex-gap-8" style="margin-top:8px;">
+              <button class="modal-pill-btn flex-1" id="btn-ig-notifs"><i class="fas fa-bell"></i> Notifications</button>
+              <button class="modal-pill-btn flex-1" id="btn-ig-feed"><i class="fas fa-newspaper"></i> Feed</button>
+            </div>
+            <div id="ig-results" style="margin-top:10px; max-height:220px; overflow-y:auto; font-size:11px;"></div>
+          </div>
+
+          <!-- Facebook Tab (personal account, browser-based) -->
+          <div class="comm-tab-pane hidden" id="pane-facebook">
+            <div style="text-align:center; margin-bottom:12px;">
+              <i class="fab fa-facebook" style="font-size:32px; color:#1877F2;"></i>
+              <h4 style="margin:8px 0 4px;">Facebook (Personal)</h4>
+              <p style="font-size:11px; color:var(--text-dim);">No API key — browser login once, session persists</p>
+            </div>
+            <div style="display:flex; gap:8px; margin-bottom:8px;">
+              <button class="modal-submit-btn" id="btn-fb-login" style="flex:1; background:#1877F2;">
+                <i class="fas fa-sign-in-alt"></i> Open Browser Login
+              </button>
+              <button class="modal-pill-btn" id="btn-fb-status" style="flex:1;">
+                <i class="fas fa-check-circle"></i> Check Status
+              </button>
+            </div>
+            <div id="fb-status" style="margin-bottom:10px; font-size:11px; text-align:center; color:var(--text-dim);"></div>
+            <hr style="border-color:var(--border-color); margin:12px 0;">
+            <div class="form-group">
+              <label>Profile URL or Username (DM target):</label>
+              <input type="text" id="comm-fb-target" class="modal-input" placeholder="https://facebook.com/username or username" />
+            </div>
+            <div class="form-group">
+              <label>Message:</label>
+              <textarea id="comm-fb-msg" class="modal-input modal-textarea" rows="3" placeholder="Messenger text..."></textarea>
+            </div>
+            <button class="modal-submit-btn" id="btn-send-fb-dm">
+              <i class="fab fa-facebook-messenger"></i> Send Facebook Message
+            </button>
+            <div class="flex-gap-8" style="margin-top:8px;">
+              <button class="modal-pill-btn flex-1" id="btn-fb-notifs"><i class="fas fa-bell"></i> Notifications</button>
+              <button class="modal-pill-btn flex-1" id="btn-fb-feed"><i class="fas fa-newspaper"></i> Feed</button>
+            </div>
+            <div id="fb-results" style="margin-top:10px; max-height:220px; overflow-y:auto; font-size:11px;"></div>
           </div>
 
           <!-- Quick Email Tab -->

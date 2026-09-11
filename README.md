@@ -42,9 +42,9 @@ Say **"Hey Stonic"** or **"Suno"** anywhere near the mic and she wakes up, liste
 | **WhatsApp** | QR Scan | Send, receive, contacts, chats |
 | **GitHub** | Token | Repos, issues, PRs, commits, actions |
 | **Notion** | Token | Pages, databases, blocks, search |
-| **Instagram** | Access Token | Profile, media, stories, insights, comments, DMs |
-| **Facebook** | Access Token | Pages, posts, insights, comments, messages |
-| **YouTube** | API Key | Search, videos, channels, playlists, comments |
+| **Instagram** | Browser Login (No API) | Personal account — DMs, notifications, feed |
+| **Facebook** | Browser Login (No API) | Personal account — messages, notifications, feed |
+| **YouTube** | Browser (No API) | Search, play, pause, next, prev, volume, mute, fullscreen |
 | **LinkedIn** | Access Token | Profile, posts, comments, likes, company pages |
 | **Vercel** | Token | Projects, deployments, create deploy |
 | **Home Assistant** | URL + Token | Entities, lights, switches, climate, automations |
@@ -138,32 +138,27 @@ Dashboard "Send" Button
 | `notion_query_database` | Query a database |
 | `notion_create_database` | Create new database |
 
-#### Instagram (6 tools)
+#### Instagram (3 tools — personal account, browser-based)
 | Tool | Description |
 |------|-------------|
-| `instagram_get_profile` | Get user profile info |
-| `instagram_list_media` | List user media posts |
-| `instagram_get_stories` | Get active stories |
-| `instagram_get_insights` | Get post insights |
-| `instagram_get_comments` | Get post comments |
-| `instagram_send_dm` | Send direct message |
+| `instagram_dm` | Send DM to a username |
+| `instagram_notifications` | Get notifications |
+| `instagram_feed` | Get feed posts |
 
-#### Facebook (5 tools)
+#### Facebook (3 tools — personal account, browser-based)
 | Tool | Description |
 |------|-------------|
-| `facebook_get_pages` | List managed pages |
-| `facebook_create_post` | Create page post |
-| `facebook_get_posts` | List page posts |
-| `facebook_get_insights` | Get page insights |
-| `facebook_reply_comment` | Reply to a comment |
+| `facebook_dm` | Send message (profile URL or username) |
+| `facebook_notifications` | Get notifications |
+| `facebook_feed` | Get feed posts |
 
-#### YouTube (4 tools)
+#### YouTube (4 tools — browser-based, includes playback control)
 | Tool | Description |
 |------|-------------|
-| `youtube_search` | Search videos |
-| `youtube_get_video` | Get video details |
-| `youtube_list_channels` | List channels |
-| `youtube_get_comments` | Get video comments |
+| `youtube_play` | Search and play first result |
+| `youtube_search` | Search — return top results (no play) |
+| `youtube_player_control` | play/pause/toggle/next/previous/volume/mute/fullscreen |
+| `youtube_now_playing` | What's currently playing |
 
 #### LinkedIn (5 tools)
 | Tool | Description |
@@ -367,8 +362,7 @@ Stonic AI/
 │   ├── whatsapp_integration.py      # WhatsApp Business API
 │   ├── github_integration.py        # GitHub API
 │   ├── notion_integration.py        # Notion API
-│   ├── instagram_integration.py     # Instagram Graph API
-│   ├── facebook_integration.py      # Facebook Graph API
+│   ├── social_simple_bridge.py      # ★ Instagram/Facebook/YouTube browser bridge (async)
 │   ├── youtube_integration.py       # YouTube Data API v3
 │   ├── linkedin_integration.py      # LinkedIn API
 │   ├── vercel_integration.py        # Vercel API
@@ -377,6 +371,7 @@ Stonic AI/
 │   │
 │   │── NODE.JS
 │   ├── whatsapp_simple.js           # ★ whatsapp-web.js client (QR auth, send, receive)
+│   ├── social_simple.js             # ★ Instagram/Facebook/YouTube browser automation (puppeteer)
 │   │
 │   │── TIER 1-5 SERVICES
 │   ├── goal_engine.py, context_memory.py, pattern_engine.py
@@ -448,9 +443,6 @@ GROQ_API_KEY=...               # Function calling (gpt-oss-120b)
 ```env
 GITHUB_TOKEN=...               # GitHub API
 NOTION_TOKEN=...               # Notion API
-YOUTUBE_API_KEY=...            # YouTube Data API
-INSTAGRAM_ACCESS_TOKEN=...     # Instagram Graph API
-FACEBOOK_ACCESS_TOKEN=...      # Facebook Graph API
 LINKEDIN_ACCESS_TOKEN=...      # LinkedIn API
 VERCEL_TOKEN=...               # Vercel deployments
 HOME_ASSISTANT_URL=...         # Home Assistant

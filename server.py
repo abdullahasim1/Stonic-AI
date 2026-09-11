@@ -3013,13 +3013,13 @@ async def api_browser_tabs():
 @app.post("/api/youtube/search")
 async def api_youtube_search(payload: dict = Body(...)):
     query = payload.get("query", "")
-    result = youtube_control.search_and_play(query)
+    result = await social_simple.yt_search(query)
     return JSONResponse(content=result)
 
 @app.post("/api/youtube/channel")
 async def api_youtube_channel(payload: dict = Body(...)):
     channel = payload.get("channel", "")
-    result = youtube_control.open_channel(channel)
+    result = await social_simple.yt_play(channel)
     return JSONResponse(content=result)
 
 # ==========================================
@@ -3739,9 +3739,7 @@ from services.notion_integration import notion_integration
 from services.github_integration import github
 from services.home_assistant_integration import home_assistant
 from services.google_sheets_integration import google_sheets
-from services.instagram_integration import instagram
-from services.facebook_integration import facebook
-from services.youtube_integration import youtube
+from services.social_simple_bridge import social_simple
 from services.vercel_integration import vercel
 from services.linkedin_integration import linkedin
 
@@ -3930,114 +3928,81 @@ async def api_sheets_create(payload: dict = Body(...)):
     result = await google_sheets.create_spreadsheet(payload["title"])
     return JSONResponse(content=result)
 
-# ── Instagram ──
+# ── Instagram & Facebook (personal accounts via browser — no API keys) ──
 @app.get("/api/instagram/status")
 async def api_instagram_status():
-    return JSONResponse(content=instagram.get_status())
+    return JSONResponse(content=await social_simple.status("instagram"))
 
-@app.get("/api/instagram/profile")
-async def api_instagram_profile():
-    result = await instagram.get_profile()
-    return JSONResponse(content=result)
+@app.post("/api/instagram/login")
+async def api_instagram_login():
+    """Open visible browser for one-time manual login. Session persists."""
+    return JSONResponse(content=await social_simple.login("instagram"))
 
-@app.get("/api/instagram/media")
-async def api_instagram_media(limit: int = 10, type: str = ""):
-    result = await instagram.get_media(limit, type)
-    return JSONResponse(content=result)
+@app.post("/api/instagram/stop")
+async def api_instagram_stop():
+    return JSONResponse(content=await social_simple.stop_platform("instagram"))
 
-@app.get("/api/instagram/stories")
-async def api_instagram_stories():
-    result = await instagram.get_stories()
-    return JSONResponse(content=result)
+@app.get("/api/instagram/notifications")
+async def api_instagram_notifications():
+    return JSONResponse(content=await social_simple.notifications("instagram"))
 
-@app.get("/api/instagram/insights")
-async def api_instagram_insights(media_id: str = None):
-    result = await instagram.get_insights(media_id)
-    return JSONResponse(content=result)
+@app.get("/api/instagram/feed")
+async def api_instagram_feed():
+    return JSONResponse(content=await social_simple.feed("instagram"))
 
-@app.get("/api/instagram/comments/{media_id}")
-async def api_instagram_comments(media_id: str):
-    result = await instagram.get_comments(media_id)
-    return JSONResponse(content=result)
+@app.post("/api/instagram/dm")
+async def api_instagram_dm(payload: dict = Body(...)):
+    return JSONResponse(content=await social_simple.dm("instagram", payload["target"], payload["message"]))
 
-@app.post("/api/instagram/comment/reply")
-async def api_instagram_reply(payload: dict = Body(...)):
-    result = await instagram.reply_comment(payload["comment_id"], payload["message"])
-    return JSONResponse(content=result)
-
-@app.get("/api/instagram/conversations")
-async def api_instagram_conversations(limit: int = 10):
-    result = await instagram.get_conversations(limit)
-    return JSONResponse(content=result)
-
-# ── Facebook ──
 @app.get("/api/facebook/status")
 async def api_facebook_status():
-    return JSONResponse(content=facebook.get_status())
+    return JSONResponse(content=await social_simple.status("facebook"))
 
-@app.get("/api/facebook/page")
-async def api_facebook_page():
-    result = await facebook.get_page_info()
-    return JSONResponse(content=result)
+@app.post("/api/facebook/login")
+async def api_facebook_login():
+    """Open visible browser for one-time manual login. Session persists."""
+    return JSONResponse(content=await social_simple.login("facebook"))
 
-@app.get("/api/facebook/posts")
-async def api_facebook_posts(limit: int = 10):
-    result = await facebook.get_posts(limit)
-    return JSONResponse(content=result)
+@app.post("/api/facebook/stop")
+async def api_facebook_stop():
+    return JSONResponse(content=await social_simple.stop_platform("facebook"))
 
-@app.get("/api/facebook/insights/{post_id}")
-async def api_facebook_insights(post_id: str):
-    result = await facebook.get_post_insights(post_id)
-    return JSONResponse(content=result)
+@app.get("/api/facebook/notifications")
+async def api_facebook_notifications():
+    return JSONResponse(content=await social_simple.notifications("facebook"))
 
-@app.get("/api/facebook/comments/{post_id}")
-async def api_facebook_comments(post_id: str, limit: int = 20):
-    result = await facebook.get_comments(post_id, limit)
-    return JSONResponse(content=result)
+@app.get("/api/facebook/feed")
+async def api_facebook_feed():
+    return JSONResponse(content=await social_simple.feed("facebook"))
 
-@app.post("/api/facebook/comment/reply")
-async def api_facebook_reply(payload: dict = Body(...)):
-    result = await facebook.reply_comment(payload["comment_id"], payload["message"])
-    return JSONResponse(content=result)
+@app.post("/api/facebook/dm")
+async def api_facebook_dm(payload: dict = Body(...)):
+    return JSONResponse(content=await social_simple.dm("facebook", payload["target"], payload["message"]))
 
-@app.get("/api/facebook/conversations")
-async def api_facebook_conversations(limit: int = 10):
-    result = await facebook.get_conversations(limit)
-    return JSONResponse(content=result)
 
-@app.post("/api/facebook/message")
-async def api_facebook_message(payload: dict = Body(...)):
-    result = await facebook.send_message(payload["recipient_id"], payload["message"])
-    return JSONResponse(content=result)
-
-# ── YouTube ──
+# ── YouTube (browser-based — no API key) ──
 @app.get("/api/youtube/status")
 async def api_youtube_status():
-    return JSONResponse(content=youtube.get_status())
+    return JSONResponse(content=await social_simple.status("youtube"))
 
 @app.get("/api/youtube/search")
-async def api_youtube_search(q: str, limit: int = 10):
-    result = await youtube.search(q, limit)
+async def api_youtube_search(q: str):
+    result = await social_simple.yt_search(q)
     return JSONResponse(content=result)
 
-@app.get("/api/youtube/video/{video_id}")
-async def api_youtube_video(video_id: str):
-    result = await youtube.get_video(video_id)
+@app.get("/api/youtube/now-playing")
+async def api_youtube_now_playing():
+    result = await social_simple.yt_now_playing()
     return JSONResponse(content=result)
 
-@app.get("/api/youtube/channel/{channel_id}")
-async def api_youtube_channel(channel_id: str):
-    result = await youtube.get_channel(channel_id)
+@app.post("/api/youtube/play")
+async def api_youtube_play(payload: dict = Body(...)):
+    result = await social_simple.yt_play(payload.get("query", ""))
     return JSONResponse(content=result)
 
-@app.get("/api/youtube/playlist/{playlist_id}")
-async def api_youtube_playlist(playlist_id: str, limit: int = 10):
-    result = await youtube.get_playlist_items(playlist_id, limit)
-    return JSONResponse(content=result)
-
-@app.get("/api/youtube/comments/{video_id}")
-async def api_youtube_comments(video_id: str, limit: int = 20):
-    result = await youtube.get_comments(video_id, limit)
+@app.post("/api/youtube/control")
+async def api_youtube_control(payload: dict = Body(...)):
+    result = await social_simple.yt_control(payload.get("control", ""))
     return JSONResponse(content=result)
 
 # ── Vercel ──
