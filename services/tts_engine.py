@@ -826,29 +826,36 @@ class TTSEngine:
                     except Exception:
                         _session = None  # session died, reconnect
 
-                # Create new session
-                async with client.aio.live.connect(model=model, config=config) as session:
-                    _session = session
-                    if not hasattr(cls, "_gemini_live_sessions"):
-                        cls._gemini_live_sessions = {}
-                    cls._gemini_live_sessions[_session_key] = session
-                    await session.send_client_content(
-                        turns={"role": "user", "parts": [{"text": text.strip()[:settings_text_limit]}]},
-                        turn_complete=True
-                    )
-                    async for resp in session.receive():
-                        if resp.server_content and resp.server_content.model_turn:
-                            for part in resp.server_content.model_turn.parts:
-                                if part.inline_data and part.inline_data.data:
-                                    chunks.extend(part.inline_data.data)
-                        if resp.server_content and resp.server_content.turn_complete:
-                            break
+                # Create new persistent session — connect() is an @asynccontextmanager,
+                # so manually enter it WITHOUT closing (keeps session alive for reuse)
+                _cm = client.aio.live.connect(model=model, config=config)
+                session = await _cm.__aenter__()
+                _session = session
+                if not hasattr(cls, "_gemini_live_sessions"):
+                    cls._gemini_live_sessions = {}
+                cls._gemini_live_sessions[_session_key] = session
+                await session.send_client_content(
+                    turns={"role": "user", "parts": [{"text": text.strip()[:settings_text_limit]}]},
+                    turn_complete=True
+                )
+                async for resp in session.receive():
+                    if resp.server_content and resp.server_content.model_turn:
+                        for part in resp.server_content.model_turn.parts:
+                            if part.inline_data and part.inline_data.data:
+                                chunks.extend(part.inline_data.data)
+                    if resp.server_content and resp.server_content.turn_complete:
+                        break
 
             word_count = len(text.split())
-            stream_timeout = min(3.5, max(1.8, word_count * 0.1 + 1.5))
+            # Live audio streams in real-time pace (~2-3 words/sec spoken).
+            # Cold start adds session setup (~3-4s). Budget generously —
+            # timeouts here kill the session and force slow reconnects.
+            cold_start = _session is None
+            stream_timeout = (15.0 if cold_start else max(10.0, word_count * 0.5 + 6.0))
             await asyncio.wait_for(_connect_and_stream(), timeout=stream_timeout)
 
             if chunks:
+                cls._gemini_consecutive_failures = 0
                 buf = io.BytesIO()
                 with wave.open(buf, "wb") as wf:
                     wf.setnchannels(1)
@@ -859,6 +866,17 @@ class TTSEngine:
                 return base64.b64encode(wav_bytes).decode('utf-8')
         except Exception as e:
             err_msg = str(e) or type(e).__name__
-            cls._gemini_live_disabled = True
-            print(f"Gemini Live TTS disabled due to notice ({err_msg}). Falling back to next available provider.")
+            # Temporary timeouts should NOT permanently disable Gemini —
+            # only disable on auth/quota errors (invalid API key, 429, permission)
+            err_lower = err_msg.lower()
+            permanent = any(k in err_lower for k in ("401", "403", "api key", "api_key", "unauthenticated", "quota project"))
+            consecutive = getattr(cls, "_gemini_consecutive_failures", 0) + 1
+            cls._gemini_consecutive_failures = consecutive
+            if permanent or consecutive >= 5:
+                cls._gemini_live_disabled = True
+                print(f"Gemini Live TTS disabled due to notice ({err_msg}). Falling back to next available provider.")
+            else:
+                print(f"Gemini Live TTS retryable notice ({err_msg}). Will retry next call.")
+                # Invalidate possibly-dead cached sessions
+                cls._gemini_live_sessions = {}
         return None

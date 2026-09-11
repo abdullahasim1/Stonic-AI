@@ -1050,11 +1050,12 @@ export function fallbackBrowserTTS(
   // Persona pitch and rate defaults
   if (agentKey === "STONIC") {
     // Dynamic emotion modulation for Stonic
-    const normEmo = (
-      emotion ||
+    const rawEmo =
+      (typeof emotion === "string" && emotion) ||
+      (emotion && typeof emotion.emotion === "string" && emotion.emotion) ||
       state.currentEmotion?.emotion ||
-      "Calm"
-    ).toUpperCase();
+      "Calm";
+    const normEmo = String(rawEmo).toUpperCase();
     if (normEmo === "HAPPY") {
       utterance.pitch = 1.2;
       utterance.rate = 1.06;
