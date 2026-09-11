@@ -36,6 +36,25 @@ export function initCommunicationHub(onSendCommand) {
   const whatsappStop = document.getElementById("btn-whatsapp-stop");
   const whatsappQR = document.getElementById("whatsapp-qr-container");
   const whatsappStatus = document.getElementById("whatsapp-status");
+  let whatsappPollTimer = null;
+
+  async function checkWhatsAppStatus() {
+    try {
+      const res = await fetch("/api/whatsapp-simple/status");
+      const data = await res.json();
+      if (data.connected) {
+        whatsappStatus.textContent = "✅ WhatsApp Connected!";
+        whatsappQR.innerHTML = '<span style="color:#25D366; font-size:14px;">✅ Connected — chatting ready!</span>';
+        whatsappStart.disabled = true;
+        whatsappStop.disabled = false;
+        loadWhatsAppContacts();
+        return true;
+      }
+      return false;
+    } catch (e) {
+      return false;
+    }
+  }
 
   if (whatsappStart) {
     whatsappStart.addEventListener("click", async () => {
@@ -45,8 +64,7 @@ export function initCommunicationHub(onSendCommand) {
         const res = await fetch("/api/whatsapp-simple/start", { method: "POST" });
         const data = await res.json();
         if (data.success) {
-          whatsappStatus.textContent = "✅ " + data.message;
-          // Poll for QR code
+          whatsappStatus.textContent = "⏳ Waiting for QR code...";
           pollWhatsAppQR();
         } else {
           whatsappStatus.textContent = "❌ " + data.error;
@@ -61,6 +79,7 @@ export function initCommunicationHub(onSendCommand) {
 
   if (whatsappStop) {
     whatsappStop.addEventListener("click", async () => {
+      if (whatsappPollTimer) { clearTimeout(whatsappPollTimer); whatsappPollTimer = null; }
       await fetch("/api/whatsapp-simple/stop", { method: "POST" });
       whatsappStatus.textContent = "WhatsApp stopped";
       whatsappQR.innerHTML = '<span style="color:var(--text-dim); font-size:12px;">Click "Start" to generate QR code</span>';
@@ -70,20 +89,29 @@ export function initCommunicationHub(onSendCommand) {
   }
 
   async function pollWhatsAppQR() {
-    const maxAttempts = 30;
-    for (let i = 0; i < maxAttempts; i++) {
+    let qrShown = false;
+    let elapsed = 0;
+    const maxWait = 180;
+
+    async function tick() {
+      if (elapsed >= maxWait) {
+        whatsappStatus.textContent = "⏰ Timeout — click Start again";
+        whatsappStart.disabled = false;
+        return;
+      }
+      elapsed += 2;
       try {
         const statusRes = await fetch("/api/whatsapp-simple/status");
         const statusData = await statusRes.json();
         if (statusData.connected) {
           whatsappStatus.textContent = "✅ WhatsApp Connected!";
-          whatsappQR.innerHTML = '<span style="color:#25D366; font-size:14px;">✅ Connected</span>';
+          whatsappQR.innerHTML = '<span style="color:#25D366; font-size:14px;">✅ Connected — chatting ready!</span>';
           whatsappStart.disabled = true;
           whatsappStop.disabled = false;
           loadWhatsAppContacts();
           return;
         }
-        if (statusData.qr_available) {
+        if (statusData.qr_available && !qrShown) {
           const qrRes = await fetch("/api/whatsapp-simple/qr");
           const qrData = await qrRes.json();
           if (qrData.qr) {
@@ -104,14 +132,16 @@ export function initCommunicationHub(onSendCommand) {
               img.style.borderRadius = '8px';
               whatsappQR.appendChild(img);
             }
-            return;
+            qrShown = true;
           }
         }
+        if (qrShown && !statusData.connected) {
+          whatsappStatus.textContent = "⏳ Waiting for scan... (" + elapsed + "s)";
+        }
       } catch (e) {}
-      await new Promise(r => setTimeout(r, 2000));
+      whatsappPollTimer = setTimeout(tick, 2000);
     }
-    whatsappStatus.textContent = "⏰ Timeout — try again";
-    whatsappStart.disabled = false;
+    tick();
   }
 
   async function loadWhatsAppContacts() {
@@ -129,6 +159,9 @@ export function initCommunicationHub(onSendCommand) {
       }
     } catch (e) {}
   }
+
+  // Auto-check on page load
+  checkWhatsAppStatus();
 
   // SMS
   document.getElementById("btn-send-sms")?.addEventListener("click", () => {
