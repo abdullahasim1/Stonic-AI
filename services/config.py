@@ -716,7 +716,7 @@ class WakeWordConfig:
     # Mic settings
     MIC_CHUNK: int = get_env("MIC_CHUNK", 8000, int)
     MIC_CHANNELS: int = get_env("MIC_CHANNELS", 1, int)
-    SILENCE_TIMEOUT_SECONDS: float = get_env("SILENCE_TIMEOUT_SECONDS", 3.0, float)
+    SILENCE_TIMEOUT_SECONDS: float = get_env("SILENCE_TIMEOUT_SECONDS", 1.2, float)
     MAX_RECORD_SECONDS: float = get_env("MAX_RECORD_SECONDS", 12.0, float)
     ENERGY_THRESHOLD: int = get_env("ENERGY_THRESHOLD", 300, int)
 

@@ -4,6 +4,7 @@ from fastapi.templating import Jinja2Templates
 from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 from contextlib import asynccontextmanager
 from typing import Optional, List, Dict, Any
+from pathlib import Path
 import asyncio
 import json
 import time
@@ -304,6 +305,14 @@ async def lifespan(app: FastAPI):
             print(" [WhatsApp] Auto-resuming saved WhatsApp Web session in background...")
     except Exception as wa_boot_err:
         print(f" [WhatsApp Auto-Boot Warning]: {wa_boot_err}")
+
+    # Auto-start voice command engine (always-listening wake word)
+    if VOICECMD_ENABLED:
+        try:
+            asyncio.create_task(_auto_start_voice())
+            print(" [Voice] Auto-starting wake-word engine ('Hey Stonic' / 'Suno')...")
+        except Exception as vc_boot_err:
+            print(f" [Voice Auto-Boot Warning]: {vc_boot_err}")
 
     print(" Stonic/Jarvis Living Core, Proactive Sentry, Mobile Bridge, Passive Ingestor & ChronoDaemon Online!")
     yield
@@ -2408,17 +2417,86 @@ async def api_system_control_status():
 @app.post("/api/voice-command/start")
 async def api_voice_command_start():
     """Start always-listening wake word engine ('Hey Stonic' / 'Suno')."""
+    result = await _start_voice_engine()
+    return JSONResponse(content=result)
+
+
+async def _start_voice_engine():
+    """Core logic to start the voice command engine (used by route + auto-boot)."""
     if not VOICECMD_ENABLED:
-        return JSONResponse(content={"success": False, "error": "Voice command engine not loaded"})
+        return {"success": False, "error": "Voice command engine not loaded"}
 
     jarvis = agent
 
     async def on_voice_command(transcript: str):
-        """Voice transcript → system control → Stonic speaks the result."""
+        """Voice transcript → system control → chat box + Stonic voice reply."""
         try:
+            # 1. User transcript instantly in chat box
+            if jarvis.ws_manager:
+                await jarvis.ws_manager.broadcast(json.dumps({
+                    "type": "chat_message",
+                    "role": "user",
+                    "agent": "USER",
+                    "message": transcript,
+                    "source": "voice",
+                }))
+
+            # 2. Execute + generate reply (LLM + tools)
             result = await jarvis.execute_command(transcript)
             reply = result.get("response", "")
-            if reply and jarvis.ws_manager:
+            if not reply:
+                return
+            raw_emotion = result.get("emotion") or "caring"
+            emotion = raw_emotion.get("emotion", "caring") if isinstance(raw_emotion, dict) else str(raw_emotion)
+
+            # 3. Stonic reply in chat box
+            if jarvis.ws_manager:
+                await jarvis.ws_manager.broadcast(json.dumps({
+                    "type": "chat_message",
+                    "role": "assistant",
+                    "agent": "STONIC",
+                    "message": reply,
+                    "source": "voice",
+                    "emotion": emotion,
+                }))
+
+            # 4. TTS audio broadcast (Gemini Urdu voice) — after chat so text is instant
+            try:
+                voice_command_engine.set_speaking(True)
+                if jarvis.ws_manager:
+                    await jarvis.ws_manager.broadcast(json.dumps({
+                        "type": "assistant_speaking", "agent": "STONIC", "emotion": emotion,
+                    }))
+                tts_res = await TTSEngine.synthesize(reply, voice="stonic", emotion=emotion)
+                if tts_res and tts_res.get("audio_base64") and jarvis.ws_manager:
+                    await jarvis.ws_manager.broadcast(json.dumps({
+                        "type": "audio_chunk",
+                        "audio_base64": tts_res.get("audio_base64"),
+                        "mime_type": tts_res.get("mime_type", "audio/mpeg"),
+                        "agent": "STONIC",
+                        "emotion": emotion,
+                        "transcript": transcript,
+                    }))
+                elif jarvis.ws_manager:
+                    await jarvis.ws_manager.broadcast(json.dumps({
+                        "type": "audio_fallback",
+                        "text": reply, "agent": "STONIC", "emotion": emotion,
+                        "speech_params": tts_res.get("speech_params") if tts_res else None,
+                    }))
+            except Exception as tts_err:
+                print(f"[VoiceCommand TTS Notice]: {tts_err}")
+            finally:
+                try:
+                    voice_command_engine.set_speaking(False)
+                    if jarvis.ws_manager:
+                        await jarvis.ws_manager.broadcast(json.dumps({
+                            "type": "assistant_silent", "agent": "STONIC",
+                        }))
+                except Exception:
+                    pass
+
+            # 5. Legacy event (HUD toast etc.)
+            if jarvis.ws_manager:
                 await jarvis.ws_manager.broadcast(json.dumps({
                     "type": "voice_command_result",
                     "transcript": transcript,
@@ -2432,22 +2510,27 @@ async def api_voice_command_start():
         try:
             payload = json.dumps({"type": f"voice_{event_type}", "text": text})
             if jarvis.ws_manager:
-                # Fire-and-forget broadcast from the audio thread
-                asyncio.get_event_loop().create_task(
-                    jarvis.ws_manager.broadcast(payload)
-                )
-        except RuntimeError:
-            # No running loop in this thread — use the stored loop
-            try:
-                asyncio.run_coroutine_threadsafe(
-                    jarvis.ws_manager.broadcast(payload), _voice_loop
-                )
-            except Exception:
-                pass
+                # Audio thread → schedule broadcast on the main event loop
+                try:
+                    _voice_loop.call_soon_threadsafe(
+                        lambda: asyncio.create_task(jarvis.ws_manager.broadcast(payload))
+                    )
+                except Exception:
+                    pass
+        except Exception:
+            pass
 
     voice_command_engine.on_stream_event(on_stream_event)
     result = voice_command_engine.start(on_voice_command)
-    return JSONResponse(content=result)
+    return result
+
+
+async def _auto_start_voice():
+    """Auto-boot helper called from lifespan startup."""
+    try:
+        await _start_voice_engine()
+    except Exception as e:
+        print(f" [Voice Auto-Start Warning]: {e}")
 
 @app.post("/api/voice-command/stop")
 async def api_voice_command_stop():

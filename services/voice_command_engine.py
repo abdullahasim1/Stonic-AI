@@ -136,6 +136,9 @@ class VoiceCommandEngine:
 
         self._on_command = on_command
         self._running = True
+        # Preload Whisper in background so the first spoken command doesn't
+        # pay the model-load latency (3-5s on first use otherwise)
+        threading.Thread(target=self._load_whisper, daemon=True).start()
         self._thread = threading.Thread(target=self._run_loop, daemon=True)
         self._thread.start()
         return {

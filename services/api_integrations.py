@@ -516,7 +516,8 @@ class NewsAPI:
                     "country": country_code,
                     "apiKey": self.api_key,
                     "pageSize": max_results
-                }
+                },
+                timeout=4.0,
             )
             data = response.json()
             articles = []
@@ -567,7 +568,9 @@ class NewsAPI:
         return {"success": False, "error": "No news sources available"}
 
     def get_world_news(self) -> Dict:
-        """Get world news from multiple regions for globe display."""
+        """Get world news from multiple regions for globe display (parallel fetch)."""
+        import asyncio
+
         regions = {
             "sudan": {"code": "sa", "name": "Sudan / Middle East", "color": "red"},
             "middle_east": {"code": "ae", "name": "Middle East", "color": "yellow"},
@@ -577,27 +580,62 @@ class NewsAPI:
             "africa": {"code": "ng", "name": "Africa", "color": "orange"}
         }
 
-        all_news = {}
-        total_count = 0
+        def _empty(info):
+            return {
+                "name": info["name"],
+                "color": info["color"],
+                "articles": [],
+                "count": 0
+            }
 
-        for region_key, region_info in regions.items():
-            try:
-                result = self.get_news_by_region(region_info["code"], max_results=5)
-                if result["success"]:
-                    all_news[region_key] = {
-                        "name": region_info["name"],
-                        "color": region_info["color"],
-                        "articles": result["articles"],
-                        "count": result["count"]
-                    }
-                    total_count += result["count"]
-            except Exception:
-                all_news[region_key] = {
-                    "name": region_info["name"],
-                    "color": region_info["color"],
-                    "articles": [],
-                    "count": 0
-                }
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            loop = None
+
+        if loop and loop.is_running():
+            # Called from async context — run region fetches in threads (parallel)
+            from concurrent.futures import ThreadPoolExecutor
+            def fetch_region(item):
+                key, info = item
+                try:
+                    result = self.get_news_by_region(info["code"], max_results=5)
+                    if result["success"]:
+                        return key, {
+                            "name": info["name"],
+                            "color": info["color"],
+                            "articles": result["articles"],
+                            "count": result["count"]
+                        }
+                except Exception:
+                    pass
+                return key, _empty(info)
+
+            all_news = {}
+            with ThreadPoolExecutor(max_workers=6) as pool:
+                futures = {pool.submit(fetch_region, item): item[0] for item in regions.items()}
+                for fut in futures:
+                    pass
+                results = list(pool.map(fetch_region, regions.items()))
+            all_news = dict(results)
+            total_count = sum(v["count"] for v in all_news.values())
+        else:
+            # Sync path
+            all_news = {}
+            total_count = 0
+            for region_key, region_info in regions.items():
+                try:
+                    result = self.get_news_by_region(region_info["code"], max_results=5)
+                    if result["success"]:
+                        all_news[region_key] = {
+                            "name": region_info["name"],
+                            "color": region_info["color"],
+                            "articles": result["articles"],
+                            "count": result["count"]
+                        }
+                        total_count += result["count"]
+                except Exception:
+                    all_news[region_key] = _empty(region_info)
 
         return {
             "success": True,
