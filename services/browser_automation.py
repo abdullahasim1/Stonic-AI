@@ -45,7 +45,7 @@ class BrowserAutomation:
                             "name": name or gaia_name,
                             "email": email
                         })
-                    except:
+                    except Exception:
                         profiles.append({"folder": item.name, "name": item.name, "email": ""})
             return {"success": True, "profiles": profiles}
         except Exception as e:

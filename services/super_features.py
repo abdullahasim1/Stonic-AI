@@ -13,7 +13,8 @@ from typing import Dict, List, Optional
 from datetime import datetime, timedelta
 import random
 
-DB_PATH = Path("/home/abdullahasim/Jarvis AI/data/super_features.db")
+PROJECT_ROOT = Path(__file__).parent.parent
+DB_PATH = PROJECT_ROOT / "data" / "super_features.db"
 
 
 def get_db():
@@ -927,7 +928,7 @@ class PhotoSync:
     """Sync phone photos to PC."""
 
     def __init__(self):
-        self.sync_dir = Path("/home/abdullahasim/Jarvis AI/data/photos")
+        self.sync_dir = Path(__file__).parent.parent / "data" / "photos"
         self.sync_dir.mkdir(parents=True, exist_ok=True)
 
     def get_recent_photos(self, limit: int = 10) -> Dict:

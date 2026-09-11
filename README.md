@@ -318,7 +318,7 @@ curl -X POST http://localhost:8000/api/github/issues \
 curl http://localhost:8000/api/notion/search?q=query
 
 # Home Assistant
-curl http://localhost:8000/api/homeassistant/entities
+curl http://localhost:8000/api/homeassistant/states
 
 # Google Sheets
 curl http://localhost:8000/api/sheets/read?spreadsheetId=xxx&range=A1:B2

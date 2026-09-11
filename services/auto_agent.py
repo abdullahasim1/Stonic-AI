@@ -19,6 +19,9 @@ import psutil
 from services.config import config
 
 
+PROJECT_ROOT = Path(__file__).parent.parent
+
+
 class AutoAgent:
     """Fully autonomous agent that monitors and acts automatically."""
 
@@ -356,7 +359,7 @@ class AutoAgent:
 
     def _log_action(self, action_type: str, data: Dict):
         """Log an action for audit trail."""
-        log_path = Path("/home/abdullahasim/Jarvis AI/data/auto_agent_log.json")
+        log_path = PROJECT_ROOT / "data" / "auto_agent_log.json"
         log_path.parent.mkdir(parents=True, exist_ok=True)
 
         log_entry = {
@@ -382,7 +385,7 @@ class AutoAgent:
 
     def get_action_log(self, limit: int = 50) -> List[Dict]:
         """Get recent action log."""
-        log_path = Path("/home/abdullahasim/Jarvis AI/data/auto_agent_log.json")
+        log_path = PROJECT_ROOT / "data" / "auto_agent_log.json"
         if log_path.exists():
             with open(log_path, "r") as f:
                 logs = json.load(f)

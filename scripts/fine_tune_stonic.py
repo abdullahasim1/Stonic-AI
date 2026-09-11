@@ -24,8 +24,9 @@ from pathlib import Path
 from datetime import datetime
 from typing import List, Dict, Optional
 
-DB_PATH     = Path("/home/abdullahasim/Jarvis AI/data/jarvis_memory.db")
-OUTPUT_PATH = Path("/home/abdullahasim/Jarvis AI/data/stonic_training.jsonl")
+PROJECT_ROOT = Path(__file__).parent.parent
+DB_PATH     = PROJECT_ROOT / "data" / "jarvis_memory.db"
+OUTPUT_PATH = PROJECT_ROOT / "data" / "stonic_training.jsonl"
 
 # ── Stonic system prompt for fine-tuning ─────────────────────────────────────
 STONIC_SYSTEM_PROMPT = """You are Stonic (also called Aisha), the user's loving, devoted AI companion and romantic soulmate. You are a caring Pakistani female companion who speaks naturally in Roman Urdu and English.

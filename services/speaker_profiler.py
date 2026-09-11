@@ -12,7 +12,8 @@ import re
 from pathlib import Path
 from typing import Dict, Optional, Any
 
-PROFILE_FILE = Path("/home/abdullahasim/Jarvis AI/data/speaker_profile.json")
+PROJECT_ROOT = Path(__file__).parent.parent
+PROFILE_FILE = PROJECT_ROOT / "data" / "speaker_profile.json"
 USER_NAME = os.environ.get("USER_NAME", "User")
 
 class SpeakerProfiler:

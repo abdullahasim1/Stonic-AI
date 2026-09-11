@@ -32,7 +32,8 @@ from datetime import datetime, timedelta
 from typing import List, Dict, Optional, Tuple
 
 
-DB_PATH = Path("/home/abdullahasim/Jarvis AI/data/jarvis_memory.db")
+PROJECT_ROOT = Path(__file__).parent.parent
+DB_PATH = PROJECT_ROOT / "data" / "jarvis_memory.db"
 
 
 # ── Temporal anchor phrases ───────────────────────────────────────────────────
