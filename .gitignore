@@ -67,3 +67,5 @@ data/backups/
 .wwebjs_auth/
 .wwebjs_cache/
 .wwebjs_chrome_profile/
+.social_profile_instagram/
+.social_profile_facebook/

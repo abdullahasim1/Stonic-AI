@@ -192,6 +192,159 @@ export function initCommunicationHub(onSendCommand) {
     } catch (e) {}
   }
 
+  // ── Instagram (personal, browser-based) ──
+  const igStatus = document.getElementById("ig-status");
+  const igResults = document.getElementById("ig-results");
+
+  function renderIgResults(items, label) {
+    if (!igResults) return;
+    if (!items || !items.length) { igResults.innerHTML = `<em style="color:var(--text-dim);">${label}: nothing found</em>`; return; }
+    igResults.innerHTML = `<strong>${label}</strong><br>` + items.slice(0, 15).map(t =>
+      typeof t === "string" ? `<div style="padding:4px 0; border-bottom:1px solid var(--border-color);">${t.slice(0, 150)}</div>` :
+      `<div style="padding:4px 0; border-bottom:1px solid var(--border-color);"><strong>${t.user || ""}</strong> ${t.caption || ""}</div>`
+    ).join('');
+  }
+
+  document.getElementById("btn-ig-login")?.addEventListener("click", async () => {
+    if (igStatus) igStatus.textContent = "Opening Instagram in browser — login there...";
+    try {
+      const res = await fetch("/api/instagram/login", { method: "POST" });
+      const data = await res.json();
+      if (igStatus) igStatus.textContent = data.message || "Browser opened — login manually";
+    } catch (e) { if (igStatus) igStatus.textContent = "❌ Failed to open browser"; }
+  });
+
+  document.getElementById("btn-ig-status")?.addEventListener("click", async () => {
+    if (igStatus) igStatus.textContent = "Checking...";
+    try {
+      const res = await fetch("/api/instagram/status");
+      const data = await res.json();
+      const state = data.logged_in ? "✅ Logged in" : (data.profile_exists ? "⏳ Session exists — verify with an action" : "❌ Not logged in");
+      if (igStatus) igStatus.textContent = `${state} (browser: ${data.running ? "running" : "stopped"})`;
+    } catch (e) { if (igStatus) igStatus.textContent = "❌ Status check failed"; }
+  });
+
+  document.getElementById("btn-send-ig-dm")?.addEventListener("click", async () => {
+    const target = document.getElementById("comm-ig-target").value.trim().replace(/^@/, "");
+    const msg = document.getElementById("comm-ig-msg").value.trim();
+    const btn = document.getElementById("btn-send-ig-dm");
+    if (!target || !msg) { if (igStatus) igStatus.textContent = "⚠️ Username aur message dono chahiye"; return; }
+    btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Sending...';
+    try {
+      const res = await fetch("/api/instagram/dm", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ target, message: msg }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        if (igStatus) igStatus.textContent = "✅ DM sent!";
+        appendChatMessage("SYSTEM", `Instagram DM sent to ${target}`, "msg-system");
+        document.getElementById("comm-ig-msg").value = "";
+      } else if (data.needs_login) {
+        if (igStatus) igStatus.textContent = "❌ Login required — click 'Open Browser Login'";
+      } else {
+        if (igStatus) igStatus.textContent = "❌ " + (data.error || "Send failed");
+      }
+    } catch (e) { if (igStatus) igStatus.textContent = "❌ Network error"; }
+    btn.disabled = false; btn.innerHTML = '<i class="fab fa-instagram"></i> Send Instagram DM';
+  });
+
+  document.getElementById("btn-ig-notifs")?.addEventListener("click", async () => {
+    if (igStatus) igStatus.textContent = "Fetching notifications...";
+    try {
+      const res = await fetch("/api/instagram/notifications");
+      const data = await res.json();
+      if (data.success) { renderIgResults(data.notifications, "Notifications"); if (igStatus) igStatus.textContent = ""; }
+      else if (igStatus) igStatus.textContent = data.needs_login ? "❌ Login required" : "❌ " + (data.error || "Failed");
+    } catch (e) { if (igStatus) igStatus.textContent = "❌ Network error"; }
+  });
+
+  document.getElementById("btn-ig-feed")?.addEventListener("click", async () => {
+    if (igStatus) igStatus.textContent = "Fetching feed...";
+    try {
+      const res = await fetch("/api/instagram/feed");
+      const data = await res.json();
+      if (data.success) { renderIgResults(data.feed, "Feed"); if (igStatus) igStatus.textContent = ""; }
+      else if (igStatus) igStatus.textContent = data.needs_login ? "❌ Login required" : "❌ " + (data.error || "Failed");
+    } catch (e) { if (igStatus) igStatus.textContent = "❌ Network error"; }
+  });
+
+  // ── Facebook (personal, browser-based) ──
+  const fbStatus = document.getElementById("fb-status");
+  const fbResults = document.getElementById("fb-results");
+
+  function renderFbResults(items, label) {
+    if (!fbResults) return;
+    if (!items || !items.length) { fbResults.innerHTML = `<em style="color:var(--text-dim);">${label}: nothing found</em>`; return; }
+    fbResults.innerHTML = `<strong>${label}</strong><br>` + items.slice(0, 15).map(t =>
+      `<div style="padding:4px 0; border-bottom:1px solid var(--border-color);">${String(t).slice(0, 200)}</div>`
+    ).join('');
+  }
+
+  document.getElementById("btn-fb-login")?.addEventListener("click", async () => {
+    if (fbStatus) fbStatus.textContent = "Opening Facebook in browser — login there...";
+    try {
+      const res = await fetch("/api/facebook/login", { method: "POST" });
+      const data = await res.json();
+      if (fbStatus) fbStatus.textContent = data.message || "Browser opened — login manually";
+    } catch (e) { if (fbStatus) fbStatus.textContent = "❌ Failed to open browser"; }
+  });
+
+  document.getElementById("btn-fb-status")?.addEventListener("click", async () => {
+    if (fbStatus) fbStatus.textContent = "Checking...";
+    try {
+      const res = await fetch("/api/facebook/status");
+      const data = await res.json();
+      const state = data.logged_in ? "✅ Logged in" : (data.profile_exists ? "⏳ Session exists — verify with an action" : "❌ Not logged in");
+      if (fbStatus) fbStatus.textContent = `${state} (browser: ${data.running ? "running" : "stopped"})`;
+    } catch (e) { if (fbStatus) fbStatus.textContent = "❌ Status check failed"; }
+  });
+
+  document.getElementById("btn-send-fb-dm")?.addEventListener("click", async () => {
+    const target = document.getElementById("comm-fb-target").value.trim();
+    const msg = document.getElementById("comm-fb-msg").value.trim();
+    const btn = document.getElementById("btn-send-fb-dm");
+    if (!target || !msg) { if (fbStatus) fbStatus.textContent = "⚠️ Target aur message dono chahiye"; return; }
+    btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Sending...';
+    try {
+      const res = await fetch("/api/facebook/dm", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ target, message: msg }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        if (fbStatus) fbStatus.textContent = "✅ Message sent!";
+        appendChatMessage("SYSTEM", `Facebook message sent to ${target}`, "msg-system");
+        document.getElementById("comm-fb-msg").value = "";
+      } else if (data.needs_login) {
+        if (fbStatus) fbStatus.textContent = "❌ Login required — click 'Open Browser Login'";
+      } else {
+        if (fbStatus) fbStatus.textContent = "❌ " + (data.error || "Send failed");
+      }
+    } catch (e) { if (fbStatus) fbStatus.textContent = "❌ Network error"; }
+    btn.disabled = false; btn.innerHTML = '<i class="fab fa-facebook-messenger"></i> Send Facebook Message';
+  });
+
+  document.getElementById("btn-fb-notifs")?.addEventListener("click", async () => {
+    if (fbStatus) fbStatus.textContent = "Fetching notifications...";
+    try {
+      const res = await fetch("/api/facebook/notifications");
+      const data = await res.json();
+      if (data.success) { renderFbResults(data.notifications, "Notifications"); if (fbStatus) fbStatus.textContent = ""; }
+      else if (fbStatus) fbStatus.textContent = data.needs_login ? "❌ Login required" : "❌ " + (data.error || "Failed");
+    } catch (e) { if (fbStatus) fbStatus.textContent = "❌ Network error"; }
+  });
+
+  document.getElementById("btn-fb-feed")?.addEventListener("click", async () => {
+    if (fbStatus) fbStatus.textContent = "Fetching feed...";
+    try {
+      const res = await fetch("/api/facebook/feed");
+      const data = await res.json();
+      if (data.success) { renderFbResults(data.feed, "Feed"); if (fbStatus) fbStatus.textContent = ""; }
+      else if (fbStatus) fbStatus.textContent = data.needs_login ? "❌ Login required" : "❌ " + (data.error || "Failed");
+    } catch (e) { if (fbStatus) fbStatus.textContent = "❌ Network error"; }
+  });
+
   // Auto-check on page load
   checkWhatsAppStatus();
 

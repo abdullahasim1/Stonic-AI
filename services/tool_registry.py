@@ -22,8 +22,6 @@ from services.notion_integration import notion_integration
 from services.github_integration import github
 from services.home_assistant_integration import home_assistant
 from services.google_sheets_integration import google_sheets
-from services.instagram_integration import instagram
-from services.facebook_integration import facebook
 from services.youtube_integration import youtube
 from services.vercel_integration import vercel
 from services.linkedin_integration import linkedin
@@ -412,44 +410,59 @@ class ToolRegistry:
             required=["title"], category="integrations",
         )
 
-        # Instagram
+        # Instagram & Facebook (personal accounts via browser — no API keys)
+        async def _instagram_dm(target: str, message: str):
+            from services.social_simple_bridge import social_simple
+            return await social_simple.dm("instagram", target, message)
+
+        async def _instagram_notifications():
+            from services.social_simple_bridge import social_simple
+            return await social_simple.notifications("instagram")
+
+        async def _instagram_feed():
+            from services.social_simple_bridge import social_simple
+            return await social_simple.feed("instagram")
+
         self._register(
-            "instagram_profile", "Get Instagram business profile",
-            instagram.get_profile, category="integrations",
+            "instagram_dm", "Send an Instagram DM to a username (personal account, browser-based)",
+            _instagram_dm,
+            {"target": {"type": "string", "description": "Instagram username"}, "message": {"type": "string"}},
+            required=["target", "message"], category="integrations",
         )
         self._register(
-            "instagram_media", "Get recent Instagram posts",
-            instagram.get_media,
-            {"limit": {"type": "integer", "default": 10}},
-            category="integrations",
+            "instagram_notifications", "Get Instagram notifications (personal account)",
+            _instagram_notifications, category="integrations",
         )
         self._register(
-            "instagram_insights", "Get Instagram account insights",
-            instagram.get_insights, category="integrations",
-        )
-        self._register(
-            "instagram_comments", "Get comments on an Instagram post",
-            instagram.get_comments,
-            {"media_id": {"type": "string"}},
-            required=["media_id"], category="integrations",
+            "instagram_feed", "Get Instagram feed posts (personal account)",
+            _instagram_feed, category="integrations",
         )
 
-        # Facebook
+        async def _facebook_dm(target: str, message: str):
+            from services.social_simple_bridge import social_simple
+            return await social_simple.dm("facebook", target, message)
+
+        async def _facebook_notifications():
+            from services.social_simple_bridge import social_simple
+            return await social_simple.notifications("facebook")
+
+        async def _facebook_feed():
+            from services.social_simple_bridge import social_simple
+            return await social_simple.feed("facebook")
+
         self._register(
-            "facebook_page_info", "Get Facebook page info",
-            facebook.get_page_info, category="integrations",
+            "facebook_dm", "Send a Facebook Messenger message (personal account, browser-based). Target = profile URL or username",
+            _facebook_dm,
+            {"target": {"type": "string", "description": "Facebook profile URL or username"}, "message": {"type": "string"}},
+            required=["target", "message"], category="integrations",
         )
         self._register(
-            "facebook_posts", "Get recent Facebook page posts",
-            facebook.get_posts,
-            {"limit": {"type": "integer", "default": 10}},
-            category="integrations",
+            "facebook_notifications", "Get Facebook notifications (personal account)",
+            _facebook_notifications, category="integrations",
         )
         self._register(
-            "facebook_send_message", "Send a Facebook message",
-            facebook.send_message,
-            {"recipient_id": {"type": "string"}, "message": {"type": "string"}},
-            required=["recipient_id", "message"], category="integrations",
+            "facebook_feed", "Get Facebook feed posts (personal account)",
+            _facebook_feed, category="integrations",
         )
 
         # YouTube

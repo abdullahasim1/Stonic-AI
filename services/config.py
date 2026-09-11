@@ -650,7 +650,7 @@ class FunctionCallingConfig:
     """LLM native function calling (tool use) configuration."""
 
     ENABLED: bool = get_env("FUNCTION_CALLING_ENABLED", True, bool)
-    MAX_TOOLS_PER_REQUEST: int = get_env("MAX_TOOLS_PER_REQUEST", 40, int)
+    MAX_TOOLS_PER_REQUEST: int = get_env("MAX_TOOLS_PER_REQUEST", 80, int)
     MAX_EXECUTION_STEPS: int = get_env("MAX_EXECUTION_STEPS", 5, int)
     STEP_TIMEOUT_SECONDS: float = get_env("STEP_TIMEOUT_SECONDS", 20.0, float)
     GROQ_TOOL_MODEL: str = os.getenv("GROQ_TOOL_MODEL", "openai/gpt-oss-120b")
