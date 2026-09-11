@@ -661,6 +661,18 @@ function init() {
   const startAiBtn = document.getElementById("start-ai-btn");
   const voiceInputToggle = document.getElementById("voice-input-toggle");
 
+  // Window controls (titlebar)
+  document.querySelector(".win-min")?.addEventListener("click", () => {
+    document.querySelector(".main-grid")?.scrollIntoView({ behavior: "smooth" });
+  });
+  document.querySelector(".win-max")?.addEventListener("click", () => {
+    document.documentElement.requestFullscreen?.().catch(() => {});
+  });
+  document.querySelector(".win-close")?.addEventListener("click", () => {
+    if (document.fullscreenElement) document.exitFullscreen?.();
+    else window.close();
+  });
+
   function handleVoiceSend() {
     if (!commandInputBox) return;
     const text = commandInputBox.value.trim();
