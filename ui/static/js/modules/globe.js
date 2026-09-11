@@ -733,6 +733,10 @@ export function initGlobe() {
     });
   });
 
+  document.getElementById("sat-reload-btn")?.addEventListener("click", () => {
+    updateGlobeWithNews();
+  });
+
   // Initial news fetch for globe
   updateGlobeWithNews();
   
