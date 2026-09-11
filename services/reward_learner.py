@@ -38,8 +38,9 @@ import random
 from pathlib import Path
 from typing import Optional, List, Dict, Tuple
 
-DB_PATH    = Path("/home/abdullahasim/Jarvis AI/data/jarvis_memory.db")
-MODEL_PATH = Path("/home/abdullahasim/Jarvis AI/data/reward_model.pkl")
+PROJECT_ROOT = Path(__file__).parent.parent
+DB_PATH    = PROJECT_ROOT / "data" / "jarvis_memory.db"
+MODEL_PATH = PROJECT_ROOT / "data" / "reward_model.pkl"
 
 
 # ── Simple word-vector (same as episodic_memory, no GPU needed) ───────────────

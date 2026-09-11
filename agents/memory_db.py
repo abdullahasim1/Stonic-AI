@@ -322,44 +322,6 @@ class MemoryDB:
                 )
             conn.commit()
 
-    def backfill_all_embeddings(self) -> int:
-        """Computes and updates embeddings for all user facts that currently have NULL embeddings."""
-        with self._get_conn() as conn:
-            cursor = conn.cursor()
-            cursor.execute("SELECT key, value FROM user_facts WHERE embedding IS NULL")
-            rows = cursor.fetchall()
-            if not rows:
-                return 0
-
-            count = 0
-            for r in rows:
-                k = r["key"]
-                v = r["value"]
-                sem_text = f"{k.replace('_', ' ')}: {v}"
-                emb = self._get_embedding(sem_text)
-                if emb:
-                    cursor.execute("UPDATE user_facts SET embedding = ? WHERE key = ?", (json.dumps(emb), k))
-                    count += 1
-            conn.commit()
-            return count
-
-    def evolve_fact(self, key: str, new_value: str, reason: str = "") -> Dict:
-        """Explicitly evolve a user belief, tech stack, or goal with a clear rationale."""
-        clean_key = key.strip().lower()
-        clean_val = new_value.strip()
-        existing = self.get_fact_record(clean_key)
-        prev = existing.get("value") if existing else None
-        date_str = datetime.now().strftime('%d %b %Y')
-        full_reason = reason.strip() if reason else f"User transitioned preference on {date_str}"
-
-        self.save_fact(
-            clean_key, 
-            clean_val, 
-            category=existing.get("category", "general") if existing else "general",
-            evolution_reason=full_reason
-        )
-        return {"key": clean_key, "old_value": prev, "new_value": clean_val, "reason": full_reason}
-
     def get_memory_evolution(self, fact_key: Optional[str] = None, limit: int = 20) -> List[Dict]:
         """Fetch chronological evolution history of user's beliefs and tech choices."""
         with self._get_conn() as conn:
@@ -434,27 +396,6 @@ class MemoryDB:
                 (now_ts, boost, key.strip().lower())
             )
             conn.commit()
-
-    def decay_memories(self, decay_rate_per_day: float = 0.05) -> int:
-        """
-        Gradually decay the strength of inactive, non-core facts over time.
-        Core memories (is_core=1) never decay.
-        """
-        now_ts = time.time()
-        decayed_count = 0
-        with self._get_conn() as conn:
-            cursor = conn.cursor()
-            cursor.execute("SELECT key, updated_at, last_accessed, strength FROM user_facts WHERE is_core = 0")
-            for row in cursor.fetchall():
-                key = row["key"]
-                last_ref = row["last_accessed"] if (row["last_accessed"] and row["last_accessed"] > 0) else row["updated_at"]
-                days_inactive = (now_ts - last_ref) / 86400.0
-                if days_inactive > 1.0:
-                    new_strength = max(0.1, float(row["strength"] or 1.0) * ((1.0 - decay_rate_per_day) ** days_inactive))
-                    cursor.execute("UPDATE user_facts SET strength = ? WHERE key = ?", (round(new_strength, 3), key))
-                    decayed_count += 1
-            conn.commit()
-        return decayed_count
 
     def tag_core_memory(self, key: str, is_core: bool = True):
         """Mark a fact as a permanent Core Memory that is immune to decay."""
@@ -1357,56 +1298,6 @@ BEHAVIORAL DIRECTIVE FOR STONIC:
                     })
 
         return facts_for_review[:limit]
-
-    def save_fact_with_emotion(self, key: str, value: str, category: str = "general",
-                                emotion: str = "Calm", user_state: str = "normal",
-                                is_core: bool = False, emotion_intensity: float = 0.5) -> bool:
-        """
-        Save a fact with emotional context binding.
-        Emotional memories are stronger and decay slower.
-        """
-        # Boost strength if high emotion intensity (emotional memories are stickier)
-        boost = 0.0
-        if emotion in ["Happy", "Empathetic"] and emotion_intensity > 0.6:
-            boost = 0.2
-        elif emotion == "Urgent":
-            boost = 0.15
-
-        # High-emotion facts become stronger
-        record = self.get_fact_record(key)
-        current_strength = record.get("strength", 1.0) if record else 1.0
-        new_strength = min(1.0, current_strength + boost)
-
-        # Save with strength boost
-        clean_key = key.strip().lower()
-        clean_val = value.strip()
-        now_ts = time.time()
-
-        with self._get_conn() as conn:
-            conn.cursor().execute(
-                """INSERT INTO user_facts (key, value, category, updated_at, strength, is_core, access_count, last_accessed)
-                   VALUES (?, ?, ?, ?, ?, ?, 1, ?)
-                   ON CONFLICT(key) DO UPDATE SET
-                       value = excluded.value,
-                       category = excluded.category,
-                       updated_at = excluded.updated_at,
-                       strength = MAX(user_facts.strength, excluded.strength),
-                       is_core = CASE WHEN excluded.is_core = 1 THEN 1 ELSE user_facts.is_core END,
-                       access_count = user_facts.access_count + 1,
-                       last_accessed = excluded.last_accessed""",
-                (clean_key, clean_val, category, now_ts, new_strength, 1 if is_core else 0, now_ts)
-            )
-            conn.commit()
-
-        # Also log emotional context
-        self.log_emotion(
-            emotion=emotion,
-            energy=emotion_intensity,
-            user_state=user_state,
-            context=f"Fact learned: {clean_key} = {clean_val[:80]}"
-        )
-
-        return True
 
     def smart_decay(self, decay_rate_per_day: float = 0.05,
                     emotional_decay_modifier: float = 0.5) -> Dict[str, Any]:

@@ -18,8 +18,9 @@ from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
 from cryptography.fernet import Fernet
 
-VAULT_DIR = Path("/home/abdullahasim/Jarvis AI/data/vaults")
-DB_PATH = Path("/home/abdullahasim/Jarvis AI/data/jarvis_memory.db")
+PROJECT_ROOT = Path(__file__).parent.parent
+VAULT_DIR = PROJECT_ROOT / "data" / "vaults"
+DB_PATH = PROJECT_ROOT / "data" / "jarvis_memory.db"
 DEFAULT_SALT = b"stonic_neural_salt_v3"
 
 class LocalEncryptedVaultManager:

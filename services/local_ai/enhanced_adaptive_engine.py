@@ -16,7 +16,8 @@ from collections import deque
 from dataclasses import dataclass, field
 import numpy as np
 
-DB_PATH = Path("/home/abdullahasim/Jarvis AI/data/local_ai.db")
+PROJECT_ROOT = Path(__file__).parent.parent.parent
+DB_PATH = PROJECT_ROOT / "data" / "local_ai.db"
 
 
 @dataclass
@@ -78,82 +79,84 @@ class EnhancedAdaptiveEngine:
         """Initialize enhanced database tables"""
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         conn = sqlite3.connect(str(self.db_path))
-        c = conn.cursor()
-        
-        # Tier 1: Add embedding column to adaptive_responses
-        c.execute("""CREATE TABLE IF NOT EXISTS enhanced_responses (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            user_input TEXT NOT NULL,
-            response TEXT NOT NULL,
-            speech_text TEXT,
-            emotion TEXT,
-            context TEXT,
-            user_style TEXT,
-            response_type TEXT,
-            embedding BLOB,
-            quality_score REAL DEFAULT 0.8,
-            times_used INTEGER DEFAULT 0,
-            times_positive INTEGER DEFAULT 0,
-            times_negative INTEGER DEFAULT 0,
-            created_at REAL DEFAULT CURRENT_TIMESTAMP,
-            last_used_at REAL DEFAULT CURRENT_TIMESTAMP
-        )""")
-        
-        # Tier 2: Context tracking
-        c.execute("""CREATE TABLE IF NOT EXISTS context_scores (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            response_id INTEGER,
-            input_similarity REAL,
-            emotion_match REAL,
-            time_match REAL,
-            context_match REAL,
-            total_score REAL,
-            used_at REAL DEFAULT CURRENT_TIMESTAMP,
-            FOREIGN KEY (response_id) REFERENCES enhanced_responses(id)
-        )""")
-        
-        # Tier 3: Conversation history
-        c.execute("""CREATE TABLE IF NOT EXISTS conversation_turns (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            user_input TEXT NOT NULL,
-            ai_response TEXT NOT NULL,
-            emotion TEXT,
-            topic TEXT,
-            quality REAL DEFAULT 0.5,
-            timestamp REAL DEFAULT CURRENT_TIMESTAMP
-        )""")
-        
-        # Tier 4: Response patterns
-        c.execute("""CREATE TABLE IF NOT EXISTS response_templates (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            template_type TEXT NOT NULL,
-            template_text TEXT NOT NULL,
-            emotion TEXT,
-            usage_count INTEGER DEFAULT 1,
-            avg_quality REAL DEFAULT 0.5,
-            created_at REAL DEFAULT CURRENT_TIMESTAMP
-        )""")
-        
-        # Tier 5: User preferences
-        c.execute("""CREATE TABLE IF NOT EXISTS user_preferences (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            pref_name TEXT UNIQUE NOT NULL,
-            pref_value REAL DEFAULT 0.5,
-            confidence REAL DEFAULT 0.5,
-            updated_at REAL DEFAULT CURRENT_TIMESTAMP
-        )""")
-        
-        # Tier 6: Learning events
-        c.execute("""CREATE TABLE IF NOT EXISTS learning_events (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            event_type TEXT NOT NULL,
-            event_data TEXT NOT NULL,
-            impact_score REAL DEFAULT 0.0,
-            timestamp REAL DEFAULT CURRENT_TIMESTAMP
-        )""")
-        
-        conn.commit()
-        conn.close()
+        try:
+            c = conn.cursor()
+            
+            # Tier 1: Add embedding column to adaptive_responses
+            c.execute("""CREATE TABLE IF NOT EXISTS enhanced_responses (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_input TEXT NOT NULL,
+                response TEXT NOT NULL,
+                speech_text TEXT,
+                emotion TEXT,
+                context TEXT,
+                user_style TEXT,
+                response_type TEXT,
+                embedding BLOB,
+                quality_score REAL DEFAULT 0.8,
+                times_used INTEGER DEFAULT 0,
+                times_positive INTEGER DEFAULT 0,
+                times_negative INTEGER DEFAULT 0,
+                created_at REAL DEFAULT CURRENT_TIMESTAMP,
+                last_used_at REAL DEFAULT CURRENT_TIMESTAMP
+            )""")
+            
+            # Tier 2: Context tracking
+            c.execute("""CREATE TABLE IF NOT EXISTS context_scores (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                response_id INTEGER,
+                input_similarity REAL,
+                emotion_match REAL,
+                time_match REAL,
+                context_match REAL,
+                total_score REAL,
+                used_at REAL DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (response_id) REFERENCES enhanced_responses(id)
+            )""")
+            
+            # Tier 3: Conversation history
+            c.execute("""CREATE TABLE IF NOT EXISTS conversation_turns (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_input TEXT NOT NULL,
+                ai_response TEXT NOT NULL,
+                emotion TEXT,
+                topic TEXT,
+                quality REAL DEFAULT 0.5,
+                timestamp REAL DEFAULT CURRENT_TIMESTAMP
+            )""")
+            
+            # Tier 4: Response patterns
+            c.execute("""CREATE TABLE IF NOT EXISTS response_templates (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                template_type TEXT NOT NULL,
+                template_text TEXT NOT NULL,
+                emotion TEXT,
+                usage_count INTEGER DEFAULT 1,
+                avg_quality REAL DEFAULT 0.5,
+                created_at REAL DEFAULT CURRENT_TIMESTAMP
+            )""")
+            
+            # Tier 5: User preferences
+            c.execute("""CREATE TABLE IF NOT EXISTS user_preferences (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                pref_name TEXT UNIQUE NOT NULL,
+                pref_value REAL DEFAULT 0.5,
+                confidence REAL DEFAULT 0.5,
+                updated_at REAL DEFAULT CURRENT_TIMESTAMP
+            )""")
+            
+            # Tier 6: Learning events
+            c.execute("""CREATE TABLE IF NOT EXISTS learning_events (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                event_type TEXT NOT NULL,
+                event_data TEXT NOT NULL,
+                impact_score REAL DEFAULT 0.0,
+                timestamp REAL DEFAULT CURRENT_TIMESTAMP
+            )""")
+            
+            conn.commit()
+        finally:
+            conn.close()
     
     # =========================================================
     # TIER 1: SEMANTIC SIMILARITY
@@ -304,16 +307,18 @@ class EnhancedAdaptiveEngine:
         """Store conversation turn in database"""
         try:
             conn = sqlite3.connect(str(self.db_path))
-            c = conn.cursor()
-            
-            c.execute("""INSERT INTO conversation_turns 
-                        (user_input, ai_response, emotion, topic, quality, timestamp)
-                        VALUES (?, ?, ?, ?, ?, ?)""",
-                     (turn.user_input, turn.ai_response, turn.emotion, 
-                      turn.topic, turn.quality, turn.timestamp))
-            
-            conn.commit()
-            conn.close()
+            try:
+                c = conn.cursor()
+                
+                c.execute("""INSERT INTO conversation_turns 
+                            (user_input, ai_response, emotion, topic, quality, timestamp)
+                            VALUES (?, ?, ?, ?, ?, ?)""",
+                         (turn.user_input, turn.ai_response, turn.emotion, 
+                          turn.topic, turn.quality, turn.timestamp))
+                
+                conn.commit()
+            finally:
+                conn.close()
         except Exception:
             pass
     
@@ -429,15 +434,17 @@ class EnhancedAdaptiveEngine:
         """Store pattern in database"""
         try:
             conn = sqlite3.connect(str(self.db_path))
-            c = conn.cursor()
-            
-            c.execute("""INSERT INTO response_templates 
-                        (template_type, template_text, emotion)
-                        VALUES (?, ?, ?)""",
-                     (pattern['type'], pattern['phrase'], pattern['emotion']))
-            
-            conn.commit()
-            conn.close()
+            try:
+                c = conn.cursor()
+                
+                c.execute("""INSERT INTO response_templates 
+                            (template_type, template_text, emotion)
+                            VALUES (?, ?, ?)""",
+                         (pattern['type'], pattern['phrase'], pattern['emotion']))
+                
+                conn.commit()
+            finally:
+                conn.close()
         except Exception:
             pass
     
@@ -445,17 +452,19 @@ class EnhancedAdaptiveEngine:
         """Generate response from learned patterns"""
         try:
             conn = sqlite3.connect(str(self.db_path))
-            c = conn.cursor()
-            
-            # Get templates for this emotion
-            c.execute("""SELECT template_text, avg_quality 
-                        FROM response_templates 
-                        WHERE emotion = ? 
-                        ORDER BY avg_quality DESC, usage_count DESC
-                        LIMIT 10""", (emotion,))
-            
-            templates = c.fetchall()
-            conn.close()
+            try:
+                c = conn.cursor()
+                
+                # Get templates for this emotion
+                c.execute("""SELECT template_text, avg_quality 
+                            FROM response_templates 
+                            WHERE emotion = ? 
+                            ORDER BY avg_quality DESC, usage_count DESC
+                            LIMIT 10""", (emotion,))
+                
+                templates = c.fetchall()
+            finally:
+                conn.close()
             
             if not templates:
                 return None
@@ -482,16 +491,17 @@ class EnhancedAdaptiveEngine:
         """Load user preferences from database"""
         try:
             conn = sqlite3.connect(str(self.db_path))
-            c = conn.cursor()
-            
-            c.execute("SELECT pref_name, pref_value FROM user_preferences")
-            rows = c.fetchall()
-            
-            for name, value in rows:
-                if hasattr(self.user_preferences, name):
-                    setattr(self.user_preferences, name, value)
-            
-            conn.close()
+            try:
+                c = conn.cursor()
+                
+                c.execute("SELECT pref_name, pref_value FROM user_preferences")
+                rows = c.fetchall()
+                
+                for name, value in rows:
+                    if hasattr(self.user_preferences, name):
+                        setattr(self.user_preferences, name, value)
+            finally:
+                conn.close()
         except Exception:
             pass
     
@@ -499,17 +509,19 @@ class EnhancedAdaptiveEngine:
         """Save user preferences to database"""
         try:
             conn = sqlite3.connect(str(self.db_path))
-            c = conn.cursor()
-            
-            for pref_name in vars(self.user_preferences):
-                pref_value = getattr(self.user_preferences, pref_name)
-                c.execute("""INSERT OR REPLACE INTO user_preferences 
-                            (pref_name, pref_value, updated_at)
-                            VALUES (?, ?, ?)""",
-                         (pref_name, pref_value, time.time()))
-            
-            conn.commit()
-            conn.close()
+            try:
+                c = conn.cursor()
+                
+                for pref_name in vars(self.user_preferences):
+                    pref_value = getattr(self.user_preferences, pref_name)
+                    c.execute("""INSERT OR REPLACE INTO user_preferences 
+                                (pref_name, pref_value, updated_at)
+                                VALUES (?, ?, ?)""",
+                             (pref_name, pref_value, time.time()))
+                
+                conn.commit()
+            finally:
+                conn.close()
         except Exception:
             pass
     
@@ -568,15 +580,17 @@ class EnhancedAdaptiveEngine:
         """Log a learning event"""
         try:
             conn = sqlite3.connect(str(self.db_path))
-            c = conn.cursor()
-            
-            c.execute("""INSERT INTO learning_events 
-                        (event_type, event_data, impact_score)
-                        VALUES (?, ?, ?)""",
-                     (event_type, json.dumps(event_data), impact))
-            
-            conn.commit()
-            conn.close()
+            try:
+                c = conn.cursor()
+                
+                c.execute("""INSERT INTO learning_events 
+                            (event_type, event_data, impact_score)
+                            VALUES (?, ?, ?)""",
+                         (event_type, json.dumps(event_data), impact))
+                
+                conn.commit()
+            finally:
+                conn.close()
         except Exception:
             pass
     
@@ -585,45 +599,47 @@ class EnhancedAdaptiveEngine:
         """Update response quality based on user feedback - REAL TIME"""
         try:
             conn = sqlite3.connect(str(self.db_path))
-            c = conn.cursor()
-            
-            # Find the response
-            c.execute("""SELECT id, quality_score, times_positive, times_negative
-                        FROM enhanced_responses 
-                        WHERE user_input = ? AND response = ?
-                        ORDER BY created_at DESC LIMIT 1""", 
-                     (user_input[:500], response[:1000]))
-            
-            row = c.fetchone()
-            
-            if row:
-                resp_id, current_quality, pos_count, neg_count = row
+            try:
+                c = conn.cursor()
                 
-                if positive:
-                    new_quality = min(1.0, current_quality + 0.1)
-                    new_pos = pos_count + 1
-                    new_neg = neg_count
-                else:
-                    new_quality = max(0.0, current_quality - 0.15)
-                    new_pos = pos_count
-                    new_neg = neg_count + 1
+                # Find the response
+                c.execute("""SELECT id, quality_score, times_positive, times_negative
+                            FROM enhanced_responses 
+                            WHERE user_input = ? AND response = ?
+                            ORDER BY created_at DESC LIMIT 1""", 
+                         (user_input[:500], response[:1000]))
                 
-                c.execute("""UPDATE enhanced_responses 
-                            SET quality_score = ?, times_positive = ?, times_negative = ?
-                            WHERE id = ?""",
-                         (new_quality, new_pos, new_neg, resp_id))
+                row = c.fetchone()
                 
-                # Log learning event
-                self._log_learning_event('quality_update', {
-                    'user_input': user_input[:100],
-                    'response': response[:100],
-                    'positive': positive,
-                    'old_quality': current_quality,
-                    'new_quality': new_quality
-                }, 0.1 if positive else -0.1)
-            
-            conn.commit()
-            conn.close()
+                if row:
+                    resp_id, current_quality, pos_count, neg_count = row
+                    
+                    if positive:
+                        new_quality = min(1.0, current_quality + 0.1)
+                        new_pos = pos_count + 1
+                        new_neg = neg_count
+                    else:
+                        new_quality = max(0.0, current_quality - 0.15)
+                        new_pos = pos_count
+                        new_neg = neg_count + 1
+                    
+                    c.execute("""UPDATE enhanced_responses 
+                                SET quality_score = ?, times_positive = ?, times_negative = ?
+                                WHERE id = ?""",
+                             (new_quality, new_pos, new_neg, resp_id))
+                    
+                    # Log learning event
+                    self._log_learning_event('quality_update', {
+                        'user_input': user_input[:100],
+                        'response': response[:100],
+                        'positive': positive,
+                        'old_quality': current_quality,
+                        'new_quality': new_quality
+                    }, 0.1 if positive else -0.1)
+                
+                conn.commit()
+            finally:
+                conn.close()
             
             # Learn user preferences from feedback
             if positive:
@@ -675,26 +691,28 @@ class EnhancedAdaptiveEngine:
         """Store response with all enhancements"""
         try:
             conn = sqlite3.connect(str(self.db_path))
-            c = conn.cursor()
-            
-            # Extract features
-            user_style = self._extract_user_style(user_input)
-            response_type = self._classify_response_type(llm_response)
-            
-            # Get embedding (Tier 1)
-            embedding = self._get_embedding(user_input)
-            embedding_bytes = self._serialize_embedding(embedding) if embedding is not None else None
-            
-            # Store
-            c.execute("""INSERT INTO enhanced_responses 
-                        (user_input, response, speech_text, emotion, context,
-                         user_style, response_type, embedding)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
-                     (user_input[:500], llm_response[:1000], speech_text, emotion,
-                      json.dumps(context or {}), user_style, response_type, embedding_bytes))
-            
-            conn.commit()
-            conn.close()
+            try:
+                c = conn.cursor()
+                
+                # Extract features
+                user_style = self._extract_user_style(user_input)
+                response_type = self._classify_response_type(llm_response)
+                
+                # Get embedding (Tier 1)
+                embedding = self._get_embedding(user_input)
+                embedding_bytes = self._serialize_embedding(embedding) if embedding is not None else None
+                
+                # Store
+                c.execute("""INSERT INTO enhanced_responses 
+                            (user_input, response, speech_text, emotion, context,
+                             user_style, response_type, embedding)
+                            VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                         (user_input[:500], llm_response[:1000], speech_text, emotion,
+                          json.dumps(context or {}), user_style, response_type, embedding_bytes))
+                
+                conn.commit()
+            finally:
+                conn.close()
             
             # Add to conversation history
             self.add_conversation_turn(user_input, llm_response, emotion)
@@ -751,22 +769,47 @@ class EnhancedAdaptiveEngine:
         
         try:
             conn = sqlite3.connect(str(self.db_path))
-            c = conn.cursor()
-            
-            # Strategy 1: Semantic similarity (Tier 1)
-            query_embedding = self._get_embedding(user_input)
-            if query_embedding is not None:
-                c.execute("""SELECT id, user_input, response, emotion, context,
-                            user_style, response_type, quality_score, embedding
-                            FROM enhanced_responses 
-                            ORDER BY created_at DESC
-                            LIMIT 100""")
+            try:
+                c = conn.cursor()
                 
-                for row in c.fetchall():
-                    stored_embedding = self._deserialize_embedding(row[8])
-                    if stored_embedding is not None:
-                        similarity = self._compute_cosine_similarity(query_embedding, stored_embedding)
-                        if similarity > 0.3:
+                # Strategy 1: Semantic similarity (Tier 1)
+                query_embedding = self._get_embedding(user_input)
+                if query_embedding is not None:
+                    c.execute("""SELECT id, user_input, response, emotion, context,
+                                user_style, response_type, quality_score, embedding
+                                FROM enhanced_responses 
+                                ORDER BY created_at DESC
+                                LIMIT 100""")
+                    
+                    for row in c.fetchall():
+                        stored_embedding = self._deserialize_embedding(row[8])
+                        if stored_embedding is not None:
+                            similarity = self._compute_cosine_similarity(query_embedding, stored_embedding)
+                            if similarity > 0.3:
+                                candidates.append({
+                                    'id': row[0],
+                                    'user_input': row[1],
+                                    'response': row[2],
+                                    'emotion': row[3],
+                                    'context': row[4],
+                                    'user_style': row[5],
+                                    'response_type': row[6],
+                                    'quality': row[7],
+                                    'semantic_similarity': similarity,
+                                    'source': 'semantic'
+                                })
+                
+                # Strategy 2: Keyword similarity (fallback)
+                if len(candidates) < 3:
+                    c.execute("""SELECT id, user_input, response, emotion, context,
+                                user_style, response_type, quality_score
+                                FROM enhanced_responses 
+                                ORDER BY quality_score DESC, times_used DESC
+                                LIMIT 50""")
+                    
+                    for row in c.fetchall():
+                        keyword_sim = self._keyword_similarity(user_input, row[1])
+                        if keyword_sim > 0.2:
                             candidates.append({
                                 'id': row[0],
                                 'user_input': row[1],
@@ -776,35 +819,11 @@ class EnhancedAdaptiveEngine:
                                 'user_style': row[5],
                                 'response_type': row[6],
                                 'quality': row[7],
-                                'semantic_similarity': similarity,
-                                'source': 'semantic'
+                                'semantic_similarity': keyword_sim,
+                                'source': 'keyword'
                             })
-            
-            # Strategy 2: Keyword similarity (fallback)
-            if len(candidates) < 3:
-                c.execute("""SELECT id, user_input, response, emotion, context,
-                            user_style, response_type, quality_score
-                            FROM enhanced_responses 
-                            ORDER BY quality_score DESC, times_used DESC
-                            LIMIT 50""")
-                
-                for row in c.fetchall():
-                    keyword_sim = self._keyword_similarity(user_input, row[1])
-                    if keyword_sim > 0.2:
-                        candidates.append({
-                            'id': row[0],
-                            'user_input': row[1],
-                            'response': row[2],
-                            'emotion': row[3],
-                            'context': row[4],
-                            'user_style': row[5],
-                            'response_type': row[6],
-                            'quality': row[7],
-                            'semantic_similarity': keyword_sim,
-                            'source': 'keyword'
-                        })
-            
-            conn.close()
+            finally:
+                conn.close()
             
         except Exception as e:
             print(f"Find candidates error: {e}")
@@ -1019,27 +1038,28 @@ class EnhancedAdaptiveEngine:
         """Get engine statistics"""
         try:
             conn = sqlite3.connect(str(self.db_path))
-            c = conn.cursor()
-            
-            stats = {}
-            
-            c.execute("SELECT COUNT(*) FROM enhanced_responses")
-            stats["total_responses"] = c.fetchone()[0]
-            
-            c.execute("SELECT COUNT(*) FROM conversation_turns")
-            stats["conversation_turns"] = c.fetchone()[0]
-            
-            c.execute("SELECT COUNT(*) FROM response_templates")
-            stats["templates"] = c.fetchone()[0]
-            
-            c.execute("SELECT COUNT(*) FROM learning_events")
-            stats["learning_events"] = c.fetchone()[0]
-            
-            c.execute("SELECT AVG(quality_score) FROM enhanced_responses")
-            row = c.fetchone()
-            stats["avg_quality"] = round(row[0], 3) if row[0] else 0
-            
-            conn.close()
+            try:
+                c = conn.cursor()
+                
+                stats = {}
+                
+                c.execute("SELECT COUNT(*) FROM enhanced_responses")
+                stats["total_responses"] = c.fetchone()[0]
+                
+                c.execute("SELECT COUNT(*) FROM conversation_turns")
+                stats["conversation_turns"] = c.fetchone()[0]
+                
+                c.execute("SELECT COUNT(*) FROM response_templates")
+                stats["templates"] = c.fetchone()[0]
+                
+                c.execute("SELECT COUNT(*) FROM learning_events")
+                stats["learning_events"] = c.fetchone()[0]
+                
+                c.execute("SELECT AVG(quality_score) FROM enhanced_responses")
+                row = c.fetchone()
+                stats["avg_quality"] = round(row[0], 3) if row[0] else 0
+            finally:
+                conn.close()
             
             # Add user preferences
             stats["user_preferences"] = {

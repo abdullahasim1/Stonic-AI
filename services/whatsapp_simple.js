@@ -2,10 +2,14 @@
  * WhatsApp Simple — Direct API (no puppeteer needed)
  * Uses whatsapp-web.js with minimal setup
  */
+const path = require("path");
 const { Client, LocalAuth } = require("whatsapp-web.js");
 
+const AUTH_DIR = path.resolve(__dirname, "..", ".wwebjs_auth");
+const CHROME_PROFILE = path.resolve(__dirname, "..", ".wwebjs_chrome_profile");
+
 const client = new Client({
-  authStrategy: new LocalAuth({ dataPath: "./.wwebjs_auth" }),
+    authStrategy: new LocalAuth({ dataPath: AUTH_DIR }),
   puppeteer: {
     headless: true,
     executablePath: "/usr/bin/google-chrome",
@@ -15,6 +19,11 @@ const client = new Client({
       "--disable-dev-shm-usage",
       "--disable-gpu",
       "--disable-extensions",
+      "--disable-background-networking",
+      "--disable-default-apps",
+      "--disable-sync",
+      "--no-first-run",
+      `--user-data-dir=${CHROME_PROFILE}`,
     ],
   },
 });

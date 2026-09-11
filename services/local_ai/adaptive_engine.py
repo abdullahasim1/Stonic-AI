@@ -14,7 +14,8 @@ from datetime import datetime
 import numpy as np
 from collections import deque
 
-DB_PATH = Path("/home/abdullahasim/Jarvis AI/data/local_ai.db")
+PROJECT_ROOT = Path(__file__).parent.parent.parent
+DB_PATH = PROJECT_ROOT / "data" / "local_ai.db"
 
 
 class AdaptiveResponseEngine:
@@ -37,54 +38,56 @@ class AdaptiveResponseEngine:
         """Initialize enhanced database tables"""
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         conn = sqlite3.connect(str(self.db_path))
-        c = conn.cursor()
-        
-        # Enhanced learned responses table
-        c.execute("""CREATE TABLE IF NOT EXISTS adaptive_responses (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            user_input TEXT NOT NULL,
-            response TEXT NOT NULL,
-            speech_text TEXT,
-            emotion TEXT,
-            context TEXT,
-            user_style TEXT,
-            response_type TEXT,
-            quality_score REAL DEFAULT 0.8,
-            times_used INTEGER DEFAULT 0,
-            times_adapted INTEGER DEFAULT 0,
-            similarity_hash TEXT,
-            created_at REAL DEFAULT CURRENT_TIMESTAMP,
-            last_used_at REAL DEFAULT CURRENT_TIMESTAMP
-        )""")
-        
-        # Response patterns (extracted from LLM responses)
-        c.execute("""CREATE TABLE IF NOT EXISTS response_patterns (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            pattern_type TEXT NOT NULL,
-            pattern_data TEXT NOT NULL,
-            frequency INTEGER DEFAULT 1,
-            last_seen REAL DEFAULT CURRENT_TIMESTAMP
-        )""")
-        
-        # User style preferences
-        c.execute("""CREATE TABLE IF NOT EXISTS user_style (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            style_type TEXT NOT NULL,
-            style_data TEXT NOT NULL,
-            confidence REAL DEFAULT 0.5,
-            last_used REAL DEFAULT CURRENT_TIMESTAMP
-        )""")
-        
-        # Variety tracking
-        c.execute("""CREATE TABLE IF NOT EXISTS variety_tracker (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            response_hash TEXT NOT NULL,
-            used_at REAL DEFAULT CURRENT_TIMESTAMP,
-            context TEXT
-        )""")
-        
-        conn.commit()
-        conn.close()
+        try:
+            c = conn.cursor()
+            
+            # Enhanced learned responses table
+            c.execute("""CREATE TABLE IF NOT EXISTS adaptive_responses (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_input TEXT NOT NULL,
+                response TEXT NOT NULL,
+                speech_text TEXT,
+                emotion TEXT,
+                context TEXT,
+                user_style TEXT,
+                response_type TEXT,
+                quality_score REAL DEFAULT 0.8,
+                times_used INTEGER DEFAULT 0,
+                times_adapted INTEGER DEFAULT 0,
+                similarity_hash TEXT,
+                created_at REAL DEFAULT CURRENT_TIMESTAMP,
+                last_used_at REAL DEFAULT CURRENT_TIMESTAMP
+            )""")
+            
+            # Response patterns (extracted from LLM responses)
+            c.execute("""CREATE TABLE IF NOT EXISTS response_patterns (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                pattern_type TEXT NOT NULL,
+                pattern_data TEXT NOT NULL,
+                frequency INTEGER DEFAULT 1,
+                last_seen REAL DEFAULT CURRENT_TIMESTAMP
+            )""")
+            
+            # User style preferences
+            c.execute("""CREATE TABLE IF NOT EXISTS user_style (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                style_type TEXT NOT NULL,
+                style_data TEXT NOT NULL,
+                confidence REAL DEFAULT 0.5,
+                last_used REAL DEFAULT CURRENT_TIMESTAMP
+            )""")
+            
+            # Variety tracking
+            c.execute("""CREATE TABLE IF NOT EXISTS variety_tracker (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                response_hash TEXT NOT NULL,
+                used_at REAL DEFAULT CURRENT_TIMESTAMP,
+                context TEXT
+            )""")
+            
+            conn.commit()
+        finally:
+            conn.close()
     
     def store_llm_response(self, user_input: str, llm_response: str, 
                           emotion: str, context: Dict, speech_text: str = None) -> bool:
@@ -93,31 +96,33 @@ class AdaptiveResponseEngine:
         """
         try:
             conn = sqlite3.connect(str(self.db_path))
-            c = conn.cursor()
-            
-            # Extract features from response
-            user_style = self._extract_user_style(user_input)
-            response_type = self._classify_response_type(llm_response)
-            similarity_hash = self._compute_similarity_hash(user_input, emotion)
-            
-            # Store with rich context
-            c.execute("""INSERT INTO adaptive_responses 
-                        (user_input, response, speech_text, emotion, context, 
-                         user_style, response_type, similarity_hash)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
-                     (user_input[:500], llm_response[:1000], speech_text, emotion,
-                      json.dumps(context), user_style, response_type, similarity_hash))
-            
-            # Extract and store response patterns
-            patterns = self._extract_response_patterns(llm_response)
-            for pattern_type, pattern_data in patterns:
-                self._store_pattern(c, pattern_type, pattern_data)
-            
-            # Store user style preference
-            self._store_user_style(c, user_style)
-            
-            conn.commit()
-            conn.close()
+            try:
+                c = conn.cursor()
+                
+                # Extract features from response
+                user_style = self._extract_user_style(user_input)
+                response_type = self._classify_response_type(llm_response)
+                similarity_hash = self._compute_similarity_hash(user_input, emotion)
+                
+                # Store with rich context
+                c.execute("""INSERT INTO adaptive_responses 
+                            (user_input, response, speech_text, emotion, context, 
+                             user_style, response_type, similarity_hash)
+                            VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                         (user_input[:500], llm_response[:1000], speech_text, emotion,
+                          json.dumps(context), user_style, response_type, similarity_hash))
+                
+                # Extract and store response patterns
+                patterns = self._extract_response_patterns(llm_response)
+                for pattern_type, pattern_data in patterns:
+                    self._store_pattern(c, pattern_type, pattern_data)
+                
+                # Store user style preference
+                self._store_user_style(c, user_style)
+                
+                conn.commit()
+            finally:
+                conn.close()
             
             # Update recent responses
             self.recent_responses.append(llm_response[:100])
@@ -135,33 +140,33 @@ class AdaptiveResponseEngine:
         """
         try:
             conn = sqlite3.connect(str(self.db_path))
-            c = conn.cursor()
-            
-            # Compute similarity hash
-            similarity_hash = self._compute_similarity_hash(user_input, emotion)
-            
-            # Find similar responses
-            candidates = self._find_similar_responses(c, user_input, emotion, similarity_hash)
-            
-            if not candidates:
+            try:
+                c = conn.cursor()
+                
+                # Compute similarity hash
+                similarity_hash = self._compute_similarity_hash(user_input, emotion)
+                
+                # Find similar responses
+                candidates = self._find_similar_responses(c, user_input, emotion, similarity_hash)
+                
+                if not candidates:
+                    return None
+                
+                # Select best candidate (quality + variety)
+                base_response = self._select_with_variety(candidates)
+                
+                if not base_response:
+                    return None
+                
+                # Adapt the response (never copy!)
+                adapted = self._adapt_response(base_response, user_input, emotion, context)
+                
+                # Update usage stats
+                self._update_usage_stats(c, base_response['id'])
+                
+                conn.commit()
+            finally:
                 conn.close()
-                return None
-            
-            # Select best candidate (quality + variety)
-            base_response = self._select_with_variety(candidates)
-            
-            if not base_response:
-                conn.close()
-                return None
-            
-            # Adapt the response (never copy!)
-            adapted = self._adapt_response(base_response, user_input, emotion, context)
-            
-            # Update usage stats
-            self._update_usage_stats(c, base_response['id'])
-            
-            conn.commit()
-            conn.close()
             
             # Track for variety
             self.recent_responses.append(adapted[:100])
@@ -575,18 +580,20 @@ class AdaptiveResponseEngine:
         """Update response quality based on user feedback"""
         try:
             conn = sqlite3.connect(str(self.db_path))
-            c = conn.cursor()
-            
-            quality_change = 0.1 if positive else -0.15
-            
-            c.execute("""
-                UPDATE adaptive_responses 
-                SET quality_score = MAX(0.0, MIN(1.0, quality_score + ?))
-                WHERE user_input = ? AND response = ?
-            """, (quality_change, user_input[:500], response[:1000]))
-            
-            conn.commit()
-            conn.close()
+            try:
+                c = conn.cursor()
+                
+                quality_change = 0.1 if positive else -0.15
+                
+                c.execute("""
+                    UPDATE adaptive_responses 
+                    SET quality_score = MAX(0.0, MIN(1.0, quality_score + ?))
+                    WHERE user_input = ? AND response = ?
+                """, (quality_change, user_input[:500], response[:1000]))
+                
+                conn.commit()
+            finally:
+                conn.close()
             return True
         except Exception:
             return False
@@ -595,28 +602,29 @@ class AdaptiveResponseEngine:
         """Get engine statistics"""
         try:
             conn = sqlite3.connect(str(self.db_path))
-            c = conn.cursor()
-            
-            stats = {}
-            
-            c.execute("SELECT COUNT(*) FROM adaptive_responses")
-            stats["total_responses"] = c.fetchone()[0]
-            
-            c.execute("SELECT COUNT(DISTINCT emotion) FROM adaptive_responses")
-            stats["unique_emotions"] = c.fetchone()[0]
-            
-            c.execute("SELECT COUNT(DISTINCT response_type) FROM adaptive_responses")
-            stats["unique_types"] = c.fetchone()[0]
-            
-            c.execute("SELECT AVG(quality_score) FROM adaptive_responses")
-            row = c.fetchone()
-            stats["avg_quality"] = round(row[0], 3) if row[0] else 0
-            
-            c.execute("SELECT SUM(times_used) FROM adaptive_responses")
-            row = c.fetchone()
-            stats["total_uses"] = row[0] if row[0] else 0
-            
-            conn.close()
+            try:
+                c = conn.cursor()
+                
+                stats = {}
+                
+                c.execute("SELECT COUNT(*) FROM adaptive_responses")
+                stats["total_responses"] = c.fetchone()[0]
+                
+                c.execute("SELECT COUNT(DISTINCT emotion) FROM adaptive_responses")
+                stats["unique_emotions"] = c.fetchone()[0]
+                
+                c.execute("SELECT COUNT(DISTINCT response_type) FROM adaptive_responses")
+                stats["unique_types"] = c.fetchone()[0]
+                
+                c.execute("SELECT AVG(quality_score) FROM adaptive_responses")
+                row = c.fetchone()
+                stats["avg_quality"] = round(row[0], 3) if row[0] else 0
+                
+                c.execute("SELECT SUM(times_used) FROM adaptive_responses")
+                row = c.fetchone()
+                stats["total_uses"] = row[0] if row[0] else 0
+            finally:
+                conn.close()
             return stats
         except Exception:
             return {}

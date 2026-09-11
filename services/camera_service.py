@@ -89,6 +89,7 @@ class CameraService:
                                 "fps": cap.get(cv2.CAP_PROP_FPS)
                             })
                         cap.release()
+                        break  # Stop after first working camera
                 except Exception:
                     pass
         except ImportError:

@@ -56,8 +56,9 @@ class LocalEmotionDetector:
         self.tokenizer = None
         self.emotion_model = None
         self.device = torch.device("cpu")
-        self.model_path = Path("/home/abdullahasim/Jarvis AI/data/emotion_model.pt")
-        self.training_data_path = Path("/home/abdullahasim/Jarvis AI/data/emotion_training.json")
+        _project_root = Path(__file__).parent.parent.parent
+        self.model_path = _project_root / "data" / "emotion_model.pt"
+        self.training_data_path = _project_root / "data" / "emotion_training.json"
         
         # Load or create model
         self._load_model()

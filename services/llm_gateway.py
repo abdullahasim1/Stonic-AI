@@ -9,11 +9,6 @@ from typing import Optional, List, Dict, Any
 warnings.filterwarnings("ignore", message=".*automatic function calling.*")
 
 from services.config import config
-
-# Dynamic Backoff for API retries
-def calculate_backoff(retry_count: int, base_delay: float = 1.0, max_delay: float = 60.0) -> float:
-    return min(max_delay, base_delay * (2 ** retry_count) + (time.time() % 0.1))
-
 class LLMGateway:
     """Manages multi-provider LLM calls with fallback logic and API key handling."""
 

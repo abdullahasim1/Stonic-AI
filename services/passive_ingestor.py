@@ -16,10 +16,11 @@ from datetime import datetime
 
 from agents.memory_db import memory_db
 
-STATE_FILE = Path("/home/abdullahasim/Jarvis AI/data/ingestor_state.json")
+PROJECT_ROOT = Path(__file__).parent.parent
+STATE_FILE = PROJECT_ROOT / "data" / "ingestor_state.json"
 
 class PassiveWorkspaceIngestor:
-    def __init__(self, workspace_path: str = "/home/abdullahasim/Jarvis AI", check_interval: int = 1800):
+    def __init__(self, workspace_path: str = str(PROJECT_ROOT), check_interval: int = 1800):
         self.workspace_path = workspace_path
         self.check_interval = check_interval
         self._running = False

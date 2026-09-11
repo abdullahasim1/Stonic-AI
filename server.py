@@ -1213,12 +1213,6 @@ async def api_soul_emotional_bindings(fact_key: str = None):
 # SKILL REGISTRY ENDPOINTS
 # ==========================================
 
-@app.get("/api/skills")
-async def api_skills_list():
-    """List all registered skills."""
-    skills = skill_registry.get_all_skills()
-    return JSONResponse(content={"skills": skills})
-
 @app.get("/api/skills/analytics")
 async def api_skills_analytics():
     """Get skill system analytics."""
@@ -1363,19 +1357,6 @@ async def api_phone_shell(payload: dict = Body(...)):
     if not command:
         return JSONResponse(content={"error": "command required"}, status_code=400)
     result = network_bridge.remote_shell(command)
-    return JSONResponse(content=result)
-
-@app.post("/api/phone/screenshot")
-async def api_phone_screenshot():
-    """Capture phone screenshot."""
-    result = network_bridge.capture_screenshot()
-    return JSONResponse(content=result)
-
-@app.get("/api/phone/notifications")
-async def api_phone_notifications(request: Request):
-    """Get phone notifications."""
-    limit = request.query_params.get("limit", config.limits.DEFAULT_NOTIFICATION_LIMIT)
-    result = network_bridge.get_notifications(int(limit))
     return JSONResponse(content=result)
 
 @app.post("/api/phone/notify")
@@ -2758,70 +2739,6 @@ async def api_telegram_updates():
     return JSONResponse(content=result)
 
 # ==========================================
-# 9. NOTION API ENDPOINTS
-# ==========================================
-
-@app.post("/api/notion/search")
-async def api_notion_search(payload: dict = Body(...)):
-    """Search Notion pages."""
-    query = payload.get("query", "")
-    result = notion.search_pages(query)
-    return JSONResponse(content=result)
-
-@app.post("/api/notion/create")
-async def api_notion_create(payload: dict = Body(...)):
-    """Create Notion page."""
-    title = payload.get("title", "")
-    content = payload.get("content", "")
-    parent_id = payload.get("parent_id", None)
-    result = notion.create_page(title, content, parent_id)
-    return JSONResponse(content=result)
-
-@app.get("/api/notion/page/{page_id}")
-async def api_notion_page(page_id: str):
-    """Get Notion page."""
-    result = notion.get_page(page_id)
-    return JSONResponse(content=result)
-
-@app.post("/api/notion/append")
-async def api_notion_append(payload: dict = Body(...)):
-    """Append to Notion page."""
-    page_id = payload.get("page_id", "")
-    content = payload.get("content", "")
-    result = notion.append_block(page_id, content)
-    return JSONResponse(content=result)
-
-# ==========================================
-# 10. GITHUB API ENDPOINTS
-# ==========================================
-
-@app.get("/api/github/repos")
-async def api_github_repos():
-    """Get user repositories."""
-    result = github.get_repos()
-    return JSONResponse(content=result)
-
-@app.get("/api/github/issues/{repo}")
-async def api_github_issues(repo: str):
-    """Get repository issues."""
-    result = github.get_issues(repo)
-    return JSONResponse(content=result)
-
-@app.post("/api/github/issue/create")
-async def api_github_create_issue(payload: dict = Body(...)):
-    """Create GitHub issue."""
-    repo = payload.get("repo", "")
-    title = payload.get("title", "")
-    body = payload.get("body", "")
-    result = github.create_issue(repo, title, body)
-    return JSONResponse(content=result)
-
-@app.get("/api/github/pulls/{repo}")
-async def api_github_pulls(repo: str):
-    """Get pull requests."""
-    result = github.get_pull_requests(repo)
-    return JSONResponse(content=result)
-
 # ==========================================
 # SUPER FEATURES - AI MEMORY & CHAT
 # ==========================================
@@ -3004,34 +2921,6 @@ async def api_docs_summarize(payload: dict = Body(...)):
     return JSONResponse(content=result)
 
 # ==========================================
-# NOTIFICATION CENTER
-# ==========================================
-
-@app.post("/api/notifications/add")
-async def api_notifications_add(payload: dict = Body(...)):
-    title = payload.get("title", "")
-    message = payload.get("message", "")
-    category = payload.get("category", "info")
-    priority = payload.get("priority", "normal")
-    result = notification_center.add(title, message, category, priority)
-    return JSONResponse(content=result)
-
-@app.get("/api/notifications")
-async def api_notifications(unread_only: bool = False):
-    result = notification_center.get_all(unread_only)
-    return JSONResponse(content=result)
-
-@app.post("/api/notifications/read/{notif_id}")
-async def api_notifications_read(notif_id: int):
-    result = notification_center.mark_read(notif_id)
-    return JSONResponse(content=result)
-
-@app.delete("/api/notifications")
-async def api_notifications_clear():
-    result = notification_center.clear()
-    return JSONResponse(content=result)
-
-# ==========================================
 # ACTIVITY MONITOR
 # ==========================================
 
@@ -3060,23 +2949,6 @@ async def api_phone_app_usage():
 @app.get("/api/phone/calls")
 async def api_phone_calls(limit: int = config.limits.DEFAULT_CALL_LOG_LIMIT):
     result = call_log.get_recent_calls(limit)
-    return JSONResponse(content=result)
-
-@app.post("/api/phone/sms/send")
-async def api_phone_sms_send(payload: dict = Body(...)):
-    number = payload.get("number", "")
-    message = payload.get("message", "")
-    result = sms_automation.send_sms(number, message)
-    return JSONResponse(content=result)
-
-@app.get("/api/phone/sms")
-async def api_phone_sms(limit: int = config.limits.DEFAULT_CALL_LOG_LIMIT):
-    result = sms_automation.get_recent_sms(limit)
-    return JSONResponse(content=result)
-
-@app.get("/api/phone/battery")
-async def api_phone_battery():
-    result = battery_optimizer.get_battery_status()
     return JSONResponse(content=result)
 
 @app.get("/api/phone/photos")

@@ -57,20 +57,3 @@ def setup_logging(name: str = "jarvis", level: str = "INFO") -> logging.Logger:
     return logger
 
 
-# Pre-configured loggers for different modules
-def get_logger(module: str = "jarvis") -> logging.Logger:
-    """Get a module-specific logger."""
-    loggers = {
-        "jarvis": setup_logging("jarvis"),
-        "memory": setup_logging("jarvis.memory"),
-        "soul": setup_logging("jarvis.soul"),
-        "skills": setup_logging("jarvis.skills"),
-        "tts": setup_logging("jarvis.tts"),
-        "llm": setup_logging("jarvis.llm"),
-        "adb": setup_logging("jarvis.adb"),
-        "server": setup_logging("jarvis.server"),
-        "chrono": setup_logging("jarvis.chrono"),
-        "telegram": setup_logging("jarvis.telegram"),
-        "vector": setup_logging("jarvis.vector"),
-    }
-    return loggers.get(module, setup_logging(module))
