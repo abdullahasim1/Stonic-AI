@@ -147,52 +147,34 @@ async function handleCommand(cmd) {
   } else if (action === "get_contacts") {
     try {
       let contacts = [];
-      if (client.pupPage) {
-        try {
-          contacts = await client.pupPage.evaluate(() => {
-            try {
-              const collections = window.require("WAWebCollections");
-              const raw = collections.Contact.getModelsArray();
-              return raw
-                .filter((c) => !c.isGroup && (c.name || c.pushname || c.formattedName))
-                .slice(0, 3000)
-                .map((c) => ({
-                  id: c.id?._serialized || c.id?.user || "",
-                  name: c.name || c.pushname || c.formattedName || c.shortName || "",
-                  pushname: c.pushname || "",
-                  number: c.id?.user || (c.number || "").replace(/[^\d]/g, ""),
-                  isMyContact: Boolean(c.isMyContact),
-                }))
-                .filter((c) => c.name || c.number);
-            } catch (_) {
-              return [];
-            }
-          });
-        } catch (e) {
-          console.error("Direct evaluate contacts error:", e.message);
-        }
+      if (client.info && client.info.wid) {
+        const raw = await client.getContacts();
+        contacts = raw
+          .filter((c) => !c.isGroup && (c.name || c.pushname || c.shortName))
+          .slice(0, 3000)
+          .map((c) => ({
+            id: c.id?._serialized || c.id?.user || "",
+            name: c.name || c.pushname || c.shortName || "",
+            pushname: c.pushname || "",
+            number: c.id?.user || (c.number || "").replace(/[^\d]/g, ""),
+            isMyContact: Boolean(c.isMyContact),
+          }))
+          .filter((c) => c.name || c.number);
       }
 
       // Fallback: Extract contacts from active chats
       if (!contacts || contacts.length === 0) {
         try {
-          if (client.pupPage) {
-            contacts = await client.pupPage.evaluate(() => {
-              try {
-                const collections = window.require("WAWebCollections");
-                const raw = collections.Chat.getModelsArray();
-                return raw
-                  .map((c) => ({
-                    id: c.id?._serialized || c.id?.user || "",
-                    name: c.formattedTitle || c.name || (c.contact && (c.contact.name || c.contact.pushname)) || "",
-                    number: (c.id?.user || "").replace(/[^\d]/g, ""),
-                    isMyContact: !c.isGroup,
-                  }))
-                  .filter((c) => c.name || c.number);
-              } catch (_) {
-                return [];
-              }
-            });
+          if (client.info && client.info.wid) {
+            const chats = await client.getChats();
+            contacts = chats
+              .map((c) => ({
+                id: c.id?._serialized || c.id?.user || "",
+                name: c.formattedTitle || c.name || "",
+                number: (c.id?.user || "").replace(/[^\d]/g, ""),
+                isMyContact: !c.isGroup,
+              }))
+              .filter((c) => c.name || c.number);
           }
         } catch (e) {
           console.error("Chats fallback contacts error:", e.message);
@@ -208,26 +190,15 @@ async function handleCommand(cmd) {
   } else if (action === "get_chats") {
     try {
       let chats = [];
-      if (client.pupPage) {
-        try {
-          chats = await client.pupPage.evaluate(() => {
-            try {
-              const collections = window.require("WAWebCollections");
-              const raw = collections.Chat.getModelsArray();
-              return raw.map((c) => ({
-                id: c.id?._serialized || c.id?.user || "",
-                name: c.formattedTitle || c.name || (c.contact && (c.contact.name || c.contact.pushname)) || "",
-                number: (c.id?.user || "").replace(/[^\d]/g, ""),
-                isGroup: Boolean(c.isGroup),
-                unreadCount: c.unreadCount || 0,
-              })).filter((c) => c.name || c.id);
-            } catch (_) {
-              return [];
-            }
-          });
-        } catch (e) {
-          console.error("Direct evaluate chats error:", e.message);
-        }
+      if (client.info && client.info.wid) {
+        const raw = await client.getChats();
+        chats = raw.map((c) => ({
+          id: c.id?._serialized || c.id?.user || "",
+          name: c.formattedTitle || c.name || "",
+          number: (c.id?.user || "").replace(/[^\d]/g, ""),
+          isGroup: Boolean(c.isGroup),
+          unreadCount: c.unreadCount || 0,
+        })).filter((c) => c.name || c.id);
       }
       console.log(JSON.stringify({ type: "result", data: { chats: chats || [] } }));
     } catch (e) {
