@@ -2429,11 +2429,74 @@ async def _start_voice_engine():
     jarvis = agent
 
     async def on_voice_command(transcript: str):
-        """Voice transcript → system control → Stonic speaks the result."""
+        """Voice transcript → system control → chat box + Stonic voice reply."""
         try:
+            # 1. User transcript instantly in chat box
+            if jarvis.ws_manager:
+                await jarvis.ws_manager.broadcast(json.dumps({
+                    "type": "chat_message",
+                    "role": "user",
+                    "agent": "USER",
+                    "message": transcript,
+                    "source": "voice",
+                }))
+
+            # 2. Execute + generate reply (LLM + tools)
             result = await jarvis.execute_command(transcript)
             reply = result.get("response", "")
-            if reply and jarvis.ws_manager:
+            if not reply:
+                return
+            raw_emotion = result.get("emotion") or "caring"
+            emotion = raw_emotion.get("emotion", "caring") if isinstance(raw_emotion, dict) else str(raw_emotion)
+
+            # 3. Stonic reply in chat box
+            if jarvis.ws_manager:
+                await jarvis.ws_manager.broadcast(json.dumps({
+                    "type": "chat_message",
+                    "role": "assistant",
+                    "agent": "STONIC",
+                    "message": reply,
+                    "source": "voice",
+                    "emotion": emotion,
+                }))
+
+            # 4. TTS audio broadcast (Gemini Urdu voice) — after chat so text is instant
+            try:
+                voice_command_engine.set_speaking(True)
+                if jarvis.ws_manager:
+                    await jarvis.ws_manager.broadcast(json.dumps({
+                        "type": "assistant_speaking", "agent": "STONIC", "emotion": emotion,
+                    }))
+                tts_res = await TTSEngine.synthesize(reply, voice="stonic", emotion=emotion)
+                if tts_res and tts_res.get("audio_base64") and jarvis.ws_manager:
+                    await jarvis.ws_manager.broadcast(json.dumps({
+                        "type": "audio_chunk",
+                        "audio_base64": tts_res.get("audio_base64"),
+                        "mime_type": tts_res.get("mime_type", "audio/mpeg"),
+                        "agent": "STONIC",
+                        "emotion": emotion,
+                        "transcript": transcript,
+                    }))
+                elif jarvis.ws_manager:
+                    await jarvis.ws_manager.broadcast(json.dumps({
+                        "type": "audio_fallback",
+                        "text": reply, "agent": "STONIC", "emotion": emotion,
+                        "speech_params": tts_res.get("speech_params") if tts_res else None,
+                    }))
+            except Exception as tts_err:
+                print(f"[VoiceCommand TTS Notice]: {tts_err}")
+            finally:
+                try:
+                    voice_command_engine.set_speaking(False)
+                    if jarvis.ws_manager:
+                        await jarvis.ws_manager.broadcast(json.dumps({
+                            "type": "assistant_silent", "agent": "STONIC",
+                        }))
+                except Exception:
+                    pass
+
+            # 5. Legacy event (HUD toast etc.)
+            if jarvis.ws_manager:
                 await jarvis.ws_manager.broadcast(json.dumps({
                     "type": "voice_command_result",
                     "transcript": transcript,

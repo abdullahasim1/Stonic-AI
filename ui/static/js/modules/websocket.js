@@ -166,6 +166,15 @@ export function handleServerMessage(data, callbacks = {}) {
     appendStreamToken(data.delta);
   } else if (data.type === "emotion" && data.emotion) {
     updateEmotionIndicator(data.emotion);
+  } else if (data.type === "chat_message") {
+    // Voice-command pipeline messages (user transcript + Stonic reply)
+    const isUser = data.role === "user";
+    appendChatMessage(
+      isUser ? "USER" : (data.agent || "STONIC"),
+      data.message,
+      isUser ? "msg-user" : "msg-jarvis",
+      isUser ? null : (data.agent || "STONIC"),
+    );
   } else if (data.type === "command_response") {
     const chatTypingVoice = document.getElementById("chat-typing");
     const chatTypingAgents = document.getElementById("chat-typing-agents");
@@ -288,6 +297,10 @@ export function handleServerMessage(data, callbacks = {}) {
         state._pendingAudioSpeechText,
         preloaded
       );
+    } else if (callbacks.onSpeakVoice) {
+      // No pending state (e.g. voice-command pipeline) — play audio directly.
+      // Chat text was already rendered via chat_message, so no word-sync needed.
+      callbacks.onSpeakVoice("", targetAgent, null, data.emotion || "Calm", null, null, preloaded);
     }
     // Clear pending state
     state._pendingAudioSync = null;

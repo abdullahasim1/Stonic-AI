@@ -835,7 +835,7 @@ export async function speakVoice(
       ? syncCandidate
       : null;
 
-  if (!text) {
+  if (!text && !preloadedAudio) {
     if (sync) sync.revealAll();
     if (callback) callback();
     return;
