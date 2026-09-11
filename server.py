@@ -4185,6 +4185,11 @@ async def api_whatsapp_simple_chats():
     chats = await whatsapp_simple.get_chats()
     return JSONResponse(content={"chats": chats})
 
+@app.get("/api/whatsapp-simple/qr")
+async def api_whatsapp_simple_qr():
+    """Get current QR code for scanning."""
+    return JSONResponse(content={"qr": whatsapp_simple.qr, "connected": whatsapp_simple.connected})
+
 
 if __name__ == "__main__":
     import uvicorn

@@ -27,11 +27,108 @@ export function initCommunicationHub(onSendCommand) {
     const msg = document.getElementById("comm-wa-msg").value.trim();
     if (phone && msg && onSendCommand) {
       onSendCommand(`send whatsapp to ${phone}: ${msg}`);
-      const modal = document.getElementById("modal-comm-hub");
-      if (modal) modal.style.display = "none";
       document.getElementById("comm-wa-msg").value = "";
     }
   });
+
+  // WhatsApp Simple — QR Code Connect
+  const whatsappStart = document.getElementById("btn-whatsapp-start");
+  const whatsappStop = document.getElementById("btn-whatsapp-stop");
+  const whatsappQR = document.getElementById("whatsapp-qr-container");
+  const whatsappStatus = document.getElementById("whatsapp-status");
+
+  if (whatsappStart) {
+    whatsappStart.addEventListener("click", async () => {
+      whatsappStatus.textContent = "Starting WhatsApp Web...";
+      whatsappStart.disabled = true;
+      try {
+        const res = await fetch("/api/whatsapp-simple/start", { method: "POST" });
+        const data = await res.json();
+        if (data.success) {
+          whatsappStatus.textContent = "✅ " + data.message;
+          // Poll for QR code
+          pollWhatsAppQR();
+        } else {
+          whatsappStatus.textContent = "❌ " + data.error;
+          whatsappStart.disabled = false;
+        }
+      } catch (e) {
+        whatsappStatus.textContent = "❌ Connection error";
+        whatsappStart.disabled = false;
+      }
+    });
+  }
+
+  if (whatsappStop) {
+    whatsappStop.addEventListener("click", async () => {
+      await fetch("/api/whatsapp-simple/stop", { method: "POST" });
+      whatsappStatus.textContent = "WhatsApp stopped";
+      whatsappQR.innerHTML = '<span style="color:var(--text-dim); font-size:12px;">Click "Start" to generate QR code</span>';
+      whatsappStart.disabled = false;
+      whatsappStop.disabled = true;
+    });
+  }
+
+  async function pollWhatsAppQR() {
+    const maxAttempts = 30;
+    for (let i = 0; i < maxAttempts; i++) {
+      try {
+        const statusRes = await fetch("/api/whatsapp-simple/status");
+        const statusData = await statusRes.json();
+        if (statusData.connected) {
+          whatsappStatus.textContent = "✅ WhatsApp Connected!";
+          whatsappQR.innerHTML = '<span style="color:#25D366; font-size:14px;">✅ Connected</span>';
+          whatsappStart.disabled = true;
+          whatsappStop.disabled = false;
+          loadWhatsAppContacts();
+          return;
+        }
+        if (statusData.qr_available) {
+          const qrRes = await fetch("/api/whatsapp-simple/qr");
+          const qrData = await qrRes.json();
+          if (qrData.qr) {
+            whatsappStatus.textContent = "📱 Scan QR code from your phone";
+            whatsappQR.innerHTML = '';
+            if (typeof QRCode !== 'undefined') {
+              const canvas = document.createElement('canvas');
+              QRCode.toCanvas(canvas, qrData.qr, {
+                width: 220,
+                margin: 2,
+                color: { dark: '#000000', light: '#ffffff' }
+              }, (err) => {
+                if (!err) whatsappQR.appendChild(canvas);
+              });
+            } else {
+              const img = document.createElement('img');
+              img.src = 'https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=' + encodeURIComponent(qrData.qr);
+              img.style.borderRadius = '8px';
+              whatsappQR.appendChild(img);
+            }
+            return;
+          }
+        }
+      } catch (e) {}
+      await new Promise(r => setTimeout(r, 2000));
+    }
+    whatsappStatus.textContent = "⏰ Timeout — try again";
+    whatsappStart.disabled = false;
+  }
+
+  async function loadWhatsAppContacts() {
+    try {
+      const res = await fetch("/api/whatsapp-simple/contacts");
+      const data = await res.json();
+      const container = document.getElementById("whatsapp-contacts");
+      if (container && data.contacts) {
+        container.innerHTML = data.contacts.slice(0, 20).map(c =>
+          `<div style="padding:6px 8px; border-bottom:1px solid var(--border-color); cursor:pointer; font-size:12px;" onclick="document.getElementById('comm-wa-phone').value='${c.number || c.id}'">
+            <strong>${c.name || 'Unknown'}</strong><br>
+            <span style="color:var(--text-dim);">${c.number || c.id}</span>
+          </div>`
+        ).join('');
+      }
+    } catch (e) {}
+  }
 
   // SMS
   document.getElementById("btn-send-sms")?.addEventListener("click", () => {
