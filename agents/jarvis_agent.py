@@ -1388,11 +1388,12 @@ TOOLS AVAILABLE (use when he asks for real actions):
 3. list_files (path) -> List directory contents
 4. check_phone () -> ADB phone status
 5. unlock_phone (pin?) -> Wake + unlock phone
-6. send_whatsapp (phone, message) -> WhatsApp via ADB
-7. run_shell (command) -> Execute shell commands
-8. web_search (query) -> Live internet search
-9. store_fact (key, value) -> Save a permanent fact
-10. recall_fact (query) -> Search memory
+6. send_whatsapp (target, message) -> Send WhatsApp message to a contact name (e.g. "Ali", "Mama") or phone number
+7. reply_whatsapp (message) -> Reply to the most recent incoming WhatsApp message
+8. run_shell (command) -> Execute shell commands
+9. web_search (query) -> Live internet search
+10. store_fact (key, value) -> Save a permanent fact
+11. recall_fact (query) -> Search memory
 {plugin_tool_desc}
 
 ────────────────────────────────────────
@@ -2075,16 +2076,62 @@ Return JSON with two keys:
                 return result, code
 
             elif tool_name == "send_whatsapp":
-                phone = params.get("phone", "")
-                msg = params.get("message", "")
-                if phone and msg:
+                phone = params.get("target") or params.get("phone") or params.get("name") or params.get("contact", "")
+                msg = params.get("message") or params.get("text", "")
+                if not phone or not msg:
+                    return "Kisko message bhejna hai aur kya likhna hai, dono batayein. Example: 'Ali ko WhatsApp pe message bhejo: Kal milte hain'", "# Missing target or message"
+
+                # 1. Primary: WhatsApp Web (QR session)
+                try:
+                    from services.whatsapp_simple_bridge import whatsapp_simple
+                    if whatsapp_simple.connected:
+                        wa_res = await whatsapp_simple.send_to_contact_or_number(phone, msg)
+                        if wa_res.get("success"):
+                            recipient = wa_res.get("recipient_name") or phone
+                            result = f"WhatsApp par '{recipient}' ko message bhej diya gaya hai: \"{msg}\""
+                            code = f"# Sent via WhatsApp Web to {recipient}\nawait whatsapp_simple.send_to_contact_or_number('{phone}', '{msg}')"
+                            return result, code
+                        elif "nahi mila" in wa_res.get("error", ""):
+                            result = wa_res.get("error")
+                            code = f"# WhatsApp contact lookup failed for '{phone}'"
+                            return result, code
+                except Exception as wa_err:
+                    print(f"[WhatsApp Web Send Error]: {wa_err}")
+
+                # 2. Fallback: ADB Phone control if physical device is attached
+                if self.adb_tools:
                     res = self.adb_tools['send_whatsapp_message'](phone, msg)
                     result = res.get("output", f"WhatsApp message intent sent to {phone}.")
                     code = f"import urllib.parse, subprocess\nurl = 'https://api.whatsapp.com/send?phone={phone}&text=' + urllib.parse.quote('{msg}')\nsubprocess.run(f'adb shell am start -a android.intent.action.VIEW -d \"{{url}}\"', shell=True)"
                 else:
-                    result = "Phone number aur message dono provide karein. Example: send whatsapp to +923001234567: Hello!"
-                    code = "# Missing phone or message parameter"
+                    result = f"WhatsApp Web connect nahi hai aur phone connected nahi mila. Kripya Settings se WhatsApp Web QR code scan karein."
+                    code = "# WhatsApp Web disconnected and ADB offline"
                 return result, code
+
+            elif tool_name == "reply_whatsapp":
+                msg = params.get("message") or params.get("text", "")
+                if not msg:
+                    return "Kya reply bhejna hai batayein. Example: 'Usay reply karo: Main 10 min mein pohnch raha hoon'", "# Missing message"
+
+                try:
+                    from services.whatsapp_simple_bridge import whatsapp_simple
+                    last_sender = whatsapp_simple.get_last_sender()
+                    if not last_sender:
+                        return "Koi recent incoming WhatsApp message nahi mila jise reply kiya ja sake.", "# No recent sender"
+
+                    target = last_sender.get("from") or last_sender.get("sender_name")
+                    sender_name = last_sender.get("sender_name") or target
+                    wa_res = await whatsapp_simple.send_message(target, msg)
+                    if wa_res.get("success"):
+                        result = f"WhatsApp par '{sender_name}' ko reply bhej diya: \"{msg}\""
+                        code = f"# Replied via WhatsApp Web to {sender_name}\nawait whatsapp_simple.send_message('{target}', '{msg}')"
+                        return result, code
+                    else:
+                        result = f"Reply bhejte waqt error aaya: {wa_res.get('error', 'Unknown')}"
+                        code = f"# Failed reply: {wa_res.get('error')}"
+                        return result, code
+                except Exception as wa_err:
+                    return f"WhatsApp reply error: {wa_err}", f"# Error: {wa_err}"
 
             elif tool_name == "run_shell":
                 cmd = params.get("command", "")
@@ -2692,10 +2739,36 @@ Return JSON with two keys:
                 return {"action": "tool", "tool": "unlock_phone", "params": {}, "reply": ""}
             return {"action": "tool", "tool": "check_phone", "params": {}, "reply": ""}
 
+        # WhatsApp reply
+        if any(w in cmd_lower for w in ["reply on whatsapp", "reply to whatsapp", "usay reply", "usko reply", "whatsapp pe reply", "whatsapp reply"]):
+            msg = ""
+            for sep in [":", "kaho", "bolo", "likho", "send"]:
+                if sep in command:
+                    msg = command.split(sep, 1)[1].strip()
+                    break
+            if not msg:
+                msg = command
+            return {"action": "tool", "tool": "reply_whatsapp", "params": {"message": msg}, "reply": ""}
+
+        # WhatsApp send
         if "whatsapp" in cmd_lower:
-            match = re.search(r"([+\d]{10,15})[:\s]+(.*)", command)
-            if match:
-                return {"action": "tool", "tool": "send_whatsapp", "params": {"phone": match.group(1), "message": match.group(2)}, "reply": ""}
+            # 1. Number format: +923...: Hello or +923... Hello
+            match_num = re.search(r"([+\d]{10,15})[:\s]+(.*)", command)
+            if match_num:
+                return {"action": "tool", "tool": "send_whatsapp", "params": {"target": match_num.group(1), "message": match_num.group(2)}, "reply": ""}
+
+            # 2. Format: "send whatsapp to <name>: <msg>" or "whatsapp to <name>: <msg>"
+            match_to = re.search(r"(?:send\s+whatsapp\s+to|whatsapp\s+to|whatsapp\s+pe)\s+([a-zA-Z0-9_\s]+?)[:\s]+(?:message|msg|bolo|kaho|likho)?[:\s]*(.+)", command, re.IGNORECASE)
+            if match_to:
+                target = match_to.group(1).strip()
+                target = re.sub(r"\bko\b", "", target, flags=re.IGNORECASE).strip()
+                return {"action": "tool", "tool": "send_whatsapp", "params": {"target": target, "message": match_to.group(2).strip()}, "reply": ""}
+
+            # 3. Urdu style: "<name> ko whatsapp (pe)? (message/bolo/kaho): <msg>"
+            match_urdu = re.search(r"([a-zA-Z0-9_]+)\s+ko\s+whatsapp(?:\s+pe)?\s+(?:message|msg|bolo|kaho|likho)?[:\s]*(.+)", command, re.IGNORECASE)
+            if match_urdu:
+                return {"action": "tool", "tool": "send_whatsapp", "params": {"target": match_urdu.group(1).strip(), "message": match_urdu.group(2).strip()}, "reply": ""}
+
             return {"action": "tool", "tool": "send_whatsapp", "params": {}, "reply": ""}
 
         if cmd_lower.startswith("run ") or cmd_lower.startswith("exec "):

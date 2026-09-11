@@ -301,6 +301,43 @@ export function handleServerMessage(data, callbacks = {}) {
     if (callbacks.onTownSpeech) {
       callbacks.onTownSpeech("STONIC", data.message.substring(0, 55) + "...");
     }
+  } else if (data.type === "whatsapp_incoming") {
+    playSciFiSound("activate");
+    const sender = data.sender || "Someone";
+    const body = data.body || "";
+    const prefix = data.is_group ? `WhatsApp [${data.group_name || "Group"}]` : "WhatsApp";
+    const alertMsg = `💬 **[${prefix} — ${sender}]**\n"${body}"`;
+
+    if (typeof window.showToast === "function") {
+      window.showToast(`💬 ${sender}: ${body.substring(0, 40)}...`, "info");
+    }
+
+    appendChatMessage("STONIC", alertMsg, "msg-jarvis", "STONIC");
+
+    // Push to Live Intelligence Feed
+    const feedList = document.getElementById("feedList");
+    if (feedList) {
+      const feedItem = document.createElement("div");
+      feedItem.className = "feed-item";
+      feedItem.innerHTML = `
+        <div class="feed-dot" style="background:#25D366; box-shadow: 0 0 8px #25D366;"></div>
+        <div class="feed-content">
+          <div class="feed-text"><strong style="color:#25D366;">${sender}:</strong> ${body}</div>
+          <div class="feed-time">Just now</div>
+        </div>
+        <div class="feed-badge" style="color:#25D366; border-color:#25D366;">WA</div>
+      `;
+      feedList.insertBefore(feedItem, feedList.firstChild);
+    }
+
+    // Play Stonic voice reading the message!
+    if (callbacks.onSpeakVoice) {
+      const spokenText = data.speech_text || `Aapko ${sender} ka WhatsApp message aaya hai: ${body}`;
+      const preloaded = data.audio_base64
+        ? { audio_base64: data.audio_base64, mime_type: data.mime_type }
+        : null;
+      callbacks.onSpeakVoice(spokenText, "STONIC", null, "Caring", null, null, preloaded);
+    }
   } else if (data.type === "chrono_event") {
     // Memory Brain 4.0: ChronoDaemon proactive events
     playSciFiSound("activate");

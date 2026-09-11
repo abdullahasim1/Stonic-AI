@@ -258,10 +258,16 @@ class ToolRegistry:
 
         # ── Integration Tools ─────────────────────────────────────────────
         # WhatsApp
+        async def _smart_whatsapp_send(to: str, message: str):
+            from services.whatsapp_simple_bridge import whatsapp_simple
+            if whatsapp_simple.connected:
+                return await whatsapp_simple.send_to_contact_or_number(to, message)
+            return await whatsapp.send_message(to, message)
+
         self._register(
-            "whatsapp_send", "Send a WhatsApp message to a phone number",
-            whatsapp.send_message,
-            {"to": {"type": "string", "description": "Phone number with country code"}, "message": {"type": "string", "description": "Message text"}},
+            "whatsapp_send", "Send a WhatsApp message to a contact name (e.g. Ali, Mama) or phone number",
+            _smart_whatsapp_send,
+            {"to": {"type": "string", "description": "Contact name or phone number"}, "message": {"type": "string", "description": "Message text"}},
             required=["to", "message"], category="integrations",
         )
         self._register(
