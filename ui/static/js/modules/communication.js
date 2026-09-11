@@ -73,9 +73,9 @@ export function initCommunicationHub(onSendCommand) {
     const maxAttempts = 30;
     for (let i = 0; i < maxAttempts; i++) {
       try {
-        const res = await fetch("/api/whatsapp-simple/status");
-        const data = await res.json();
-        if (data.connected) {
+        const statusRes = await fetch("/api/whatsapp-simple/status");
+        const statusData = await statusRes.json();
+        if (statusData.connected) {
           whatsappStatus.textContent = "✅ WhatsApp Connected!";
           whatsappQR.innerHTML = '<span style="color:#25D366; font-size:14px;">✅ Connected</span>';
           whatsappStart.disabled = true;
@@ -83,27 +83,28 @@ export function initCommunicationHub(onSendCommand) {
           loadWhatsAppContacts();
           return;
         }
-        if (data.qr_available) {
-          // Get QR from server and display
-          const qrRes = await fetch("/api/whatsapp-simple/status");
+        if (statusData.qr_available) {
+          const qrRes = await fetch("/api/whatsapp-simple/qr");
           const qrData = await qrRes.json();
-          if (qrData.qr_available) {
+          if (qrData.qr) {
             whatsappStatus.textContent = "📱 Scan QR code from your phone";
             whatsappQR.innerHTML = '';
-            // Generate QR code image
             if (typeof QRCode !== 'undefined') {
-              QRCode.toCanvas(document.createElement('canvas'), qrData.qr || 'waiting', {
-                width: 200,
-                margin: 1,
+              const canvas = document.createElement('canvas');
+              QRCode.toCanvas(canvas, qrData.qr, {
+                width: 220,
+                margin: 2,
                 color: { dark: '#000000', light: '#ffffff' }
-              }, (err, canvas) => {
-                if (!err && canvas) {
-                  whatsappQR.appendChild(canvas);
-                }
+              }, (err) => {
+                if (!err) whatsappQR.appendChild(canvas);
               });
             } else {
-              whatsappQR.innerHTML = '<pre style="font-size:8px; overflow:auto; max-height:200px;">' + (qrData.qr || 'Loading...') + '</pre>';
+              const img = document.createElement('img');
+              img.src = 'https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=' + encodeURIComponent(qrData.qr);
+              img.style.borderRadius = '8px';
+              whatsappQR.appendChild(img);
             }
+            return;
           }
         }
       } catch (e) {}
