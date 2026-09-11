@@ -21,17 +21,49 @@ export function initCommunicationHub(onSendCommand) {
     });
   });
 
-  // WhatsApp
-  document.getElementById("btn-send-wa")?.addEventListener("click", () => {
+  // ── WhatsApp Simple — Send directly via REST (no LLM) ──
+  document.getElementById("btn-send-wa")?.addEventListener("click", async () => {
     const phone = document.getElementById("comm-wa-phone").value.trim();
     const msg = document.getElementById("comm-wa-msg").value.trim();
-    if (phone && msg && onSendCommand) {
-      onSendCommand(`send whatsapp to ${phone}: ${msg}`);
-      document.getElementById("comm-wa-msg").value = "";
+    const btn = document.getElementById("btn-send-wa");
+    const statusEl = document.getElementById("whatsapp-status");
+
+    if (!phone || !msg) {
+      if (statusEl) statusEl.textContent = "⚠️ Phone aur message dono chahiye";
+      return;
     }
+
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Sending...';
+    if (statusEl) statusEl.textContent = "📤 Message bhej rahe hain...";
+
+    try {
+      const res = await fetch("/api/whatsapp-simple/send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ phone, message: msg }),
+      });
+      const data = await res.json();
+
+      if (data.success) {
+        if (statusEl) statusEl.textContent = "✅ Message bhej diya!";
+        appendChatMessage("SYSTEM", `WhatsApp sent to ${phone}: ${msg}`, "msg-system");
+        document.getElementById("comm-wa-msg").value = "";
+      } else {
+        const err = data.error || "Send failed";
+        if (statusEl) statusEl.textContent = "❌ " + err;
+        appendChatMessage("SYSTEM", `WhatsApp failed: ${err}`, "msg-system");
+      }
+    } catch (e) {
+      if (statusEl) statusEl.textContent = "❌ Network error";
+      appendChatMessage("SYSTEM", "WhatsApp send failed: network error", "msg-system");
+    }
+
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fab fa-whatsapp"></i> Send WhatsApp Message';
   });
 
-  // WhatsApp Simple — QR Code Connect
+  // ── WhatsApp Simple — QR Code Connect ──
   const whatsappStart = document.getElementById("btn-whatsapp-start");
   const whatsappStop = document.getElementById("btn-whatsapp-stop");
   const whatsappQR = document.getElementById("whatsapp-qr-container");
@@ -43,10 +75,10 @@ export function initCommunicationHub(onSendCommand) {
       const res = await fetch("/api/whatsapp-simple/status");
       const data = await res.json();
       if (data.connected) {
-        whatsappStatus.textContent = "✅ WhatsApp Connected!";
-        whatsappQR.innerHTML = '<span style="color:#25D366; font-size:14px;">✅ Connected — chatting ready!</span>';
-        whatsappStart.disabled = true;
-        whatsappStop.disabled = false;
+        if (whatsappStatus) whatsappStatus.textContent = "✅ WhatsApp Connected!";
+        if (whatsappQR) whatsappQR.innerHTML = '<span style="color:#25D366; font-size:14px;">✅ Connected — chatting ready!</span>';
+        if (whatsappStart) whatsappStart.disabled = true;
+        if (whatsappStop) whatsappStop.disabled = false;
         loadWhatsAppContacts();
         return true;
       }
@@ -58,20 +90,20 @@ export function initCommunicationHub(onSendCommand) {
 
   if (whatsappStart) {
     whatsappStart.addEventListener("click", async () => {
-      whatsappStatus.textContent = "Starting WhatsApp Web...";
+      if (whatsappStatus) whatsappStatus.textContent = "Starting WhatsApp Web...";
       whatsappStart.disabled = true;
       try {
         const res = await fetch("/api/whatsapp-simple/start", { method: "POST" });
         const data = await res.json();
         if (data.success) {
-          whatsappStatus.textContent = "⏳ Waiting for QR code...";
+          if (whatsappStatus) whatsappStatus.textContent = "⏳ Waiting for QR code...";
           pollWhatsAppQR();
         } else {
-          whatsappStatus.textContent = "❌ " + data.error;
+          if (whatsappStatus) whatsappStatus.textContent = "❌ " + data.error;
           whatsappStart.disabled = false;
         }
       } catch (e) {
-        whatsappStatus.textContent = "❌ Connection error";
+        if (whatsappStatus) whatsappStatus.textContent = "❌ Connection error";
         whatsappStart.disabled = false;
       }
     });
@@ -81,10 +113,10 @@ export function initCommunicationHub(onSendCommand) {
     whatsappStop.addEventListener("click", async () => {
       if (whatsappPollTimer) { clearTimeout(whatsappPollTimer); whatsappPollTimer = null; }
       await fetch("/api/whatsapp-simple/stop", { method: "POST" });
-      whatsappStatus.textContent = "WhatsApp stopped";
-      whatsappQR.innerHTML = '<span style="color:var(--text-dim); font-size:12px;">Click "Start" to generate QR code</span>';
-      whatsappStart.disabled = false;
-      whatsappStop.disabled = true;
+      if (whatsappStatus) whatsappStatus.textContent = "WhatsApp stopped";
+      if (whatsappQR) whatsappQR.innerHTML = '<span style="color:var(--text-dim); font-size:12px;">Click "Start" to generate QR code</span>';
+      if (whatsappStart) whatsappStart.disabled = false;
+      if (whatsappStop) whatsappStop.disabled = true;
     });
   }
 
@@ -95,8 +127,8 @@ export function initCommunicationHub(onSendCommand) {
 
     async function tick() {
       if (elapsed >= maxWait) {
-        whatsappStatus.textContent = "⏰ Timeout — click Start again";
-        whatsappStart.disabled = false;
+        if (whatsappStatus) whatsappStatus.textContent = "⏰ Timeout — click Start again";
+        if (whatsappStart) whatsappStart.disabled = false;
         return;
       }
       elapsed += 2;
@@ -104,10 +136,10 @@ export function initCommunicationHub(onSendCommand) {
         const statusRes = await fetch("/api/whatsapp-simple/status");
         const statusData = await statusRes.json();
         if (statusData.connected) {
-          whatsappStatus.textContent = "✅ WhatsApp Connected!";
-          whatsappQR.innerHTML = '<span style="color:#25D366; font-size:14px;">✅ Connected — chatting ready!</span>';
-          whatsappStart.disabled = true;
-          whatsappStop.disabled = false;
+          if (whatsappStatus) whatsappStatus.textContent = "✅ WhatsApp Connected!";
+          if (whatsappQR) whatsappQR.innerHTML = '<span style="color:#25D366; font-size:14px;">✅ Connected — chatting ready!</span>';
+          if (whatsappStart) whatsappStart.disabled = true;
+          if (whatsappStop) whatsappStop.disabled = false;
           loadWhatsAppContacts();
           return;
         }
@@ -115,8 +147,8 @@ export function initCommunicationHub(onSendCommand) {
           const qrRes = await fetch("/api/whatsapp-simple/qr");
           const qrData = await qrRes.json();
           if (qrData.qr) {
-            whatsappStatus.textContent = "📱 Scan QR code from your phone";
-            whatsappQR.innerHTML = '';
+            if (whatsappStatus) whatsappStatus.textContent = "📱 Scan QR code from your phone";
+            if (whatsappQR) whatsappQR.innerHTML = '';
             if (typeof QRCode !== 'undefined') {
               const canvas = document.createElement('canvas');
               QRCode.toCanvas(canvas, qrData.qr, {
@@ -124,19 +156,19 @@ export function initCommunicationHub(onSendCommand) {
                 margin: 2,
                 color: { dark: '#000000', light: '#ffffff' }
               }, (err) => {
-                if (!err) whatsappQR.appendChild(canvas);
+                if (!err && whatsappQR) whatsappQR.appendChild(canvas);
               });
             } else {
               const img = document.createElement('img');
               img.src = 'https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=' + encodeURIComponent(qrData.qr);
               img.style.borderRadius = '8px';
-              whatsappQR.appendChild(img);
+              if (whatsappQR) whatsappQR.appendChild(img);
             }
             qrShown = true;
           }
         }
         if (qrShown && !statusData.connected) {
-          whatsappStatus.textContent = "⏳ Waiting for scan... (" + elapsed + "s)";
+          if (whatsappStatus) whatsappStatus.textContent = "⏳ Waiting for scan... (" + elapsed + "s)";
         }
       } catch (e) {}
       whatsappPollTimer = setTimeout(tick, 2000);
