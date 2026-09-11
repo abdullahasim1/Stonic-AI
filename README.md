@@ -44,7 +44,7 @@ Say **"Hey Stonic"** or **"Suno"** anywhere near the mic and she wakes up, liste
 | **Notion** | Token | Pages, databases, blocks, search |
 | **Instagram** | Browser Login (No API) | Personal account — DMs, notifications, feed |
 | **Facebook** | Browser Login (No API) | Personal account — messages, notifications, feed |
-| **YouTube** | API Key | Search, videos, channels, playlists, comments |
+| **YouTube** | Browser (No API) | Search, play, pause, next, prev, volume, mute, fullscreen |
 | **LinkedIn** | Access Token | Profile, posts, comments, likes, company pages |
 | **Vercel** | Token | Projects, deployments, create deploy |
 | **Home Assistant** | URL + Token | Entities, lights, switches, climate, automations |
@@ -152,13 +152,13 @@ Dashboard "Send" Button
 | `facebook_notifications` | Get notifications |
 | `facebook_feed` | Get feed posts |
 
-#### YouTube (4 tools)
+#### YouTube (4 tools — browser-based, includes playback control)
 | Tool | Description |
 |------|-------------|
-| `youtube_search` | Search videos |
-| `youtube_get_video` | Get video details |
-| `youtube_list_channels` | List channels |
-| `youtube_get_comments` | Get video comments |
+| `youtube_play` | Search and play first result |
+| `youtube_search` | Search — return top results (no play) |
+| `youtube_player_control` | play/pause/toggle/next/previous/volume/mute/fullscreen |
+| `youtube_now_playing` | What's currently playing |
 
 #### LinkedIn (5 tools)
 | Tool | Description |
@@ -362,7 +362,7 @@ Stonic AI/
 │   ├── whatsapp_integration.py      # WhatsApp Business API
 │   ├── github_integration.py        # GitHub API
 │   ├── notion_integration.py        # Notion API
-│   ├── social_simple_bridge.py      # ★ Instagram/Facebook personal browser bridge (async)
+│   ├── social_simple_bridge.py      # ★ Instagram/Facebook/YouTube browser bridge (async)
 │   ├── youtube_integration.py       # YouTube Data API v3
 │   ├── linkedin_integration.py      # LinkedIn API
 │   ├── vercel_integration.py        # Vercel API
@@ -371,7 +371,7 @@ Stonic AI/
 │   │
 │   │── NODE.JS
 │   ├── whatsapp_simple.js           # ★ whatsapp-web.js client (QR auth, send, receive)
-│   ├── social_simple.js             # ★ Instagram/Facebook personal accounts (puppeteer, session persist)
+│   ├── social_simple.js             # ★ Instagram/Facebook/YouTube browser automation (puppeteer)
 │   │
 │   │── TIER 1-5 SERVICES
 │   ├── goal_engine.py, context_memory.py, pattern_engine.py
@@ -443,7 +443,6 @@ GROQ_API_KEY=...               # Function calling (gpt-oss-120b)
 ```env
 GITHUB_TOKEN=...               # GitHub API
 NOTION_TOKEN=...               # Notion API
-YOUTUBE_API_KEY=...            # YouTube Data API
 LINKEDIN_ACCESS_TOKEN=...      # LinkedIn API
 VERCEL_TOKEN=...               # Vercel deployments
 HOME_ASSISTANT_URL=...         # Home Assistant

@@ -3013,13 +3013,13 @@ async def api_browser_tabs():
 @app.post("/api/youtube/search")
 async def api_youtube_search(payload: dict = Body(...)):
     query = payload.get("query", "")
-    result = youtube_control.search_and_play(query)
+    result = await social_simple.yt_search(query)
     return JSONResponse(content=result)
 
 @app.post("/api/youtube/channel")
 async def api_youtube_channel(payload: dict = Body(...)):
     channel = payload.get("channel", "")
-    result = youtube_control.open_channel(channel)
+    result = await social_simple.yt_play(channel)
     return JSONResponse(content=result)
 
 # ==========================================
@@ -3740,7 +3740,6 @@ from services.github_integration import github
 from services.home_assistant_integration import home_assistant
 from services.google_sheets_integration import google_sheets
 from services.social_simple_bridge import social_simple
-from services.youtube_integration import youtube
 from services.vercel_integration import vercel
 from services.linkedin_integration import linkedin
 
@@ -3981,34 +3980,29 @@ async def api_facebook_dm(payload: dict = Body(...)):
     return JSONResponse(content=await social_simple.dm("facebook", payload["target"], payload["message"]))
 
 
-# ── YouTube ──
+# ── YouTube (browser-based — no API key) ──
 @app.get("/api/youtube/status")
 async def api_youtube_status():
-    return JSONResponse(content=youtube.get_status())
+    return JSONResponse(content=await social_simple.status("youtube"))
 
 @app.get("/api/youtube/search")
-async def api_youtube_search(q: str, limit: int = 10):
-    result = await youtube.search(q, limit)
+async def api_youtube_search(q: str):
+    result = await social_simple.yt_search(q)
     return JSONResponse(content=result)
 
-@app.get("/api/youtube/video/{video_id}")
-async def api_youtube_video(video_id: str):
-    result = await youtube.get_video(video_id)
+@app.get("/api/youtube/now-playing")
+async def api_youtube_now_playing():
+    result = await social_simple.yt_now_playing()
     return JSONResponse(content=result)
 
-@app.get("/api/youtube/channel/{channel_id}")
-async def api_youtube_channel(channel_id: str):
-    result = await youtube.get_channel(channel_id)
+@app.post("/api/youtube/play")
+async def api_youtube_play(payload: dict = Body(...)):
+    result = await social_simple.yt_play(payload.get("query", ""))
     return JSONResponse(content=result)
 
-@app.get("/api/youtube/playlist/{playlist_id}")
-async def api_youtube_playlist(playlist_id: str, limit: int = 10):
-    result = await youtube.get_playlist_items(playlist_id, limit)
-    return JSONResponse(content=result)
-
-@app.get("/api/youtube/comments/{video_id}")
-async def api_youtube_comments(video_id: str, limit: int = 20):
-    result = await youtube.get_comments(video_id, limit)
+@app.post("/api/youtube/control")
+async def api_youtube_control(payload: dict = Body(...)):
+    result = await social_simple.yt_control(payload.get("control", ""))
     return JSONResponse(content=result)
 
 # ── Vercel ──

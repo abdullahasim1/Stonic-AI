@@ -125,11 +125,15 @@ async function getBrowserTabs() {
 // ==========================================
 
 async function youtubeSearch(query) {
-  return api("/api/youtube/search", "POST", { query });
+  return api("/api/youtube/play", "POST", { query });
 }
 
 async function youtubeChannel(channel) {
-  return api("/api/youtube/channel", "POST", { channel });
+  return api("/api/youtube/play", "POST", { query: channel });
+}
+
+async function youtubeControl(control) {
+  return api("/api/youtube/control", "POST", { control });
 }
 
 // ==========================================
@@ -504,19 +508,44 @@ function renderYouTubeSearch(containerId) {
     <div class="sf-yt">
       <div class="sf-yt-row">
         <input type="text" id="yt-query" class="sf-input" placeholder="Search YouTube...">
-        <button onclick="searchYouTube()" class="sf-btn sf-btn-red">▶ Play</button>
+        <button id="yt-play-btn" class="sf-btn sf-btn-red">▶ Play</button>
+      </div>
+      <div class="sf-yt-controls" style="display:flex; gap:6px; margin-top:8px; flex-wrap:wrap;">
+        <button data-yt-ctrl="pause" class="sf-btn" style="padding:4px 10px; font-size:11px;">⏸ Pause</button>
+        <button data-yt-ctrl="play" class="sf-btn" style="padding:4px 10px; font-size:11px;">▶ Resume</button>
+        <button data-yt-ctrl="next" class="sf-btn" style="padding:4px 10px; font-size:11px;">⏭ Next</button>
+        <button data-yt-ctrl="previous" class="sf-btn" style="padding:4px 10px; font-size:11px;">⏮ Prev</button>
+        <button data-yt-ctrl="volume_down" class="sf-btn" style="padding:4px 10px; font-size:11px;">🔉-</button>
+        <button data-yt-ctrl="volume_up" class="sf-btn" style="padding:4px 10px; font-size:11px;">🔊+</button>
+        <button data-yt-ctrl="mute" class="sf-btn" style="padding:4px 10px; font-size:11px;">🔇 Mute</button>
+        <button data-yt-ctrl="fullscreen" class="sf-btn" style="padding:4px 10px; font-size:11px;">⛶ Full</button>
       </div>
     </div>
   `;
-}
 
-function searchYouTube() {
-  const q = document.getElementById("yt-query")?.value || "";
-  if (!q) return;
-  youtubeSearch(q).then(data => {
-    if (data.success) {
-      showNotification("YouTube", `Opening: ${q}`, "info");
-    }
+  document.getElementById("yt-play-btn")?.addEventListener("click", () => {
+    const q = document.getElementById("yt-query")?.value || "";
+    if (!q) return;
+    youtubeSearch(q).then(data => {
+      if (data.success) {
+        showNotification("YouTube", `Opening: ${q}`, "info");
+      } else {
+        showNotification("YouTube", data.error || "Failed", "error");
+      }
+    });
+  });
+
+  el.querySelectorAll("[data-yt-ctrl]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const control = btn.getAttribute("data-yt-ctrl");
+      youtubeControl(control).then(data => {
+        if (data.success) {
+          showNotification("YouTube", `Player: ${data.state || control}`, "info");
+        } else {
+          showNotification("YouTube", data.error || "Failed", "error");
+        }
+      });
+    });
   });
 }
 

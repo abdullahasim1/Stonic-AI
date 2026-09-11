@@ -12,7 +12,7 @@ import asyncio
 from pathlib import Path
 from typing import Dict, Optional
 
-VALID_PLATFORMS = ("instagram", "facebook")
+VALID_PLATFORMS = ("instagram", "facebook", "youtube")
 
 
 class SocialSimpleBridge:
@@ -24,7 +24,7 @@ class SocialSimpleBridge:
         self._reader_task: Optional[asyncio.Task] = None
         self._js_file = Path(__file__).parent / "social_simple.js"
         self._root = Path(__file__).parent.parent
-        self._logged_in: Dict[str, bool] = {"instagram": False, "facebook": False}
+        self._logged_in: Dict[str, bool] = {"instagram": False, "facebook": False, "youtube": True}
 
     @property
     def is_configured(self) -> bool:
@@ -110,7 +110,7 @@ class SocialSimpleBridge:
                 except ProcessLookupError:
                     pass
             self.process = None
-            self._logged_in = {"instagram": False, "facebook": False}
+            self._logged_in = {"instagram": False, "facebook": False, "youtube": True}
         if self._reader_task:
             self._reader_task.cancel()
             self._reader_task = None
@@ -168,6 +168,31 @@ class SocialSimpleBridge:
         if platform not in VALID_PLATFORMS:
             return {"success": False, "error": f"Invalid platform: {platform}"}
         return await self._send_action({"action": "feed", "platform": platform})
+
+    # ── YouTube (no login needed) ───────────────────────────
+
+    async def yt_play(self, query: str) -> Dict:
+        """Search YouTube and play the first result."""
+        if not query:
+            return {"success": False, "error": "Search query required"}
+        return await self._send_action({"action": "play", "platform": "youtube", "query": query})
+
+    async def yt_search(self, query: str) -> Dict:
+        """Search YouTube — return top results without playing."""
+        if not query:
+            return {"success": False, "error": "Search query required"}
+        return await self._send_action({"action": "search", "platform": "youtube", "query": query})
+
+    async def yt_control(self, control: str) -> Dict:
+        """Control playback: play, pause, toggle, next, previous, volume_up, volume_down, mute, fullscreen."""
+        valid = ("play", "pause", "toggle", "next", "previous", "volume_up", "volume_down", "mute", "fullscreen")
+        if control not in valid:
+            return {"success": False, "error": f"Invalid control: {control}. Valid: {', '.join(valid)}"}
+        return await self._send_action({"action": "control", "platform": "youtube", "control": control})
+
+    async def yt_now_playing(self) -> Dict:
+        """Get currently playing video info."""
+        return await self._send_action({"action": "now_playing", "platform": "youtube"})
 
 
 # Singleton

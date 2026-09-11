@@ -22,7 +22,7 @@ from services.notion_integration import notion_integration
 from services.github_integration import github
 from services.home_assistant_integration import home_assistant
 from services.google_sheets_integration import google_sheets
-from services.youtube_integration import youtube
+from services.social_simple_bridge import social_simple  # noqa: F401 — used by handlers below
 from services.vercel_integration import vercel
 from services.linkedin_integration import linkedin
 
@@ -465,24 +465,44 @@ class ToolRegistry:
             _facebook_feed, category="integrations",
         )
 
-        # YouTube
+        # YouTube (browser-based — no API key, includes playback control)
+        async def _yt_play(query: str):
+            from services.social_simple_bridge import social_simple
+            return await social_simple.yt_play(query)
+
+        async def _yt_search(query: str):
+            from services.social_simple_bridge import social_simple
+            return await social_simple.yt_search(query)
+
+        async def _yt_control(control: str):
+            from services.social_simple_bridge import social_simple
+            return await social_simple.yt_control(control)
+
+        async def _yt_now_playing():
+            from services.social_simple_bridge import social_simple
+            return await social_simple.yt_now_playing()
+
         self._register(
-            "youtube_search", "Search YouTube videos",
-            youtube.search,
-            {"query": {"type": "string"}, "max_results": {"type": "integer", "default": 10}},
+            "youtube_play", "Search YouTube and play the first result in browser",
+            _yt_play,
+            {"query": {"type": "string", "description": "Video search query"}},
             required=["query"], category="integrations",
         )
         self._register(
-            "youtube_video", "Get YouTube video details",
-            youtube.get_video,
-            {"video_id": {"type": "string"}},
-            required=["video_id"], category="integrations",
+            "youtube_search", "Search YouTube videos and return top results (without playing)",
+            _yt_search,
+            {"query": {"type": "string"}},
+            required=["query"], category="integrations",
         )
         self._register(
-            "youtube_channel", "Get YouTube channel details",
-            youtube.get_channel,
-            {"channel_id": {"type": "string"}},
-            required=["channel_id"], category="integrations",
+            "youtube_player_control", "Control YouTube playback: play, pause, toggle, next, previous, volume_up, volume_down, mute, fullscreen",
+            _yt_control,
+            {"control": {"type": "string", "enum": ["play", "pause", "toggle", "next", "previous", "volume_up", "volume_down", "mute", "fullscreen"]}},
+            required=["control"], category="integrations",
+        )
+        self._register(
+            "youtube_now_playing", "Get the currently playing YouTube video",
+            _yt_now_playing, category="integrations",
         )
 
         # Vercel

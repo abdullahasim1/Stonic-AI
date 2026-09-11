@@ -21,20 +21,20 @@ const BASE_ARGS = [
   "--disable-notifications",
 ];
 
-let browsers = {}; // { instagram: {browser, page}, facebook: {browser, page} }
+let browsers = {}; // { instagram: {browser, page}, facebook: {...}, youtube: {...} }
 
 function out(obj) {
   console.log(JSON.stringify(obj));
 }
 
-async function launch(platform) {
+async function launch(platform, visible = false) {
   if (browsers[platform] && browsers[platform].browser) {
     return browsers[platform];
   }
 
   const userDataDir = path.join(ROOT, `.social_profile_${platform}`);
   const browser = await puppeteer.launch({
-    headless: false, // Visible for login; session persists afterwards
+    headless: visible ? false : "new", // Visible only for manual login; else new headless (full Chrome)
     executablePath: CHROME,
     args: [...BASE_ARGS, `--user-data-dir=${userDataDir}`, `--window-size=1280,900`],
   });
@@ -199,6 +199,108 @@ async function fb_dm(page, target, message) {
   return { success: true, sent_to: target };
 }
 
+// ── YouTube (no login needed for watch/search) ────────────
+
+async function yt_search_and_play(page, query) {
+  await page.goto("https://www.youtube.com/", { waitUntil: "networkidle2", timeout: 60000 });
+
+  const box = await page.$('input[name="search_query"], input#search');
+  if (!box) return { success: false, error: "Search box not found" };
+  await box.type(query, { delay: 40 });
+  await page.keyboard.press("Enter");
+
+  // Wait for results and click first video
+  await page.waitForSelector("ytd-video-renderer a#thumbnail, a#video-title", { timeout: 20000 }).catch(() => {});
+  const video = await page.$("ytd-video-renderer a#thumbnail, a#video-title");
+  if (!video) return { success: false, error: `No results found for: ${query}` };
+  await video.click();
+
+  await new Promise(r => setTimeout(r, 3000));
+  return { success: true, playing: query, url: page.url() };
+}
+
+async function yt_control(page, control) {
+  // Works on an open YouTube watch page; navigates to / if closed
+  if (!page.url().includes("youtube.com/watch")) {
+    await page.goto("https://www.youtube.com/", { waitUntil: "networkidle2", timeout: 60000 }).catch(() => {});
+    if (!page.url().includes("youtube.com/watch")) {
+      return { success: false, error: "No video playing. Play something first." };
+    }
+  }
+
+  const playerState = await page.evaluate(() => {
+    const v = document.querySelector("video.html5-main-video, video");
+    return v ? { found: true, paused: v.paused, muted: v.muted, volume: v.volume, time: v.currentTime } : { found: false };
+  }).catch(() => ({ found: false }));
+
+  if (!playerState.found) return { success: false, error: "Video player not found" };
+
+  switch (control) {
+    case "pause":
+      if (!playerState.paused) await page.keyboard.press("k");
+      return { success: true, state: "paused" };
+    case "play":
+      if (playerState.paused) await page.keyboard.press("k");
+      return { success: true, state: "playing" };
+    case "toggle":
+      await page.keyboard.press("k");
+      return { success: true, state: playerState.paused ? "playing" : "paused" };
+    case "next":
+      await page.keyboard.press("Shift+n");
+      return { success: true, state: "next" };
+    case "previous":
+      await page.keyboard.press("Shift+p");
+      return { success: true, state: "previous" };
+    case "volume_up":
+      await page.keyboard.press("ArrowUp");
+      return { success: true, state: "volume_up" };
+    case "volume_down":
+      await page.keyboard.press("ArrowDown");
+      return { success: true, state: "volume_down" };
+    case "mute":
+      await page.keyboard.press("m");
+      return { success: true, state: "muted" };
+    case "fullscreen":
+      await page.keyboard.press("f");
+      return { success: true, state: "fullscreen" };
+    default:
+      return { success: false, error: `Unknown control: ${control}` };
+  }
+}
+
+async function yt_now_playing(page) {
+  if (!page.url().includes("youtube.com/watch")) {
+    return { success: true, playing: null, message: "Kuch play nahi hai" };
+  }
+  const info = await page.evaluate(() => {
+    const title = document.querySelector("h1.ytd-watch-metadata yt-formatted-string, h1.title");
+    return { title: title ? title.textContent.trim() : "", url: location.href };
+  }).catch(() => null);
+
+  if (!info || !info.title) return { success: true, playing: null, message: "Kuch play nahi hai" };
+  return { success: true, playing: info.title, url: info.url };
+}
+
+async function yt_search_results(page, query) {
+  // Search without playing — return top results
+  await page.goto(`https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`, { waitUntil: "networkidle2", timeout: 60000 });
+
+  const results = await page.evaluate(() => {
+    const vids = Array.from(document.querySelectorAll("ytd-video-renderer"));
+    return vids.slice(0, 10).map(v => {
+      const link = v.querySelector("a#video-title");
+      return {
+        title: link ? link.textContent.trim() : "",
+        url: link ? link.href : "",
+        channel: v.querySelector("ytd-channel-name a")?.textContent.trim() || "",
+        views: v.querySelector("#metadata-line span")?.textContent.trim() || "",
+      };
+    }).filter(r => r.title);
+  }).catch(() => []);
+
+  return { success: true, query, results };
+}
+
 // ── Command dispatch ─────────────────────────────────────
 
 async function handleCommand(cmd) {
@@ -207,8 +309,10 @@ async function handleCommand(cmd) {
 
   try {
     if (action === "login") {
-      const { page } = await launch(platform);
-      const url = platform === "instagram" ? "https://www.instagram.com/" : "https://www.facebook.com/";
+      const { page } = await launch(platform, true); // Visible browser for manual login
+      const url = platform === "instagram" ? "https://www.instagram.com/"
+        : platform === "facebook" ? "https://www.facebook.com/"
+        : "https://www.youtube.com/";
       await page.goto(url, { waitUntil: "networkidle2", timeout: 60000 });
       out({ type: "result", data: { success: true, message: `Browser open — please login manually. Session will persist in .social_profile_${platform}` } });
       return;
@@ -237,13 +341,27 @@ async function handleCommand(cmd) {
     // All following actions need the browser
     const { page } = await launch(platform);
     let result;
-    switch (action) {
-      case "dm":       result = platform === "instagram" ? await ig_dm(page, cmd.target, cmd.message) : await fb_dm(page, cmd.target, cmd.message); break;
-      case "notifications": result = platform === "instagram" ? await ig_notifications(page) : await fb_notifications(page); break;
-      case "feed":     result = platform === "instagram" ? await ig_feed(page) : await fb_feed(page); break;
-      default:
-        out({ type: "result", data: { success: false, error: `Unknown action: ${action}` } });
-        return;
+
+    if (platform === "youtube") {
+      // YouTube needs no login — direct actions
+      switch (action) {
+        case "play":        result = await yt_search_and_play(page, cmd.query); break;
+        case "search":      result = await yt_search_results(page, cmd.query); break;
+        case "control":     result = await yt_control(page, cmd.control); break;
+        case "now_playing": result = await yt_now_playing(page); break;
+        default:
+          out({ type: "result", data: { success: false, error: `Unknown action: ${action}` } });
+          return;
+      }
+    } else {
+      switch (action) {
+        case "dm":       result = platform === "instagram" ? await ig_dm(page, cmd.target, cmd.message) : await fb_dm(page, cmd.target, cmd.message); break;
+        case "notifications": result = platform === "instagram" ? await ig_notifications(page) : await fb_notifications(page); break;
+        case "feed":     result = platform === "instagram" ? await ig_feed(page) : await fb_feed(page); break;
+        default:
+          out({ type: "result", data: { success: false, error: `Unknown action: ${action}` } });
+          return;
+      }
     }
     out({ type: "result", data: result });
   } catch (e) {
