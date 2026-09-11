@@ -274,30 +274,6 @@ class EpisodicMemory:
 
         return best
 
-    def recall_by_emotion(self, emotion: str, top_k: int = 3) -> List[Dict]:
-        """Recall episodes when a particular emotion was felt."""
-        with sqlite3.connect(self.db_path) as conn:
-            conn.row_factory = sqlite3.Row
-            rows = conn.execute("""
-                SELECT * FROM episodic_memory
-                WHERE emotion = ?
-                ORDER BY importance DESC, timestamp DESC
-                LIMIT ?
-            """, (emotion, top_k)).fetchall()
-        return [dict(r) for r in rows]
-
-    def recall_by_topic(self, topic: str, top_k: int = 3) -> List[Dict]:
-        """Recall episodes related to a specific topic."""
-        with sqlite3.connect(self.db_path) as conn:
-            conn.row_factory = sqlite3.Row
-            rows = conn.execute("""
-                SELECT * FROM episodic_memory
-                WHERE topics LIKE ?
-                ORDER BY importance DESC, timestamp DESC
-                LIMIT ?
-            """, (f'%{topic}%', top_k)).fetchall()
-        return [dict(r) for r in rows]
-
     def recall_recent(self, hours: int = 24, limit: int = 5) -> List[Dict]:
         """Recall what happened recently (last N hours)."""
         cutoff = time.time() - (hours * 3600)

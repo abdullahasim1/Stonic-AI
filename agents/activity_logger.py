@@ -126,37 +126,5 @@ class ActivityLogger:
             "command_breakdown": command_counts
         }
 
-
-# Global logger instance
-_activity_logger: Optional[ActivityLogger] = None
-
-
-def get_activity_logger() -> ActivityLogger:
-    """Get or create the global activity logger instance."""
-    global _activity_logger
-    if _activity_logger is None:
-        _activity_logger = ActivityLogger()
-    return _activity_logger
-
-
-def log_activity(agent: str, command: str, response: str, 
-                 duration: float, success: bool, **kwargs) -> Dict[str, Any]:
-    """Convenience function to log activity."""
-    return get_activity_logger().log_activity(agent, command, response, duration, success, **kwargs)
-
-
-def get_recent_activities(limit: int = 50) -> List[Dict[str, Any]]:
-    """Convenience function to get recent activities."""
-    return get_activity_logger().get_recent_activities(limit)
-
-
-def get_agent_stats(agent_name: str) -> Dict[str, Any]:
-    """Convenience function to get agent stats."""
-    return get_activity_logger().get_agent_stats(agent_name)
-
-
-def get_system_stats() -> Dict[str, Any]:
-    """Convenience function to get system stats."""
-    return get_activity_logger().get_system_stats()
 # Module-level instance for convenience (used via: activity_logger.log_activity())
 activity_logger = ActivityLogger()

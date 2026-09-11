@@ -121,11 +121,6 @@ class HallucinationGuard:
 
         return response, score, was_modified
 
-    def quick_strip_admissions(self, response: str) -> str:
-        """Fast path: just strip AI admissions, no confidence scoring."""
-        result, _ = self._strip_ai_admissions(response)
-        return result
-
     def stats(self) -> Dict:
         return {
             "total_calls": self._call_count,

@@ -9,7 +9,6 @@ from dataclasses import dataclass, field, asdict
 from datetime import datetime
 from pathlib import Path
 import psutil
-import random
 
 # Load .env file
 def load_env():
@@ -1430,7 +1429,6 @@ CRITICAL: Return ONLY valid JSON."""
         final_response = ""
         target_agent = detect_target_agent(command, explicit_target=target_agent)
         tool_name = None
-        persona = AGENT_PERSONAS.get(target_agent, AGENT_PERSONAS["ALICE"])
         persona = AGENT_PERSONAS.get(target_agent, AGENT_PERSONAS["STONIC"])
         
         try:

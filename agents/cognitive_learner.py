@@ -1,7 +1,6 @@
 import re
 import json
 import asyncio
-from typing import Dict, List, Optional
 from typing import Dict, List, Optional, Any
 from agents.memory_db import memory_db
 from services.llm_gateway import llm_gateway
@@ -516,36 +515,6 @@ Return ONLY a valid JSON object matching this schema:
             "companion_reply": companion_reply,
             "user_name": user_name
         }
-
-    def predict_habit_actions(self) -> Optional[Dict[str, Any]]:
-        """
-        Habit-to-Action Correlation Engine:
-        Correlates current time of day and user habits to suggest proactive companion actions.
-        """
-        from datetime import datetime
-        now = datetime.now()
-        hour = now.hour
-        habits = memory_db.get_all_habits(limit=15)
-        if not habits:
-            return None
-
-        # 1. Night owl coding prediction (11 PM - 4 AM)
-        if (hour >= 23 or hour <= 4) and any("late" in h["habit_key"] or "night" in h["habit_key"] or "coding" in h["description"].lower() for h in habits):
-            return {
-                "type": "night_coding_companion",
-                "suggestion": "Aap aksar is waqt late-night coding session karte hain. Kya main focus mode ya background lo-fi audio on kar doon?",
-                "action": "play_lofi"
-            }
-
-        # 2. Morning Coffee / Tea routine prediction (8 AM - 11 AM)
-        if (8 <= hour <= 11) and any("coffee" in h["habit_key"] or "tea" in h["habit_key"] or "chai" in h["description"].lower() for h in habits):
-            return {
-                "type": "morning_coffee",
-                "suggestion": "Subah ka waqt hai aur aapka chai/coffee time hai! Kya aaj ke main task ka briefing review karein?",
-                "action": "morning_briefing"
-            }
-
-        return None
 
 cognitive_learner = CognitiveMemoryLearner()
 
