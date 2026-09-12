@@ -2334,6 +2334,25 @@ async def api_voice_transcribe(payload: dict = Body(...)):
     result = voice_input.speech_to_text(audio_path, language)
     return JSONResponse(content=result)
 
+@app.post("/api/voice/transcribe-audio")
+async def api_voice_transcribe_audio(payload: dict = Body(...)):
+    """Transcribe base64-encoded audio (for Electron/desktop app without SpeechRecognition)."""
+    import base64, tempfile, os
+    audio_b64 = payload.get("audio_base64", "")
+    mime_type = payload.get("mime_type", "audio/webm")
+    if not audio_b64:
+        return JSONResponse(content={"success": False, "error": "No audio data"})
+    try:
+        ext = ".webm" if "webm" in mime_type else ".wav" if "wav" in mime_type else ".mp3"
+        tmp = tempfile.NamedTemporaryFile(suffix=ext, delete=False)
+        tmp.write(base64.b64decode(audio_b64))
+        tmp.close()
+        result = voice_input.speech_to_text(tmp.name, config.defaults.DEFAULT_VOICE_LANGUAGE)
+        os.unlink(tmp.name)
+        return JSONResponse(content=result)
+    except Exception as e:
+        return JSONResponse(content={"success": False, "error": str(e)})
+
 @app.post("/api/voice/listen")
 async def api_voice_listen(payload: dict = Body(...)):
     """Record and transcribe in one step."""

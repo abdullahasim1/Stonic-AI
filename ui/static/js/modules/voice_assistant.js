@@ -570,7 +570,102 @@ export function getMicTelemetry() {
 
 export function initSpeechRecognition(onCommand) {
   const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SpeechRec) return;
+  if (!SpeechRec) {
+    // Electron / desktop app fallback — record audio → server Whisper transcription
+    console.log("[Voice] SpeechRecognition not available, using Electron Whisper fallback");
+    recognition = {
+      _active: false,
+      _stream: null,
+      _processor: null,
+      _chunks: [],
+      start() {
+        this._active = true;
+        this._chunks = [];
+        navigator.mediaDevices.getUserMedia({ audio: true }).then(stream => {
+          this._stream = stream;
+          const ctx = new (window.AudioContext || window.webkitAudioContext)();
+          const source = ctx.createMediaStreamSource(stream);
+          const processor = ctx.createScriptProcessor(4096, 1, 1);
+          this._processor = processor;
+          processor.onaudioprocess = (e) => {
+            if (!this._active) return;
+            const data = e.inputBuffer.getChannelData(0);
+            this._chunks.push(new Float32Array(data));
+          };
+          source.connect(processor);
+          processor.connect(ctx.destination);
+          if (this.onstart) this.onstart();
+        }).catch(err => {
+          console.error("[Voice] Mic access denied:", err);
+          this._active = false;
+        });
+      },
+      stop() {
+        this._active = false;
+        if (this._processor) this._processor.disconnect();
+        if (this._stream) this._stream.getTracks().forEach(t => t.stop());
+        // Merge chunks → WAV → send to server
+        if (this._chunks.length === 0) {
+          if (this.onend) this.onend();
+          return;
+        }
+        const wavBlob = this._chunksToWav(this._chunks);
+        const reader = new FileReader();
+        reader.onload = () => {
+          const b64 = reader.result.split(",")[1];
+          fetch("/api/voice/transcribe-audio", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ audio_base64: b64, mime_type: "audio/wav" })
+          }).then(r => r.json()).then(res => {
+            if (res.success && res.text) {
+              if (this.onresult) this.onresult({ resultIndex: 0, results: [{ isFinal: true, 0: { transcript: res.text } }] });
+            }
+            if (this.onend) this.onend();
+          }).catch(err => {
+            console.error("[Voice] Transcribe error:", err);
+            if (this.onend) this.onend();
+          });
+        };
+        reader.readAsDataURL(wavBlob);
+      },
+      _chunksToWav(chunks) {
+        const numChannels = 1, sampleRate = 16000, bitsPerSample = 16;
+        let length = 0;
+        chunks.forEach(c => length += c.length);
+        const buffer = new ArrayBuffer(44 + length * 2);
+        const view = new DataView(buffer);
+        const writeStr = (off, str) => { for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i)); };
+        writeStr(0, "RIFF");
+        view.setUint32(4, 36 + length * 2, true);
+        writeStr(8, "WAVE");
+        writeStr(12, "fmt ");
+        view.setUint32(16, 16, true);
+        view.setUint16(20, 1, true);
+        view.setUint16(22, numChannels, true);
+        view.setUint32(24, sampleRate, true);
+        view.setUint32(28, sampleRate * numChannels * bitsPerSample / 8, true);
+        view.setUint16(32, numChannels * bitsPerSample / 8, true);
+        view.setUint16(34, bitsPerSample, true);
+        writeStr(36, "data");
+        view.setUint32(40, length * 2, true);
+        let offset = 44;
+        chunks.forEach(chunk => {
+          for (let i = 0; i < chunk.length; i++) {
+            const s = Math.max(-1, Math.min(1, chunk[i]));
+            view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+            offset += 2;
+          }
+        });
+        return new Blob([buffer], { type: "audio/wav" });
+      },
+      onstart: null,
+      onresult: null,
+      onend: null,
+      onerror: null
+    };
+    return;
+  }
 
   recognition = new SpeechRec();
   recognition.continuous = false;
