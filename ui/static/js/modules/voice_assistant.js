@@ -528,6 +528,13 @@ export async function setupMicTelemetry() {
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     micAudioContext = new (window.AudioContext || window.webkitAudioContext)();
+    // Also ensure main audioContext is ready (created on user gesture for autoplay policy)
+    if (!audioContext) {
+      audioContext = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (audioContext.state === "suspended") {
+      audioContext.resume();
+    }
     const source = micAudioContext.createMediaStreamSource(stream);
     micAnalyser = micAudioContext.createAnalyser();
     micAnalyser.fftSize = 256;
@@ -898,6 +905,10 @@ export async function speakVoice(
         if (sync) sync.revealAll();
         handlePlaybackFinished();
       };
+      // Ensure AudioContext is running (browser autoplay policy)
+      if (audioContext && audioContext.state === "suspended") {
+        audioContext.resume();
+      }
       await audio.play();
       return;
     } catch (instantErr) {
