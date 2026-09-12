@@ -9,8 +9,18 @@ from typing import Optional, List, Dict, Any
 warnings.filterwarnings("ignore", message=".*automatic function calling.*")
 
 from services.config import config
+
+try:
+    from services.ollama_provider import ollama_provider
+except Exception:
+    ollama_provider = None
+
 class LLMGateway:
-    """Manages multi-provider LLM calls with fallback logic and API key handling."""
+    """Manages multi-provider LLM calls with fallback logic and API key handling.
+
+    Hybrid routing: Ollama (local, simple chat) → Groq → Gemini → FreeLLM → OpenAI
+    Tool/function-calling goes through agent_orchestrator (cloud only).
+    """
 
     def __init__(self):
         self._load_api_keys()
@@ -59,9 +69,18 @@ class LLMGateway:
         return await self.generate_content(prompt, temperature=temperature, max_retries=max_retries)
 
     async def generate_content(self, prompt: str, temperature: float = 0.7, max_retries: int = 3) -> Optional[str]:
-        """Call LLM with multi-provider fallback (FreeLLM -> Groq -> Gemini -> OpenAI)."""
+        """Call LLM with multi-provider fallback (Ollama-local → Groq → Gemini → FreeLLM → OpenAI)."""
         now = time.time()
         for retry in range(max_retries):
+            # 0. Ollama LOCAL (free, offline — simple chat only, tools stay on cloud)
+            if ollama_provider is not None:
+                try:
+                    local_text = await ollama_provider.chat_text(prompt, temperature)
+                    if local_text:
+                        return local_text
+                except Exception:
+                    pass  # transparent fallback to cloud chain below
+
             # 1. Groq Cloud (Ultra fast <500ms latency if key provided)
             if self.groq_api_key:
                 for groq_model in self.groq_models:
