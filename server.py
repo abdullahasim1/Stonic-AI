@@ -192,7 +192,8 @@ async def broadcast_memory_learned(fact: dict):
 cognitive_learner.on_memory_learned(broadcast_memory_learned)
 
 async def handle_whatsapp_incoming(data: dict):
-    """Handle incoming WhatsApp message: broadcast to UI and speak with Stonic voice."""
+    """Handle incoming WhatsApp message: broadcast to UI and speak with Stonic voice (5-min cooldown)."""
+    import time as _time
     sender_name = data.get("sender_name") or "Someone"
     body = data.get("body") or ""
     from_id = data.get("from") or ""
@@ -214,6 +215,27 @@ async def handle_whatsapp_incoming(data: dict):
         memory_db.save_message("user", f"[WhatsApp from {sender_name}]: {body}", agent="STONIC")
     except Exception:
         pass
+
+    # 5-minute TTS cooldown per sender — no repeated voice announcements
+    now = _time.time()
+    last = getattr(handle_whatsapp_incoming, "_last_tts", {})
+    last_key = f"{from_id}:{sender_name}"
+    if now - last.get(last_key, 0) < 300:
+        print(f"[WhatsApp] TTS suppressed (cooldown) from {sender_name}")
+        try:
+            await manager.broadcast({
+                "type": "whatsapp_incoming",
+                "sender": sender_name,
+                "from": from_id,
+                "body": body,
+                "is_group": is_group,
+                "group_name": group_name,
+            })
+        except Exception:
+            pass
+        return
+    last[last_key] = now
+    handle_whatsapp_incoming._last_tts = last
 
     # Synthesize Stonic companion voice for the alert (Gemini only)
     audio_base64 = None

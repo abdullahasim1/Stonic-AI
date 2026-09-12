@@ -1075,20 +1075,16 @@ export async function speakVoice(
           handlePlaybackFinished();
         };
         audio.play().catch(() => {
-          fallbackBrowserTTS(text, agentKey, null, callback, emoKey, sync);
+          // Gemini-only policy: no browser TTS fallback, silence on failure
+          if (sync) sync.revealAll();
+          handlePlaybackFinished();
         });
         return;
-      } else if (data.speech_params) {
-        fallbackBrowserTTS(
-          data.speech_params.text,
-          agentKey,
-          data.speech_params,
-          callback,
-          emoKey,
-          sync,
-        );
-        return;
       }
+      // Gemini unavailable — stay silent (no browser speechSynthesis)
+      if (sync) sync.revealAll();
+      handlePlaybackFinished();
+      return;
     }
   } catch (e) {}
 
