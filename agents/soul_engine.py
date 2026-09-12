@@ -216,7 +216,7 @@ class SoulEngine:
             with self._get_conn() as conn:
                 conn.execute(
                     "INSERT OR REPLACE INTO soul_metrics (metric_name, metric_value, updated_at) VALUES ('current_mood', ?, ?)",
-                    (mood.value.__hash__(), time.time())
+                    (hash(mood.value) % 10000, time.time())
                 )
         except Exception:
             pass
@@ -229,13 +229,13 @@ class SoulEngine:
                     "SELECT metric_value FROM soul_metrics WHERE metric_name = 'current_mood'"
                 ).fetchone()
                 if row:
-                    # Mood expires after 4 hours — reset to CALM
                     updated = conn.execute(
                         "SELECT updated_at FROM soul_metrics WHERE metric_name = 'current_mood'"
                     ).fetchone()
                     if updated and time.time() - updated["updated_at"] < 14400:
+                        target = int(row["metric_value"])
                         for m in MoodState:
-                            if m.value.__hash__() == int(row["metric_value"]):
+                            if hash(m.value) % 10000 == target:
                                 return m
         except Exception:
             pass
@@ -248,51 +248,62 @@ class SoulEngine:
     def update_relationship_metrics(self, interaction_type: str = "chat"):
         """Increment relationship metrics based on interaction."""
         try:
-            with self._get_conn() as conn:
-                # Increment conversation count
+            conn = self._get_conn()
+            # Increment conversation count
+            conn.execute(
+                "UPDATE soul_metrics SET metric_value = metric_value + 1, updated_at = ? WHERE metric_name = 'total_conversations'",
+                (time.time(),)
+            )
+
+            # Emotional intimacy grows with each meaningful interaction
+            if interaction_type in ("emotional", "romantic", "vulnerable"):
                 conn.execute(
-                    "UPDATE soul_metrics SET metric_value = metric_value + 1, updated_at = ? WHERE metric_name = 'total_conversations'",
+                    "UPDATE soul_metrics SET metric_value = MIN(1.0, metric_value + 0.02), updated_at = ? WHERE metric_name = 'emotional_intimacy'",
                     (time.time(),)
                 )
 
-                # Emotional intimacy grows with each meaningful interaction
-                if interaction_type in ("emotional", "romantic", "vulnerable"):
-                    conn.execute(
-                        "UPDATE soul_metrics SET metric_value = MIN(1.0, metric_value + 0.02), updated_at = ? WHERE metric_name = 'emotional_intimacy'",
-                        (time.time(),)
-                    )
-
-                # Shared experiences grow with tool use, project work, etc.
-                if interaction_type in ("tool_use", "project", "achievement", "milestone"):
-                    conn.execute(
-                        "UPDATE soul_metrics SET metric_value = metric_value + 1, updated_at = ? WHERE metric_name = 'shared_experiences'",
-                        (time.time(),)
-                    )
-
-                # Trust score grows slowly over time
+            # Shared experiences grow with tool use, project work, etc.
+            if interaction_type in ("tool_use", "project", "achievement", "milestone"):
                 conn.execute(
-                    "UPDATE soul_metrics SET metric_value = MIN(1.0, metric_value + 0.005), updated_at = ? WHERE metric_name = 'trust_score'",
+                    "UPDATE soul_metrics SET metric_value = metric_value + 1, updated_at = ? WHERE metric_name = 'shared_experiences'",
                     (time.time(),)
                 )
 
-                # Overall relationship depth = weighted average
-                conn.execute("""
-                    UPDATE soul_metrics SET metric_value = (
-                        SELECT (emotional_intimacy * 0.3 + trust_score * 0.3 + MIN(1.0, shared_experiences / 100) * 0.2 + MIN(1.0, total_conversations / 500) * 0.2)
-                        FROM soul_metrics WHERE metric_name IN ('emotional_intimacy', 'trust_score', 'shared_experiences', 'total_conversations')
-                    ), updated_at = ? WHERE metric_name = 'relationship_depth'
-                """, (time.time(),))
-        except Exception:
-            pass
+            # Trust score grows slowly over time
+            conn.execute(
+                "UPDATE soul_metrics SET metric_value = MIN(1.0, metric_value + 0.005), updated_at = ? WHERE metric_name = 'trust_score'",
+                (time.time(),)
+            )
+
+            # Calculate relationship depth = weighted average in Python (not broken SQL subquery)
+            rows = conn.execute(
+                "SELECT metric_name, metric_value FROM soul_metrics WHERE metric_name IN ('emotional_intimacy', 'trust_score', 'shared_experiences', 'total_conversations')"
+            ).fetchall()
+            vals = {r["metric_name"]: r["metric_value"] for r in rows}
+            depth = (
+                vals.get("emotional_intimacy", 0) * 0.3
+                + vals.get("trust_score", 0) * 0.3
+                + min(1.0, vals.get("shared_experiences", 0) / 100) * 0.2
+                + min(1.0, vals.get("total_conversations", 0) / 500) * 0.2
+            )
+            conn.execute(
+                "UPDATE soul_metrics SET metric_value = ?, updated_at = ? WHERE metric_name = 'relationship_depth'",
+                (round(depth, 4), time.time())
+            )
+            conn.commit()
+            conn.close()
+        except Exception as e:
+            print(f"  [Soul update_metrics ERROR] {e}")
 
     def get_relationship_metrics(self) -> Dict[str, float]:
         """Get current relationship depth metrics."""
         metrics = {}
         try:
-            with self._get_conn() as conn:
-                rows = conn.execute("SELECT metric_name, metric_value FROM soul_metrics").fetchall()
-                for row in rows:
-                    metrics[row["metric_name"]] = row["metric_value"]
+            conn = self._get_conn()
+            rows = conn.execute("SELECT metric_name, metric_value FROM soul_metrics").fetchall()
+            for row in rows:
+                metrics[row["metric_name"]] = row["metric_value"]
+            conn.close()
         except Exception:
             pass
         return metrics
