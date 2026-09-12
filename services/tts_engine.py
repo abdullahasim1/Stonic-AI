@@ -755,7 +755,14 @@ class TTSEngine:
         if not text or not text.strip() or not api_key:
             return None
         if getattr(cls, "_gemini_live_disabled", False):
-            return None
+            # Auto re-enable after 5 minutes so Gemini gets another chance
+            disabled_at = getattr(cls, "_gemini_disabled_at", 0)
+            if time.time() - disabled_at > 300:
+                cls._gemini_live_disabled = False
+                cls._gemini_consecutive_failures = 0
+                print("Gemini Live TTS auto re-enabled after 5min cooldown.")
+            else:
+                return None
         try:
             from google import genai
             from google.genai import types
@@ -851,7 +858,7 @@ class TTSEngine:
             # Cold start adds session setup (~3-4s). Budget generously —
             # timeouts here kill the session and force slow reconnects.
             cold_start = _session is None
-            stream_timeout = (15.0 if cold_start else max(10.0, word_count * 0.5 + 6.0))
+            stream_timeout = (20.0 if cold_start else max(12.0, word_count * 0.5 + 8.0))
             await asyncio.wait_for(_connect_and_stream(), timeout=stream_timeout)
 
             if chunks:
@@ -872,8 +879,9 @@ class TTSEngine:
             permanent = any(k in err_lower for k in ("401", "403", "api key", "api_key", "unauthenticated", "quota project"))
             consecutive = getattr(cls, "_gemini_consecutive_failures", 0) + 1
             cls._gemini_consecutive_failures = consecutive
-            if permanent or consecutive >= 5:
+            if permanent or consecutive >= 3:
                 cls._gemini_live_disabled = True
+                cls._gemini_disabled_at = time.time()
                 print(f"Gemini Live TTS disabled due to notice ({err_msg}). Falling back to next available provider.")
             else:
                 print(f"Gemini Live TTS retryable notice ({err_msg}). Will retry next call.")
