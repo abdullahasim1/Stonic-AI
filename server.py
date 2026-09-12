@@ -3330,6 +3330,20 @@ async def api_add_notification(payload: dict = Body(...)):
 async def api_notification_summary():
     return JSONResponse(content=await notification_filter.get_summary())
 
+# ── STUB ENDPOINTS (automation dashboard expects these) ─────────────────────
+
+@app.get("/api/patterns/detected")
+async def api_patterns_detected():
+    return JSONResponse(content={"patterns": []})
+
+@app.get("/api/email/status")
+async def api_email_status():
+    return JSONResponse(content={"connected": False, "unread": 0, "provider": None})
+
+@app.get("/api/night")
+async def api_night_mode():
+    return JSONResponse(content={"active": False, "schedule": None})
+
 @app.get("/api/notifications/digest")
 async def api_notification_digest(hours: int = 24):
     return JSONResponse(content=await notification_filter.get_digest(hours))
