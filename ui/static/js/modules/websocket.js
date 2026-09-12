@@ -226,25 +226,8 @@ export function handleServerMessage(data, callbacks = {}) {
         state._pendingAudioEmotion = data.emotion;
         state._pendingAudioSpeechText = data.speech_text;
 
-        // Safety timer: If audio doesn't arrive within 2000ms, speak via browser fallback immediately
-        state._pendingAudioTimer = setTimeout(() => {
-          if (state._pendingAudioText && callbacks.onFallbackTTS) {
-            callbacks.onFallbackTTS(
-              state._pendingAudioText,
-              state._pendingAudioTarget || "STONIC",
-              null,
-              null,
-              state._pendingAudioEmotion,
-              state._pendingAudioSync
-            );
-            state._pendingAudioSync = null;
-            state._pendingAudioTarget = null;
-            state._pendingAudioText = null;
-            state._pendingAudioCallbacks = null;
-            state._pendingAudioEmotion = null;
-            state._pendingAudioSpeechText = null;
-          }
-        }, 2000);
+        // No browser fallback timer — wait for Gemini audio (no double voice)
+        state._pendingAudioTimer = null;
 
         // Reveal text immediately without waiting for audio
         if (syncController) syncController.revealAll();
@@ -310,23 +293,10 @@ export function handleServerMessage(data, callbacks = {}) {
     state._pendingAudioEmotion = null;
     state._pendingAudioSpeechText = null;
   } else if (data.type === "audio_fallback") {
-    // AUDIO FALLBACK: Instantly trigger browser speech synthesis (0ms delay)
+    // Gemini unavailable this turn — no browser TTS, keep text only
     if (state._pendingAudioTimer) {
       clearTimeout(state._pendingAudioTimer);
       state._pendingAudioTimer = null;
-    }
-    const targetAgent = data.agent || state._pendingAudioTarget || "STONIC";
-    const textToSpeak = data.text || state._pendingAudioText || "";
-    const emo = data.emotion || state._pendingAudioEmotion || "Calm";
-    const sync = state._pendingAudioSync;
-    const cbs = state._pendingAudioCallbacks || callbacks;
-
-    if (textToSpeak && cbs) {
-      if (cbs.onFallbackTTS) {
-        cbs.onFallbackTTS(textToSpeak, targetAgent, data.speech_params, null, emo, sync);
-      } else if (cbs.onSpeakVoice) {
-        cbs.onSpeakVoice(textToSpeak, targetAgent, null, emo, sync, null, null);
-      }
     }
     state._pendingAudioSync = null;
     state._pendingAudioTarget = null;
