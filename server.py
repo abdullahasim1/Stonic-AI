@@ -384,6 +384,50 @@ async def health_check():
 
 # ── VOICE BIOMETRICS (voiceprint — "kaun bol raha hai?") ──────────────────────
 
+# ── VOICE CLONING (XTTS-v2 local — "Stonic meri awaaz mein bolo") ─────────────
+
+@app.get("/api/voiceclone/status")
+async def api_voiceclone_status():
+    """Voice cloner status (reference set, model loaded)."""
+    try:
+        from services.voice_cloner import voice_cloner
+        return JSONResponse(content=voice_cloner.status())
+    except Exception as e:
+        return JSONResponse(content={"reference_set": False, "error": str(e)})
+
+@app.post("/api/voiceclone/reference")
+async def api_voiceclone_reference(payload: dict = Body(...)):
+    """Save Abdullah's reference voice clip (6+ sec)."""
+    try:
+        from services.voice_cloner import voice_cloner
+        audio_b64 = payload.get("audio_base64", "")
+        mime = payload.get("mime_type", "audio/webm")
+        result = await voice_cloner.set_reference_from_base64(audio_b64, mime)
+        return JSONResponse(content=result)
+    except Exception as e:
+        return JSONResponse(content={"success": False, "error": str(e)})
+
+@app.post("/api/voiceclone/speak")
+async def api_voiceclone_speak(payload: dict = Body(...)):
+    """Clone text in Abdullah's voice (XTTS-v2 local)."""
+    try:
+        from services.voice_cloner import voice_cloner
+        text = payload.get("text", "")
+        lang = payload.get("language", "ur")
+        result = await voice_cloner.clone_text(text, lang)
+        return JSONResponse(content=result)
+    except Exception as e:
+        return JSONResponse(content={"success": False, "error": str(e)})
+
+@app.post("/api/voiceclone/reset")
+async def api_voiceclone_reset():
+    """Delete reference voice."""
+    try:
+        from services.voice_cloner import voice_cloner
+        return JSONResponse(content=voice_cloner.reset_reference())
+    except Exception as e:
+        return JSONResponse(content={"success": False, "error": str(e)})
+
 @app.get("/api/voiceprint/status")
 async def api_voiceprint_status():
     """Voiceprint enrollment status + phrases."""

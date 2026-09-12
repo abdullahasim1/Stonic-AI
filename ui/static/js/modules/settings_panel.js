@@ -264,6 +264,95 @@ async function loadVoiceprint(host) {
       feedback.innerHTML = `<div class='settings-error'>${res?.error || "Audio clear nahi thi — dobara try karo"}</div>`;
     }
   });
+
+  // ── VOICE CLONING (XTTS-v2 local — apni awaaz mein bolo) ──────────
+  const vcStatus = await fetch("/api/voiceclone/status").then(r => r.json()).catch(() => null);
+  const vcHost = document.createElement("div");
+  vcHost.innerHTML = `
+    <div class="voiceclone-card" style="padding:16px;background:rgba(168,85,247,0.06);border:1px solid rgba(168,85,247,0.25);border-radius:12px;margin-top:20px;">
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:8px;">
+        <i class="fas fa-headphones" style="font-size:24px;color:#a855f7;"></i>
+        <div>
+          <div style="font-weight:600;color:#e4e8f1;font-size:15px;">Voice Cloning (Local XTTS)</div>
+          <div style="font-size:12px;color:#8892a4;">${vcStatus?.reference_set ? "Reference set ✅ — Stonic tumhari awaaz mein bol sakti hai" : "Apni awaaz ka 6-sec sample do → Stonic usi awaaz mein bolegi"}</div>
+        </div>
+      </div>
+      ${vcStatus?.reference_set ? `
+        <div style="display:flex;gap:6px;margin-bottom:10px;">
+          <input id="vc-text-input" placeholder="Kuch likho jo Stonic tumhari awaaz mein bole..." style="flex:1;padding:9px;background:rgba(255,255,255,0.06);border:1px solid rgba(168,85,247,0.3);border-radius:8px;color:#e4e8f1;font-size:13px;outline:none;" />
+          <button id="vc-speak-btn" style="padding:9px 14px;background:rgba(168,85,247,0.2);border:1px solid rgba(168,85,247,0.45);color:#a855f7;border-radius:8px;cursor:pointer;font-size:13px;">🔊 Bolo</button>
+        </div>
+        <button id="vc-reset-btn" style="padding:8px;background:rgba(255,71,87,0.12);border:1px solid rgba(255,71,87,0.35);color:#ff4757;border-radius:8px;cursor:pointer;font-size:12px;width:100%;">🗑 Reference Delete</button>
+      ` : `
+        <button id="vc-record-btn" style="width:100%;padding:12px;background:rgba(168,85,247,0.15);border:1px solid rgba(168,85,247,0.4);color:#a855f7;border-radius:8px;cursor:pointer;font-size:14px;font-weight:600;">🎙 Awaz Ka Sample Do (6 sec)</button>
+      `}
+      <div id="vc-feedback" style="margin-top:10px;min-height:40px;font-size:12px;color:#8892a4;"></div>
+    </div>
+  `;
+  host.appendChild(vcHost);
+  const vcFeedback = vcHost.querySelector("#vc-feedback");
+
+  // Record reference — custom 6s recorder
+  async function recordReference() {
+    return new Promise((resolve) => {
+      navigator.mediaDevices.getUserMedia({ audio: true }).then(stream => {
+        const rec = new MediaRecorder(stream, { mimeType: "audio/webm" });
+        const chunks = [];
+        rec.ondataavailable = e => chunks.push(e.data);
+        rec.onstop = async () => {
+          stream.getTracks().forEach(t => t.stop());
+          const blob = new Blob(chunks, { type: "audio/webm" });
+          const b64 = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result.split(",")[1]); fr.readAsDataURL(blob); });
+          resolve(b64);
+        };
+        rec.start();
+        setTimeout(() => rec.stop(), 6000);
+      }).catch(() => resolve(null));
+    });
+  }
+  const vcRecordBtn = vcHost.querySelector("#vc-record-btn");
+  if (vcRecordBtn) {
+    vcRecordBtn.addEventListener("click", async () => {
+      vcRecordBtn.disabled = true;
+      vcFeedback.innerHTML = "🎙 6 second record ho raha hai — normally bolo jaise kisi se baat kar rahe ho...";
+      const b64 = await recordReference();
+      if (!b64) { vcFeedback.innerHTML = "<span style='color:#ff4757;'>Mic access nahi mila</span>"; vcRecordBtn.disabled = false; return; }
+      vcFeedback.innerHTML = "⏳ Saving reference...";
+      const res = await fetch("/api/voiceclone/reference", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ audio_base64: b64, mime_type: "audio/webm" })
+      }).then(r => r.json()).catch(() => null);
+      if (res?.success) {
+        vcFeedback.innerHTML = "<span style='color:#10b981;'>✅ Reference saved! Ab 'Bolo' se test karo (pehli baar model load hoga — 1-2 min)</span>";
+        setTimeout(() => loadVoiceprint(host), 1500);
+      } else {
+        vcFeedback.innerHTML = `<span style='color:#ff4757;'>${res?.error || "Save failed"}</span>`;
+        vcRecordBtn.disabled = false;
+      }
+    });
+  }
+  // Speak in cloned voice
+  vcHost.querySelector("#vc-speak-btn")?.addEventListener("click", async () => {
+    const text = vcHost.querySelector("#vc-text-input")?.value?.trim();
+    if (!text) { vcFeedback.innerHTML = "Pehle kuch likho"; return; }
+    vcFeedback.innerHTML = "⏳ XTTS generate kar raha hai (CPU: 30-60s)...";
+    const res = await fetch("/api/voiceclone/speak", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text, language: "ur" })
+    }).then(r => r.json()).catch(() => null);
+    if (res?.success) {
+      const audio = new Audio(`data:audio/wav;base64,${res.audio_base64}`);
+      audio.play();
+      vcFeedback.innerHTML = `<span style='color:#10b981;'>🔊 ${res.duration_sec}s audio (${res.took_sec}s mein bana)</span>`;
+    } else {
+      vcFeedback.innerHTML = `<span style='color:#ff4757;'>${res?.error || "Clone failed"}</span>`;
+    }
+  });
+  // Reset reference
+  vcHost.querySelector("#vc-reset-btn")?.addEventListener("click", async () => {
+    await fetch("/api/voiceclone/reset", { method: "POST" });
+    loadVoiceprint(host);
+  });
 }
 
 // ── MEMORY ─────────────────────────────────────────────────────────────────────
