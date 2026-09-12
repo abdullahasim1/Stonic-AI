@@ -215,9 +215,16 @@ async def handle_whatsapp_incoming(data: dict):
     except Exception:
         pass
 
-    # TTS disabled — text-only notifications
+    # Synthesize Stonic companion voice for the alert (Gemini only)
     audio_base64 = None
     mime_type = "audio/mpeg"
+    try:
+        tts_res = await TTSEngine.synthesize(spoken_text, voice="stonic", emotion="caring")
+        if tts_res and tts_res.get("audio_base64"):
+            audio_base64 = tts_res.get("audio_base64")
+            mime_type = tts_res.get("mime_type", "audio/mpeg")
+    except Exception as tts_err:
+        print(f"[WhatsApp TTS Alert Notice]: {tts_err}")
 
     # Broadcast to frontend
     try:
@@ -462,8 +469,14 @@ async def handle_agent_command(command: str, websocket: WebSocket, target_agent:
                 "duration": chunk.get("duration", 0),
                 "emotion": chunk.get("emotion"),
                 "execution": agent.latest_execution,
-                "audio_pending": False
+                "audio_pending": bool(reply_text)
             }, websocket)
+
+            # BACKGROUND: Generate TTS audio (Gemini only) and dispatch
+            if reply_text:
+                asyncio.create_task(_generate_and_send_audio(
+                    reply_text, speech_text, agent_name, emotion_str, websocket
+                ))
 
 async def _generate_and_send_audio(reply_text: str, speech_text: Optional[str], agent_name: str, emotion_str: str, websocket: WebSocket):
     """Generate TTS audio in background and send audio_chunk when ready."""
