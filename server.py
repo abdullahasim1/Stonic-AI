@@ -11,6 +11,9 @@ import time
 import os
 import sys
 import psutil
+import io
+import wave
+import base64
 
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
@@ -501,7 +504,7 @@ async def handle_agent_command(command: str, websocket: WebSocket, target_agent:
                 ))
 
 async def _generate_and_send_audio(reply_text: str, speech_text: Optional[str], agent_name: str, emotion_str: str, websocket: WebSocket):
-    """Generate TTS audio in background and send audio_chunk when ready."""
+    """STREAM Gemini TTS: send audio chunks the moment they arrive (voice starts in ~2-3s)."""
     try:
         # Voice barge-in: mark Stonic as speaking (wake-word 'stop/ruko' can interrupt)
         try:
@@ -513,17 +516,73 @@ async def _generate_and_send_audio(reply_text: str, speech_text: Optional[str], 
             "agent": agent_name,
             "emotion": emotion_str,
         }, websocket)
-        tts_res = await TTSEngine.synthesize(
-            reply_text,
-            voice=agent_name.lower(),
-            emotion=emotion_str,
-            speech_text=speech_text
-        )
-        if tts_res and tts_res.get("audio_base64"):
+
+        # Language detection (same logic as synthesize)
+        has_arabic = any('\u0600' <= c <= '\u06FF' for c in (speech_text or reply_text))
+        is_urdu = has_arabic or any(w in reply_text.lower() for w in (
+            "hai", "houn", "karo", "kaisi", "kaise", "mera", "main", "acha",
+            "theek", "nahi", "haan", "pyaar", "jaan", "suno", "bolo"))
+
+        gemini_api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+        TTSEngine._ensure_env_loaded()
+        gemini_api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+        gemini_voice = os.environ.get("GEMINI_TTS_VOICE", "Kore").strip()
+
+        if not gemini_api_key:
             await manager.send_personal_message({
-                "type": "audio_chunk",
-                "audio_base64": tts_res.get("audio_base64"),
-                "mime_type": tts_res.get("mime_type", "audio/mpeg"),
+                "type": "audio_fallback",
+                "text": reply_text,
+                "agent": agent_name,
+                "emotion": emotion_str,
+                "speech_params": None
+            }, websocket)
+            return
+
+        total_chunks = 0
+        first_chunk_sent = False
+        pcm_buffer = bytearray()
+
+        async for chunk in TTSEngine.stream_gemini_tts(
+            reply_text, gemini_api_key,
+            voice_name=gemini_voice, emotion=emotion_str, is_urdu=is_urdu
+        ):
+            if chunk.get("final"):
+                break
+            audio_b64 = chunk.get("audio_b64", "")
+            if not audio_b64:
+                continue
+            import base64 as _b64
+            pcm_buffer.extend(_b64.b64decode(audio_b64))
+            total_chunks += 1
+            if not first_chunk_sent:
+                first_chunk_sent = True
+                # First chunk — tell browser streaming has begun
+                await manager.send_personal_message({
+                    "type": "audio_stream_start",
+                    "agent": agent_name,
+                    "emotion": emotion_str,
+                    "sample_rate": chunk.get("sample_rate", 24000),
+                }, websocket)
+            # Send raw PCM chunk immediately
+            await manager.send_personal_message({
+                "type": "audio_stream_chunk",
+                "audio_base64": audio_b64,
+                "agent": agent_name,
+            }, websocket)
+
+        if total_chunks > 0:
+            # Full WAV for word-sync reveal + duplex re-listen
+            buf = io.BytesIO()
+            with wave.open(buf, "wb") as wf:
+                wf.setnchannels(1)
+                wf.setsampwidth(2)
+                wf.setframerate(24000)
+                wf.writeframes(bytes(pcm_buffer))
+            full_wav_b64 = base64.b64encode(buf.getvalue()).decode("utf-8")
+            await manager.send_personal_message({
+                "type": "audio_stream_end",
+                "audio_base64": full_wav_b64,
+                "mime_type": "audio/wav",
                 "agent": agent_name,
                 "emotion": emotion_str
             }, websocket)
@@ -533,7 +592,7 @@ async def _generate_and_send_audio(reply_text: str, speech_text: Optional[str], 
                 "text": reply_text,
                 "agent": agent_name,
                 "emotion": emotion_str,
-                "speech_params": tts_res.get("speech_params") if tts_res else None
+                "speech_params": None
             }, websocket)
     except Exception as tts_err:
         print(f"[Background TTS Notice]: {tts_err}")

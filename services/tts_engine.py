@@ -686,3 +686,149 @@ class TTSEngine:
                 # Invalidate possibly-dead cached sessions
                 cls._gemini_live_sessions = {}
         return None
+
+    # ─────────────────────────────────────────────────────────────────────
+    # STREAMING GEMINI TTS — yields raw PCM chunks as they arrive
+    # First chunk arrives ~2-3s after send → instant voice start
+    # ─────────────────────────────────────────────────────────────────────
+
+    @classmethod
+    def _build_gemini_session_config(cls, voice_name: str, emotion: str, is_urdu: bool):
+        """Shared LiveConnectConfig builder for Gemini TTS."""
+        from google.genai import types
+        tone_desc = {
+            "happy": "bright, cheerful, smiling and sweet",
+            "empathetic": "very soft, caring, comforting and tender",
+            "playful": "bubbly, friendly and warm",
+            "calm": "soft, gentle, affectionate and relaxed",
+            "urgent": "focused and brisk"
+        }.get((emotion or "calm").lower(), "soft, gentle, affectionate companion")
+        lang_desc = "Urdu/Hindi" if is_urdu else "English"
+        sys_prompt = (
+            f"You are a pure text-to-speech engine. Read the user text word for word with an authentic, "
+            f"{tone_desc} tone in {lang_desc}. Do not reply, converse, or add any words of your own."
+        )
+        return types.LiveConnectConfig(
+            response_modalities=["AUDIO"],
+            thinking_config=types.ThinkingConfig(thinking_budget=0),
+            speech_config=types.SpeechConfig(
+                voice_config=types.VoiceConfig(
+                    prebuilt_voice_config=types.PrebuiltVoiceConfig(
+                        voice_name=voice_name
+                    )
+                )
+            ),
+            system_instruction=types.Content(
+                parts=[types.Part.from_text(text=sys_prompt)]
+            )
+        )
+
+    @classmethod
+    async def stream_gemini_tts(cls, text: str, api_key: str, voice_name: str = "Kore",
+                                emotion: str = "calm", is_urdu: bool = True):
+        """Async generator: yields base64 PCM chunks the moment Gemini produces them.
+
+        Callers get first audio in ~2-3s (vs 10-15s for full-buffer TTS).
+        Yields: {"audio_b64": str, "sample_rate": int, "final": bool}
+        """
+        if not text or not text.strip() or not api_key:
+            return
+        if getattr(cls, "_gemini_live_disabled", False):
+            disabled_at = getattr(cls, "_gemini_disabled_at", 0)
+            if time.time() - disabled_at > 300:
+                cls._gemini_live_disabled = False
+                cls._gemini_consecutive_failures = 0
+                print("Gemini Live TTS auto re-enabled after 5min cooldown.")
+            else:
+                return
+        try:
+            from google import genai
+            from services.config import config as _settings
+            settings_text_limit = _settings.voice.GEMINI_LIVE_TEXT_LIMIT
+
+            if not hasattr(cls, "_gemini_client") or cls._gemini_client is None:
+                cls._gemini_client = genai.Client(api_key=api_key)
+            client = cls._gemini_client
+            model = "gemini-2.5-flash-native-audio-latest"
+            config = cls._build_gemini_session_config(voice_name, emotion, is_urdu)
+
+            _session_key = f"{model}:{voice_name}"
+            _cached = getattr(cls, "_gemini_live_sessions", {})
+            _session = _cached.get(_session_key)
+
+            sent_any = False
+            async def _stream():
+                nonlocal _session, sent_any
+                if _session is not None:
+                    try:
+                        await _session.send_client_content(
+                            turns={"role": "user", "parts": [{"text": text.strip()[:settings_text_limit]}]},
+                            turn_complete=True
+                        )
+                        async for resp in _session.receive():
+                            if resp.server_content and resp.server_content.model_turn:
+                                for part in resp.server_content.model_turn.parts:
+                                    if part.inline_data and part.inline_data.data:
+                                        yield part.inline_data.data
+                                        sent_any = True
+                            if resp.server_content and resp.server_content.turn_complete:
+                                return
+                        return
+                    except Exception:
+                        _session = None  # dead session, reconnect below
+
+                _cm = client.aio.live.connect(model=model, config=config)
+                _session = await _cm.__aenter__()
+                if not hasattr(cls, "_gemini_live_sessions"):
+                    cls._gemini_live_sessions = {}
+                cls._gemini_live_sessions[_session_key] = _session
+                await _session.send_client_content(
+                    turns={"role": "user", "parts": [{"text": text.strip()[:settings_text_limit]}]},
+                    turn_complete=True
+                )
+                async for resp in _session.receive():
+                    if resp.server_content and resp.server_content.model_turn:
+                        for part in resp.server_content.model_turn.parts:
+                            if part.inline_data and part.inline_data.data:
+                                yield part.inline_data.data
+                                sent_any = True
+                    if resp.server_content and resp.server_content.turn_complete:
+                        return
+
+            word_count = len(text.split())
+            cold_start = _session is None
+            stream_timeout = (20.0 if cold_start else max(12.0, word_count * 0.5 + 8.0))
+
+            agen = _stream()
+            try:
+                deadline = asyncio.get_event_loop().time() + stream_timeout
+                while True:
+                    remaining = deadline - asyncio.get_event_loop().time()
+                    if remaining <= 0:
+                        raise asyncio.TimeoutError()
+                    try:
+                        pcm = await asyncio.wait_for(agen.__anext__(), timeout=max(1.0, remaining))
+                    except StopAsyncIteration:
+                        break
+                    if pcm:
+                        yield {"audio_b64": base64.b64encode(bytes(pcm)).decode("utf-8"), "sample_rate": 24000, "final": False}
+            finally:
+                await agen.aclose()
+
+            if sent_any:
+                cls._gemini_consecutive_failures = 0
+            yield {"audio_b64": "", "sample_rate": 24000, "final": True}
+        except Exception as e:
+            err_msg = str(e) or type(e).__name__
+            err_lower = err_msg.lower()
+            permanent = any(k in err_lower for k in ("401", "403", "api key", "api_key", "unauthenticated", "quota project"))
+            consecutive = getattr(cls, "_gemini_consecutive_failures", 0) + 1
+            cls._gemini_consecutive_failures = consecutive
+            if permanent or consecutive >= 3:
+                cls._gemini_live_disabled = True
+                cls._gemini_disabled_at = time.time()
+                print(f"Gemini Live TTS disabled due to notice ({err_msg}).")
+            else:
+                print(f"Gemini Live TTS retryable notice ({err_msg}). Will retry next call.")
+                cls._gemini_live_sessions = {}
+            yield {"audio_b64": "", "sample_rate": 24000, "final": True}

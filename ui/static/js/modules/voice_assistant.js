@@ -418,6 +418,105 @@ let audioContext = null;
 let audioAnalyser = null;
 let audioDataArray = null;
 
+// ─────────────────────────────────────────────────────────────────────────
+// STREAMING PCM PLAYER — gapless Gemini voice via AudioContext scheduling
+// Chunks arrive ~2-3s after reply → voice starts immediately
+// ─────────────────────────────────────────────────────────────────────────
+const pcmStream = {
+  ctx: null,
+  queue: [],          // Float32 audio buffers queued
+  nextTime: 0,        // AudioContext time where next chunk plays
+  sampleRate: 24000,
+  playing: false,
+  onFinished: null,
+  bytesReceived: 0,
+
+  start(sampleRate = 24000, onFinished = null) {
+    this.stop();
+    if (!audioContext) {
+      audioContext = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (audioContext.state === "suspended") audioContext.resume();
+    this.ctx = audioContext;
+    this.sampleRate = sampleRate || 24000;
+    this.queue = [];
+    this.nextTime = 0;
+    this.playing = true;
+    this.bytesReceived = 0;
+    this.onFinished = onFinished;
+  },
+
+  pushChunk(base64PCM) {
+    if (!this.playing || !this.ctx) return;
+    try {
+      const bin = atob(base64PCM);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      this.bytesReceived += bytes.length;
+      // Raw PCM 16-bit mono → Float32 [-1, 1]
+      const sampleCount = Math.floor(bytes.length / 2);
+      const floats = new Float32Array(sampleCount);
+      for (let i = 0; i < sampleCount; i++) {
+        const s = bytes[i * 2] | (bytes[i * 2 + 1] << 8);
+        floats[i] = s < 0x8000 ? s / 0x8000 : (s - 0x10000) / 0x8000;
+      }
+      // Resample if source rate differs from context rate (rare)
+      let audioData = floats;
+      if (this.sampleRate !== this.ctx.sampleRate) {
+        const ratio = this.sampleRate / this.ctx.sampleRate;
+        const outLen = Math.floor(sampleCount / ratio);
+        const out = new Float32Array(outLen);
+        for (let i = 0; i < outLen; i++) {
+          out[i] = floats[Math.floor(i * ratio)];
+        }
+        audioData = out;
+      }
+      const buffer = this.ctx.createBuffer(1, audioData.length, this.ctx.sampleRate);
+      buffer.copyToChannel(audioData, 0);
+      const src = this.ctx.createBufferSource();
+      src.buffer = buffer;
+      src.connect(this.ctx.destination);
+      const now = this.ctx.currentTime;
+      if (this.nextTime < now) this.nextTime = now + 0.02; // start ASAP, tiny safety gap
+      src.start(this.nextTime);
+      this.nextTime += buffer.duration;
+    } catch (e) {
+      console.warn("[PCM Stream] chunk error:", e);
+    }
+  },
+
+  stop() {
+    this.playing = false;
+    this.queue = [];
+    if (this.onFinished) { const cb = this.onFinished; this.onFinished = null; cb(); }
+  }
+};
+window._pcmStream = pcmStream;
+
+// Called when streamed Gemini voice finishes — reopen mic (duplex conversation)
+window._streamVoiceEnded = function (agentKey) {
+  agentKey = (agentKey || "STONIC").toUpperCase();
+  if (agentKey === "STONIC") updateCoreEmotion?.(state.currentEmotion?.emotion || "Calm");
+  if (isDuplexConversationActive && agentKey === "STONIC") {
+    setTimeout(() => {
+      if (isDuplexConversationActive && !state.isListening) {
+        updateAgentState("LISTENING");
+        playSciFiSound("activate");
+        showLiveVoiceTranscription("Listening to you...", false);
+        updateVoiceButtonUI(true);
+        if (recognition) {
+          try {
+            recognition.start();
+            state.isListening = true;
+          } catch (e) {
+            console.warn("Speech recognition start warning:", e);
+          }
+        }
+      }
+    }, 300);
+  }
+};
+
 function getAudioAnalyser(audioElement) {
   try {
     if (!audioContext) {
