@@ -140,112 +140,6 @@ const WaveformEngine = {
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 2. WAKE-WORD ORB (always-listening voice indicator + controls)
-// ─────────────────────────────────────────────────────────────────────────────
-
-const WakeWordOrb = {
-  el: null,
-  label: null,
-  running: false,
-  pollTimer: null,
-  lastState: null,
-
-  init() {
-    // Create orb + label
-    this.el = document.createElement("div");
-    this.el.className = "wake-word-orb";
-    this.el.id = "wake-word-orb";
-    this.el.title = "Voice Command Engine";
-    this.el.innerHTML = `<i class="fas fa-microphone-slash"></i>`;
-
-    this.label = document.createElement("div");
-    this.label.className = "wake-word-label";
-    this.label.textContent = "Voice OFF";
-
-    document.body.appendChild(this.el);
-    document.body.appendChild(this.label);
-
-    // Click → toggle
-    this.el.addEventListener("click", () => this.toggle());
-
-    // Initial status fetch
-    this.refreshStatus();
-    // Poll every 6s for state changes (recording/awake flashes)
-    this.pollTimer = setInterval(() => this.refreshStatus(), 6000);
-  },
-
-  async toggle() {
-    if (this.running) {
-      const res = await fetch("/api/voice-command/stop", { method: "POST" });
-      const data = await res.json();
-      if (data.success) {
-        this.running = false;
-        showToast("Voice engine stopped", "info");
-      }
-    } else {
-      const res = await fetch("/api/voice-command/start", { method: "POST" });
-      const data = await res.json();
-      if (data.success) {
-        this.running = true;
-        showToast("Say 'Hey Stonic' ya 'Suno' 🎤", "success");
-      } else {
-        showToast(data.error || "Voice start failed", "error");
-      }
-    }
-    this.refreshStatus();
-  },
-
-  async refreshStatus() {
-    try {
-      const res = await fetch("/api/voice-command/status");
-      const s = await res.json();
-      this.running = !!s.running;
-      this._render(s);
-    } catch {
-      /* server down — ignore */
-    }
-  },
-
-  _render(s) {
-    const icon = this.el.querySelector("i");
-    if (!this.running) {
-      this.el.className = "wake-word-orb";
-      icon.className = "fas fa-microphone-slash";
-      this.label.textContent = "VOICE OFF";
-      this.label.classList.remove("show");
-      WaveformEngine.stop();
-    } else {
-      this.el.className = "wake-word-orb listening";
-      icon.className = "fas fa-microphone";
-      this.label.textContent = "LISTENING — SAY 'HEY STONIC'";
-      this.label.classList.add("show");
-      WaveformEngine.start("listening");
-
-      // Flash states
-      if (s.recording && this.lastState !== "recording") {
-        this.el.classList.add("recording");
-        this.el.classList.remove("awake");
-        this.label.textContent = "RECORDING COMMAND...";
-        this.lastState = "recording";
-      } else if (s.transcribing && this.lastState !== "transcribing") {
-        this.label.textContent = "TRANSCRIBING...";
-        this.lastState = "transcribing";
-      } else if (s.last_wake_word && !s.recording && this.lastState !== "awake") {
-        this.el.classList.add("awake");
-        this.el.classList.remove("recording");
-        this.label.textContent = "SUN RAHI HOUN — BOL DOST!";
-        setTimeout(() => this.el.classList.remove("awake"), 2200);
-        this.lastState = "awake";
-      }
-    }
-  },
-
-  destroy() {
-    clearInterval(this.pollTimer);
-  },
-};
-
-// ─────────────────────────────────────────────────────────────────────────────
 // 3. ACTION REPLAY TIMELINE (system-control tool executions)
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -328,10 +222,6 @@ const ConfirmationCard = {
 
     document.getElementById("confirm-yes")?.addEventListener("click", () => this.resolve("haan kar do"));
     document.getElementById("confirm-no")?.addEventListener("click", () => this.resolve("nahi mat karo"));
-
-    // Wake the orb — user will answer by voice
-    WakeWordOrb.el?.classList.add("awake");
-    setTimeout(() => WakeWordOrb.el?.classList.remove("awake"), 2000);
   },
 
   async resolve(spokenText) {
@@ -424,9 +314,6 @@ export function initHudFx() {
   const canvas = waveHost.querySelector("canvas");
   WaveformEngine.init(canvas);
 
-  // Wake word orb
-  WakeWordOrb.init();
-
   // Confirmation card
   ConfirmationCard.init();
 
@@ -468,7 +355,7 @@ export function initHudFx() {
 }
 
 // Exports for websocket.js wiring
-export { WaveformEngine, WakeWordOrb, ActionTimeline, ConfirmationCard };
+export { WaveformEngine, ActionTimeline, ConfirmationCard };
 
 // WebSocket event hooks — called from websocket.js
 export function handleHudWsEvent(msg) {
@@ -485,8 +372,7 @@ export function handleHudWsEvent(msg) {
       setTimeout(() => WaveformEngine.stop(), 4000);
       break;
     case "voice_partial_transcript":
-      // Live streaming caption — show near the orb
-      WakeWordOrb.showTranscript?.(msg.text);
+      // Live streaming caption (browser mic partial results)
       WaveformEngine.start("listening");
       break;
     case "voice_wake_word":

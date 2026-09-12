@@ -1,7 +1,7 @@
 /* ==============================================================================
    STONIC AI — NEXT-GEN SCI-FI FX LAYER (effects.css)
    Level 3 upgrade: glassmorphism, HUD depth, fluid animations, waveform,
-   status rings, action replay timeline, wake-word indicator.
+   status rings, action replay timeline.
    Loaded AFTER style.css — augments, never breaks existing themes.
    ============================================================================== */
 
@@ -138,109 +138,6 @@
 /* ==========================================
    4. WAKE-WORD LISTENING INDICATOR
    ========================================== */
-
-.wake-word-orb {
-  position: fixed;
-  bottom: 24px;
-  right: 24px;
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  z-index: 9500;
-  background: radial-gradient(
-    circle at 30% 30%,
-    rgba(0, 240, 255, 0.35),
-    rgba(8, 12, 22, 0.9)
-  );
-  border: 1px solid rgba(0, 240, 255, 0.4);
-  box-shadow:
-    0 0 18px rgba(0, 240, 255, 0.25),
-    inset 0 0 12px rgba(0, 240, 255, 0.15);
-  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.wake-word-orb:hover {
-  transform: scale(1.08);
-}
-
-.wake-word-orb i {
-  font-size: 20px;
-  color: #00f0ff;
-  text-shadow: 0 0 10px rgba(0, 240, 255, 0.8);
-}
-
-/* Idle state — soft breathing */
-.wake-word-orb.listening {
-  animation: orbBreath 2.4s ease-in-out infinite;
-}
-
-/* Wake word detected — excited pulse */
-.wake-word-orb.awake {
-  animation: orbAwake 0.7s ease-out;
-  border-color: rgba(255, 45, 117, 0.7);
-  box-shadow:
-    0 0 28px rgba(255, 45, 117, 0.45),
-    inset 0 0 16px rgba(255, 45, 117, 0.25);
-}
-
-.wake-word-orb.awake i {
-  color: #ff2d75;
-  text-shadow: 0 0 14px rgba(255, 45, 117, 0.9);
-}
-
-/* Recording state — rapid ripple */
-.wake-word-orb.recording {
-  animation: orbRecording 1.1s ease-in-out infinite;
-}
-
-@keyframes orbBreath {
-  0%, 100% { box-shadow: 0 0 14px rgba(0, 240, 255, 0.2), inset 0 0 10px rgba(0, 240, 255, 0.1); }
-  50%      { box-shadow: 0 0 26px rgba(0, 240, 255, 0.4), inset 0 0 16px rgba(0, 240, 255, 0.2); }
-}
-
-@keyframes orbAwake {
-  0%   { transform: scale(1); }
-  35%  { transform: scale(1.22); }
-  65%  { transform: scale(0.96); }
-  100% { transform: scale(1); }
-}
-
-@keyframes orbRecording {
-  0%, 100% { box-shadow: 0 0 16px rgba(255, 45, 117, 0.35), inset 0 0 12px rgba(255, 45, 117, 0.2); }
-  50%      { box-shadow: 0 0 32px rgba(255, 45, 117, 0.6), inset 0 0 20px rgba(255, 45, 117, 0.35); }
-}
-
-/* Status text under the orb */
-.wake-word-label {
-  position: fixed;
-  bottom: 86px;
-  right: 14px;
-  font-family: "Rajdhani", sans-serif;
-  font-size: 11px;
-  letter-spacing: 0.12em;
-  color: rgba(0, 240, 255, 0.8);
-  text-transform: uppercase;
-  z-index: 9499;
-  padding: 4px 10px;
-  background: rgba(5, 10, 18, 0.75);
-  border: 1px solid rgba(0, 240, 255, 0.2);
-  border-radius: 6px;
-  backdrop-filter: blur(8px);
-  opacity: 0;
-  transform: translateY(6px);
-  transition: opacity 0.3s ease, transform 0.3s ease;
-  pointer-events: none;
-}
-
-.wake-word-label.show {
-  opacity: 1;
-  transform: translateY(0);
-}
-
 /* ==========================================
    5. ACTION REPLAY TIMELINE
    ========================================== */
@@ -506,12 +403,6 @@ body.theme-light .action-timeline-item {
 }
 
 body.theme-light .action-tool-name { color: #0891b2; }
-body.theme-light .wake-word-orb {
-  background: radial-gradient(circle at 30% 30%, rgba(8, 145, 178, 0.3), rgba(255, 255, 255, 0.92));
-  border-color: rgba(8, 145, 178, 0.4);
-}
-body.theme-light .wake-word-orb i { color: #0891b2; text-shadow: none; }
-body.theme-light .wake-word-label { color: #0f172a; background: rgba(255, 255, 255, 0.9); border-color: rgba(15, 23, 42, 0.1); }
 body.theme-light .confirmation-card { color: #0f172a; }
 body.theme-light .hud-corners::before,
 body.theme-light .hud-corners::after { border-color: #0891b2; }
@@ -521,17 +412,11 @@ body.theme-light .hud-corners::after { border-color: #0891b2; }
    ========================================== */
 
 @media (max-width: 768px) {
-  .wake-word-orb { width: 48px; height: 48px; bottom: 18px; right: 18px; }
-  .wake-word-orb i { font-size: 17px; }
-  .wake-word-label { bottom: 74px; right: 10px; font-size: 10px; }
   .confirmation-card { width: calc(100vw - 32px); right: 16px; bottom: 78px; }
   .action-thumb, .action-thumb-placeholder { width: 56px; height: 38px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .wake-word-orb.listening,
-  .wake-word-orb.recording,
-  .wake-word-orb.awake,
   .panel-enter,
   .action-timeline-item {
     animation: none !important;
