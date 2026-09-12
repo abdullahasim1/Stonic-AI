@@ -40,12 +40,14 @@ export function initSettingsPanel() {
         <button class="settings-tab" data-tab="memory"><i class="fas fa-brain"></i> Memory</button>
         <button class="settings-tab" data-tab="skills"><i class="fas fa-bolt"></i> Skills</button>
         <button class="settings-tab" data-tab="risk"><i class="fas fa-shield-halved"></i> Risk</button>
+        <button class="settings-tab" data-tab="voiceprint"><i class="fas fa-fingerprint"></i> Voice</button>
       </div>
       <div class="settings-body">
         <div class="settings-content active" id="tab-soul"></div>
         <div class="settings-content" id="tab-memory"></div>
         <div class="settings-content" id="tab-skills"></div>
         <div class="settings-content" id="tab-risk"></div>
+        <div class="settings-content" id="tab-voiceprint"></div>
       </div>
     </div>
   `;
@@ -89,6 +91,7 @@ async function loadTab(tab) {
     else if (tab === "memory") await loadMemory(host);
     else if (tab === "skills") await loadSkills(host);
     else if (tab === "risk") await loadRisk(host);
+    else if (tab === "voiceprint") await loadVoiceprint(host);
   } catch (e) {
     host.innerHTML = `<div class="settings-error">Could not load — server offline?</div>`;
   }
@@ -144,6 +147,123 @@ function soulMetric(label, value, icon) {
     <i class="fas ${icon}"></i>
     <div><div class="soul-metric-val">${value}</div><div class="soul-metric-lbl">${label}</div></div>
   </div>`;
+}
+
+// ── VOICEPRINT (voice biometrics — "kaun bol raha hai?") ───────────────────────
+
+async function loadVoiceprint(host) {
+  const st = await fetch("/api/voiceprint/status").then(r => r.json()).catch(() => null);
+  if (!st) { host.innerHTML = "<div class='settings-error'>Voiceprint API unavailable</div>"; return; }
+
+  const enrolled = st.enrolled;
+  const samples = st.sample_count || 0;
+
+  host.innerHTML = `
+    <div class="voiceprint-card" style="padding:16px;background:rgba(16,185,129,0.06);border:1px solid rgba(16,185,129,0.25);border-radius:12px;margin-bottom:16px;">
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px;">
+        <i class="fas fa-fingerprint" style="font-size:28px;color:#10b981;"></i>
+        <div>
+          <div style="font-weight:600;color:#e4e8f1;font-size:15px;">Voice Biometrics</div>
+          <div style="font-size:12px;color:#8892a4;">${enrolled ? `Enrolled (${samples} samples) — Stonic tumhari awaaz pehchanti hai ✅` : "Stonic ko apni awaaz pehchana do — 5 samples"}</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:6px;margin:12px 0;">
+        ${[1,2,3,4,5].map(i => `<div style="flex:1;height:6px;border-radius:3px;background:${i <= samples ? '#10b981' : 'rgba(255,255,255,0.1)'};"></div>`).join("")}
+      </div>
+      ${enrolled ? `
+        <div style="display:flex;gap:8px;">
+          <button class="voiceprint-btn" id="vp-reset-btn" style="flex:1;padding:10px;background:rgba(255,71,87,0.15);border:1px solid rgba(255,71,87,0.4);color:#ff4757;border-radius:8px;cursor:pointer;font-size:13px;">🗑 Reset Voiceprint</button>
+          <button class="voiceprint-btn" id="vp-test-btn" style="flex:1;padding:10px;background:rgba(0,229,255,0.1);border:1px solid rgba(0,229,255,0.35);color:#00e5ff;border-radius:8px;cursor:pointer;font-size:13px;">🎤 Test Recognition</button>
+        </div>
+      ` : `
+        <button id="vp-enroll-btn" style="width:100%;padding:12px;background:rgba(16,185,129,0.15);border:1px solid rgba(16,185,129,0.4);color:#10b981;border-radius:8px;cursor:pointer;font-size:14px;font-weight:600;">🎤 Start Enrollment</button>
+      `}
+    </div>
+    <div id="vp-feedback" style="min-height:80px;"></div>
+  `;
+
+  const feedback = host.querySelector("#vp-feedback");
+
+  // ENROLLMENT WIZARD — record 3s phrase per sample via MediaRecorder
+  async function recordSample() {
+    return new Promise((resolve) => {
+      navigator.mediaDevices.getUserMedia({ audio: true }).then(stream => {
+        const rec = new MediaRecorder(stream, { mimeType: "audio/webm" });
+        const chunks = [];
+        rec.ondataavailable = e => chunks.push(e.data);
+        rec.onstop = async () => {
+          stream.getTracks().forEach(t => t.stop());
+          const blob = new Blob(chunks, { type: "audio/webm" });
+          const b64 = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result.split(",")[1]); fr.readAsDataURL(blob); });
+          resolve(b64);
+        };
+        rec.start();
+        setTimeout(() => rec.stop(), 3000); // 3s per sample
+      }).catch(() => resolve(null));
+    });
+  }
+
+  host.querySelector("#vp-enroll-btn")?.addEventListener("click", async () => {
+    const btn = host.querySelector("#vp-enroll-btn");
+    btn.disabled = true;
+    const phrases = st.phrases || [];
+    let done = samples;
+    for (let i = done; i < 5; i++) {
+      const phrase = phrases[Math.min(i, phrases.length - 1)] || "Hello Stonic";
+      feedback.innerHTML = `<div style="padding:16px;text-align:center;color:#e4e8f1;">
+        <i class="fas fa-microphone" style="font-size:32px;color:#10b981;animation:pulse 1s infinite;"></i>
+        <p style="margin:12px 0 4px;font-weight:600;">Sample ${i + 1}/5 — bolo:</p>
+        <p style="color:#00e5ff;font-style:italic;">"${phrase}"</p>
+        <p style="font-size:11px;color:#8892a4;">Recording 3 seconds...</p>
+      </div>`;
+      const b64 = await recordSample();
+      if (!b64) { feedback.innerHTML = "<div class='settings-error'>Mic access nahi mila</div>"; btn.disabled = false; return; }
+      const res = await fetch("/api/voiceprint/enroll", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ audio_base64: b64, mime_type: "audio/webm" })
+      }).then(r => r.json()).catch(() => null);
+      if (!res?.success) {
+        feedback.innerHTML = `<div class='settings-error'>${res?.error || "Sample failed — dobara try karo"}</div>`;
+        btn.disabled = false; return;
+      }
+      done = res.sample_count;
+    }
+    feedback.innerHTML = `<div style="padding:16px;text-align:center;color:#10b981;font-weight:600;">
+      🎉 Voiceprint complete! Ab Stonic sirf TUMHARI awaaz pehchanti hai.
+    </div>`;
+    loadVoiceprint(host); // re-render enrolled state
+  });
+
+  // RESET
+  host.querySelector("#vp-reset-btn")?.addEventListener("click", async () => {
+    await fetch("/api/voiceprint/reset", { method: "POST" });
+    loadVoiceprint(host);
+  });
+
+  // TEST — bolo aur dekho Stonic pehchan ke dikhati hai
+  host.querySelector("#vp-test-btn")?.addEventListener("click", async () => {
+    feedback.innerHTML = `<div style="padding:16px;text-align:center;color:#e4e8f1;">
+      <i class="fas fa-microphone" style="font-size:32px;color:#00e5ff;"></i>
+      <p>Kuch bhi 3 second bolo — Stonic guess karegi kaun ho...</p>
+    </div>`;
+    const b64 = await recordSample();
+    if (!b64) { feedback.innerHTML = "<div class='settings-error'>Mic access nahi mila</div>"; return; }
+    const res = await fetch("/api/voiceprint/verify", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ audio_base64: b64, mime_type: "audio/webm" })
+    }).then(r => r.json()).catch(() => null);
+    if (res?.verified === true) {
+      feedback.innerHTML = `<div style="padding:16px;text-align:center;color:#10b981;font-weight:600;font-size:15px;">
+        ✅ "Ye to mera Abdullah hai!" (${Math.round((res.score || 0) * 100)}% match)
+      </div>`;
+    } else if (res?.verified === false) {
+      feedback.innerHTML = `<div style="padding:16px;text-align:center;color:#ff4757;font-weight:600;font-size:15px;">
+        🚫 "Tum Abdullah nahi ho!" (${Math.round((res.score || 0) * 100)}% match — stranger detected)
+      </div>`;
+    } else {
+      feedback.innerHTML = `<div class='settings-error'>${res?.error || "Audio clear nahi thi — dobara try karo"}</div>`;
+    }
+  });
 }
 
 // ── MEMORY ─────────────────────────────────────────────────────────────────────

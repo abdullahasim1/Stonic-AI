@@ -382,6 +382,52 @@ async def mobile(request: Request):
 async def health_check():
     return JSONResponse(content={"status": "healthy", "core": "online", "version": "2.0.0"})
 
+# ── VOICE BIOMETRICS (voiceprint — "kaun bol raha hai?") ──────────────────────
+
+@app.get("/api/voiceprint/status")
+async def api_voiceprint_status():
+    """Voiceprint enrollment status + phrases."""
+    try:
+        from services.voice_biometrics import voice_biometrics, SAMPLE_PHRASES
+        st = voice_biometrics.status()
+        st["phrases"] = SAMPLE_PHRASES
+        return JSONResponse(content=st)
+    except Exception as e:
+        return JSONResponse(content={"enrolled": False, "error": str(e)})
+
+@app.post("/api/voiceprint/enroll")
+async def api_voiceprint_enroll(payload: dict = Body(...)):
+    """Add one enrollment sample (base64 audio of user speaking the phrase)."""
+    try:
+        from services.voice_biometrics import voice_biometrics
+        audio_b64 = payload.get("audio_base64", "")
+        mime = payload.get("mime_type", "audio/webm")
+        result = await voice_biometrics.enroll_from_base64(audio_b64, mime)
+        return JSONResponse(content=result)
+    except Exception as e:
+        return JSONResponse(content={"success": False, "error": str(e)})
+
+@app.post("/api/voiceprint/verify")
+async def api_voiceprint_verify(payload: dict = Body(...)):
+    """Verify speaker identity from live audio."""
+    try:
+        from services.voice_biometrics import voice_biometrics
+        audio_b64 = payload.get("audio_base64", "")
+        mime = payload.get("mime_type", "audio/webm")
+        result = await voice_biometrics.verify_base64(audio_b64, mime)
+        return JSONResponse(content=result)
+    except Exception as e:
+        return JSONResponse(content={"verified": None, "error": str(e)})
+
+@app.post("/api/voiceprint/reset")
+async def api_voiceprint_reset():
+    """Delete voiceprint — re-enroll from scratch."""
+    try:
+        from services.voice_biometrics import voice_biometrics
+        return JSONResponse(content=voice_biometrics.reset())
+    except Exception as e:
+        return JSONResponse(content={"success": False, "error": str(e)})
+
 @app.get("/api/briefing")
 async def api_morning_briefing():
     """Retrieve an executive strategic briefing from Alice."""
@@ -2417,7 +2463,7 @@ async def api_voice_transcribe(payload: dict = Body(...)):
 
 @app.post("/api/voice/transcribe-audio")
 async def api_voice_transcribe_audio(payload: dict = Body(...)):
-    """Transcribe base64-encoded audio (for Electron/desktop app without SpeechRecognition)."""
+    """Transcribe base64-encoded audio (Electron desktop app) + verify speaker identity."""
     import base64, tempfile, os
     audio_b64 = payload.get("audio_base64", "")
     mime_type = payload.get("mime_type", "audio/webm")
@@ -2430,6 +2476,26 @@ async def api_voice_transcribe_audio(payload: dict = Body(...)):
         tmp.close()
         result = voice_input.speech_to_text(tmp.name, config.defaults.DEFAULT_VOICE_LANGUAGE)
         os.unlink(tmp.name)
+
+        # Voiceprint identity check (runs only if enrolled)
+        speaker = {"verified": None, "is_owner": True, "score": 0.0}
+        try:
+            from services.voice_biometrics import voice_biometrics
+            st = voice_biometrics.status()
+            if st.get("enrolled"):
+                vres = await voice_biometrics.verify_base64(audio_b64, mime_type)
+                # Annotate transcript with speaker identity
+                if vres.get("verified") is not None:
+                    speaker = vres
+                    result["speaker"] = {
+                        "is_owner": vres.get("is_owner", True),
+                        "verified": vres.get("verified"),
+                        "verdict": vres.get("verdict"),
+                        "score": vres.get("score"),
+                    }
+        except Exception as vb_err:
+            print(f"[VoiceBiometrics] verify note: {vb_err}")
+
         return JSONResponse(content=result)
     except Exception as e:
         return JSONResponse(content={"success": False, "error": str(e)})
