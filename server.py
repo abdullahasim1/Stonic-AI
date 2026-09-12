@@ -215,7 +215,7 @@ async def handle_whatsapp_incoming(data: dict):
     except Exception:
         pass
 
-    # Synthesize Stonic companion voice for the alert
+    # Synthesize Stonic companion voice for the alert (Gemini only)
     audio_base64 = None
     mime_type = "audio/mpeg"
     try:
@@ -472,7 +472,7 @@ async def handle_agent_command(command: str, websocket: WebSocket, target_agent:
                 "audio_pending": bool(reply_text)
             }, websocket)
 
-            # BACKGROUND: Generate full matching TTS audio and dispatch
+            # BACKGROUND: Generate TTS audio (Gemini only) and dispatch
             if reply_text:
                 asyncio.create_task(_generate_and_send_audio(
                     reply_text, speech_text, agent_name, emotion_str, websocket

@@ -16,7 +16,7 @@ class TTSEngine:
 
     _failed_voice_ids = set()
     _gemini_live_disabled = False
-    _elevenlabs_disabled = False
+    _elevenlabs_disabled = True  # ElevenLabs disabled — Gemini only
 
     @classmethod
     def _ensure_env_loaded(cls):
