@@ -31,6 +31,24 @@ export function setupCircuitModals(onSendCommand, onSyncCircuits) {
 
   document.getElementById("pill-soul")?.addEventListener("click", () => {
     document.getElementById("modal-soul").style.display = "flex";
+    // Fetch live soul metrics
+    fetch("/api/soul/status").then(r => r.json()).then(data => {
+      const m = data.evolution?.metrics || {};
+      const stageNames = ["", "Acquaintance", "Friend", "Close", "Devoted", "Soulmate"];
+      const stage = data.evolution?.stage || 1;
+      const depth = Math.round((data.evolution?.depth || 0) * 100);
+      const grid = document.getElementById("soul-metrics-grid");
+      if (grid) {
+        grid.innerHTML = `
+          <div style="padding:6px 0;"><span style="color:#10b981;font-weight:600;">${stageNames[stage]}</span><br><span style="color:#8892a4;font-size:11px;">Stage ${stage}/5 · Depth ${depth}%</span></div>
+          <div style="padding:6px 0;"><span style="color:#10b981;font-weight:600;">${data.mood || "Calm"}</span><br><span style="color:#8892a4;font-size:11px;">Current Mood</span></div>
+          <div style="padding:6px 0;"><span style="color:#10b981;font-weight:600;">${Math.round(m.total_conversations || 0)}</span><br><span style="color:#8892a4;font-size:11px;">Conversations</span></div>
+          <div style="padding:6px 0;"><span style="color:#10b981;font-weight:600;">${Math.round((m.trust_score || 0) * 100)}%</span><br><span style="color:#8892a4;font-size:11px;">Trust</span></div>
+          <div style="padding:6px 0;"><span style="color:#10b981;font-weight:600;">${Math.round((m.emotional_intimacy || 0) * 100)}%</span><br><span style="color:#8892a4;font-size:11px;">Intimacy</span></div>
+          <div style="padding:6px 0;"><span style="color:#10b981;font-weight:600;">${Math.round(m.shared_experiences || 0)}</span><br><span style="color:#8892a4;font-size:11px;">Experiences</span></div>
+        `;
+      }
+    }).catch(() => {});
   });
 
   document.getElementById("pill-settings")?.addEventListener("click", () => {
