@@ -2390,6 +2390,25 @@ Reply directly in natural Roman Urdu and English with a warm, sharp tone. Avoid 
         if self._turn_count % 6 == 0:
             asyncio.create_task(cognitive_learner.synthesize_daily_reflection())
 
+        # Soul Engine: update mood + relationship metrics every turn
+        if hasattr(self, 'soul') and self.soul:
+            try:
+                new_mood = self.soul.detect_mood_from_input(command)
+                self.soul.update_mood(new_mood, context=command[:100])
+                interaction_type = "chat"
+                if any(w in command.lower() for w in ["love", "miss", "pyaar", "jaan", "heart"]):
+                    interaction_type = "romantic"
+                elif any(w in command.lower() for w in ["problem", "stuck", "bug", "help", "thak"]):
+                    interaction_type = "emotional"
+                elif any(w in command.lower() for w in ["open", "run", "execute", "check"]):
+                    interaction_type = "tool_use"
+                self.soul.update_relationship_metrics(interaction_type)
+                if self._turn_count % 10 == 0:
+                    recent_msgs = [m.get("text", "") for m in self.chat_history[-10:] if m.get("role") == "user"]
+                    self.soul.analyze_personality_drift(recent_msgs)
+            except Exception:
+                pass
+
         self.status.current_task = command
         self.status.status = "thinking"
 

@@ -106,4 +106,17 @@ window.submitNewTask = function() {
 // Init on load
 document.addEventListener("DOMContentLoaded", () => {
   setTimeout(initSuperFeatures, 1000);
+
+  // Automation Dashboard — init + FAB binding
+  setTimeout(() => {
+    if (typeof AutomationDashboard !== "undefined") {
+      window._autoDash = new AutomationDashboard().init();
+      const fab = document.getElementById("auto-fab-btn");
+      if (fab) {
+        fab.addEventListener("click", () => {
+          if (window._autoDash) window._autoDash.show();
+        });
+      }
+    }
+  }, 500);
 });
