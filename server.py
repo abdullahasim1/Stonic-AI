@@ -382,6 +382,20 @@ async def mobile(request: Request):
 async def health_check():
     return JSONResponse(content={"status": "healthy", "core": "online", "version": "2.0.0"})
 
+@app.get("/api/ollama/status")
+async def api_ollama_status():
+    """Local Ollama hybrid-routing status (health, model, routing policy)."""
+    try:
+        from services.ollama_provider import ollama_provider
+        st = ollama_provider.status()
+        st["routing_policy"] = {
+            "simple_chat": "ollama-local" if st.get("healthy") else "cloud-groq (ollama offline)",
+            "function_calling": "cloud (groq/gemini)",
+        }
+        return JSONResponse(content=st)
+    except Exception as e:
+        return JSONResponse(content={"enabled": False, "error": str(e)})
+
 @app.get("/api/briefing")
 async def api_morning_briefing():
     """Retrieve an executive strategic briefing from Alice."""

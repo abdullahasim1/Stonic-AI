@@ -1,7 +1,7 @@
 {
   "owner_name": "Abdullah",
-  "baseline_energy": 0.32,
-  "baseline_pitch_var": 0.34,
-  "sample_count": 22,
+  "baseline_energy": 0.291,
+  "baseline_pitch_var": 0.365,
+  "sample_count": 34,
   "guest_history": []
 }
