@@ -254,6 +254,50 @@ export function handleServerMessage(data, callbacks = {}) {
           (data.response.length > 55 ? "..." : ""),
       );
     }
+  } else if (data.type === "audio_stream_start") {
+    // STREAMING: Gemini PCM chunks incoming — start gapless playback now
+    try { handleHudWsEvent({ type: "assistant_speaking" }); } catch {}
+    const ps = window._pcmStream;
+    if (ps) {
+      const targetAgent = data.agent || "STONIC";
+      ps.start(data.sample_rate || 24000, () => {
+        // Stream finished → duplex: re-open mic for next command
+        try {
+          if (typeof window._streamVoiceEnded === "function") {
+            window._streamVoiceEnded(targetAgent);
+          }
+        } catch {}
+      });
+      // register fallback timer (audio_stream_end will deliver full WAV)
+    }
+  } else if (data.type === "audio_stream_chunk") {
+    // STREAMING: raw PCM chunk → instant speaker output
+    const ps = window._pcmStream;
+    if (ps && data.audio_base64) {
+      ps.pushChunk(data.audio_base64);
+    }
+  } else if (data.type === "audio_stream_end") {
+    // STREAMING COMPLETE: PCM already played live — DON'T replay WAV (double voice).
+    // Just finalize state (word-sync reveal + duplex mic reopen).
+    const ps = window._pcmStream;
+    if (ps) {
+      ps.playing = false;
+      if (ps.onFinished) { const cb = ps.onFinished; ps.onFinished = null; cb(); }
+    }
+    if (state._pendingAudioSync) {
+      try { state._pendingAudioSync.revealAll(); } catch {}
+      state._pendingAudioSync = null;
+    }
+    // clear pending
+    state._pendingAudioTarget = null;
+    state._pendingAudioText = null;
+    state._pendingAudioCallbacks = null;
+    state._pendingAudioEmotion = null;
+    state._pendingAudioSpeechText = null;
+    // duplex: reopen mic for next command
+    if (state._pendingAudioCallbacks?.onSpeakVoice || callbacks.onSpeakVoice) {
+      try { if (typeof window._streamVoiceEnded === "function") window._streamVoiceEnded(data.agent || "STONIC"); } catch {}
+    }
   } else if (data.type === "audio_chunk") {
     // AUDIO READY: Play immediately when TTS completes in background
     if (state._pendingAudioTimer) {
