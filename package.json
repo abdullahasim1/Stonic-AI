@@ -38,6 +38,13 @@
       "services/**/*",
       "tools/**/*",
       "data/**/*",
+      "!data/*.db*",
+      "!data/*.sqlite*",
+      "!data/vaults/**",
+      "!data/*.enc",
+      "!data/.vault_*",
+      "!data/user_profile_master.md",
+      "!data/*.json",
       "requirements.txt",
       "server.py",
       "package.json"
@@ -52,6 +59,7 @@
         ]
       }
     ],
+    "extraResources": [],
     "linux": {
       "target": [
         "AppImage",

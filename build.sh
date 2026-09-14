@@ -65,4 +65,5 @@ echo ""
 if [ -d "dist" ]; then
     echo "Built artifacts:"
     ls -lh dist/ 2>/dev/null || dir dist\
+    ls -lh dist/ 2>/dev/null || true
 fi

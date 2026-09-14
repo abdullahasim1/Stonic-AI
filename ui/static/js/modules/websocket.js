@@ -3,6 +3,7 @@
 // =========================================================
 
 import { state, clientId, playSciFiSound, extractCleanMessage } from "./state.js";
+import { state, clientId, playSciFiSound, extractCleanMessage, escapeHtml } from "./state.js";
 import {
   appendChatMessage,
   startStreamMessage,
@@ -401,6 +402,7 @@ export function handleServerMessage(data, callbacks = {}) {
         <div class="feed-dot" style="background:#25D366; box-shadow: 0 0 8px #25D366;"></div>
         <div class="feed-content">
           <div class="feed-text"><strong style="color:#25D366;">${sender}:</strong> ${body}</div>
+          <div class="feed-text"><strong style="color:#25D366;">${escapeHtml(sender)}:</strong> ${escapeHtml(body)}</div>
           <div class="feed-time">Just now</div>
         </div>
         <div class="feed-badge" style="color:#25D366; border-color:#25D366;">WA</div>

@@ -3,6 +3,7 @@
 // =========================================================
 
 import { appendChatMessage } from "./chat_terminal.js";
+import { escapeHtml } from "./state.js";
 
 export function initCommunicationHub(onSendCommand) {
   document.querySelectorAll(".comm-tab").forEach((tab) => {
@@ -188,6 +189,22 @@ export function initCommunicationHub(onSendCommand) {
             <span style="color:var(--text-dim);">${c.number || c.id}</span>
           </div>`
         ).join('');
+        container.innerHTML = data.contacts.slice(0, 20).map(c => {
+          const rawNum = String(c.number || c.id || '');
+          const safeNum = escapeHtml(rawNum);
+          const safeName = escapeHtml(c.name || 'Unknown');
+          return `<div class="wa-contact-item" style="padding:6px 8px; border-bottom:1px solid var(--border-color); cursor:pointer; font-size:12px;" data-phone="${safeNum}">
+            <strong>${safeName}</strong><br>
+            <span style="color:var(--text-dim);">${safeNum}</span>
+          </div>`;
+        }).join('');
+
+        container.querySelectorAll(".wa-contact-item").forEach(item => {
+          item.addEventListener("click", () => {
+            const phoneInput = document.getElementById("comm-wa-phone");
+            if (phoneInput) phoneInput.value = item.getAttribute("data-phone") || "";
+          });
+        });
       }
     } catch (e) {}
   }
@@ -202,6 +219,10 @@ export function initCommunicationHub(onSendCommand) {
     igResults.innerHTML = `<strong>${label}</strong><br>` + items.slice(0, 15).map(t =>
       typeof t === "string" ? `<div style="padding:4px 0; border-bottom:1px solid var(--border-color);">${t.slice(0, 150)}</div>` :
       `<div style="padding:4px 0; border-bottom:1px solid var(--border-color);"><strong>${t.user || ""}</strong> ${t.caption || ""}</div>`
+    if (!items || !items.length) { igResults.innerHTML = `<em style="color:var(--text-dim);">${escapeHtml(label)}: nothing found</em>`; return; }
+    igResults.innerHTML = `<strong>${escapeHtml(label)}</strong><br>` + items.slice(0, 15).map(t =>
+      typeof t === "string" ? `<div style="padding:4px 0; border-bottom:1px solid var(--border-color);">${escapeHtml(t.slice(0, 150))}</div>` :
+      `<div style="padding:4px 0; border-bottom:1px solid var(--border-color);"><strong>${escapeHtml(t.user || "")}</strong> ${escapeHtml(t.caption || "")}</div>`
     ).join('');
   }
 

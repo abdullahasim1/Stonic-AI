@@ -12,6 +12,7 @@ import time
 import shutil
 from pathlib import Path
 from typing import Dict, List, Optional
+import secrets
 from datetime import datetime
 
 from cryptography.hazmat.primitives import hashes
@@ -22,6 +23,48 @@ PROJECT_ROOT = Path(__file__).parent.parent
 VAULT_DIR = PROJECT_ROOT / "data" / "vaults"
 DB_PATH = PROJECT_ROOT / "data" / "jarvis_memory.db"
 DEFAULT_SALT = b"stonic_neural_salt_v3"
+VAULT_KEY_FILE = PROJECT_ROOT / "data" / ".vault_key"
+VAULT_SALT_FILE = PROJECT_ROOT / "data" / ".vault_salt"
+
+def _get_or_create_key_file() -> bytes:
+    """Retrieve or generate a high-entropy machine-bound persistent key file."""
+    if VAULT_KEY_FILE.exists():
+        try:
+            with open(VAULT_KEY_FILE, "rb") as f:
+                key = f.read().strip()
+                if key:
+                    return key
+        except Exception:
+            pass
+    new_key = secrets.token_hex(32).encode("utf-8")
+    VAULT_KEY_FILE.parent.mkdir(parents=True, exist_ok=True)
+    with open(VAULT_KEY_FILE, "wb") as f:
+        f.write(new_key)
+    try:
+        os.chmod(VAULT_KEY_FILE, 0o600)
+    except Exception:
+        pass
+    return new_key
+
+def _get_or_create_salt() -> bytes:
+    """Retrieve or generate a persistent cryptographic salt."""
+    if VAULT_SALT_FILE.exists():
+        try:
+            with open(VAULT_SALT_FILE, "rb") as f:
+                salt = f.read().strip()
+                if salt:
+                    return salt
+        except Exception:
+            pass
+    new_salt = secrets.token_bytes(16)
+    VAULT_SALT_FILE.parent.mkdir(parents=True, exist_ok=True)
+    with open(VAULT_SALT_FILE, "wb") as f:
+        f.write(new_salt)
+    try:
+        os.chmod(VAULT_SALT_FILE, 0o600)
+    except Exception:
+        pass
+    return new_salt
 
 class LocalEncryptedVaultManager:
     def __init__(self):
@@ -30,10 +73,19 @@ class LocalEncryptedVaultManager:
     def _derive_fernet(self, secret: Optional[str] = None) -> Fernet:
         """Derive an AES-256 Fernet key using PBKDF2."""
         master_secret = (secret or os.environ.get("STONIC_VAULT_SECRET", "stonic_local_sovereign_brain_key")).encode()
+        if secret:
+            master_secret = secret.encode("utf-8")
+        elif os.environ.get("STONIC_VAULT_SECRET"):
+            master_secret = os.environ["STONIC_VAULT_SECRET"].encode("utf-8")
+        else:
+            master_secret = _get_or_create_key_file()
+
+        salt = _get_or_create_salt()
         kdf = PBKDF2HMAC(
             algorithm=hashes.SHA256(),
             length=32,
             salt=DEFAULT_SALT,
+            salt=salt,
             iterations=100_000,
         )
         key = base64.urlsafe_b64encode(kdf.derive(master_secret))

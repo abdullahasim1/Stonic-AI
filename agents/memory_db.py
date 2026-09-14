@@ -55,7 +55,13 @@ class MemoryDB:
 
     def _get_conn(self) -> sqlite3.Connection:
         conn = sqlite3.connect(self.db_path, check_same_thread=False)
+        conn = sqlite3.connect(self.db_path, timeout=30.0, check_same_thread=False)
         conn.row_factory = sqlite3.Row
+        try:
+            conn.execute("PRAGMA journal_mode=WAL;")
+            conn.execute("PRAGMA busy_timeout=30000;")
+        except Exception:
+            pass
         return conn
 
     def _init_tables(self):
@@ -1279,11 +1285,13 @@ BEHAVIORAL DIRECTIVE FOR STONIC:
             cursor = conn.cursor()
             cursor.execute(
                 "SELECT key, value, category, access_count, last_accessed, strength, is_core FROM user_facts WHERE is_core = 0 ORDER BY strength ASC, last_accessed ASC LIMIT ?",
+                "SELECT key, value, category, access_count, last_accessed, updated_at, strength, is_core FROM user_facts WHERE is_core = 0 ORDER BY strength ASC, last_accessed ASC LIMIT ?",
                 (limit * 3,)
             )
             for row in cursor.fetchall():
                 key = row["key"]
                 last_ref = row["last_accessed"] if (row["last_accessed"] and row["last_accessed"] > 0) else row["strength"]
+                last_ref = row["last_accessed"] if (row["last_accessed"] and row["last_accessed"] > 0) else (row["updated_at"] if (row["updated_at"] and row["updated_at"] > 0) else now_ts)
                 days_since_last = (now_ts - last_ref) / 86400.0
                 interval = self._get_spaced_repetition_interval(key)
 

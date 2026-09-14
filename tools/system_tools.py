@@ -2,6 +2,7 @@ import subprocess
 import os
 import shutil
 import base64
+import shlex
 from pathlib import Path
 import psutil
 
@@ -20,6 +21,20 @@ def open_application(app_name):
     """Open an installed application in Ubuntu."""
     cmd = f"nohup {app_name} > /dev/null 2>&1 &"
     return run_shell_command(cmd)
+    """Open an installed application in Ubuntu safely without shell injection."""
+    try:
+        args = shlex.split(str(app_name).strip())
+        if not args:
+            return {"success": False, "output": "No application specified."}
+        
+        executable = shutil.which(args[0])
+        if not executable:
+            return {"success": False, "output": f"Application '{args[0]}' not found in PATH."}
+        
+        subprocess.Popen([executable] + args[1:], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        return {"success": True, "output": f"Launched application: {args[0]}"}
+    except Exception as e:
+        return {"success": False, "output": str(e)}
 
 def list_directory(path="."):
     """List files and folders in a specific path."""
@@ -57,15 +72,24 @@ def get_system_info():
 
 def capture_screen(output_path="/tmp/jarvis_screen.png"):
     """Capture full desktop screen using ImageMagick import or xwd."""
+    """Capture full desktop screen using ImageMagick import safely."""
     try:
         cmd = f"import -window root '{output_path}'"
         res = run_shell_command(cmd)
         if res.get("success") and os.path.exists(output_path):
             with open(output_path, "rb") as f:
+        clean_path = str(Path(output_path).resolve())
+        if not clean_path.startswith("/tmp/") and not clean_path.startswith("/home/"):
+            return {"success": False, "output": "Invalid screenshot output path."}
+        result = subprocess.run(["import", "-window", "root", clean_path], capture_output=True, text=True, timeout=10)
+        if result.returncode == 0 and os.path.exists(clean_path):
+            with open(clean_path, "rb") as f:
                 img_bytes = f.read()
             b64 = base64.b64encode(img_bytes).decode('utf-8')
             return {"success": True, "path": output_path, "bytes": img_bytes, "base64": b64, "output": f"Screen captured to {output_path}"}
         return {"success": False, "output": res.get("output", "Screenshot command failed.")}
+            return {"success": True, "path": clean_path, "bytes": img_bytes, "base64": b64, "output": f"Screen captured to {clean_path}"}
+        return {"success": False, "output": result.stderr.strip() or "Screenshot command failed."}
     except Exception as e:
         return {"success": False, "output": str(e)}
 

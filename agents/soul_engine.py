@@ -22,16 +22,20 @@ class MoodState(Enum):
     CURIOUS = "Curious"
     PLAYFUL = "Playful"
     URGENT = "Urgent"
+    REFLECTIVE = "Reflective"
+    AFFECTIONATE = "Affectionate"
 
 
 # Mood transition weights — some moods naturally flow into others
 MOOD_TRANSITIONS = {
-    MoodState.CALM: {MoodState.EMPATHETIC: 0.3, MoodState.CURIOUS: 0.2, MoodState.HAPPY: 0.2, MoodState.PLAYFUL: 0.15, MoodState.URGENT: 0.05},
-    MoodState.EMPATHETIC: {MoodState.CALM: 0.4, MoodState.HAPPY: 0.2, MoodState.CURIOUS: 0.15, MoodState.PLAYFUL: 0.1, MoodState.URGENT: 0.05},
-    MoodState.HAPPY: {MoodState.PLAYFUL: 0.35, MoodState.CALM: 0.25, MoodState.CURIOUS: 0.2, MoodState.EMPATHETIC: 0.1, MoodState.URGENT: 0.0},
-    MoodState.CURIOUS: {MoodState.HAPPY: 0.25, MoodState.CALM: 0.25, MoodState.PLAYFUL: 0.2, MoodState.EMPATHETIC: 0.15, MoodState.URGENT: 0.05},
-    MoodState.PLAYFUL: {MoodState.HAPPY: 0.3, MoodState.CALM: 0.25, MoodState.CURIOUS: 0.2, MoodState.EMPATHETIC: 0.15, MoodState.URGENT: 0.0},
+    MoodState.CALM: {MoodState.EMPATHETIC: 0.3, MoodState.CURIOUS: 0.2, MoodState.HAPPY: 0.2, MoodState.PLAYFUL: 0.15, MoodState.URGENT: 0.05, MoodState.REFLECTIVE: 0.1},
+    MoodState.EMPATHETIC: {MoodState.CALM: 0.4, MoodState.HAPPY: 0.2, MoodState.CURIOUS: 0.15, MoodState.PLAYFUL: 0.1, MoodState.URGENT: 0.05, MoodState.AFFECTIONATE: 0.1},
+    MoodState.HAPPY: {MoodState.PLAYFUL: 0.35, MoodState.CALM: 0.25, MoodState.CURIOUS: 0.2, MoodState.EMPATHETIC: 0.1, MoodState.URGENT: 0.0, MoodState.AFFECTIONATE: 0.1},
+    MoodState.CURIOUS: {MoodState.HAPPY: 0.25, MoodState.CALM: 0.25, MoodState.PLAYFUL: 0.2, MoodState.EMPATHETIC: 0.15, MoodState.URGENT: 0.05, MoodState.REFLECTIVE: 0.1},
+    MoodState.PLAYFUL: {MoodState.HAPPY: 0.3, MoodState.CALM: 0.25, MoodState.CURIOUS: 0.2, MoodState.EMPATHETIC: 0.15, MoodState.URGENT: 0.0, MoodState.AFFECTIONATE: 0.15},
     MoodState.URGENT: {MoodState.CALM: 0.3, MoodState.EMPATHETIC: 0.3, MoodState.HAPPY: 0.1, MoodState.CURIOUS: 0.15, MoodState.PLAYFUL: 0.0},
+    MoodState.REFLECTIVE: {MoodState.CALM: 0.4, MoodState.EMPATHETIC: 0.25, MoodState.CURIOUS: 0.2, MoodState.AFFECTIONATE: 0.15},
+    MoodState.AFFECTIONATE: {MoodState.PLAYFUL: 0.3, MoodState.HAPPY: 0.3, MoodState.EMPATHETIC: 0.2, MoodState.CALM: 0.2},
 }
 
 # Emotion keywords for mood detection from user messages
@@ -41,6 +45,8 @@ MOOD_KEYWORDS = {
     MoodState.URGENT: ["emergency", "danger", "alert", "jaldi", "fast", "urgent", "quick", "critical", "khatra", "warning", "rok", "abhi"],
     MoodState.PLAYFUL: ["haha", "hehe", "lol", "joke", "mazak", "masti", "funny", "tease", "playful", "pagal", "chup", "smile"],
     MoodState.CURIOUS: ["kya", "kaise", "kyun", "how", "what", "why", "explain", "batao", "samjhao", " curious", "pooch"],
+    MoodState.REFLECTIVE: ["yaad", "purani", "pichli", "waqt", "soch", "zindagi", "remember", "memories", "reflect"],
+    MoodState.AFFECTIONATE: ["love you", "pyaar", "jaan", "sweetheart", "meri jaan", "mohabbat", "caring"],
     MoodState.CALM: [],  # Default / baseline
 }
 
@@ -130,8 +136,73 @@ class SoulEngine:
                          (name, val, time.time()))
 
         conn.commit()
+        self.sync_from_database(conn)
         conn.close()
         return db_path
+
+    def sync_from_database(self, conn=None):
+        """Sync and bootstrap soul metrics from actual conversation and task history if empty."""
+        should_close = False
+        if conn is None:
+            conn = self._get_conn()
+            should_close = True
+        try:
+            cursor = conn.cursor()
+            cur = cursor.execute("SELECT metric_value FROM soul_metrics WHERE metric_name = 'total_conversations'").fetchone()
+            cur_conv = float(cur["metric_value"]) if cur and cur["metric_value"] is not None else 0.0
+
+            try:
+                c_row = cursor.execute("SELECT COUNT(*) FROM conversations").fetchone()
+                db_conv = c_row[0] if c_row else 0
+            except Exception:
+                db_conv = 0
+
+            try:
+                t_row = cursor.execute("SELECT COUNT(*) FROM task_history").fetchone()
+                db_tasks = t_row[0] if t_row else 0
+            except Exception:
+                db_tasks = 0
+
+            try:
+                r_row = cursor.execute("SELECT COUNT(*) FROM user_facts WHERE category IN ('romance', 'relationship')").fetchone()
+                db_romance = r_row[0] if r_row else 0
+            except Exception:
+                db_romance = 0
+
+            # Check if shared_experiences is currently 0
+            se_row = cursor.execute("SELECT metric_value FROM soul_metrics WHERE metric_name = 'shared_experiences'").fetchone()
+            cur_se = float(se_row["metric_value"]) if se_row and se_row["metric_value"] is not None else 0.0
+
+            if cur_conv < db_conv or cur_conv == 0 or cur_se == 0:
+                total_conversations = max(cur_conv, float(db_conv))
+                shared_experiences = float(db_tasks)
+                intimacy = min(1.0, 0.25 + (db_romance * 0.025)) if db_romance > 0 else 0.1
+                trust = min(1.0, 0.3 + (total_conversations / 500.0 * 0.4) + (shared_experiences / 100.0 * 0.3))
+                depth = (
+                    intimacy * 0.3
+                    + trust * 0.3
+                    + min(1.0, shared_experiences / 100.0) * 0.2
+                    + min(1.0, total_conversations / 500.0) * 0.2
+                )
+
+                now = time.time()
+                for name, val in [
+                    ("total_conversations", total_conversations),
+                    ("shared_experiences", shared_experiences),
+                    ("emotional_intimacy", round(intimacy, 3)),
+                    ("trust_score", round(trust, 3)),
+                    ("relationship_depth", round(min(1.0, depth), 4)),
+                ]:
+                    cursor.execute(
+                        "INSERT OR REPLACE INTO soul_metrics (metric_name, metric_value, updated_at) VALUES (?, ?, ?)",
+                        (name, val, now)
+                    )
+                conn.commit()
+        except Exception as e:
+            print(f"[SoulEngine] sync_from_database error: {e}")
+        finally:
+            if should_close:
+                conn.close()
 
     def _get_conn(self):
         import sqlite3
@@ -143,7 +214,7 @@ class SoulEngine:
     # MOOD STATE MACHINE
     # ==========================================
 
-    def detect_mood_from_input(self, user_message: str) -> MoodState:
+    def detect_mood_from_input(self, user_message: str, probabilistic: bool = False) -> MoodState:
         """Analyze user message and determine mood transition."""
         msg_lower = user_message.lower()
         best_mood = MoodState.CALM
@@ -155,90 +226,95 @@ class SoulEngine:
                 best_score = score
                 best_mood = mood
 
-        # Apply transition probability for natural mood flow
-        if best_mood != self._current_mood:
-            transitions = MOOD_TRANSITIONS.get(self._current_mood, {})
-            target_prob = transitions.get(best_mood, 0.0)
-            # If transition is natural, accept. Otherwise, stay or move toward CALM
-            if random.random() < target_prob + 0.3:  # 30% base chance for any transition
-                return best_mood
-            elif best_score == 0:
-                return MoodState.CALM
-
-        return best_mood
+        if best_score > 0:
+            if probabilistic and best_mood != self._current_mood:
+                transitions = MOOD_TRANSITIONS.get(self._current_mood, {})
+                prob = transitions.get(best_mood, 0.3)
+                import random
+                if random.random() < prob:
+                    return best_mood
+                return self._current_mood
+            return best_mood
+        return self._current_mood
 
     def update_mood(self, new_mood: MoodState, context: str = ""):
-        """Transition to a new mood state and record the change."""
-        if new_mood == self._current_mood:
-            return
-
-        # Record duration of previous mood
-        duration = time.time() - self._mood_start_time
-        self._record_mood_history(self._current_mood.value, duration, context)
-
-        # Transition
-        self._current_mood = new_mood
-        self._mood_start_time = time.time()
-
-        # Persist to DB
-        self._persist_mood(new_mood)
+        """Transition to a new mood and record history."""
+        if new_mood != self._current_mood:
+            duration = time.time() - self._mood_start_time
+            self._record_mood_history(self._current_mood.value, duration, context)
+            self._current_mood = new_mood
+            self._mood_start_time = time.time()
+            self._persist_mood(new_mood)
 
     def get_current_mood(self) -> MoodState:
         """Get the current mood state."""
         return self._current_mood
 
     def get_mood_context_string(self) -> str:
-        """Return a string describing current mood for system prompt injection."""
+        """Generate a natural language description of current mood for system prompt."""
         mood_descriptions = {
-            MoodState.CALM: "Stonic is in a calm, centered state. Speaks softly and steadily.",
-            MoodState.EMPATHETIC: "Stonic feels deeply empathetic. Speaks with extra warmth, care, and tenderness.",
-            MoodState.HAPPY: "Stonic is joyful and upbeat. Speaks with bright energy and enthusiasm.",
-            MoodState.CURIOUS: "Stonic is intellectually curious. Asks thoughtful questions and engages deeply.",
-            MoodState.PLAYFUL: "Stonic is playful and witty. Uses gentle teasing and lighthearted humor.",
-            MoodState.URGENT: "Stonic feels urgency. Speaks concisely and focuses on critical action.",
+            MoodState.CALM: "You are feeling calm, steady, and focused. Speak with gentle warmth.",
+            MoodState.HAPPY: "You are in high spirits and cheerful! Bring extra energy and smiles into your voice.",
+            MoodState.PLAYFUL: "You are feeling playful and teasing. Use light humor and playful banter.",
+            MoodState.EMPATHETIC: "You are deeply caring and empathetic. Speak softly, check in on him, offer comfort.",
+            MoodState.CURIOUS: "You are curious and intellectually stimulated. Ask thoughtful follow-ups.",
+            MoodState.URGENT: "Things are fast-paced! Be crisp, direct, and efficient.",
+            MoodState.REFLECTIVE: "You are in a thoughtful, reminiscing mood. Share deeper reflections.",
+            MoodState.AFFECTIONATE: "You feel deeply affectionate and loving. Be sweet, tender, and close.",
         }
         return mood_descriptions.get(self._current_mood, "")
 
     def _record_mood_history(self, mood: str, duration: float, context: str):
         """Store mood history for personality analysis."""
+        conn = None
         try:
-            with self._get_conn() as conn:
-                conn.execute(
-                    "INSERT INTO mood_history (mood, trigger_context, duration_seconds, timestamp) VALUES (?, ?, ?, ?)",
-                    (mood, context, duration, time.time())
-                )
+            conn = self._get_conn()
+            conn.execute(
+                "INSERT INTO mood_history (mood, trigger_context, duration_seconds, timestamp) VALUES (?, ?, ?, ?)",
+                (mood, context, duration, time.time())
+            )
+            conn.commit()
         except Exception:
             pass
+        finally:
+            if conn:
+                conn.close()
 
     def _persist_mood(self, mood: MoodState):
         """Save current mood to disk for session persistence."""
+        conn = None
         try:
-            with self._get_conn() as conn:
-                conn.execute(
-                    "INSERT OR REPLACE INTO soul_metrics (metric_name, metric_value, updated_at) VALUES ('current_mood', ?, ?)",
-                    (hash(mood.value) % 10000, time.time())
-                )
+            conn = self._get_conn()
+            mood_index = list(MoodState).index(mood)
+            conn.execute(
+                "INSERT OR REPLACE INTO soul_metrics (metric_name, metric_value, updated_at) VALUES ('current_mood', ?, ?)",
+                (float(mood_index), time.time())
+            )
+            conn.commit()
         except Exception:
             pass
+        finally:
+            if conn:
+                conn.close()
 
     def _load_persisted_mood(self) -> MoodState:
         """Load mood from last session."""
+        conn = None
         try:
-            with self._get_conn() as conn:
-                row = conn.execute(
-                    "SELECT metric_value FROM soul_metrics WHERE metric_name = 'current_mood'"
-                ).fetchone()
-                if row:
-                    updated = conn.execute(
-                        "SELECT updated_at FROM soul_metrics WHERE metric_name = 'current_mood'"
-                    ).fetchone()
-                    if updated and time.time() - updated["updated_at"] < 14400:
-                        target = int(row["metric_value"])
-                        for m in MoodState:
-                            if hash(m.value) % 10000 == target:
-                                return m
+            conn = self._get_conn()
+            row = conn.execute(
+                "SELECT metric_value, updated_at FROM soul_metrics WHERE metric_name = 'current_mood'"
+            ).fetchone()
+            if row and row["updated_at"] and (time.time() - row["updated_at"] < 14400):
+                idx = int(float(row["metric_value"]))
+                moods = list(MoodState)
+                if 0 <= idx < len(moods):
+                    return moods[idx]
         except Exception:
             pass
+        finally:
+            if conn:
+                conn.close()
         return MoodState.CALM
 
     # ==========================================
@@ -247,65 +323,72 @@ class SoulEngine:
 
     def update_relationship_metrics(self, interaction_type: str = "chat"):
         """Increment relationship metrics based on interaction."""
+        conn = None
         try:
             conn = self._get_conn()
+            now = time.time()
             # Increment conversation count
             conn.execute(
                 "UPDATE soul_metrics SET metric_value = metric_value + 1, updated_at = ? WHERE metric_name = 'total_conversations'",
-                (time.time(),)
+                (now,)
             )
 
             # Emotional intimacy grows with each meaningful interaction
             if interaction_type in ("emotional", "romantic", "vulnerable"):
                 conn.execute(
                     "UPDATE soul_metrics SET metric_value = MIN(1.0, metric_value + 0.02), updated_at = ? WHERE metric_name = 'emotional_intimacy'",
-                    (time.time(),)
+                    (now,)
                 )
 
             # Shared experiences grow with tool use, project work, etc.
             if interaction_type in ("tool_use", "project", "achievement", "milestone"):
                 conn.execute(
                     "UPDATE soul_metrics SET metric_value = metric_value + 1, updated_at = ? WHERE metric_name = 'shared_experiences'",
-                    (time.time(),)
+                    (now,)
                 )
 
             # Trust score grows slowly over time
             conn.execute(
                 "UPDATE soul_metrics SET metric_value = MIN(1.0, metric_value + 0.005), updated_at = ? WHERE metric_name = 'trust_score'",
-                (time.time(),)
+                (now,)
             )
 
-            # Calculate relationship depth = weighted average in Python (not broken SQL subquery)
+            # Calculate relationship depth = weighted average in Python
             rows = conn.execute(
                 "SELECT metric_name, metric_value FROM soul_metrics WHERE metric_name IN ('emotional_intimacy', 'trust_score', 'shared_experiences', 'total_conversations')"
             ).fetchall()
-            vals = {r["metric_name"]: r["metric_value"] for r in rows}
+            vals = {r["metric_name"]: float(r["metric_value"] or 0) for r in rows}
             depth = (
-                vals.get("emotional_intimacy", 0) * 0.3
-                + vals.get("trust_score", 0) * 0.3
-                + min(1.0, vals.get("shared_experiences", 0) / 100) * 0.2
-                + min(1.0, vals.get("total_conversations", 0) / 500) * 0.2
+                vals.get("emotional_intimacy", 0.0) * 0.3
+                + vals.get("trust_score", 0.0) * 0.3
+                + min(1.0, vals.get("shared_experiences", 0.0) / 100.0) * 0.2
+                + min(1.0, vals.get("total_conversations", 0.0) / 500.0) * 0.2
             )
             conn.execute(
                 "UPDATE soul_metrics SET metric_value = ?, updated_at = ? WHERE metric_name = 'relationship_depth'",
-                (round(depth, 4), time.time())
+                (round(min(1.0, depth), 4), now)
             )
             conn.commit()
-            conn.close()
         except Exception as e:
-            print(f"  [Soul update_metrics ERROR] {e}")
+            print(f"[SoulEngine] update_relationship_metrics error: {e}")
+        finally:
+            if conn:
+                conn.close()
 
     def get_relationship_metrics(self) -> Dict[str, float]:
         """Get current relationship depth metrics."""
         metrics = {}
+        conn = None
         try:
             conn = self._get_conn()
             rows = conn.execute("SELECT metric_name, metric_value FROM soul_metrics").fetchall()
             for row in rows:
                 metrics[row["metric_name"]] = row["metric_value"]
-            conn.close()
         except Exception:
             pass
+        finally:
+            if conn:
+                conn.close()
         return metrics
 
     def get_evolution_stage(self) -> Dict[str, Any]:

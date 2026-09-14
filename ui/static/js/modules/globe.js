@@ -955,15 +955,26 @@ function renderNewsFeed(data) {
 
   newsFeed.innerHTML = allArticles.map(article => `
     <div class="news-card" onclick="window.open('${article.url}', '_blank')">
+  newsFeed.innerHTML = allArticles.map(article => {
+    let rawUrl = String(article.url || '').trim();
+    if (!/^https?:\/\//i.test(rawUrl)) rawUrl = '#';
+    const safeUrl = encodeURI(rawUrl).replace(/'/g, '%27').replace(/"/g, '%22');
+    return `
+    <div class="news-card" onclick="window.open('${safeUrl}', '_blank', 'noopener,noreferrer')">
       <div class="news-card-header">
         <span class="news-card-region ${article.regionColor}">${article.regionName}</span>
         <span class="news-card-source">${article.source}</span>
+        <span class="news-card-region ${escapeHtml(article.regionColor || '')}">${escapeHtml(article.regionName || '')}</span>
+        <span class="news-card-source">${escapeHtml(article.source || '')}</span>
         <span class="news-card-time">${formatNewsTime(article.published)}</span>
       </div>
       <div class="news-card-title">${escapeHtml(article.title)}</div>
+      <div class="news-card-title">${escapeHtml(article.title || '')}</div>
       ${article.description ? `<div class="news-card-desc">${escapeHtml(article.description)}</div>` : ''}
     </div>
   `).join('');
+  `;
+  }).join('');
 }
 
 function updateRegionSummary(data) {
@@ -974,8 +985,16 @@ function updateRegionSummary(data) {
     <div class="news-region-pill ${region.color}" data-region="${key}" onclick="filterNewsByRegion('${key}')">
       <span class="news-region-count">${region.count}</span>
       <span>${region.name.split(' ')[0]}</span>
+  summary.innerHTML = Object.entries(data.regions).map(([key, region]) => {
+    const safeKey = String(key).replace(/[^a-zA-Z0-9_-]/g, '');
+    return `
+    <div class="news-region-pill ${escapeHtml(region.color || '')}" data-region="${safeKey}" onclick="filterNewsByRegion('${safeKey}')">
+      <span class="news-region-count">${Number(region.count) || 0}</span>
+      <span>${escapeHtml(region.name || key)}</span>
     </div>
   `).join('');
+  `;
+  }).join('');
 }
 
 function filterNewsByRegion(region) {

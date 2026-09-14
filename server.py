@@ -104,12 +104,17 @@ JARVIS_API_KEY = os.environ.get("JARVIS_API_KEY", "").strip()
 # Endpoints that are ALWAYS public (no auth required)
 PUBLIC_ENDPOINTS = {
     "/",
+    "/dashboard",
+    "/mobile",
+    "/phone",
     "/api/health",
     "/api/status",
     "/ws",
+    "/api/version",
 }
 
 # Endpoints that REQUIRE auth when JARVIS_API_KEY is set
+# Endpoints that REQUIRE auth or local loopback access
 PROTECTED_ENDPOINTS = {
     "/api/code/run",
     "/api/memory/clear",
@@ -118,9 +123,17 @@ PROTECTED_ENDPOINTS = {
     "/api/phone/shell",
     "/api/phone/connect",
     "/api/phone/disconnect",
+    "/api/passwords/save",
+    "/api/passwords/sites",
 }
 
 def is_auth_required(path: str) -> bool:
+def is_local_request(request: Request) -> bool:
+    """Check if request originates from localhost / loopback interface."""
+    client_host = request.client.host if request.client else ""
+    return client_host in ("127.0.0.1", "::1", "localhost", "testclient")
+
+def is_auth_required(path: str, request: Optional[Request] = None) -> bool:
     """Check if a path requires authentication."""
     if not JARVIS_API_KEY:
         return False
@@ -134,16 +147,32 @@ def is_auth_required(path: str) -> bool:
     return True
 
 def verify_api_key(request) -> bool:
+    if JARVIS_API_KEY:
+        return path in PROTECTED_ENDPOINTS
+
+    # If no JARVIS_API_KEY is configured:
+    # Allow local loopback, but block external network calls to protected endpoints
+    if path in PROTECTED_ENDPOINTS:
+        if request and is_local_request(request):
+            return False
+        return True
+
+    return False
+
+def verify_api_key(request: Request) -> bool:
     """Verify API key from header or query parameter."""
     if not JARVIS_API_KEY:
         return True
+        return is_local_request(request)
     # Check X-API-Key header
     api_key = request.headers.get("X-API-Key", "")
     if api_key == JARVIS_API_KEY:
+    if api_key and api_key == JARVIS_API_KEY:
         return True
     # Check query parameter
     api_key_param = request.query_params.get("api_key", "")
     if api_key_param == JARVIS_API_KEY:
+    if api_key_param and api_key_param == JARVIS_API_KEY:
         return True
     return False
 
@@ -167,8 +196,20 @@ class ConnectionManager:
 
     async def broadcast(self, message: dict):
         for connection in self.active_connections:
+    async def broadcast(self, message: Any):
+        payload = message
+        if isinstance(message, str):
             try:
                 await connection.send_json(message)
+                payload = json.loads(message)
+            except Exception:
+                pass
+        for connection in list(self.active_connections):
+            try:
+                if isinstance(payload, dict):
+                    await connection.send_json(payload)
+                else:
+                    await connection.send_text(str(payload))
             except Exception:
                 pass
 
@@ -301,10 +342,12 @@ async def lifespan(app: FastAPI):
             if agent.ws_manager:
                 steps_txt = "\n".join(summary.get("steps", [])[:5])
                 await agent.ws_manager.broadcast(json.dumps({
+                await agent.ws_manager.broadcast({
                     "type": "proactive_alert",
                     "agent": "ROUTINE",
                     "message": f"📋 Routine '{routine['name']}' complete:\n{steps_txt}",
                 }))
+                })
         routine_engine.on_result(on_routine_result)
         await routine_engine.start()
     except Exception as e:
@@ -359,6 +402,7 @@ async def auth_middleware(request: Request, call_next):
     """API key authentication middleware for sensitive endpoints."""
     path = request.url.path
     if is_auth_required(path) and not verify_api_key(request):
+    if is_auth_required(path, request) and not verify_api_key(request):
         return JSONResponse(
             content={"error": "Unauthorized", "message": "Valid X-API-Key header required"},
             status_code=401
@@ -484,6 +528,17 @@ async def favicon():
 
 @app.websocket("/ws/{client_id}")
 async def websocket_endpoint(websocket: WebSocket, client_id: str):
+    client_host = websocket.client.host if websocket.client else ""
+    is_local = client_host in ("127.0.0.1", "::1", "localhost", "testclient")
+    if JARVIS_API_KEY:
+        token = websocket.query_params.get("api_key") or websocket.query_params.get("token") or websocket.headers.get("X-API-Key")
+        if not is_local and token != JARVIS_API_KEY:
+            await websocket.close(code=1008, reason="Unauthorized")
+            return
+    elif not is_local:
+        await websocket.close(code=1008, reason="Remote WebSocket access forbidden without JARVIS_API_KEY")
+        return
+
     await manager.connect(websocket)
     try:
         # Send initial full status & circuits
@@ -632,8 +687,14 @@ async def _generate_and_send_audio(reply_text: str, speech_text: Optional[str], 
         first_chunk_sent = False
         pcm_buffer = bytearray()
 
+        # Prioritize speech_text (if set by agent), otherwise reply_text; clean markdown/code
+        target_voice_text = speech_text if speech_text else reply_text
+        cleaned_voice_text = TTSEngine.clean_text_for_speech(target_voice_text)
+        final_tts_input = cleaned_voice_text or target_voice_text
+
         async for chunk in TTSEngine.stream_gemini_tts(
             reply_text, gemini_api_key,
+            final_tts_input, gemini_api_key,
             voice_name=gemini_voice, emotion=emotion_str, is_urdu=is_urdu
         ):
             if chunk.get("final"):
@@ -762,9 +823,19 @@ async def api_phone_swipe(payload: dict = Body(...)):
     y1_pct = payload.get("y1_pct", 0.8)
     x2_pct = payload.get("x2_pct", 0.5)
     y2_pct = payload.get("y2_pct", 0.2)
+    x1_pct = payload.get("x1_pct", payload.get("x1", 0.5))
+    y1_pct = payload.get("y1_pct", payload.get("y1", 0.8))
+    x2_pct = payload.get("x2_pct", payload.get("x2", 0.5))
+    y2_pct = payload.get("y2_pct", payload.get("y2", 0.2))
     duration = payload.get("duration", 250)
     res = await asyncio.to_thread(agent.adb_tools['send_swipe_input'], x1_pct, y1_pct, x2_pct, y2_pct, duration)
     return res
+    if agent.adb_tools:
+        res = await asyncio.to_thread(agent.adb_tools['send_swipe_input'], x1_pct, y1_pct, x2_pct, y2_pct, duration)
+        if res.get("success"):
+            return res
+    result = network_bridge.remote_swipe(x1_pct, y1_pct, x2_pct, y2_pct, duration)
+    return JSONResponse(content=result)
 
 @app.post("/api/agents/hire")
 async def api_hire_agent(payload: dict = Body(...)):
@@ -907,11 +978,19 @@ async def api_run_code(payload: dict = Body(...)):
         "wget ", "curl ", "nc ", "netcat", "/etc/passwd", "/etc/shadow",
         "shutdown", "reboot", "halt", "init 0", "init 6",
         "systemctl", "service ", "kill -9 1", "killall",
+    # SAFETY: Block dangerous shell and network exfiltration commands
+    DANGEROUS_PATTERNS = [
+        "rm -rf", "rm -r ", "mkfs", "dd if=", "> /dev/", "chmod 777",
+        "wget ", "curl ", "nc ", "netcat", "socat", "/dev/tcp", "/dev/udp",
+        "/etc/passwd", "/etc/shadow", "shutdown", "reboot", "halt", "init 0", "init 6",
+        "systemctl", "service ", "kill -9 1", "killall", ":(){ :|:& };:", "base64 -d",
     ]
     code_lower = code.lower()
     for pattern in DANGEROUS_SHELL_PATTERNS:
+    for pattern in DANGEROUS_PATTERNS:
         if pattern in code_lower:
             return {"success": False, "output": f"Blocked: potentially dangerous command detected ('{pattern}')", "code": code, "lang": lang}
+            return {"success": False, "output": f"Blocked: potentially dangerous pattern detected ('{pattern}')", "code": code, "lang": lang}
 
     # SAFETY: Limit code length
     if len(code) > 50000:
@@ -924,15 +1003,40 @@ async def api_run_code(payload: dict = Body(...)):
             temp_path = f.name
         res = agent.system_tools['run_shell_command'](f"timeout 30 python3 {temp_path}")
         import os
+    import tempfile, os, subprocess
+    suffix = ".py" if lang == "python" else ".sh"
+    with tempfile.NamedTemporaryFile("w", suffix=suffix, delete=False) as f:
+        if lang != "python":
+            f.write("#!/usr/bin/env bash\nset -e\n")
+        f.write(code)
+        temp_path = f.name
+
+    try:
+        cmd = ["timeout", "30", "python3", temp_path] if lang == "python" else ["timeout", "30", "bash", temp_path]
+        res = await asyncio.to_thread(
+            subprocess.run, cmd, capture_output=True, text=True, timeout=35
+        )
+        out = (res.stdout or "") + ("\n" + res.stderr if res.stderr else "")
+        success = (res.returncode == 0)
+    except Exception as run_err:
+        out = f"Execution error: {run_err}"
+        success = False
+    finally:
         if os.path.exists(temp_path):
             os.remove(temp_path)
     else:
         # Shell: wrap in timeout to prevent infinite loops
         res = agent.system_tools['run_shell_command'](f"timeout 30 bash -c '{code.replace(chr(39), chr(39)+chr(92)+chr(39)+chr(39))}'")
+            try:
+                os.remove(temp_path)
+            except Exception:
+                pass
 
     return {
         "success": res.get("success", False),
         "output": res.get("output", "")[:5000],
+        "success": success,
+        "output": out.strip()[:5000],
         "code": code,
         "lang": lang
     }
@@ -2636,12 +2740,14 @@ async def _start_voice_engine():
             # 1. User transcript instantly in chat box
             if jarvis.ws_manager:
                 await jarvis.ws_manager.broadcast(json.dumps({
+                await jarvis.ws_manager.broadcast({
                     "type": "chat_message",
                     "role": "user",
                     "agent": "USER",
                     "message": transcript,
                     "source": "voice",
                 }))
+                })
 
             # 2. Execute + generate reply (LLM + tools)
             result = await jarvis.execute_command(transcript)
@@ -2654,6 +2760,7 @@ async def _start_voice_engine():
             # 3. Stonic reply in chat box
             if jarvis.ws_manager:
                 await jarvis.ws_manager.broadcast(json.dumps({
+                await jarvis.ws_manager.broadcast({
                     "type": "chat_message",
                     "role": "assistant",
                     "agent": "STONIC",
@@ -2661,17 +2768,21 @@ async def _start_voice_engine():
                     "source": "voice",
                     "emotion": emotion,
                 }))
+                })
 
             # 4. TTS audio broadcast (Gemini Urdu voice) — after chat so text is instant
             try:
                 voice_command_engine.set_speaking(True)
                 if jarvis.ws_manager:
                     await jarvis.ws_manager.broadcast(json.dumps({
+                    await jarvis.ws_manager.broadcast({
                         "type": "assistant_speaking", "agent": "STONIC", "emotion": emotion,
                     }))
+                    })
                 tts_res = await TTSEngine.synthesize(reply, voice="stonic", emotion=emotion)
                 if tts_res and tts_res.get("audio_base64") and jarvis.ws_manager:
                     await jarvis.ws_manager.broadcast(json.dumps({
+                    await jarvis.ws_manager.broadcast({
                         "type": "audio_chunk",
                         "audio_base64": tts_res.get("audio_base64"),
                         "mime_type": tts_res.get("mime_type", "audio/mpeg"),
@@ -2679,12 +2790,15 @@ async def _start_voice_engine():
                         "emotion": emotion,
                         "transcript": transcript,
                     }))
+                    })
                 elif jarvis.ws_manager:
                     await jarvis.ws_manager.broadcast(json.dumps({
+                    await jarvis.ws_manager.broadcast({
                         "type": "audio_fallback",
                         "text": reply, "agent": "STONIC", "emotion": emotion,
                         "speech_params": tts_res.get("speech_params") if tts_res else None,
                     }))
+                    })
             except Exception as tts_err:
                 print(f"[VoiceCommand TTS Notice]: {tts_err}")
             finally:
@@ -2692,18 +2806,22 @@ async def _start_voice_engine():
                     voice_command_engine.set_speaking(False)
                     if jarvis.ws_manager:
                         await jarvis.ws_manager.broadcast(json.dumps({
+                        await jarvis.ws_manager.broadcast({
                             "type": "assistant_silent", "agent": "STONIC",
                         }))
+                        })
                 except Exception:
                     pass
 
             # 5. Legacy event (HUD toast etc.)
             if jarvis.ws_manager:
                 await jarvis.ws_manager.broadcast(json.dumps({
+                await jarvis.ws_manager.broadcast({
                     "type": "voice_command_result",
                     "transcript": transcript,
                     "reply": reply,
                 }))
+                })
         except Exception as e:
             print(f"[VoiceCommand] execution failed: {e}")
 
@@ -2958,8 +3076,17 @@ async def api_weather_current(city: str = config.defaults.DEFAULT_CITY):
 
 @app.get("/api/weather/forecast")
 async def api_weather_forecast(city: str = config.defaults.DEFAULT_CITY, days: int = 5):
+async def api_weather_forecast(city: Optional[str] = None, location: Optional[str] = None, days: int = 5):
     """Get weather forecast."""
     result = weather.get_forecast(city, days)
+    target = city or location or config.defaults.DEFAULT_CITY
+    try:
+        res = await weather_traffic.get_forecast(days)
+        if res.get("success"):
+            return JSONResponse(content=res)
+    except Exception:
+        pass
+    result = weather.get_forecast(target, days)
     return JSONResponse(content=result)
 
 # ==========================================
@@ -4412,3 +4539,5 @@ async def api_whatsapp_simple_qr():
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run(app, host="0.0.0.0", port=config.defaults.SERVER_PORT)
+    server_host = os.environ.get("SERVER_HOST", "127.0.0.1")
+    uvicorn.run(app, host=server_host, port=config.defaults.SERVER_PORT)

@@ -353,6 +353,8 @@ Return ONLY valid JSON:"""
         except Exception as e:
             # Cognitive background extraction fails silently without affecting main loop
             pass
+            # Cognitive background extraction fails safely without breaking caller
+            print(f"[CognitiveLearner] Background learning note: {e}")
 
     async def synthesize_daily_reflection(self) -> Optional[Dict]:
         """
