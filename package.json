@@ -49,16 +49,6 @@
       "server.py",
       "package.json"
     ],
-    "extraResources": [
-      {
-        "from": "venv",
-        "to": "venv",
-        "filter": [
-          "**/*",
-          "!venv/__pycache__/**"
-        ]
-      }
-    ],
     "extraResources": [],
     "linux": {
       "target": [

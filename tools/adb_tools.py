@@ -21,10 +21,8 @@ def _save_last_seen(file_path, data):
         json.dump(data, f)
 
 def run_adb(cmd):
-    """Run an ADB command and return result."""
     """Run an ADB command safely without shell=True."""
     try:
-        result = subprocess.run(f"adb {cmd}", shell=True, capture_output=True, text=True, timeout=15)
         if isinstance(cmd, list):
             args = ["adb"] + [str(x) for x in cmd]
         else:

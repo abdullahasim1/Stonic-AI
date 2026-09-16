@@ -48,7 +48,6 @@ export async function loadAnalyticsData() {
         const row = document.createElement("div");
         row.className = "dist-row";
         row.innerHTML = `
-          <span style="width:55px;">${agentName}</span>
           <span style="width:55px;">${escapeHtml(agentName)}</span>
           <div class="dist-bar-track">
             <div class="dist-bar-fill" style="width:${pct}%;"></div>
@@ -67,7 +66,6 @@ export async function loadAnalyticsData() {
         const item = document.createElement("div");
         item.className = "task-log-item";
         item.innerHTML = `
-          <span><b>${task.agent}</b>: ${escapeAndFormatHtml(task.command)}</span>
           <span><b>${escapeHtml(task.agent)}</b>: ${escapeAndFormatHtml(task.command)}</span>
           <span style="color:var(--neon-green);">${task.latency_ms}ms</span>
         `;

@@ -351,8 +351,6 @@ Return ONLY valid JSON:"""
                         )
                         self._notify_learned("daily_episode", ep_sum, "timeline")
         except Exception as e:
-            # Cognitive background extraction fails silently without affecting main loop
-            pass
             # Cognitive background extraction fails safely without breaking caller
             print(f"[CognitiveLearner] Background learning note: {e}")
 

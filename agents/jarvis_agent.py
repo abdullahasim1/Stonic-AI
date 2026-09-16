@@ -1121,12 +1121,12 @@ class JarvisAgent:
                         pass
                     # Broadcast as a proper chat message (with TTS trigger)
                     if self.ws_manager:
-                        await self.ws_manager.broadcast(json.dumps({
+                        await self.ws_manager.broadcast({
                             "type": "proactive_alert",
                             "agent": "STONIC",
                             "message": message,
                             "situation": event.get("situation", ""),
-                        }))
+                        })
 
             # Log the event
             self.log("INFO", f"ChronoDaemon [{event_type}]: {event.get('message', '')}")
@@ -1608,11 +1608,6 @@ CRITICAL: Return ONLY valid JSON."""
             if _EPISODIC_MEMORY_ENABLED:
                 try:
                     _ep_emotion = parsed_action.get("emotion", getattr(self, 'current_emotion', 'neutral')).lower()
-                    asyncio.create_task(asyncio.coroutine(lambda: episodic_memory.record(
-                        user_text=command,
-                        stonic_reply=initial_reply[:300] if initial_reply else "",
-                        emotion=_ep_emotion,
-                    ))()) if False else None  # async-safe fire-and-forget below
                     episodic_memory.record(
                         user_text=command,
                         stonic_reply=initial_reply[:300] if initial_reply else "",
@@ -1908,11 +1903,11 @@ Return JSON with two keys:
             # Broadcast tool progress to WebSocket clients (non-blocking)
             try:
                 if self.ws_manager:
-                    asyncio.create_task(self.ws_manager.broadcast(json.dumps({
+                    asyncio.create_task(self.ws_manager.broadcast({
                         "type": "tool_progress",
                         "tool": event.get("tool"),
                         "result": _shorten(event.get("result", {})),
-                    })))
+                    }))
             except Exception:
                 pass
 
@@ -1921,10 +1916,10 @@ Return JSON with two keys:
             pending = risk_engine.create_pending(tool_name, args)
             if self.ws_manager:
                 try:
-                    await self.ws_manager.broadcast(json.dumps({
+                    await self.ws_manager.broadcast({
                         "type": "confirmation_request",
                         "confirmation": pending,
-                    }))
+                    })
                 except Exception:
                     pass
             # Voice/text flow is async — caller resolves via next message.

@@ -401,7 +401,6 @@ export function handleServerMessage(data, callbacks = {}) {
       feedItem.innerHTML = `
         <div class="feed-dot" style="background:#25D366; box-shadow: 0 0 8px #25D366;"></div>
         <div class="feed-content">
-          <div class="feed-text"><strong style="color:#25D366;">${sender}:</strong> ${body}</div>
           <div class="feed-text"><strong style="color:#25D366;">${escapeHtml(sender)}:</strong> ${escapeHtml(body)}</div>
           <div class="feed-time">Just now</div>
         </div>

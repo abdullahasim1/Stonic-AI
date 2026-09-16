@@ -18,9 +18,6 @@ def run_shell_command(cmd, timeout=30):
         return {"success": False, "output": str(e)}
 
 def open_application(app_name):
-    """Open an installed application in Ubuntu."""
-    cmd = f"nohup {app_name} > /dev/null 2>&1 &"
-    return run_shell_command(cmd)
     """Open an installed application in Ubuntu safely without shell injection."""
     try:
         args = shlex.split(str(app_name).strip())
@@ -71,13 +68,8 @@ def get_system_info():
 # =========================================================
 
 def capture_screen(output_path="/tmp/jarvis_screen.png"):
-    """Capture full desktop screen using ImageMagick import or xwd."""
     """Capture full desktop screen using ImageMagick import safely."""
     try:
-        cmd = f"import -window root '{output_path}'"
-        res = run_shell_command(cmd)
-        if res.get("success") and os.path.exists(output_path):
-            with open(output_path, "rb") as f:
         clean_path = str(Path(output_path).resolve())
         if not clean_path.startswith("/tmp/") and not clean_path.startswith("/home/"):
             return {"success": False, "output": "Invalid screenshot output path."}
@@ -86,8 +78,6 @@ def capture_screen(output_path="/tmp/jarvis_screen.png"):
             with open(clean_path, "rb") as f:
                 img_bytes = f.read()
             b64 = base64.b64encode(img_bytes).decode('utf-8')
-            return {"success": True, "path": output_path, "bytes": img_bytes, "base64": b64, "output": f"Screen captured to {output_path}"}
-        return {"success": False, "output": res.get("output", "Screenshot command failed.")}
             return {"success": True, "path": clean_path, "bytes": img_bytes, "base64": b64, "output": f"Screen captured to {clean_path}"}
         return {"success": False, "output": result.stderr.strip() or "Screenshot command failed."}
     except Exception as e:

@@ -22,7 +22,6 @@ from cryptography.fernet import Fernet
 PROJECT_ROOT = Path(__file__).parent.parent
 VAULT_DIR = PROJECT_ROOT / "data" / "vaults"
 DB_PATH = PROJECT_ROOT / "data" / "jarvis_memory.db"
-DEFAULT_SALT = b"stonic_neural_salt_v3"
 VAULT_KEY_FILE = PROJECT_ROOT / "data" / ".vault_key"
 VAULT_SALT_FILE = PROJECT_ROOT / "data" / ".vault_salt"
 
@@ -72,7 +71,6 @@ class LocalEncryptedVaultManager:
 
     def _derive_fernet(self, secret: Optional[str] = None) -> Fernet:
         """Derive an AES-256 Fernet key using PBKDF2."""
-        master_secret = (secret or os.environ.get("STONIC_VAULT_SECRET", "stonic_local_sovereign_brain_key")).encode()
         if secret:
             master_secret = secret.encode("utf-8")
         elif os.environ.get("STONIC_VAULT_SECRET"):
@@ -84,7 +82,6 @@ class LocalEncryptedVaultManager:
         kdf = PBKDF2HMAC(
             algorithm=hashes.SHA256(),
             length=32,
-            salt=DEFAULT_SALT,
             salt=salt,
             iterations=100_000,
         )

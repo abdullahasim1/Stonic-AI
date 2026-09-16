@@ -183,12 +183,6 @@ export function initCommunicationHub(onSendCommand) {
       const data = await res.json();
       const container = document.getElementById("whatsapp-contacts");
       if (container && data.contacts) {
-        container.innerHTML = data.contacts.slice(0, 20).map(c =>
-          `<div style="padding:6px 8px; border-bottom:1px solid var(--border-color); cursor:pointer; font-size:12px;" onclick="document.getElementById('comm-wa-phone').value='${c.number || c.id}'">
-            <strong>${c.name || 'Unknown'}</strong><br>
-            <span style="color:var(--text-dim);">${c.number || c.id}</span>
-          </div>`
-        ).join('');
         container.innerHTML = data.contacts.slice(0, 20).map(c => {
           const rawNum = String(c.number || c.id || '');
           const safeNum = escapeHtml(rawNum);
