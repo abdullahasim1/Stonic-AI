@@ -19,6 +19,20 @@ class TTSEngine:
     _gemini_live_disabled = False
     _elevenlabs_disabled = True  # ElevenLabs disabled — Gemini only
 
+    # TTS Throttling
+    _last_tts_time: float = 0
+    _tts_min_interval: float = 1.0  # Minimum seconds between TTS calls
+
+    @classmethod
+    def _check_throttle(cls) -> bool:
+        """Check if TTS call is allowed (rate limited)."""
+        import time
+        now = time.time()
+        if now - cls._last_tts_time < cls._tts_min_interval:
+            return False
+        cls._last_tts_time = now
+        return True
+
     @classmethod
     def _ensure_env_loaded(cls):
         """Ensures .env variables are loaded into os.environ if not already present."""
@@ -417,6 +431,10 @@ class TTSEngine:
     @classmethod
     async def synthesize(cls, text: str, voice_key: str = "stonic", emotion: str = "calm", speech_text: Optional[str] = None, voice: Optional[str] = None) -> Dict[str, Any]:
         """Synthesizes speech using available neural TTS providers with emotion prosody and dual-channel support."""
+        # TTS Throttling
+        if not cls._check_throttle():
+            return {"success": False, "error": "TTS rate limited - too many requests"}
+
         if voice:
             voice_key = voice
         text = (text or "").strip()

@@ -2,9 +2,11 @@ from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException, Requ
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
+from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 from typing import Optional, List, Dict, Any
 from pathlib import Path
+from pydantic import BaseModel, Field
 import asyncio
 import json
 import time
@@ -14,8 +16,22 @@ import psutil
 import io
 import wave
 import base64
+import logging
 
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+
+# ==========================================
+# STRUCTURED LOGGING
+# ==========================================
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+    handlers=[
+        logging.StreamHandler(),
+        logging.FileHandler("logs/server.log", encoding="utf-8"),
+    ],
+)
+logger = logging.getLogger("jarvis")
 
 from datetime import datetime
 from services.config import config
@@ -274,6 +290,26 @@ async def lifespan(app: FastAPI):
     global _voice_loop
     _voice_loop = asyncio.get_running_loop()
 
+    # ==========================================
+    # STARTUP VALIDATION
+    # ==========================================
+    logger.info("Starting Jarvis AI OS v2.0.0...")
+
+    # Validate API keys
+    missing_keys = []
+    if not config.api_keys.GEMINI_API_KEY:
+        missing_keys.append("GEMINI_API_KEY")
+    if not config.api_keys.GROQ_API_KEY:
+        missing_keys.append("GROQ_API_KEY")
+    if missing_keys:
+        logger.warning(f"Missing API keys: {', '.join(missing_keys)} - Some features may not work")
+
+    # Validate directories
+    for dir_name, dir_path in [("data", config.paths.get("data_dir")), ("logs", config.paths.get("logs_dir"))]:
+        if dir_path and not dir_path.exists():
+            logger.warning(f"Directory {dir_name} missing, creating: {dir_path}")
+            dir_path.mkdir(parents=True, exist_ok=True)
+
     await agent.start()
 
     # Schedule headline refresh now that event loop is running
@@ -335,6 +371,51 @@ async def lifespan(app: FastAPI):
     print(" Living Core Offline.")
 
 app = FastAPI(title="Jarvis AI OS - Command Center", version="2.0.0", lifespan=lifespan)
+
+# ==========================================
+# CORS CONFIGURATION
+# ==========================================
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# ==========================================
+# RATE LIMITING (in-memory)
+# ==========================================
+_rate_limits: Dict[str, List[float]] = {}
+RATE_LIMIT_WINDOW = 60  # seconds
+RATE_LIMIT_MAX = 30  # requests per window
+
+def check_rate_limit(key: str, max_requests: int = RATE_LIMIT_MAX) -> bool:
+    """Check if request is within rate limit. Returns True if allowed."""
+    now = time.time()
+    if key not in _rate_limits:
+        _rate_limits[key] = []
+    _rate_limits[key] = [t for t in _rate_limits[key] if now - t < RATE_LIMIT_WINDOW]
+    if len(_rate_limits[key]) >= max_requests:
+        return False
+    _rate_limits[key].append(now)
+    return True
+
+@app.middleware("http")
+async def rate_limit_middleware(request: Request, call_next):
+    """Rate limit API endpoints (skip static files and health checks)."""
+    path = request.url.path
+    if path.startswith("/static") or path in ("/", "/dashboard", "/mobile", "/api/health"):
+        return await call_next(request)
+    if path.startswith("/api/"):
+        client_ip = request.client.host if request.client else "unknown"
+        key = f"{client_ip}:{path}"
+        if not check_rate_limit(key):
+            return JSONResponse(
+                content={"error": "Rate limit exceeded", "message": "Too many requests. Try again later."},
+                status_code=429,
+            )
+    return await call_next(request)
 
 @app.middleware("http")
 async def add_no_cache_headers(request: Request, call_next):
