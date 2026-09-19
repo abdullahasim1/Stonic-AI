@@ -451,25 +451,6 @@ export function handleServerMessage(data, callbacks = {}) {
       `;
       feedList.insertBefore(feedItem, feedList.firstChild);
     }
-
-    // Play Stonic voice reading the message!
-    if (callbacks.onSpeakVoice) {
-      const spokenText =
-        data.speech_text ||
-        `Aapko ${sender} ka WhatsApp message aaya hai: ${body}`;
-      const preloaded = data.audio_base64
-        ? { audio_base64: data.audio_base64, mime_type: data.mime_type }
-        : null;
-      callbacks.onSpeakVoice(
-        spokenText,
-        "STONIC",
-        null,
-        "Caring",
-        null,
-        null,
-        preloaded,
-      );
-    }
   } else if (data.type === "chrono_event") {
     // Memory Brain 4.0: ChronoDaemon proactive events
     playSciFiSound("activate");

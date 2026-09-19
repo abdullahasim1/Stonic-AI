@@ -223,8 +223,7 @@ async def broadcast_memory_learned(fact: dict):
 cognitive_learner.on_memory_learned(broadcast_memory_learned)
 
 async def handle_whatsapp_incoming(data: dict):
-    """Handle incoming WhatsApp message: broadcast to UI and speak with Stonic voice (5-min cooldown)."""
-    import time as _time
+    """Handle incoming WhatsApp message: silently broadcast to UI only, no auto-speech."""
     sender_name = data.get("sender_name") or "Someone"
     body = data.get("body") or ""
     from_id = data.get("from") or ""
@@ -234,52 +233,13 @@ async def handle_whatsapp_incoming(data: dict):
     if not body:
         return
 
-    # Text to speak aloud in companion voice
-    if is_group:
-        spoken_text = f"WhatsApp group {group_name} mein {sender_name} ka message aaya hai: {body}"
-    else:
-        user_name = memory_db.get_fact("user_name") or "Commander"
-        spoken_text = f"{user_name}, aapko {sender_name} ka WhatsApp message aaya hai: {body}"
-
     # Save to memory_db so Stonic has context for replies
     try:
         memory_db.save_message("user", f"[WhatsApp from {sender_name}]: {body}", agent="STONIC")
     except Exception:
         pass
 
-    # 5-minute TTS cooldown per sender — no repeated voice announcements
-    now = _time.time()
-    last = getattr(handle_whatsapp_incoming, "_last_tts", {})
-    last_key = f"{from_id}:{sender_name}"
-    if now - last.get(last_key, 0) < 300:
-        print(f"[WhatsApp] TTS suppressed (cooldown) from {sender_name}")
-        try:
-            await manager.broadcast({
-                "type": "whatsapp_incoming",
-                "sender": sender_name,
-                "from": from_id,
-                "body": body,
-                "is_group": is_group,
-                "group_name": group_name,
-            })
-        except Exception:
-            pass
-        return
-    last[last_key] = now
-    handle_whatsapp_incoming._last_tts = last
-
-    # Synthesize Stonic companion voice for the alert (Gemini only)
-    audio_base64 = None
-    mime_type = "audio/mpeg"
-    try:
-        tts_res = await TTSEngine.synthesize(spoken_text, voice="stonic", emotion="caring")
-        if tts_res and tts_res.get("audio_base64"):
-            audio_base64 = tts_res.get("audio_base64")
-            mime_type = tts_res.get("mime_type", "audio/mpeg")
-    except Exception as tts_err:
-        print(f"[WhatsApp TTS Alert Notice]: {tts_err}")
-
-    # Broadcast to frontend
+    # Broadcast to frontend only — no auto TTS, user asks when they want to hear
     try:
         await manager.broadcast({
             "type": "whatsapp_incoming",
@@ -289,9 +249,6 @@ async def handle_whatsapp_incoming(data: dict):
             "is_group": is_group,
             "group_name": group_name,
             "timestamp": data.get("timestamp"),
-            "speech_text": spoken_text,
-            "audio_base64": audio_base64,
-            "mime_type": mime_type,
         })
     except Exception as bc_err:
         print(f"[WhatsApp Broadcast Error]: {bc_err}")
