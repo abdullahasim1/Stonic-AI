@@ -1,6 +1,6 @@
-import { Globe as GlobeIcon, Satellite, Shield, Newspaper, RefreshCw } from 'lucide-react'
+import { Globe as GlobeIcon, Satellite, Shield, Newspaper } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { useSystemStore } from '../../store/systemStore'
+import Globe3D from './Globe3D'
 
 const TABS = [
   { id: 'globe', label: 'Globe', icon: GlobeIcon },
@@ -44,13 +44,8 @@ export default function GlobeMonitor() {
       {/* Content */}
       <div className="flex-1 overflow-y-auto min-h-0 relative z-10">
         {activeTab === 'globe' && (
-          <div className="h-full flex items-center justify-center text-text-muted">
-            <div className="text-center animate-fade-in">
-              <div className="w-14 h-14 rounded-2xl glass mx-auto mb-3 flex items-center justify-center animate-pulse-glow">
-                <GlobeIcon size={24} className="text-brand" />
-              </div>
-              <p className="text-xs font-medium">3D Globe</p>
-            </div>
+          <div className="h-full min-h-[280px]">
+            <Globe3D className="h-full" />
           </div>
         )}
 

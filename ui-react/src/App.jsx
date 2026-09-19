@@ -271,18 +271,31 @@ export default function App() {
 
       <main
         className="flex-1 grid gap-2.5 p-2.5 min-h-0 relative z-10"
-        style={{ gridTemplateColumns: `${cols.left} ${cols.center} ${cols.right}` }}
+        style={{
+          gridTemplateColumns: `${cols.left} ${cols.center} ${cols.right}`,
+          perspective: '1200px',
+          transformStyle: 'preserve-3d',
+        }}
       >
-        <div className="flex flex-col gap-2.5 min-h-0 overflow-y-auto">
+        <div
+          className="flex flex-col gap-2.5 min-h-0 overflow-y-auto"
+          style={{ transform: 'translateZ(10px)' }}
+        >
           <MediaLink />
           <GlobeMonitor />
           <SuperFeatures onOpenModal={openModal} />
         </div>
-        <div className="flex flex-col gap-2.5 min-h-0 overflow-hidden">
+        <div
+          className="flex flex-col gap-2.5 min-h-0 overflow-hidden"
+          style={{ transform: 'translateZ(20px)' }}
+        >
           <VoiceCore />
           <AgentTown />
         </div>
-        <div className="flex flex-col gap-2.5 min-h-0 overflow-hidden">
+        <div
+          className="flex flex-col gap-2.5 min-h-0 overflow-hidden"
+          style={{ transform: 'translateZ(5px)' }}
+        >
           <ChatPanel />
         </div>
       </main>
