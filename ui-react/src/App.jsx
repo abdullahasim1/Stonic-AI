@@ -22,20 +22,21 @@ import SoulModal from './components/modals/SoulModal'
 import SettingsModal from './components/modals/SettingsModal'
 import WhiteboardModal from './components/modals/WhiteboardModal'
 import { useSystemStore } from './store/systemStore'
-import { MessageSquare, Radio, Bot, Globe } from 'lucide-react'
+import { MessageSquare, Radio, Bot, Globe, Layers } from 'lucide-react'
 
 const LAYOUTS = {
-  panorama: { left: '28%', center: '44%', right: '28%' },
-  companion: { left: '18%', center: '50%', right: '32%' },
-  agents: { left: '15%', center: '58%', right: '27%' },
-  tactical: { left: '46%', center: '27%', right: '27%' },
+  panorama: { left: '26%', center: '48%', right: '26%' },
+  companion: { left: '16%', center: '52%', right: '32%' },
+  agents: { left: '14%', center: '60%', right: '26%' },
+  tactical: { left: '44%', center: '28%', right: '28%' },
 }
 
 const MOBILE_TABS = [
   { id: 'chat', label: 'Chat', icon: MessageSquare },
-  { id: 'media', label: 'Media', icon: Radio },
+  { id: 'voice', label: 'Voice', icon: Radio },
   { id: 'agents', label: 'Agents', icon: Bot },
-  { id: 'globe', label: 'Globe', icon: Globe },
+  { id: 'globe', label: 'Intel', icon: Globe },
+  { id: 'more', label: 'More', icon: Layers },
 ]
 
 function useIsMobile() {
@@ -191,44 +192,48 @@ export default function App() {
   // ── MOBILE LAYOUT ──
   if (isMobile) {
     return (
-      <div className="h-screen flex flex-col bg-bg overflow-hidden safe-area-inset">
+      <div className="h-screen flex flex-col holo-bg overflow-hidden safe-area-inset relative">
         <Header layout={layout} onLayoutChange={setLayout} onToggleSidebar={() => setSidebarOpen(!sidebarOpen)} />
         <StatusBar />
 
-        <main className="flex-1 overflow-y-auto p-2 min-h-0">
+        <main className="flex-1 overflow-y-auto p-2.5 min-h-0">
           {mobileTab === 'chat' && <ChatPanel />}
-          {mobileTab === 'media' && (
-            <div className="space-y-3">
-              <MediaLink />
+          {mobileTab === 'voice' && (
+            <div className="space-y-2.5">
               <VoiceCore />
-              <SuperFeatures onOpenModal={openModal} />
+              <MediaLink />
             </div>
           )}
           {mobileTab === 'agents' && (
-            <div className="space-y-3">
+            <div className="space-y-2.5">
               <AgentTown />
               <PhoneControl />
               <CameraVision />
             </div>
           )}
           {mobileTab === 'globe' && (
-            <div className="space-y-3">
+            <div className="space-y-2.5">
               <GlobeMonitor />
+            </div>
+          )}
+          {mobileTab === 'more' && (
+            <div className="space-y-2.5">
+              <SuperFeatures onOpenModal={openModal} />
             </div>
           )}
         </main>
 
         {/* Bottom Tab Bar */}
-        <nav className="flex items-center border-t border-border bg-bg-card shrink-0">
+        <nav className="flex items-center border-t border-border glass shrink-0 relative z-10">
           {MOBILE_TABS.map(({ id, label, icon: Icon }) => (
             <button
               key={id}
               onClick={() => setMobileTab(id)}
-              className={`flex-1 flex flex-col items-center gap-0.5 py-2.5 text-[10px] font-medium transition-colors ${
+              className={`flex-1 flex flex-col items-center gap-0.5 py-2 text-[10px] font-semibold transition-all duration-300 ${
                 mobileTab === id ? 'text-brand' : 'text-text-muted'
               }`}
             >
-              <Icon size={18} />
+              <Icon size={17} className={`transition-all duration-300 ${mobileTab === id ? 'scale-110' : ''}`} />
               {label}
             </button>
           ))}
@@ -254,20 +259,30 @@ export default function App() {
 
   // ── DESKTOP LAYOUT ──
   return (
-    <div className="h-screen flex flex-col bg-bg overflow-hidden">
+    <div className="h-screen flex flex-col holo-bg overflow-hidden relative">
+      {/* Ambient glow */}
+      <div className="absolute inset-0 pointer-events-none z-0">
+        <div className="absolute top-0 left-1/4 w-96 h-96 bg-brand/5 rounded-full blur-3xl" />
+        <div className="absolute bottom-0 right-1/4 w-96 h-96 bg-accent-purple/5 rounded-full blur-3xl" />
+      </div>
+
       <Header layout={layout} onLayoutChange={setLayout} onToggleSidebar={() => setSidebarOpen(!sidebarOpen)} />
       <StatusBar />
-      <main className="flex-1 grid gap-3 p-3 min-h-0" style={{ gridTemplateColumns: `${cols.left} ${cols.center} ${cols.right}` }}>
-        <div className="flex flex-col gap-3 min-h-0 overflow-y-auto">
+
+      <main
+        className="flex-1 grid gap-2.5 p-2.5 min-h-0 relative z-10"
+        style={{ gridTemplateColumns: `${cols.left} ${cols.center} ${cols.right}` }}
+      >
+        <div className="flex flex-col gap-2.5 min-h-0 overflow-y-auto">
           <MediaLink />
           <GlobeMonitor />
           <SuperFeatures onOpenModal={openModal} />
         </div>
-        <div className="flex flex-col gap-3 min-h-0 overflow-hidden">
+        <div className="flex flex-col gap-2.5 min-h-0 overflow-hidden">
           <VoiceCore />
           <AgentTown />
         </div>
-        <div className="flex flex-col gap-3 min-h-0 overflow-hidden">
+        <div className="flex flex-col gap-2.5 min-h-0 overflow-hidden">
           <ChatPanel />
         </div>
       </main>

@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
-import { Search, Terminal, Info, Folder, Play, Smartphone, MessageCircle, Camera, Monitor, Globe, Database, Brain, Wifi, Settings } from 'lucide-react'
+import { Search, Terminal, Info, Folder, Play, Smartphone, MessageCircle, Camera, Monitor, Globe, Database, Brain, Wifi, Settings, Zap } from 'lucide-react'
 
 const commands = [
   { id: 'open_app', label: 'Open App', icon: Play, shortcut: '⌘O' },
@@ -50,11 +50,15 @@ export default function CommandPalette({ open, onClose }) {
   if (!open) return null
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center pt-[15vh]">
-      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative w-full max-w-lg mx-4 bg-bg-card border border-border rounded-2xl shadow-2xl overflow-hidden">
-        <div className="flex items-center gap-3 px-4 py-3 border-b border-border">
-          <Search size={18} className="text-text-muted" />
+    <div className="fixed inset-0 z-50 flex items-start justify-center pt-[15vh] animate-fade-in">
+      <div className="absolute inset-0 bg-black/70 backdrop-blur-md" onClick={onClose} />
+      <div className="relative w-full max-w-lg mx-4 glass-strong rounded-2xl shadow-2xl shadow-brand/5 overflow-hidden border border-border animate-slide-up">
+        {/* Scan line */}
+        <div className="absolute inset-0 scanlines pointer-events-none" />
+
+        {/* Search Bar */}
+        <div className="flex items-center gap-3 px-4 py-3 border-b border-border relative z-10">
+          <Zap size={16} className="text-brand" />
           <input
             ref={inputRef}
             type="text"
@@ -64,14 +68,18 @@ export default function CommandPalette({ open, onClose }) {
             placeholder="Type a command..."
             className="flex-1 bg-transparent text-text placeholder-text-muted outline-none text-sm"
           />
-          <kbd className="text-xs text-text-muted bg-bg-elevated px-1.5 py-0.5 rounded">ESC</kbd>
+          <kbd className="text-[10px] font-mono text-text-muted glass px-1.5 py-0.5 rounded-md">ESC</kbd>
         </div>
-        <div className="max-h-80 overflow-y-auto py-2">
+
+        {/* Commands */}
+        <div className="max-h-80 overflow-y-auto py-1.5 relative z-10">
           {filtered.map((cmd, i) => (
             <button
               key={cmd.id}
-              className={`w-full flex items-center gap-3 px-4 py-2.5 text-sm transition-colors ${
-                i === selectedIndex ? 'bg-brand/20 text-brand' : 'text-text hover:bg-bg-elevated'
+              className={`w-full flex items-center gap-3 px-4 py-2.5 text-sm transition-all duration-200 ${
+                i === selectedIndex
+                  ? 'bg-brand/10 text-brand border-l-2 border-brand'
+                  : 'text-text hover:bg-white/5 border-l-2 border-transparent'
               }`}
               onClick={() => {
                 window._ws?.send(JSON.stringify({ type: 'command', action: cmd.id }))
@@ -79,13 +87,13 @@ export default function CommandPalette({ open, onClose }) {
               }}
               onMouseEnter={() => setSelectedIndex(i)}
             >
-              <cmd.icon size={16} />
+              <cmd.icon size={15} className={i === selectedIndex ? 'text-brand' : 'text-text-muted'} />
               <span className="flex-1 text-left">{cmd.label}</span>
-              <kbd className="text-xs text-text-muted bg-bg-elevated px-1.5 py-0.5 rounded">{cmd.shortcut}</kbd>
+              <kbd className="text-[10px] font-mono text-text-muted glass px-1.5 py-0.5 rounded-md">{cmd.shortcut}</kbd>
             </button>
           ))}
           {filtered.length === 0 && (
-            <p className="text-center text-text-muted text-sm py-6">No commands found</p>
+            <p className="text-center text-text-muted text-sm py-8">No commands found</p>
           )}
         </div>
       </div>

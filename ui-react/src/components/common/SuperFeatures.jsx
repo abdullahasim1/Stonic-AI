@@ -43,65 +43,95 @@ export default function SuperFeatures() {
   };
 
   return (
-    <div className="grid grid-cols-2 gap-3">
-      <div className="col-span-2 sm:col-span-1 bg-bg-card border border-border rounded-xl p-4">
-        <h3 className="text-sm font-medium text-text mb-3">Tasks</h3>
-        <div className="flex gap-2 mb-3">
-          <input value={newTask} onChange={e => setNewTask(e.target.value)} onKeyDown={e => e.key === 'Enter' && addTask()}
-            placeholder="Add task..." className="flex-1 px-2 py-1.5 bg-bg-elevated border border-border rounded-lg text-sm text-text placeholder-text-muted outline-none focus:border-brand" />
-          <button onClick={addTask} className="px-2 py-1.5 bg-brand rounded-lg text-white hover:bg-brand/80 transition-colors"><Plus size={14} /></button>
+    <div className="grid grid-cols-2 gap-2.5">
+      {/* Tasks */}
+      <div className="col-span-2 sm:col-span-1 glass rounded-2xl p-4 animate-fade-in relative overflow-hidden">
+        <div className="absolute inset-0 scanlines pointer-events-none" />
+        <h3 className="text-xs font-semibold tracking-wide text-text mb-3 relative z-10">TASKS</h3>
+        <div className="flex gap-2 mb-3 relative z-10">
+          <input
+            value={newTask}
+            onChange={e => setNewTask(e.target.value)}
+            onKeyDown={e => e.key === 'Enter' && addTask()}
+            placeholder="Add task..."
+            className="flex-1 px-2.5 py-1.5 glass rounded-lg text-sm text-text placeholder-text-muted outline-none focus:border-brand/40 border border-border/50 transition-all"
+          />
+          <button onClick={addTask} className="px-2.5 py-1.5 glass rounded-lg hover:bg-brand/20 border border-brand/30 transition-all">
+            <Plus size={14} className="text-brand" />
+          </button>
         </div>
-        <div className="space-y-1 max-h-40 overflow-y-auto">
+        <div className="space-y-1 max-h-40 overflow-y-auto relative z-10">
           {tasks.length === 0 && <p className="text-xs text-text-muted text-center py-4">No tasks</p>}
           {tasks.map(t => (
             <div key={t.id} className="flex items-center gap-2 group">
               <button onClick={() => toggleTask(t.id)} className="text-text-muted hover:text-brand transition-colors">
-                {t.done ? <CheckSquare size={14} className="text-green-400" /> : <Square size={14} />}
+                {t.done ? <CheckSquare size={14} className="text-accent-green" /> : <Square size={14} />}
               </button>
               <span className={`text-sm flex-1 ${t.done ? 'line-through text-text-muted' : 'text-text'}`}>{t.text}</span>
-              <button onClick={() => deleteTask(t.id)} className="opacity-0 group-hover:opacity-100 text-red-400 hover:text-red-300 transition-all"><Trash2 size={12} /></button>
+              <button onClick={() => deleteTask(t.id)} className="opacity-0 group-hover:opacity-100 text-accent-red hover:text-accent-red/80 transition-all"><Trash2 size={12} /></button>
             </div>
           ))}
         </div>
       </div>
 
-      <div className="bg-bg-card border border-border rounded-xl p-4">
-        <h3 className="text-sm font-medium text-text mb-3 flex items-center gap-2"><Battery size={14} className="text-green-400" /> Battery</h3>
-        <div className="text-center py-2">
-          <p className="text-3xl font-bold text-text">{battery.level}%</p>
-          <p className="text-xs text-text-muted mt-1">{battery.charging ? 'Charging' : 'On Battery'}</p>
-          <div className="w-full h-2 bg-bg-elevated rounded-full mt-2 overflow-hidden">
-            <div className="h-full bg-green-400 rounded-full" style={{ width: `${battery.level}%` }} />
+      {/* Battery */}
+      <div className="glass rounded-2xl p-4 animate-fade-in relative overflow-hidden" style={{ animationDelay: '60ms' }}>
+        <div className="absolute inset-0 scanlines pointer-events-none" />
+        <h3 className="text-xs font-semibold tracking-wide text-text mb-3 flex items-center gap-2 relative z-10">
+          <Battery size={13} className="text-accent-green" /> BATTERY
+        </h3>
+        <div className="text-center py-2 relative z-10">
+          <p className="text-3xl font-bold font-mono text-accent-green">{battery.level}%</p>
+          <p className="text-[11px] text-text-muted mt-1">{battery.charging ? 'Charging' : 'On Battery'}</p>
+          <div className="w-full h-1.5 glass rounded-full mt-2 overflow-hidden">
+            <div className="h-full bg-gradient-to-r from-accent-green to-accent-cyan rounded-full transition-all duration-500" style={{ width: `${battery.level}%` }} />
           </div>
         </div>
       </div>
 
-      <div className="bg-bg-card border border-border rounded-xl p-4">
-        <h3 className="text-sm font-medium text-text mb-3 flex items-center gap-2"><Key size={14} className="text-yellow-400" /> Password Generator</h3>
-        <div className="flex gap-2 mb-2">
+      {/* Password Generator */}
+      <div className="glass rounded-2xl p-4 animate-fade-in relative overflow-hidden" style={{ animationDelay: '120ms' }}>
+        <div className="absolute inset-0 scanlines pointer-events-none" />
+        <h3 className="text-xs font-semibold tracking-wide text-text mb-3 flex items-center gap-2 relative z-10">
+          <Key size={13} className="text-accent-amber" /> PASSWORD
+        </h3>
+        <div className="flex gap-2 mb-2 relative z-10">
           <input type="range" min="8" max="64" value={passwordLen} onChange={e => setPasswordLen(+e.target.value)} className="flex-1 accent-brand" />
-          <span className="text-xs text-text-muted w-6">{passwordLen}</span>
+          <span className="text-[11px] font-mono text-text-muted w-6">{passwordLen}</span>
         </div>
-        <button onClick={genPassword} className="w-full py-1.5 bg-brand hover:bg-brand/80 rounded-lg text-sm text-white mb-2 transition-colors">Generate</button>
+        <button onClick={genPassword} className="w-full py-1.5 glass rounded-lg text-[11px] font-semibold hover:bg-brand/20 border border-brand/30 text-brand mb-2 transition-all relative z-10">Generate</button>
         {password && (
-          <div className="bg-bg-elevated rounded-lg p-2 text-xs text-text font-mono break-all">{password}</div>
+          <div className="glass rounded-lg p-2 text-[11px] text-text font-mono break-all relative z-10">{password}</div>
         )}
       </div>
 
-      <div className="bg-bg-card border border-border rounded-xl p-4">
-        <h3 className="text-sm font-medium text-text mb-3 flex items-center gap-2"><Search size={14} className="text-red-400" /> YouTube</h3>
-        <div className="flex gap-2">
-          <input value={ytQuery} onChange={e => setYtQuery(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && ytQuery) window.open(`https://youtube.com/results?search_query=${encodeURIComponent(ytQuery)}`, '_blank'); }}
-            placeholder="Search YouTube..." className="flex-1 px-2 py-1.5 bg-bg-elevated border border-border rounded-lg text-sm text-text placeholder-text-muted outline-none focus:border-brand" />
+      {/* YouTube */}
+      <div className="glass rounded-2xl p-4 animate-fade-in relative overflow-hidden" style={{ animationDelay: '180ms' }}>
+        <div className="absolute inset-0 scanlines pointer-events-none" />
+        <h3 className="text-xs font-semibold tracking-wide text-text mb-3 flex items-center gap-2 relative z-10">
+          <Search size={13} className="text-accent-red" /> YOUTUBE
+        </h3>
+        <div className="relative z-10">
+          <input
+            value={ytQuery}
+            onChange={e => setYtQuery(e.target.value)}
+            onKeyDown={e => { if (e.key === 'Enter' && ytQuery) window.open(`https://youtube.com/results?search_query=${encodeURIComponent(ytQuery)}`, '_blank'); }}
+            placeholder="Search..."
+            className="w-full px-2.5 py-1.5 glass rounded-lg text-sm text-text placeholder-text-muted outline-none focus:border-brand/40 border border-border/50 transition-all"
+          />
         </div>
       </div>
 
-      <div className="col-span-2 sm:col-span-1 bg-bg-card border border-border rounded-xl p-4">
-        <h3 className="text-sm font-medium text-text mb-3 flex items-center gap-2"><FileText size={14} className="text-brand" /> Daily Summary</h3>
-        <div className="text-sm text-text-muted space-y-1">
-          <p>Tasks completed: {tasks.filter(t => t.done).length}/{tasks.length}</p>
-          <p>Session started: {new Date().toLocaleDateString()}</p>
-          <p className="flex items-center gap-1"><MapPin size={12} /> {location}</p>
+      {/* Daily Summary */}
+      <div className="col-span-2 sm:col-span-1 glass rounded-2xl p-4 animate-fade-in relative overflow-hidden" style={{ animationDelay: '240ms' }}>
+        <div className="absolute inset-0 scanlines pointer-events-none" />
+        <h3 className="text-xs font-semibold tracking-wide text-text mb-3 flex items-center gap-2 relative z-10">
+          <FileText size={13} className="text-brand" /> SUMMARY
+        </h3>
+        <div className="text-sm text-text-muted space-y-1.5 relative z-10">
+          <p>Tasks completed: <span className="font-mono text-accent-green">{tasks.filter(t => t.done).length}/{tasks.length}</span></p>
+          <p>Session: <span className="font-mono">{new Date().toLocaleDateString()}</span></p>
+          <p className="flex items-center gap-1"><MapPin size={11} /> <span className="font-mono text-[11px]">{location}</span></p>
         </div>
       </div>
     </div>

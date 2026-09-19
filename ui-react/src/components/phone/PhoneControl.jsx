@@ -33,28 +33,28 @@ export default function PhoneControl() {
   };
 
   return (
-    <div className="flex flex-col items-center gap-4">
+    <div className="flex flex-col items-center gap-4 animate-fade-in">
       <div className="flex items-center gap-2 text-sm">
-        {connected ? <Wifi size={14} className="text-green-400" /> : <WifiOff size={14} className="text-red-400" />}
-        <span className={connected ? 'text-green-400' : 'text-red-400'}>
+        {connected ? <Wifi size={14} className="text-accent-green" /> : <WifiOff size={14} className="text-accent-red" />}
+        <span className={connected ? 'text-accent-green font-semibold' : 'text-accent-red font-semibold'}>
           {connected ? 'Connected' : 'Disconnected'}
         </span>
       </div>
 
-      <div className="relative w-64 h-[480px] bg-black rounded-3xl border-2 border-border overflow-hidden">
+      <div className="relative w-64 h-[480px] glass rounded-3xl border border-border overflow-hidden">
         <div className="absolute top-0 inset-x-0 h-6 bg-black rounded-b-xl mx-8" />
-        <div className="w-full h-full bg-bg-elevated flex items-center justify-center">
+        <div className="w-full h-full bg-bg-elevated/50 flex items-center justify-center">
           {mirrorData?.screenshot ? (
             <img src={mirrorData.screenshot} alt="mirror" className="w-full h-full object-cover" />
           ) : (
-            <Smartphone size={48} className="text-text-muted" />
+            <Smartphone size={40} className="text-text-muted" />
           )}
         </div>
 
-        <div className="absolute bottom-0 inset-x-0 bg-bg-card/90 backdrop-blur border-t border-border p-2">
+        <div className="absolute bottom-0 inset-x-0 glass border-t border-border p-2">
           <div className="grid grid-cols-4 gap-2">
             {apps.map(app => (
-              <button key={app.id} onClick={() => action(`open_${app.id}`)} className="flex flex-col items-center gap-1 p-2 rounded-lg hover:bg-bg-elevated transition-colors">
+              <button key={app.id} onClick={() => action(`open_${app.id}`)} className="flex flex-col items-center gap-1 p-2 rounded-xl hover:bg-white/5 transition-all">
                 <span className="text-xl">{app.icon}</span>
                 <span className="text-[10px] text-text-muted">{app.name}</span>
               </button>
@@ -64,29 +64,29 @@ export default function PhoneControl() {
       </div>
 
       <div className="flex gap-2">
-        <button onClick={() => action('back')} className="p-2 rounded-lg bg-bg-elevated hover:bg-border text-text-muted transition-colors">
-          <ArrowLeft size={18} />
+        <button onClick={() => action('back')} className="p-2.5 glass rounded-xl hover:bg-white/5 border border-border transition-all">
+          <ArrowLeft size={16} className="text-text-muted" />
         </button>
-        <button onClick={() => action('home')} className="p-2 rounded-lg bg-bg-elevated hover:bg-border text-text-muted transition-colors">
-          <Home size={18} />
+        <button onClick={() => action('home')} className="p-2.5 glass rounded-xl hover:bg-white/5 border border-border transition-all">
+          <Home size={16} className="text-text-muted" />
         </button>
-        <button onClick={() => action('tasks')} className="p-2 rounded-lg bg-bg-elevated hover:bg-border text-text-muted transition-colors">
-          <LayoutGrid size={18} />
+        <button onClick={() => action('tasks')} className="p-2.5 glass rounded-xl hover:bg-white/5 border border-border transition-all">
+          <LayoutGrid size={16} className="text-text-muted" />
         </button>
       </div>
 
       <div className="flex gap-2">
-        <button onClick={() => action('unlock')} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-bg-elevated hover:bg-border text-text-muted text-sm transition-colors" disabled={loading}>
-          <Unlock size={14} /> Unlock
+        <button onClick={() => action('unlock')} className="flex items-center gap-1.5 px-3 py-1.5 glass rounded-xl hover:bg-white/5 border border-border text-text-muted text-[11px] font-medium transition-all" disabled={loading}>
+          <Unlock size={13} /> Unlock
         </button>
-        <button onClick={() => action('screenshot')} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-bg-elevated hover:bg-border text-text-muted text-sm transition-colors" disabled={loading}>
-          <Camera size={14} /> Screenshot
+        <button onClick={() => action('screenshot')} className="flex items-center gap-1.5 px-3 py-1.5 glass rounded-xl hover:bg-white/5 border border-border text-text-muted text-[11px] font-medium transition-all" disabled={loading}>
+          <Camera size={13} /> Screen
         </button>
-        <button onClick={() => action('notifications')} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-bg-elevated hover:bg-border text-text-muted text-sm transition-colors" disabled={loading}>
-          <Bell size={14} /> Notifications
+        <button onClick={() => action('notifications')} className="flex items-center gap-1.5 px-3 py-1.5 glass rounded-xl hover:bg-white/5 border border-border text-text-muted text-[11px] font-medium transition-all" disabled={loading}>
+          <Bell size={13} /> Notifs
         </button>
-        <button onClick={() => action('sms')} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-bg-elevated hover:bg-border text-text-muted text-sm transition-colors" disabled={loading}>
-          <MessageSquare size={14} /> SMS
+        <button onClick={() => action('sms')} className="flex items-center gap-1.5 px-3 py-1.5 glass rounded-xl hover:bg-white/5 border border-border text-text-muted text-[11px] font-medium transition-all" disabled={loading}>
+          <MessageSquare size={13} /> SMS
         </button>
       </div>
     </div>

@@ -59,14 +59,18 @@ export default function CameraVision() {
   };
 
   return (
-    <div className="space-y-4">
-      <div className="flex gap-1 bg-bg-elevated rounded-lg p-1">
+    <div className="space-y-3 animate-fade-in">
+      {/* Tabs */}
+      <div className="flex gap-1 glass rounded-xl p-1">
         {['camera', 'screen'].map(t => (
-          <button key={t} onClick={() => setTab(t)}
-            className={`flex-1 flex items-center justify-center gap-2 py-2 rounded-md text-sm font-medium transition-colors ${
-              tab === t ? 'bg-brand text-white' : 'text-text-muted hover:text-text'
-            }`}>
-            {t === 'camera' ? <Camera size={16} /> : <Monitor size={16} />}
+          <button
+            key={t}
+            onClick={() => setTab(t)}
+            className={`flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg text-[11px] font-semibold transition-all duration-300 ${
+              tab === t ? 'bg-brand/20 text-brand border border-brand/30' : 'text-text-muted hover:text-text hover:bg-white/5'
+            }`}
+          >
+            {t === 'camera' ? <Camera size={13} /> : <Monitor size={13} />}
             {t === 'camera' ? 'Camera' : 'Screen'}
           </button>
         ))}
@@ -74,48 +78,52 @@ export default function CameraVision() {
 
       {tab === 'camera' ? (
         <div className="space-y-3">
-          <div className="relative aspect-video bg-black rounded-xl overflow-hidden">
+          <div className="relative aspect-video glass rounded-xl overflow-hidden">
             <video ref={videoRef} autoPlay playsInline muted className="w-full h-full object-cover" />
             {!cameraActive && (
               <div className="absolute inset-0 flex items-center justify-center">
-                <button onClick={startCamera} className="px-4 py-2 bg-brand rounded-lg text-sm font-medium hover:bg-brand/80 transition-colors">
+                <button onClick={startCamera} className="px-4 py-2 glass rounded-xl text-sm font-medium hover:bg-brand/20 border border-brand/30 transition-all">
                   Start Camera
                 </button>
               </div>
             )}
             {cameraActive && faceCount > 0 && (
-              <div className="absolute top-2 right-2 flex items-center gap-1.5 bg-black/60 px-2 py-1 rounded-full text-xs text-green-400">
-                <Scan size={12} /> {faceCount} face{faceCount !== 1 ? 's' : ''}
+              <div className="absolute top-2 right-2 flex items-center gap-1.5 glass rounded-full px-2 py-1 text-[11px] text-accent-green border border-accent-green/30">
+                <Scan size={11} /> {faceCount} face{faceCount !== 1 ? 's' : ''}
               </div>
             )}
           </div>
           <div className="flex gap-2">
             <button onClick={cameraActive ? stopCamera : startCamera}
-              className={`flex-1 py-2 rounded-lg text-sm font-medium transition-colors ${cameraActive ? 'bg-red-600 hover:bg-red-700 text-white' : 'bg-brand hover:bg-brand/80 text-white'}`}>
+              className={`flex-1 py-2 rounded-xl text-[11px] font-semibold transition-all ${
+                cameraActive
+                  ? 'bg-accent-red/20 border border-accent-red/30 text-accent-red'
+                  : 'glass hover:bg-brand/20 border border-brand/30 text-brand'
+              }`}>
               {cameraActive ? 'Stop Camera' : 'Start Camera'}
             </button>
             <button onClick={capturePhoto} disabled={!cameraActive}
-              className="flex-1 py-2 bg-bg-elevated hover:bg-border rounded-lg text-sm font-medium text-text transition-colors disabled:opacity-40">
-              <Aperture size={16} className="inline mr-1" /> Capture
+              className="flex-1 py-2 glass rounded-xl text-[11px] font-semibold hover:bg-white/5 border border-border text-text transition-all disabled:opacity-30">
+              <Aperture size={13} className="inline mr-1" /> Capture
             </button>
           </div>
         </div>
       ) : (
         <div className="space-y-3">
-          <div className="aspect-video bg-black rounded-xl overflow-hidden flex items-center justify-center">
+          <div className="aspect-video glass rounded-xl overflow-hidden flex items-center justify-center">
             {screenCapture ? (
               <img src={screenCapture} alt="screen" className="w-full h-full object-contain" />
             ) : (
-              <Monitor size={48} className="text-text-muted" />
+              <Monitor size={36} className="text-text-muted" />
             )}
           </div>
           <div className="flex gap-2">
             <button onClick={captureScreen} disabled={loading}
-              className="flex-1 py-2 bg-brand hover:bg-brand/80 rounded-lg text-sm font-medium text-white disabled:opacity-40">
+              className="flex-1 py-2 glass rounded-xl text-[11px] font-semibold hover:bg-brand/20 border border-brand/30 text-brand disabled:opacity-30">
               {loading ? 'Capturing...' : 'Capture Screen'}
             </button>
             <button onClick={analyzeScreen} disabled={!screenCapture || loading}
-              className="flex-1 py-2 bg-bg-elevated hover:bg-border rounded-lg text-sm font-medium text-text transition-colors disabled:opacity-40">
+              className="flex-1 py-2 glass rounded-xl text-[11px] font-semibold hover:bg-white/5 border border-border text-text transition-all disabled:opacity-30">
               Analyze
             </button>
           </div>
@@ -124,8 +132,8 @@ export default function CameraVision() {
 
       {lastCapture && (
         <div className="border-t border-border pt-3">
-          <p className="text-xs text-text-muted mb-2 flex items-center gap-1"><Image size={12} /> Last Capture</p>
-          <img src={lastCapture} alt="last capture" className="w-full h-32 object-cover rounded-lg" />
+          <p className="text-[11px] font-semibold tracking-wide text-text-muted mb-2 flex items-center gap-1"><Image size={11} /> LAST CAPTURE</p>
+          <img src={lastCapture} alt="last capture" className="w-full h-32 object-cover rounded-xl" />
         </div>
       )}
     </div>

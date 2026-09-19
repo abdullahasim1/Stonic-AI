@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react';
 import { Radio, Smartphone, Monitor, Share2, Play, Pause, SkipForward, Volume2, VolumeX } from 'lucide-react';
 
 const tabs = ['radar', 'phone', 'screen', 'share'];
+const iconMap = { radar: Radio, phone: Smartphone, screen: Monitor, share: Share2 };
 
 export default function MediaLink() {
   const [tab, setTab] = useState('radar');
@@ -26,7 +27,7 @@ export default function MediaLink() {
     const cx = w / 2, cy = h / 2, r = Math.min(w, h) / 2 - 10;
 
     ctx.clearRect(0, 0, w, h);
-    ctx.strokeStyle = '#27272a';
+    ctx.strokeStyle = 'rgba(6, 182, 212, 0.08)';
     ctx.lineWidth = 1;
     for (let i = 1; i <= 4; i++) {
       ctx.beginPath();
@@ -42,9 +43,9 @@ export default function MediaLink() {
       ctx.stroke();
     }
     const grad = ctx.createConicGradient((radarAngle * Math.PI) / 180, cx, cy);
-    grad.addColorStop(0, 'rgba(99,102,241,0.4)');
-    grad.addColorStop(0.25, 'rgba(99,102,241,0)');
-    grad.addColorStop(1, 'rgba(99,102,241,0)');
+    grad.addColorStop(0, 'rgba(6, 182, 212, 0.35)');
+    grad.addColorStop(0.25, 'rgba(6, 182, 212, 0)');
+    grad.addColorStop(1, 'rgba(6, 182, 212, 0)');
     ctx.fillStyle = grad;
     ctx.beginPath();
     ctx.arc(cx, cy, r, 0, Math.PI * 2);
@@ -54,10 +55,13 @@ export default function MediaLink() {
       { x: 0.2, y: 0.7 }, { x: 0.8, y: 0.5 },
     ];
     blips.forEach(b => {
-      ctx.fillStyle = '#6366f1';
+      ctx.fillStyle = '#22d3ee';
+      ctx.shadowColor = '#22d3ee';
+      ctx.shadowBlur = 8;
       ctx.beginPath();
       ctx.arc(cx + (b.x - 0.5) * r * 2, cy + (b.y - 0.5) * r * 2, 3, 0, Math.PI * 2);
       ctx.fill();
+      ctx.shadowBlur = 0;
     });
   }, [tab, radarAngle]);
 
@@ -72,53 +76,68 @@ export default function MediaLink() {
     if (action === 'volume_down') setVolume(v => Math.max(0, v - 10));
   };
 
-  const iconMap = { radar: Radio, phone: Smartphone, screen: Monitor, share: Share2 };
-
   return (
-    <div className="space-y-4">
-      <div className="flex gap-1 bg-bg-elevated rounded-lg p-1">
+    <div className="space-y-3 animate-fade-in">
+      {/* Tabs */}
+      <div className="flex gap-1 glass rounded-xl p-1">
         {tabs.map(t => {
           const Icon = iconMap[t];
           return (
-            <button key={t} onClick={() => setTab(t)}
-              className={`flex-1 flex items-center justify-center gap-1.5 py-2 rounded-md text-sm font-medium capitalize transition-colors ${
-                tab === t ? 'bg-brand text-white' : 'text-text-muted hover:text-text'
-              }`}>
-              <Icon size={14} /> {t}
+            <button
+              key={t}
+              onClick={() => setTab(t)}
+              className={`flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg text-[11px] font-semibold capitalize transition-all duration-300 ${
+                tab === t ? 'bg-brand/20 text-brand border border-brand/30' : 'text-text-muted hover:text-text hover:bg-white/5'
+              }`}
+            >
+              <Icon size={13} /> {t}
             </button>
           );
         })}
       </div>
 
-      <div className="aspect-video bg-black rounded-xl overflow-hidden flex items-center justify-center relative">
-        {tab === 'radar' && <canvas ref={canvasRef} className="w-full h-full" />}
-        {tab === 'phone' && <Smartphone size={48} className="text-text-muted" />}
-        {tab === 'screen' && <Monitor size={48} className="text-text-muted" />}
+      {/* Display */}
+      <div className="aspect-video glass rounded-xl overflow-hidden flex items-center justify-center relative">
+        <div className="absolute inset-0 scanlines pointer-events-none" />
+        {tab === 'radar' && <canvas ref={canvasRef} className="w-full h-full relative z-10" />}
+        {tab === 'phone' && <Smartphone size={40} className="text-text-muted relative z-10" />}
+        {tab === 'screen' && <Monitor size={40} className="text-text-muted relative z-10" />}
         {tab === 'share' && (
-          <button onClick={() => controlMedia('share_screen')}
-            className="px-4 py-2 bg-brand rounded-lg text-sm font-medium hover:bg-brand/80 transition-colors">
+          <button
+            onClick={() => controlMedia('share_screen')}
+            className="px-4 py-2 glass rounded-xl text-sm font-medium hover:bg-brand/20 border border-brand/30 transition-all relative z-10"
+          >
             Start Screen Share
           </button>
         )}
       </div>
 
-      <div className="flex items-center justify-center gap-3 py-2">
-        <button onClick={() => controlMedia('play_pause')}
-          className="p-3 bg-brand rounded-full hover:bg-brand/80 text-white transition-colors">
-          {playing ? <Pause size={18} /> : <Play size={18} />}
+      {/* Transport Controls */}
+      <div className="flex items-center justify-center gap-3 py-1">
+        <button
+          onClick={() => controlMedia('play_pause')}
+          className="p-3 glass rounded-full hover:bg-brand/20 border border-brand/30 transition-all"
+        >
+          {playing ? <Pause size={16} className="text-brand" /> : <Play size={16} className="text-brand" />}
         </button>
-        <button onClick={() => controlMedia('next')}
-          className="p-2 bg-bg-elevated rounded-full hover:bg-border text-text-muted transition-colors">
-          <SkipForward size={16} />
+        <button
+          onClick={() => controlMedia('next')}
+          className="p-2.5 glass rounded-full hover:bg-white/5 border border-border transition-all"
+        >
+          <SkipForward size={14} className="text-text-muted" />
         </button>
-        <button onClick={() => controlMedia('volume_down')}
-          className="p-2 bg-bg-elevated rounded-full hover:bg-border text-text-muted transition-colors">
-          <VolumeX size={16} />
+        <button
+          onClick={() => controlMedia('volume_down')}
+          className="p-2.5 glass rounded-full hover:bg-white/5 border border-border transition-all"
+        >
+          <VolumeX size={14} className="text-text-muted" />
         </button>
-        <span className="text-xs text-text-muted w-8 text-center">{volume}%</span>
-        <button onClick={() => controlMedia('volume_up')}
-          className="p-2 bg-bg-elevated rounded-full hover:bg-border text-text-muted transition-colors">
-          <Volume2 size={16} />
+        <span className="text-[11px] font-mono text-text-muted w-8 text-center">{volume}%</span>
+        <button
+          onClick={() => controlMedia('volume_up')}
+          className="p-2.5 glass rounded-full hover:bg-white/5 border border-border transition-all"
+        >
+          <Volume2 size={14} className="text-text-muted" />
         </button>
       </div>
     </div>

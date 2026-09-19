@@ -1,4 +1,4 @@
-import { LayoutGrid, Heart, Users, Globe, Terminal, Brain, Pen, Moon, PanelLeft } from 'lucide-react'
+import { LayoutGrid, Heart, Users, Globe, Terminal, Brain, Pen, PanelLeft, Zap } from 'lucide-react'
 
 const MODES = [
   { id: 'panorama', label: 'Panorama', icon: LayoutGrid },
@@ -9,43 +9,49 @@ const MODES = [
 
 export default function Header({ layout, onLayoutChange, onToggleSidebar }) {
   return (
-    <header className="h-12 flex items-center justify-between px-4 border-b border-border bg-bg-card/50 backdrop-blur-sm shrink-0">
+    <header className="h-12 flex items-center justify-between px-3 sm:px-4 border-b border-border glass-strong shrink-0 relative z-10">
       {/* Left: Brand */}
-      <div className="flex items-center gap-3">
-        <button onClick={onToggleSidebar} className="p-1.5 rounded-md hover:bg-bg-elevated transition-colors text-text-muted">
+      <div className="flex items-center gap-2 sm:gap-3">
+        <button
+          onClick={onToggleSidebar}
+          className="p-1.5 rounded-lg hover:bg-brand/10 transition-all text-text-muted hover:text-brand"
+        >
           <PanelLeft size={18} />
         </button>
         <div className="flex items-center gap-2">
-          <div className="w-7 h-7 rounded-lg bg-brand flex items-center justify-center">
-            <span className="text-white font-bold text-xs">S</span>
+          <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-brand to-accent-purple flex items-center justify-center animate-pulse-glow">
+            <Zap size={14} className="text-white" />
           </div>
-          <span className="font-semibold text-sm tracking-wide hidden sm:block">STONIC AI</span>
+          <span className="font-bold text-sm tracking-widest glow-text hidden sm:block">STONIC</span>
         </div>
       </div>
 
       {/* Center: Layout Switcher */}
-      <div className="flex items-center gap-1 bg-bg-elevated/50 rounded-lg p-1">
+      <div className="flex items-center gap-0.5 glass rounded-xl p-1">
         {MODES.map(({ id, label, icon: Icon }) => (
           <button
             key={id}
             onClick={() => onLayoutChange(id)}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-all ${
+            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all duration-300 ${
               layout === id
-                ? 'bg-brand text-white shadow-sm'
-                : 'text-text-muted hover:text-text hover:bg-bg-card'
+                ? 'bg-brand/20 text-brand-light border border-brand/30 glow-cyan-sm'
+                : 'text-text-muted hover:text-text hover:bg-white/5'
             }`}
           >
-            <Icon size={14} />
+            <Icon size={13} />
             <span className="hidden md:inline">{label}</span>
           </button>
         ))}
       </div>
 
       {/* Right: Quick Actions */}
-      <div className="flex items-center gap-1">
-        {[Terminal, Brain, Pen, Moon].map((Icon, i) => (
-          <button key={i} className="p-1.5 rounded-md hover:bg-bg-elevated transition-colors text-text-muted">
-            <Icon size={16} />
+      <div className="flex items-center gap-0.5">
+        {[Terminal, Brain, Pen].map((Icon, i) => (
+          <button
+            key={i}
+            className="p-1.5 rounded-lg hover:bg-brand/10 transition-all text-text-muted hover:text-brand hover:glow-cyan-sm"
+          >
+            <Icon size={15} />
           </button>
         ))}
       </div>
