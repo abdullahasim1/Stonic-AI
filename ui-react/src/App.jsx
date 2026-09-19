@@ -1,0 +1,301 @@
+import { useState, useEffect } from 'react'
+import Header from './components/layout/Header'
+import Sidebar from './components/layout/Sidebar'
+import StatusBar from './components/layout/StatusBar'
+import ChatPanel from './components/chat/ChatPanel'
+import AgentTown from './components/agents/AgentTown'
+import VoiceCore from './components/voice/VoiceCore'
+import GlobeMonitor from './components/globe/GlobeMonitor'
+import MediaLink from './components/media/MediaLink'
+import PhoneControl from './components/phone/PhoneControl'
+import CameraVision from './components/camera/CameraVision'
+import CommandPalette from './components/common/CommandPalette'
+import SuperFeatures from './components/common/SuperFeatures'
+import Modal from './components/modals/Modal'
+import CommsModal from './components/modals/CommsModal'
+import AnalyticsModal from './components/modals/AnalyticsModal'
+import ReportsModal from './components/modals/ReportsModal'
+import ProcessModal from './components/modals/ProcessModal'
+import MemoryModal from './components/modals/MemoryModal'
+import SkillsModal from './components/modals/SkillsModal'
+import SoulModal from './components/modals/SoulModal'
+import SettingsModal from './components/modals/SettingsModal'
+import WhiteboardModal from './components/modals/WhiteboardModal'
+import { useSystemStore } from './store/systemStore'
+import { MessageSquare, Radio, Bot, Globe } from 'lucide-react'
+
+const LAYOUTS = {
+  panorama: { left: '28%', center: '44%', right: '28%' },
+  companion: { left: '18%', center: '50%', right: '32%' },
+  agents: { left: '15%', center: '58%', right: '27%' },
+  tactical: { left: '46%', center: '27%', right: '27%' },
+}
+
+const MOBILE_TABS = [
+  { id: 'chat', label: 'Chat', icon: MessageSquare },
+  { id: 'media', label: 'Media', icon: Radio },
+  { id: 'agents', label: 'Agents', icon: Bot },
+  { id: 'globe', label: 'Globe', icon: Globe },
+]
+
+function useIsMobile() {
+  const [mobile, setMobile] = useState(() => window.innerWidth < 768)
+  useEffect(() => {
+    const check = () => setMobile(window.innerWidth < 768)
+    window.addEventListener('resize', check)
+    return () => window.removeEventListener('resize', check)
+  }, [])
+  return mobile
+}
+
+export default function App() {
+  const [layout, setLayout] = useState('panorama')
+  const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [paletteOpen, setPaletteOpen] = useState(false)
+  const [activeModal, setActiveModal] = useState(null)
+  const [mobileTab, setMobileTab] = useState('chat')
+  const isMobile = useIsMobile()
+  const cols = LAYOUTS[layout]
+
+  useEffect(() => {
+    const handler = (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+        e.preventDefault()
+        setPaletteOpen((v) => !v)
+      }
+    }
+    window.addEventListener('keydown', handler)
+    return () => window.removeEventListener('keydown', handler)
+  }, [])
+
+  useEffect(() => {
+    let reconnectTimer
+    const connect = () => {
+      const id = crypto.randomUUID().slice(0, 8)
+      const ws = new WebSocket(`ws://${location.host}/ws/${id}`)
+      ws.onmessage = (e) => {
+        try {
+          const data = JSON.parse(e.data)
+          const store = useSystemStore.getState()
+
+          switch (data.type) {
+            case 'init': {
+              const m = data.status?.metrics || {}
+              store.setMetrics({
+                cpu: Math.round(m.cpu_usage || 0),
+                ram: Math.round(m.ram_usage || 0),
+                phoneConnected: m.phone_connected ?? false,
+                activeAgent: m.active_agent || 'STONIC',
+                uptime: data.status?.uptime ? formatUptime(data.status.uptime) : store.uptime,
+              })
+              if (data.circuits) store.setCircuits(data.circuits)
+              if (data.headlines) store.setHeadlines(data.headlines)
+              break
+            }
+            case 'agent_status': {
+              const m = data.agent?.metrics || data.status?.metrics || {}
+              store.setMetrics({
+                cpu: Math.round(m.cpu_usage || 0),
+                ram: Math.round(m.ram_usage || 0),
+                phoneConnected: m.phone_connected ?? false,
+                activeAgent: m.active_agent || 'STONIC',
+                uptime: data.agent?.uptime ? formatUptime(data.agent.uptime) : store.uptime,
+              })
+              break
+            }
+            case 'command_response': {
+              if (data.response) {
+                store.addMessage({ role: 'assistant', text: data.response, agent: data.agent || 'STONIC' })
+              }
+              store.setTyping(false)
+              if (data.emotion) store.setEmotion(data.emotion)
+              if (data.execution) store.setExecution(data.execution)
+              break
+            }
+            case 'chat_message': {
+              const isUser = data.role === 'user'
+              store.addMessage({ role: isUser ? 'user' : 'assistant', text: data.message, agent: data.agent })
+              store.setTyping(false)
+              break
+            }
+            case 'stream_start': {
+              store.setTyping(true)
+              store.setStreamAgent(data.agent || 'STONIC')
+              break
+            }
+            case 'stream_token': {
+              if (data.delta) store.appendToStream(data.delta)
+              break
+            }
+            case 'emotion': {
+              if (data.emotion) store.setEmotion(data.emotion)
+              break
+            }
+            case 'agent_delegation': {
+              store.addMessage({
+                role: 'assistant',
+                text: `Delegated to ${data.agent}: ${data.task}`,
+                agent: data.orchestrator || 'STONIC',
+              })
+              break
+            }
+            case 'proactive_alert':
+            case 'companion_care': {
+              store.addMessage({ role: 'assistant', text: data.message, agent: data.agent || 'STONIC' })
+              break
+            }
+            case 'circuits_updated': {
+              if (data.circuits) store.setCircuits(data.circuits)
+              break
+            }
+            case 'assistant_speaking': {
+              store.setSpeaking(true, data.agent, data.emotion)
+              break
+            }
+            case 'audio_stream_start': {
+              store.setSpeaking(true, data.agent)
+              break
+            }
+            case 'audio_stream_end': {
+              store.setSpeaking(false)
+              break
+            }
+            case 'pong': break
+            case 'whiteboard_draw': {
+              store.addWhiteboardDraw(data.data)
+              break
+            }
+          }
+        } catch {}
+      }
+      ws.onclose = () => {
+        clearInterval(ws._pingInterval)
+        reconnectTimer = setTimeout(connect, 3000)
+      }
+      ws.onerror = () => ws.close()
+      ws._pingInterval = setInterval(() => {
+        if (ws.readyState === 1) ws.send(JSON.stringify({ type: 'ping' }))
+      }, 30000)
+      window._ws = ws
+    }
+    connect()
+    return () => {
+      clearTimeout(reconnectTimer)
+      window._ws?.close()
+    }
+  }, [])
+
+  const openModal = (name) => setActiveModal(name)
+  const closeModal = () => setActiveModal(null)
+
+  // ── MOBILE LAYOUT ──
+  if (isMobile) {
+    return (
+      <div className="h-screen flex flex-col bg-bg overflow-hidden safe-area-inset">
+        <Header layout={layout} onLayoutChange={setLayout} onToggleSidebar={() => setSidebarOpen(!sidebarOpen)} />
+        <StatusBar />
+
+        <main className="flex-1 overflow-y-auto p-2 min-h-0">
+          {mobileTab === 'chat' && <ChatPanel />}
+          {mobileTab === 'media' && (
+            <div className="space-y-3">
+              <MediaLink />
+              <VoiceCore />
+              <SuperFeatures onOpenModal={openModal} />
+            </div>
+          )}
+          {mobileTab === 'agents' && (
+            <div className="space-y-3">
+              <AgentTown />
+              <PhoneControl />
+              <CameraVision />
+            </div>
+          )}
+          {mobileTab === 'globe' && (
+            <div className="space-y-3">
+              <GlobeMonitor />
+            </div>
+          )}
+        </main>
+
+        {/* Bottom Tab Bar */}
+        <nav className="flex items-center border-t border-border bg-bg-card shrink-0">
+          {MOBILE_TABS.map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              onClick={() => setMobileTab(id)}
+              className={`flex-1 flex flex-col items-center gap-0.5 py-2.5 text-[10px] font-medium transition-colors ${
+                mobileTab === id ? 'text-brand' : 'text-text-muted'
+              }`}
+            >
+              <Icon size={18} />
+              {label}
+            </button>
+          ))}
+        </nav>
+
+        <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} onOpenModal={openModal} />
+        <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
+
+        <Modal isOpen={activeModal === 'comms'} onClose={closeModal} title="Communications" size="lg"><CommsModal /></Modal>
+        <Modal isOpen={activeModal === 'analytics'} onClose={closeModal} title="Analytics" size="lg"><AnalyticsModal /></Modal>
+        <Modal isOpen={activeModal === 'reports'} onClose={closeModal} title="Reports" size="md"><ReportsModal /></Modal>
+        <Modal isOpen={activeModal === 'processes'} onClose={closeModal} title="Process Manager" size="lg"><ProcessModal /></Modal>
+        <Modal isOpen={activeModal === 'memory'} onClose={closeModal} title="Memory Chamber" size="lg"><MemoryModal /></Modal>
+        <Modal isOpen={activeModal === 'skills'} onClose={closeModal} title="Skills Circuit" size="lg"><SkillsModal /></Modal>
+        <Modal isOpen={activeModal === 'soul'} onClose={closeModal} title="Soul Circuit" size="md"><SoulModal /></Modal>
+        <Modal isOpen={activeModal === 'settings'} onClose={closeModal} title="Settings" size="md"><SettingsModal /></Modal>
+        <Modal isOpen={activeModal === 'whiteboard'} onClose={closeModal} title="Whiteboard" size="xl"><WhiteboardModal /></Modal>
+        <Modal isOpen={activeModal === 'phone'} onClose={closeModal} title="Phone Control" size="lg"><PhoneControl /></Modal>
+        <Modal isOpen={activeModal === 'camera'} onClose={closeModal} title="Camera & Vision" size="lg"><CameraVision /></Modal>
+      </div>
+    )
+  }
+
+  // ── DESKTOP LAYOUT ──
+  return (
+    <div className="h-screen flex flex-col bg-bg overflow-hidden">
+      <Header layout={layout} onLayoutChange={setLayout} onToggleSidebar={() => setSidebarOpen(!sidebarOpen)} />
+      <StatusBar />
+      <main className="flex-1 grid gap-3 p-3 min-h-0" style={{ gridTemplateColumns: `${cols.left} ${cols.center} ${cols.right}` }}>
+        <div className="flex flex-col gap-3 min-h-0 overflow-y-auto">
+          <MediaLink />
+          <GlobeMonitor />
+          <SuperFeatures onOpenModal={openModal} />
+        </div>
+        <div className="flex flex-col gap-3 min-h-0 overflow-hidden">
+          <VoiceCore />
+          <AgentTown />
+        </div>
+        <div className="flex flex-col gap-3 min-h-0 overflow-hidden">
+          <ChatPanel />
+        </div>
+      </main>
+
+      <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} onOpenModal={openModal} />
+      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
+
+      <Modal isOpen={activeModal === 'comms'} onClose={closeModal} title="Communications" size="lg"><CommsModal /></Modal>
+      <Modal isOpen={activeModal === 'analytics'} onClose={closeModal} title="Analytics" size="lg"><AnalyticsModal /></Modal>
+      <Modal isOpen={activeModal === 'reports'} onClose={closeModal} title="Reports" size="md"><ReportsModal /></Modal>
+      <Modal isOpen={activeModal === 'processes'} onClose={closeModal} title="Process Manager" size="lg"><ProcessModal /></Modal>
+      <Modal isOpen={activeModal === 'memory'} onClose={closeModal} title="Memory Chamber" size="lg"><MemoryModal /></Modal>
+      <Modal isOpen={activeModal === 'skills'} onClose={closeModal} title="Skills Circuit" size="lg"><SkillsModal /></Modal>
+      <Modal isOpen={activeModal === 'soul'} onClose={closeModal} title="Soul Circuit" size="md"><SoulModal /></Modal>
+      <Modal isOpen={activeModal === 'settings'} onClose={closeModal} title="Settings" size="md"><SettingsModal /></Modal>
+      <Modal isOpen={activeModal === 'whiteboard'} onClose={closeModal} title="Whiteboard" size="xl"><WhiteboardModal /></Modal>
+      <Modal isOpen={activeModal === 'phone'} onClose={closeModal} title="Phone Control" size="lg"><PhoneControl /></Modal>
+      <Modal isOpen={activeModal === 'camera'} onClose={closeModal} title="Camera & Vision" size="lg"><CameraVision /></Modal>
+    </div>
+  )
+}
+
+function formatUptime(sec) {
+  const s = Math.floor(sec)
+  const h = Math.floor(s / 3600)
+  const m = Math.floor((s % 3600) / 60)
+  const secR = s % 60
+  if (h > 0) return `${h}h ${m}m`
+  if (m > 0) return `${m}m ${secR}s`
+  return `${secR}s`
+}

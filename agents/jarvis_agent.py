@@ -589,7 +589,7 @@ class JarvisAgent:
 
         # Satellite & World Monitor Data — dynamically refreshed
         self.headlines = []
-        asyncio.create_task(self._refresh_headlines())
+        self._headlines_task_scheduled = False
 
         # Latest Execution Telemetry for Code Inspector Card
         self.latest_execution = {

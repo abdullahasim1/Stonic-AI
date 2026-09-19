@@ -318,6 +318,11 @@ async def lifespan(app: FastAPI):
 
     await agent.start()
 
+    # Schedule headline refresh now that event loop is running
+    if not agent._headlines_task_scheduled:
+        agent._headlines_task_scheduled = True
+        asyncio.create_task(agent._refresh_headlines())
+
     # Routine Engine — NL scheduled jobs (deferred while user is mid-turn)
     try:
         def user_active() -> bool:
