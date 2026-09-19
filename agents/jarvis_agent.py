@@ -1121,12 +1121,12 @@ class JarvisAgent:
                         pass
                     # Broadcast as a proper chat message (with TTS trigger)
                     if self.ws_manager:
-                        await self.ws_manager.broadcast({
+                        await self.ws_manager.broadcast(json.dumps({
                             "type": "proactive_alert",
                             "agent": "STONIC",
                             "message": message,
                             "situation": event.get("situation", ""),
-                        })
+                        }))
 
             # Log the event
             self.log("INFO", f"ChronoDaemon [{event_type}]: {event.get('message', '')}")
@@ -1903,11 +1903,11 @@ Return JSON with two keys:
             # Broadcast tool progress to WebSocket clients (non-blocking)
             try:
                 if self.ws_manager:
-                    asyncio.create_task(self.ws_manager.broadcast({
+                    asyncio.create_task(self.ws_manager.broadcast(json.dumps({
                         "type": "tool_progress",
                         "tool": event.get("tool"),
                         "result": _shorten(event.get("result", {})),
-                    }))
+                    })))
             except Exception:
                 pass
 
@@ -1916,10 +1916,10 @@ Return JSON with two keys:
             pending = risk_engine.create_pending(tool_name, args)
             if self.ws_manager:
                 try:
-                    await self.ws_manager.broadcast({
+                    await self.ws_manager.broadcast(json.dumps({
                         "type": "confirmation_request",
                         "confirmation": pending,
-                    })
+                    }))
                 except Exception:
                     pass
             # Voice/text flow is async — caller resolves via next message.
