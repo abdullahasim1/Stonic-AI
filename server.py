@@ -105,12 +105,16 @@ JARVIS_API_KEY = os.environ.get("JARVIS_API_KEY", "").strip()
 # Endpoints that are ALWAYS public (no auth required)
 PUBLIC_ENDPOINTS = {
     "/",
+    "/dashboard",
+    "/mobile",
+    "/phone",
     "/api/health",
     "/api/status",
     "/ws",
+    "/api/version",
 }
 
-# Endpoints that REQUIRE auth when JARVIS_API_KEY is set
+# Endpoints that REQUIRE auth or local loopback access
 PROTECTED_ENDPOINTS = {
     "/api/code/run",
     "/api/memory/clear",
@@ -119,32 +123,47 @@ PROTECTED_ENDPOINTS = {
     "/api/phone/shell",
     "/api/phone/connect",
     "/api/phone/disconnect",
+    "/api/passwords/save",
+    "/api/passwords/sites",
 }
 
-def is_auth_required(path: str) -> bool:
+def is_local_request(request: Request) -> bool:
+    """Check if request originates from localhost / loopback interface."""
+    client_host = request.client.host if request.client else ""
+    return client_host in ("127.0.0.1", "::1", "localhost", "testclient")
+
+def is_auth_required(path: str, request: Optional[Request] = None) -> bool:
     """Check if a path requires authentication."""
-    if not JARVIS_API_KEY:
-        return False
     if path in PUBLIC_ENDPOINTS:
+        return False
+    if path.startswith("/static") or path.endswith(".html") or path.endswith(".js") or path.endswith(".css"):
         return False
     if path.startswith("/ws"):
         return False
-    # Dashboard static files are always public
-    if path.startswith("/static") or path.endswith(".html") or path.endswith(".js") or path.endswith(".css"):
-        return False
-    return True
 
-def verify_api_key(request) -> bool:
+    if JARVIS_API_KEY:
+        return path in PROTECTED_ENDPOINTS
+
+    # If no JARVIS_API_KEY is configured:
+    # Allow local loopback, but block external network calls to protected endpoints
+    if path in PROTECTED_ENDPOINTS:
+        if request and is_local_request(request):
+            return False
+        return True
+
+    return False
+
+def verify_api_key(request: Request) -> bool:
     """Verify API key from header or query parameter."""
     if not JARVIS_API_KEY:
-        return True
+        return is_local_request(request)
     # Check X-API-Key header
     api_key = request.headers.get("X-API-Key", "")
-    if api_key == JARVIS_API_KEY:
+    if api_key and api_key == JARVIS_API_KEY:
         return True
     # Check query parameter
     api_key_param = request.query_params.get("api_key", "")
-    if api_key_param == JARVIS_API_KEY:
+    if api_key_param and api_key_param == JARVIS_API_KEY:
         return True
     return False
 
@@ -166,10 +185,19 @@ class ConnectionManager:
         except Exception:
             pass
 
-    async def broadcast(self, message: dict):
-        for connection in self.active_connections:
+    async def broadcast(self, message: Any):
+        payload = message
+        if isinstance(message, str):
             try:
-                await connection.send_json(message)
+                payload = json.loads(message)
+            except Exception:
+                pass
+        for connection in list(self.active_connections):
+            try:
+                if isinstance(payload, dict):
+                    await connection.send_json(payload)
+                else:
+                    await connection.send_text(str(payload))
             except Exception:
                 pass
 
@@ -196,8 +224,7 @@ async def broadcast_memory_learned(fact: dict):
 cognitive_learner.on_memory_learned(broadcast_memory_learned)
 
 async def handle_whatsapp_incoming(data: dict):
-    """Handle incoming WhatsApp message: broadcast to UI and speak with Stonic voice (5-min cooldown)."""
-    import time as _time
+    """Handle incoming WhatsApp message: silently broadcast to UI only, no auto-speech."""
     sender_name = data.get("sender_name") or "Someone"
     body = data.get("body") or ""
     from_id = data.get("from") or ""
@@ -207,52 +234,13 @@ async def handle_whatsapp_incoming(data: dict):
     if not body:
         return
 
-    # Text to speak aloud in companion voice
-    if is_group:
-        spoken_text = f"WhatsApp group {group_name} mein {sender_name} ka message aaya hai: {body}"
-    else:
-        user_name = memory_db.get_fact("user_name") or "Commander"
-        spoken_text = f"{user_name}, aapko {sender_name} ka WhatsApp message aaya hai: {body}"
-
     # Save to memory_db so Stonic has context for replies
     try:
         memory_db.save_message("user", f"[WhatsApp from {sender_name}]: {body}", agent="STONIC")
     except Exception:
         pass
 
-    # 5-minute TTS cooldown per sender — no repeated voice announcements
-    now = _time.time()
-    last = getattr(handle_whatsapp_incoming, "_last_tts", {})
-    last_key = f"{from_id}:{sender_name}"
-    if now - last.get(last_key, 0) < 300:
-        print(f"[WhatsApp] TTS suppressed (cooldown) from {sender_name}")
-        try:
-            await manager.broadcast({
-                "type": "whatsapp_incoming",
-                "sender": sender_name,
-                "from": from_id,
-                "body": body,
-                "is_group": is_group,
-                "group_name": group_name,
-            })
-        except Exception:
-            pass
-        return
-    last[last_key] = now
-    handle_whatsapp_incoming._last_tts = last
-
-    # Synthesize Stonic companion voice for the alert (Gemini only)
-    audio_base64 = None
-    mime_type = "audio/mpeg"
-    try:
-        tts_res = await TTSEngine.synthesize(spoken_text, voice="stonic", emotion="caring")
-        if tts_res and tts_res.get("audio_base64"):
-            audio_base64 = tts_res.get("audio_base64")
-            mime_type = tts_res.get("mime_type", "audio/mpeg")
-    except Exception as tts_err:
-        print(f"[WhatsApp TTS Alert Notice]: {tts_err}")
-
-    # Broadcast to frontend
+    # Broadcast to frontend only — no auto TTS, user asks when they want to hear
     try:
         await manager.broadcast({
             "type": "whatsapp_incoming",
@@ -262,9 +250,6 @@ async def handle_whatsapp_incoming(data: dict):
             "is_group": is_group,
             "group_name": group_name,
             "timestamp": data.get("timestamp"),
-            "speech_text": spoken_text,
-            "audio_base64": audio_base64,
-            "mime_type": mime_type,
         })
     except Exception as bc_err:
         print(f"[WhatsApp Broadcast Error]: {bc_err}")
@@ -291,6 +276,11 @@ async def lifespan(app: FastAPI):
 
     await agent.start()
 
+    # Schedule headline refresh now that event loop is running
+    if not agent._headlines_task_scheduled:
+        agent._headlines_task_scheduled = True
+        asyncio.create_task(agent._refresh_headlines())
+
     # Routine Engine — NL scheduled jobs (deferred while user is mid-turn)
     try:
         def user_active() -> bool:
@@ -301,11 +291,11 @@ async def lifespan(app: FastAPI):
             """Routine finished → broadcast result as a proactive message."""
             if agent.ws_manager:
                 steps_txt = "\n".join(summary.get("steps", [])[:5])
-                await agent.ws_manager.broadcast(json.dumps({
+                await agent.ws_manager.broadcast({
                     "type": "proactive_alert",
                     "agent": "ROUTINE",
                     "message": f"📋 Routine '{routine['name']}' complete:\n{steps_txt}",
-                }))
+                })
         routine_engine.on_result(on_routine_result)
         await routine_engine.start()
     except Exception as e:
@@ -357,9 +347,8 @@ async def add_no_cache_headers(request: Request, call_next):
 
 @app.middleware("http")
 async def auth_middleware(request: Request, call_next):
-    """API key authentication middleware for sensitive endpoints."""
     path = request.url.path
-    if is_auth_required(path) and not verify_api_key(request):
+    if is_auth_required(path, request) and not verify_api_key(request):
         return JSONResponse(
             content={"error": "Unauthorized", "message": "Valid X-API-Key header required"},
             status_code=401
@@ -383,19 +372,95 @@ async def mobile(request: Request):
 async def health_check():
     return JSONResponse(content={"status": "healthy", "core": "online", "version": "2.0.0"})
 
-@app.get("/api/ollama/status")
-async def api_ollama_status():
-    """Local Ollama hybrid-routing status (health, model, routing policy)."""
+# ── VOICE BIOMETRICS (voiceprint — "kaun bol raha hai?") ──────────────────────
+
+# ── VOICE CLONING (XTTS-v2 local — "Stonic meri awaaz mein bolo") ─────────────
+
+@app.get("/api/voiceclone/status")
+async def api_voiceclone_status():
+    """Voice cloner status (reference set, model loaded)."""
     try:
-        from services.ollama_provider import ollama_provider
-        st = ollama_provider.status()
-        st["routing_policy"] = {
-            "simple_chat": "ollama-local" if st.get("healthy") else "cloud-groq (ollama offline)",
-            "function_calling": "cloud (groq/gemini)",
-        }
+        from services.voice_cloner import voice_cloner
+        return JSONResponse(content=voice_cloner.status())
+    except Exception as e:
+        return JSONResponse(content={"reference_set": False, "error": str(e)})
+
+@app.post("/api/voiceclone/reference")
+async def api_voiceclone_reference(payload: dict = Body(...)):
+    """Save Abdullah's reference voice clip (6+ sec)."""
+    try:
+        from services.voice_cloner import voice_cloner
+        audio_b64 = payload.get("audio_base64", "")
+        mime = payload.get("mime_type", "audio/webm")
+        result = await voice_cloner.set_reference_from_base64(audio_b64, mime)
+        return JSONResponse(content=result)
+    except Exception as e:
+        return JSONResponse(content={"success": False, "error": str(e)})
+
+@app.post("/api/voiceclone/speak")
+async def api_voiceclone_speak(payload: dict = Body(...)):
+    """Clone text in Abdullah's voice (XTTS-v2 local)."""
+    try:
+        from services.voice_cloner import voice_cloner
+        text = payload.get("text", "")
+        lang = payload.get("language", "ur")
+        result = await voice_cloner.clone_text(text, lang)
+        return JSONResponse(content=result)
+    except Exception as e:
+        return JSONResponse(content={"success": False, "error": str(e)})
+
+@app.post("/api/voiceclone/reset")
+async def api_voiceclone_reset():
+    """Delete reference voice."""
+    try:
+        from services.voice_cloner import voice_cloner
+        return JSONResponse(content=voice_cloner.reset_reference())
+    except Exception as e:
+        return JSONResponse(content={"success": False, "error": str(e)})
+
+@app.get("/api/voiceprint/status")
+async def api_voiceprint_status():
+    """Voiceprint enrollment status + phrases."""
+    try:
+        from services.voice_biometrics import voice_biometrics, SAMPLE_PHRASES
+        st = voice_biometrics.status()
+        st["phrases"] = SAMPLE_PHRASES
         return JSONResponse(content=st)
     except Exception as e:
-        return JSONResponse(content={"enabled": False, "error": str(e)})
+        return JSONResponse(content={"enrolled": False, "error": str(e)})
+
+@app.post("/api/voiceprint/enroll")
+async def api_voiceprint_enroll(payload: dict = Body(...)):
+    """Add one enrollment sample (base64 audio of user speaking the phrase)."""
+    try:
+        from services.voice_biometrics import voice_biometrics
+        audio_b64 = payload.get("audio_base64", "")
+        mime = payload.get("mime_type", "audio/webm")
+        result = await voice_biometrics.enroll_from_base64(audio_b64, mime)
+        return JSONResponse(content=result)
+    except Exception as e:
+        return JSONResponse(content={"success": False, "error": str(e)})
+
+@app.post("/api/voiceprint/verify")
+async def api_voiceprint_verify(payload: dict = Body(...)):
+    """Verify speaker identity from live audio."""
+    try:
+        from services.voice_biometrics import voice_biometrics
+        audio_b64 = payload.get("audio_base64", "")
+        mime = payload.get("mime_type", "audio/webm")
+        result = await voice_biometrics.verify_base64(audio_b64, mime)
+        return JSONResponse(content=result)
+    except Exception as e:
+        return JSONResponse(content={"verified": None, "error": str(e)})
+
+@app.post("/api/voiceprint/reset")
+async def api_voiceprint_reset():
+    """Delete voiceprint — re-enroll from scratch."""
+    try:
+        from services.voice_biometrics import voice_biometrics
+        return JSONResponse(content=voice_biometrics.reset())
+    except Exception as e:
+        return JSONResponse(content={"success": False, "error": str(e)})
 
 @app.get("/api/briefing")
 async def api_morning_briefing():
@@ -409,6 +474,17 @@ async def favicon():
 
 @app.websocket("/ws/{client_id}")
 async def websocket_endpoint(websocket: WebSocket, client_id: str):
+    client_host = websocket.client.host if websocket.client else ""
+    is_local = client_host in ("127.0.0.1", "::1", "localhost", "testclient")
+    if JARVIS_API_KEY:
+        token = websocket.query_params.get("api_key") or websocket.query_params.get("token") or websocket.headers.get("X-API-Key")
+        if not is_local and token != JARVIS_API_KEY:
+            await websocket.close(code=1008, reason="Unauthorized")
+            return
+    elif not is_local:
+        await websocket.close(code=1008, reason="Remote WebSocket access forbidden without JARVIS_API_KEY")
+        return
+
     await manager.connect(websocket)
     try:
         # Send initial full status & circuits
@@ -456,8 +532,6 @@ async def websocket_endpoint(websocket: WebSocket, client_id: str):
                         "data": message.get("data")
                     })
 
-            except asyncio.TimeoutError:
-                continue
             except json.JSONDecodeError:
                 continue
 
@@ -557,8 +631,14 @@ async def _generate_and_send_audio(reply_text: str, speech_text: Optional[str], 
         first_chunk_sent = False
         pcm_buffer = bytearray()
 
+        # Prioritize speech_text (if set by agent), otherwise reply_text; clean markdown/code
+        target_voice_text = speech_text if speech_text else reply_text
+        cleaned_voice_text = TTSEngine.clean_text_for_speech(target_voice_text)
+        final_tts_input = cleaned_voice_text or target_voice_text
+
         async for chunk in TTSEngine.stream_gemini_tts(
             reply_text, gemini_api_key,
+            final_tts_input, gemini_api_key,
             voice_name=gemini_voice, emotion=emotion_str, is_urdu=is_urdu
         ):
             if chunk.get("final"):
@@ -678,17 +758,6 @@ async def api_phone_touch(payload: dict = Body(...)):
     x_pct = payload.get("x_pct", 0.5)
     y_pct = payload.get("y_pct", 0.5)
     res = await asyncio.to_thread(agent.adb_tools['send_touch_input'], x_pct, y_pct)
-    return res
-
-@app.post("/api/phone/swipe")
-async def api_phone_swipe(payload: dict = Body(...)):
-    """Forward swipe gesture to connected Android device."""
-    x1_pct = payload.get("x1_pct", 0.5)
-    y1_pct = payload.get("y1_pct", 0.8)
-    x2_pct = payload.get("x2_pct", 0.5)
-    y2_pct = payload.get("y2_pct", 0.2)
-    duration = payload.get("duration", 250)
-    res = await asyncio.to_thread(agent.adb_tools['send_swipe_input'], x1_pct, y1_pct, x2_pct, y2_pct, duration)
     return res
 
 @app.post("/api/agents/hire")
@@ -826,38 +895,50 @@ async def api_run_code(payload: dict = Body(...)):
     code = payload.get("code", "")
     lang = payload.get("lang", "python")
 
-    # SAFETY: Block dangerous shell commands
-    DANGEROUS_SHELL_PATTERNS = [
-        "rm -rf", "mkfs", "dd if=", "> /dev/", "chmod 777",
-        "wget ", "curl ", "nc ", "netcat", "/etc/passwd", "/etc/shadow",
-        "shutdown", "reboot", "halt", "init 0", "init 6",
-        "systemctl", "service ", "kill -9 1", "killall",
+    # SAFETY: Block dangerous shell and network exfiltration commands
+    DANGEROUS_PATTERNS = [
+        "rm -rf", "rm -r ", "mkfs", "dd if=", "> /dev/", "chmod 777",
+        "wget ", "curl ", "nc ", "netcat", "socat", "/dev/tcp", "/dev/udp",
+        "/etc/passwd", "/etc/shadow", "shutdown", "reboot", "halt", "init 0", "init 6",
+        "systemctl", "service ", "kill -9 1", "killall", ":(){ :|:& };:", "base64 -d",
     ]
     code_lower = code.lower()
-    for pattern in DANGEROUS_SHELL_PATTERNS:
+    for pattern in DANGEROUS_PATTERNS:
         if pattern in code_lower:
-            return {"success": False, "output": f"Blocked: potentially dangerous command detected ('{pattern}')", "code": code, "lang": lang}
+            return {"success": False, "output": f"Blocked: potentially dangerous pattern detected ('{pattern}')", "code": code, "lang": lang}
 
     # SAFETY: Limit code length
     if len(code) > 50000:
         return {"success": False, "output": "Code too long (max 50,000 characters)", "code": code, "lang": lang}
 
-    if lang == "python":
-        import tempfile
-        with tempfile.NamedTemporaryFile("w", suffix=".py", delete=False) as f:
-            f.write(code)
-            temp_path = f.name
-        res = agent.system_tools['run_shell_command'](f"timeout 30 python3 {temp_path}")
-        import os
+    import tempfile, os, subprocess
+    suffix = ".py" if lang == "python" else ".sh"
+    with tempfile.NamedTemporaryFile("w", suffix=suffix, delete=False) as f:
+        if lang != "python":
+            f.write("#!/usr/bin/env bash\nset -e\n")
+        f.write(code)
+        temp_path = f.name
+
+    try:
+        cmd = ["timeout", "30", "python3", temp_path] if lang == "python" else ["timeout", "30", "bash", temp_path]
+        res = await asyncio.to_thread(
+            subprocess.run, cmd, capture_output=True, text=True, timeout=35
+        )
+        out = (res.stdout or "") + ("\n" + res.stderr if res.stderr else "")
+        success = (res.returncode == 0)
+    except Exception as run_err:
+        out = f"Execution error: {run_err}"
+        success = False
+    finally:
         if os.path.exists(temp_path):
-            os.remove(temp_path)
-    else:
-        # Shell: wrap in timeout to prevent infinite loops
-        res = agent.system_tools['run_shell_command'](f"timeout 30 bash -c '{code.replace(chr(39), chr(39)+chr(92)+chr(39)+chr(39))}'")
+            try:
+                os.remove(temp_path)
+            except Exception:
+                pass
 
     return {
-        "success": res.get("success", False),
-        "output": res.get("output", "")[:5000],
+        "success": success,
+        "output": out.strip()[:5000],
         "code": code,
         "lang": lang
     }
@@ -1489,11 +1570,18 @@ async def api_phone_tap(payload: dict = Body(...)):
 @app.post("/api/phone/swipe")
 async def api_phone_swipe(payload: dict = Body(...)):
     """Swipe on phone screen."""
-    x1 = payload.get("x1", 0.5)
-    y1 = payload.get("y1", 0.2)
-    x2 = payload.get("x2", 0.5)
-    y2 = payload.get("y2", 0.8)
+    x1 = payload.get("x1_pct", payload.get("x1", 0.5))
+    y1 = payload.get("y1_pct", payload.get("y1", 0.2))
+    x2 = payload.get("x2_pct", payload.get("x2", 0.5))
+    y2 = payload.get("y2_pct", payload.get("y2", 0.8))
     duration = payload.get("duration", 300)
+    if hasattr(agent, "adb_tools") and agent.adb_tools and 'send_swipe_input' in agent.adb_tools:
+        try:
+            res = await asyncio.to_thread(agent.adb_tools['send_swipe_input'], x1, y1, x2, y2, duration)
+            if res.get("success"):
+                return res
+        except Exception:
+            pass
     result = network_bridge.remote_swipe(x1, y1, x2, y2, duration)
     return JSONResponse(content=result)
 
@@ -2464,7 +2552,7 @@ async def api_voice_transcribe(payload: dict = Body(...)):
 
 @app.post("/api/voice/transcribe-audio")
 async def api_voice_transcribe_audio(payload: dict = Body(...)):
-    """Transcribe base64-encoded audio (for Electron/desktop app without SpeechRecognition)."""
+    """Transcribe base64-encoded audio (Electron desktop app) + verify speaker identity."""
     import base64, tempfile, os
     audio_b64 = payload.get("audio_base64", "")
     mime_type = payload.get("mime_type", "audio/webm")
@@ -2477,6 +2565,26 @@ async def api_voice_transcribe_audio(payload: dict = Body(...)):
         tmp.close()
         result = voice_input.speech_to_text(tmp.name, config.defaults.DEFAULT_VOICE_LANGUAGE)
         os.unlink(tmp.name)
+
+        # Voiceprint identity check (runs only if enrolled)
+        speaker = {"verified": None, "is_owner": True, "score": 0.0}
+        try:
+            from services.voice_biometrics import voice_biometrics
+            st = voice_biometrics.status()
+            if st.get("enrolled"):
+                vres = await voice_biometrics.verify_base64(audio_b64, mime_type)
+                # Annotate transcript with speaker identity
+                if vres.get("verified") is not None:
+                    speaker = vres
+                    result["speaker"] = {
+                        "is_owner": vres.get("is_owner", True),
+                        "verified": vres.get("verified"),
+                        "verdict": vres.get("verdict"),
+                        "score": vres.get("score"),
+                    }
+        except Exception as vb_err:
+            print(f"[VoiceBiometrics] verify note: {vb_err}")
+
         return JSONResponse(content=result)
     except Exception as e:
         return JSONResponse(content={"success": False, "error": str(e)})
@@ -2572,13 +2680,13 @@ async def _start_voice_engine():
         try:
             # 1. User transcript instantly in chat box
             if jarvis.ws_manager:
-                await jarvis.ws_manager.broadcast(json.dumps({
+                await jarvis.ws_manager.broadcast({
                     "type": "chat_message",
                     "role": "user",
                     "agent": "USER",
                     "message": transcript,
                     "source": "voice",
-                }))
+                })
 
             # 2. Execute + generate reply (LLM + tools)
             result = await jarvis.execute_command(transcript)
@@ -2590,57 +2698,57 @@ async def _start_voice_engine():
 
             # 3. Stonic reply in chat box
             if jarvis.ws_manager:
-                await jarvis.ws_manager.broadcast(json.dumps({
+                await jarvis.ws_manager.broadcast({
                     "type": "chat_message",
                     "role": "assistant",
                     "agent": "STONIC",
                     "message": reply,
                     "source": "voice",
                     "emotion": emotion,
-                }))
+                })
 
             # 4. TTS audio broadcast (Gemini Urdu voice) — after chat so text is instant
             try:
                 voice_command_engine.set_speaking(True)
                 if jarvis.ws_manager:
-                    await jarvis.ws_manager.broadcast(json.dumps({
+                    await jarvis.ws_manager.broadcast({
                         "type": "assistant_speaking", "agent": "STONIC", "emotion": emotion,
-                    }))
+                    })
                 tts_res = await TTSEngine.synthesize(reply, voice="stonic", emotion=emotion)
                 if tts_res and tts_res.get("audio_base64") and jarvis.ws_manager:
-                    await jarvis.ws_manager.broadcast(json.dumps({
+                    await jarvis.ws_manager.broadcast({
                         "type": "audio_chunk",
                         "audio_base64": tts_res.get("audio_base64"),
                         "mime_type": tts_res.get("mime_type", "audio/mpeg"),
                         "agent": "STONIC",
                         "emotion": emotion,
                         "transcript": transcript,
-                    }))
+                    })
                 elif jarvis.ws_manager:
-                    await jarvis.ws_manager.broadcast(json.dumps({
+                    await jarvis.ws_manager.broadcast({
                         "type": "audio_fallback",
                         "text": reply, "agent": "STONIC", "emotion": emotion,
                         "speech_params": tts_res.get("speech_params") if tts_res else None,
-                    }))
+                    })
             except Exception as tts_err:
                 print(f"[VoiceCommand TTS Notice]: {tts_err}")
             finally:
                 try:
                     voice_command_engine.set_speaking(False)
                     if jarvis.ws_manager:
-                        await jarvis.ws_manager.broadcast(json.dumps({
+                        await jarvis.ws_manager.broadcast({
                             "type": "assistant_silent", "agent": "STONIC",
-                        }))
+                        })
                 except Exception:
                     pass
 
             # 5. Legacy event (HUD toast etc.)
             if jarvis.ws_manager:
-                await jarvis.ws_manager.broadcast(json.dumps({
+                await jarvis.ws_manager.broadcast({
                     "type": "voice_command_result",
                     "transcript": transcript,
                     "reply": reply,
-                }))
+                })
         except Exception as e:
             print(f"[VoiceCommand] execution failed: {e}")
 
@@ -2894,9 +3002,16 @@ async def api_weather_current(city: str = config.defaults.DEFAULT_CITY):
     return JSONResponse(content=result)
 
 @app.get("/api/weather/forecast")
-async def api_weather_forecast(city: str = config.defaults.DEFAULT_CITY, days: int = 5):
+async def api_weather_forecast(city: Optional[str] = None, location: Optional[str] = None, days: int = 5):
     """Get weather forecast."""
-    result = weather.get_forecast(city, days)
+    target = city or location or getattr(config.defaults, "DEFAULT_CITY", "London")
+    try:
+        res = await weather_traffic.get_forecast(days)
+        if res and res.get("success"):
+            return JSONResponse(content=res)
+    except Exception:
+        pass
+    result = weather.get_forecast(target, days)
     return JSONResponse(content=result)
 
 # ==========================================
@@ -3614,9 +3729,6 @@ async def api_check_auto_reply(payload: dict = Body(...)):
 async def api_weather(location: str = None):
     return JSONResponse(content=await weather_traffic.get_weather(location))
 
-@app.get("/api/weather/forecast")
-async def api_forecast(days: int = 3):
-    return JSONResponse(content=await weather_traffic.get_forecast(days))
 
 @app.get("/api/traffic")
 async def api_traffic(from_loc: str = None, to_loc: str = None):
@@ -4361,4 +4473,5 @@ async def api_cache_clear():
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=config.defaults.SERVER_PORT)
+    server_host = os.environ.get("SERVER_HOST", "127.0.0.1")
+    uvicorn.run(app, host=server_host, port=config.defaults.SERVER_PORT)

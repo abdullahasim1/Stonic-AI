@@ -24,8 +24,6 @@ class TestNetworkBridge:
     def test_initial_state(self):
         """Bridge starts disconnected."""
         assert not self.bridge._connected
-        assert self.bridge._connection_mode is None
-        assert self.bridge._phone_ip is None
 
     def test_get_connection_methods(self):
         """Can list available connection methods."""

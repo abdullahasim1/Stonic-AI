@@ -2,7 +2,13 @@
 // WEBSOCKET MODULE (websocket.js)
 // =========================================================
 
-import { state, clientId, playSciFiSound, extractCleanMessage } from "./state.js";
+import {
+  state,
+  clientId,
+  playSciFiSound,
+  extractCleanMessage,
+  escapeHtml,
+} from "./state.js";
 import {
   appendChatMessage,
   startStreamMessage,
@@ -170,10 +176,10 @@ export function handleServerMessage(data, callbacks = {}) {
     // Voice-command pipeline messages (user transcript + Stonic reply)
     const isUser = data.role === "user";
     appendChatMessage(
-      isUser ? "USER" : (data.agent || "STONIC"),
+      isUser ? "USER" : data.agent || "STONIC",
       data.message,
       isUser ? "msg-user" : "msg-jarvis",
-      isUser ? null : (data.agent || "STONIC"),
+      isUser ? null : data.agent || "STONIC",
     );
   } else if (data.type === "command_response") {
     const chatTypingVoice = document.getElementById("chat-typing");
@@ -233,8 +239,19 @@ export function handleServerMessage(data, callbacks = {}) {
         if (syncController) syncController.revealAll();
       } else if (data.audio_base64) {
         // Audio already available (non-stonic or fallback)
-        const preloaded = { audio_base64: data.audio_base64, mime_type: data.mime_type };
-        callbacks.onSpeakVoice(cleanText, targetAgent, null, data.emotion, syncController, data.speech_text, preloaded);
+        const preloaded = {
+          audio_base64: data.audio_base64,
+          mime_type: data.mime_type,
+        };
+        callbacks.onSpeakVoice(
+          cleanText,
+          targetAgent,
+          null,
+          data.emotion,
+          syncController,
+          data.speech_text,
+          preloaded,
+        );
       } else {
         // No audio at all - just reveal text
         if (syncController) syncController.revealAll();
@@ -256,7 +273,9 @@ export function handleServerMessage(data, callbacks = {}) {
     }
   } else if (data.type === "audio_stream_start") {
     // STREAMING: Gemini PCM chunks incoming — start gapless playback now
-    try { handleHudWsEvent({ type: "assistant_speaking" }); } catch {}
+    try {
+      handleHudWsEvent({ type: "assistant_speaking" });
+    } catch {}
     const ps = window._pcmStream;
     if (ps) {
       const targetAgent = data.agent || "STONIC";
@@ -282,10 +301,16 @@ export function handleServerMessage(data, callbacks = {}) {
     const ps = window._pcmStream;
     if (ps) {
       ps.playing = false;
-      if (ps.onFinished) { const cb = ps.onFinished; ps.onFinished = null; cb(); }
+      if (ps.onFinished) {
+        const cb = ps.onFinished;
+        ps.onFinished = null;
+        cb();
+      }
     }
     if (state._pendingAudioSync) {
-      try { state._pendingAudioSync.revealAll(); } catch {}
+      try {
+        state._pendingAudioSync.revealAll();
+      } catch {}
       state._pendingAudioSync = null;
     }
     // clear pending
@@ -296,7 +321,10 @@ export function handleServerMessage(data, callbacks = {}) {
     state._pendingAudioSpeechText = null;
     // duplex: reopen mic for next command
     if (state._pendingAudioCallbacks?.onSpeakVoice || callbacks.onSpeakVoice) {
-      try { if (typeof window._streamVoiceEnded === "function") window._streamVoiceEnded(data.agent || "STONIC"); } catch {}
+      try {
+        if (typeof window._streamVoiceEnded === "function")
+          window._streamVoiceEnded(data.agent || "STONIC");
+      } catch {}
     }
   } else if (data.type === "audio_chunk") {
     // AUDIO READY: Play immediately when TTS completes in background
@@ -306,14 +334,19 @@ export function handleServerMessage(data, callbacks = {}) {
     }
     const preloaded = {
       audio_base64: data.audio_base64,
-      mime_type: data.mime_type
+      mime_type: data.mime_type,
     };
     const targetAgent = data.agent || "STONIC";
 
     // HUD FX: Stonic speaking → waveform animation
-    try { handleHudWsEvent({ type: "assistant_speaking" }); } catch {}
+    try {
+      handleHudWsEvent({ type: "assistant_speaking" });
+    } catch {}
 
-    if (state._pendingAudioCallbacks && state._pendingAudioCallbacks.onSpeakVoice) {
+    if (
+      state._pendingAudioCallbacks &&
+      state._pendingAudioCallbacks.onSpeakVoice
+    ) {
       // Play audio with pending sync controller
       state._pendingAudioCallbacks.onSpeakVoice(
         state._pendingAudioText,
@@ -322,12 +355,20 @@ export function handleServerMessage(data, callbacks = {}) {
         state._pendingAudioEmotion || data.emotion,
         state._pendingAudioSync,
         state._pendingAudioSpeechText,
-        preloaded
+        preloaded,
       );
     } else if (callbacks.onSpeakVoice) {
       // No pending state (e.g. voice-command pipeline) — play audio directly.
       // Chat text was already rendered via chat_message, so no word-sync needed.
-      callbacks.onSpeakVoice("", targetAgent, null, data.emotion || "Calm", null, null, preloaded);
+      callbacks.onSpeakVoice(
+        "",
+        targetAgent,
+        null,
+        data.emotion || "Calm",
+        null,
+        null,
+        preloaded,
+      );
     }
     // Clear pending state
     state._pendingAudioSync = null;
@@ -371,7 +412,7 @@ export function handleServerMessage(data, callbacks = {}) {
       "STONIC",
       `🌸 **[STONIC COMPANION CARE]**\n${data.message}`,
       "msg-jarvis",
-      "STONIC"
+      "STONIC",
     );
     if (callbacks.onSpeakVoice) {
       callbacks.onSpeakVoice(data.message, "STONIC", null, "Caring");
@@ -383,7 +424,9 @@ export function handleServerMessage(data, callbacks = {}) {
     playSciFiSound("activate");
     const sender = data.sender || "Someone";
     const body = data.body || "";
-    const prefix = data.is_group ? `WhatsApp [${data.group_name || "Group"}]` : "WhatsApp";
+    const prefix = data.is_group
+      ? `WhatsApp [${data.group_name || "Group"}]`
+      : "WhatsApp";
     const alertMsg = `💬 **[${prefix} — ${sender}]**\n"${body}"`;
 
     if (typeof window.showToast === "function") {
@@ -401,20 +444,12 @@ export function handleServerMessage(data, callbacks = {}) {
         <div class="feed-dot" style="background:#25D366; box-shadow: 0 0 8px #25D366;"></div>
         <div class="feed-content">
           <div class="feed-text"><strong style="color:#25D366;">${sender}:</strong> ${body}</div>
+          <div class="feed-text"><strong style="color:#25D366;">${escapeHtml(sender)}:</strong> ${escapeHtml(body)}</div>
           <div class="feed-time">Just now</div>
         </div>
         <div class="feed-badge" style="color:#25D366; border-color:#25D366;">WA</div>
       `;
       feedList.insertBefore(feedItem, feedList.firstChild);
-    }
-
-    // Play Stonic voice reading the message!
-    if (callbacks.onSpeakVoice) {
-      const spokenText = data.speech_text || `Aapko ${sender} ka WhatsApp message aaya hai: ${body}`;
-      const preloaded = data.audio_base64
-        ? { audio_base64: data.audio_base64, mime_type: data.mime_type }
-        : null;
-      callbacks.onSpeakVoice(spokenText, "STONIC", null, "Caring", null, null, preloaded);
     }
   } else if (data.type === "chrono_event") {
     // Memory Brain 4.0: ChronoDaemon proactive events
@@ -427,7 +462,7 @@ export function handleServerMessage(data, callbacks = {}) {
         "STONIC",
         `ChronoDaemon Alert: ${evt.message || evt.event || "Special event detected"}`,
         "msg-jarvis",
-        "STONIC"
+        "STONIC",
       );
       if (typeof window.showToast === "function") {
         window.showToast(`ChronoDaemon: ${evt.event || evt.message}`, "memory");
@@ -437,24 +472,27 @@ export function handleServerMessage(data, callbacks = {}) {
         "STONIC",
         `Dream Cycle Complete: ${evt.message || "Memory consolidation finished"}`,
         "msg-system",
-        "STONIC"
+        "STONIC",
       );
     } else if (evtType === "spaced_reinforcement") {
       appendChatMessage(
         "STONIC",
         `Spaced Repetition: ${evt.message || "Memories reinforced"}`,
         "msg-system",
-        "STONIC"
+        "STONIC",
       );
     } else if (evtType === "memory_health_alert") {
       appendChatMessage(
         "STONIC",
         `Memory Health Alert: ${evt.message || "Health check completed"}`,
         "msg-jarvis",
-        "STONIC"
+        "STONIC",
       );
       if (typeof window.showToast === "function") {
-        window.showToast(`Memory Health: ${evt.grade} (${evt.score}/100)`, "memory");
+        window.showToast(
+          `Memory Health: ${evt.grade} (${evt.score}/100)`,
+          "memory",
+        );
       }
     }
   } else if (data.type === "circuits_updated") {
@@ -463,12 +501,19 @@ export function handleServerMessage(data, callbacks = {}) {
   } else if (data.type === "memory_learned") {
     playSciFiSound("activate");
     const fact = data.fact || {};
-    const key = (fact.key || "Fact").replace(/[_-]/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+    const key = (fact.key || "Fact")
+      .replace(/[_-]/g, " ")
+      .replace(/\b\w/g, (c) => c.toUpperCase());
     const val = fact.value || "";
-    const cat = fact.category ? fact.category.replace(/[_-]/g, " ").toUpperCase() : "FACT";
+    const cat = fact.category
+      ? fact.category.replace(/[_-]/g, " ").toUpperCase()
+      : "FACT";
 
     if (typeof window.showToast === "function") {
-      window.showToast(`🧠 Stonic ne yaad rakh liya [${cat}]: ${key} ➔ "${val}"`, "memory");
+      window.showToast(
+        `🧠 Stonic ne yaad rakh liya [${cat}]: ${key} ➔ "${val}"`,
+        "memory",
+      );
     }
 
     if (typeof window.renderMemoryItems === "function") {

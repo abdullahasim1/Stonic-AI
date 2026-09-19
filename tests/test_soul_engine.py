@@ -16,6 +16,9 @@ class TestSoulEngine:
     def soul(self):
         """Create a fresh SoulEngine instance for each test."""
         return SoulEngine(memory_db=memory_db)
+        engine = SoulEngine(memory_db=memory_db)
+        engine._current_mood = MoodState.CALM
+        return engine
 
     def test_initial_mood(self, soul):
         """Should start with Calm mood."""

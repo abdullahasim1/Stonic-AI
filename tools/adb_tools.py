@@ -5,6 +5,7 @@ import time
 import base64
 import os
 import json
+import shlex
 
 LAST_SEEN_NOTIFICATIONS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "_last_seen_notifications.json")
 LAST_SEEN_SMS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "_last_seen_sms.json")
@@ -20,9 +21,13 @@ def _save_last_seen(file_path, data):
         json.dump(data, f)
 
 def run_adb(cmd):
-    """Run an ADB command and return result."""
+    """Run an ADB command safely without shell=True."""
     try:
-        result = subprocess.run(f"adb {cmd}", shell=True, capture_output=True, text=True, timeout=15)
+        if isinstance(cmd, list):
+            args = ["adb"] + [str(x) for x in cmd]
+        else:
+            args = ["adb"] + shlex.split(str(cmd))
+        result = subprocess.run(args, shell=False, capture_output=True, text=True, timeout=15)
         if result.returncode == 0:
             return {"success": True, "output": result.stdout.strip()}
         else:
@@ -71,6 +76,10 @@ def unlock_phone(pin=None):
         time.sleep(0.5)
         run_adb(f"shell input text {pin}")
         run_adb("shell input keyevent 66")  # Enter key
+        clean_pin = re.sub(r"[^\w]", "", str(pin))
+        if clean_pin:
+            run_adb(["shell", "input", "text", clean_pin])
+            run_adb(["shell", "input", "keyevent", "66"])  # Enter key
 
     return {"success": True, "output": f"Phone unlock sequence sent (detected {width}x{height})."}
 
@@ -83,11 +92,14 @@ def send_whatsapp_message(phone_number, message):
     # Format message for URL
     encoded_msg = urllib.parse.quote(message)
     clean_phone = re.sub(r"[^\d+]", "", phone_number)
+    clean_phone = re.sub(r"[^\d+]", "", str(phone_number))
     intent_url = f"https://api.whatsapp.com/send?phone={clean_phone}&text={encoded_msg}"
 
     # Launch WhatsApp URI via ADB
     cmd = f"shell am start -a android.intent.action.VIEW -d '{intent_url}'"
     res = run_adb(cmd)
+    # Launch WhatsApp URI via ADB safely
+    res = run_adb(["shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", intent_url])
 
     if not res["success"]:
         return res
@@ -99,6 +111,7 @@ def send_whatsapp_message(phone_number, message):
     send_y = int(height * 0.92)
 
     run_adb(f"shell input tap {send_x} {send_y}")
+    run_adb(["shell", "input", "tap", str(send_x), str(send_y)])
 
     return {"success": True, "output": f"WhatsApp message sent to {clean_phone} via ADB."}
 
@@ -181,6 +194,7 @@ def read_sms(limit=5):
 
     cmd = f"shell content query --uri content://sms/inbox --projection address,body,date --sort 'date DESC' 2>/dev/null"
     res = run_adb(cmd)
+    res = run_adb(["shell", "content", "query", "--uri", "content://sms/inbox", "--projection", "address,body,date", "--sort", "date DESC"])
     if res.get("success") and res.get("output"):
         return {"success": True, "output": res.get("output")}
     return {"success": False, "output": "Could not access SMS content provider (permission required or no messages)."}
@@ -193,6 +207,7 @@ def capture_phone_frame():
             return {"success": False, "is_simulator": True, "output": "Device offline - using virtual stream."}
 
         proc = subprocess.run("adb exec-out screencap -p", shell=True, capture_output=True, timeout=3)
+        proc = subprocess.run(["adb", "exec-out", "screencap", "-p"], shell=False, capture_output=True, timeout=3)
         if proc.returncode == 0 and proc.stdout:
             b64 = base64.b64encode(proc.stdout).decode('utf-8')
             return {"success": True, "is_simulator": False, "frame": f"data:image/png;base64,{b64}"}
@@ -209,14 +224,22 @@ def send_touch_input(x_pct, y_pct):
     real_x = int(w * float(x_pct))
     real_y = int(h * float(y_pct))
     return run_adb(f"shell input tap {real_x} {real_y}")
+    return run_adb(["shell", "input", "tap", str(real_x), str(real_y)])
 
 def connect_wireless(ip_address, port=5555):
     """Connect to an Android device over local Wi-Fi."""
     clean_ip = ip_address.strip()
+    clean_ip = re.sub(r"[^\d\.]", "", str(ip_address).strip())
+    try:
+        clean_port = int(port)
+    except (ValueError, TypeError):
+        clean_port = 5555
     # First restart in TCP mode if wired
     run_adb(f"tcpip {port}")
+    run_adb(["tcpip", str(clean_port)])
     time.sleep(1)
     res = run_adb(f"connect {clean_ip}:{port}")
+    res = run_adb(["connect", f"{clean_ip}:{clean_port}"])
     return res
 
 def send_swipe_input(x1_pct, y1_pct, x2_pct, y2_pct, duration_ms=250):

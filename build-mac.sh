@@ -56,4 +56,15 @@ echo ""
 if [ -d "dist" ]; then
     echo "Built artifacts:"
     ls -lh dist/
+
+    # Ad-hoc code sign if on macOS and no Developer ID is configured
+    if command -v codesign &> /dev/null; then
+        echo "Applying ad-hoc code signature to built apps..."
+        find dist/ -maxdepth 2 -name "*.app" -exec codesign --force --deep -s - {} + 2>/dev/null || true
+    fi
+
+    echo ""
+    echo "NOTE: If macOS Gatekeeper blocks opening an unsigned app, run:"
+    echo "  xattr -cr /Applications/\"Jarvis AI Command Center.app\""
+    echo ""
 fi

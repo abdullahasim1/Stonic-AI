@@ -30,6 +30,14 @@ google-genai==2.22.0
 # TTS (Edge-TTS for Urdu voice)
 edge-tts==6.1.12
 
+# Voice Biometrics (speaker verification)
+resemblyzer==0.1.3
+
+# Voice Cloning (XTTS-v2)
+coqui-tts==0.27.5
+librosa>=0.11.0
+soundfile==0.12.1
+
 # Memory & Embeddings (optional - falls back gracefully)
 sentence-transformers==3.3.1
 

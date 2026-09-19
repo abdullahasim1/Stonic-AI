@@ -129,11 +129,6 @@ class APIEndpoints:
     FREE_LLM_BASE_URL: str = os.getenv("FREE_LLM_BASE_URL", "http://127.0.0.1:3001/v1")
     OPENAI_API_BASE_URL: str = os.getenv("OPENAI_API_BASE_URL", "https://api.openai.com/v1/chat/completions")
     OPENAI_API_URL: str = os.getenv("OPENAI_API_URL", "https://api.openai.com/v1")
-
-    # Local Ollama (hybrid routing — simple chat local, tools cloud)
-    OLLAMA_BASE_URL: str = os.getenv("OLLAMA_BASE_URL", "http://127.0.0.1:11434/v1")
-    OLLAMA_CHAT_URL: str = os.getenv("OLLAMA_CHAT_URL", "http://127.0.0.1:11434/v1/chat/completions")
-    OLLAMA_TAGS_URL: str = os.getenv("OLLAMA_TAGS_URL", "http://127.0.0.1:11434/api/tags")
     
     # TTS APIs
     ELEVENLABS_API_BASE_URL: str = os.getenv("ELEVENLABS_API_BASE_URL", "https://api.elevenlabs.io/v1")
@@ -663,28 +658,6 @@ class FunctionCallingConfig:
 
 
 @dataclass
-class OllamaConfig:
-    """Local Ollama hybrid routing — free offline chat on laptop CPU.
-
-    Routing policy:
-    - Simple chat (no tools) → Ollama FIRST if healthy (free, instant offline)
-    - Function calling (66 tools) → always cloud (Groq/Gemini — small
-      local models unreliable at complex tool selection)
-    - Ollama down/slow → transparent fallback to Groq → Gemini
-    """
-    ENABLED: bool = get_env("OLLAMA_ENABLED", True, bool)
-    CHAT_MODEL: str = os.getenv("OLLAMA_CHAT_MODEL", "qwen2.5:3b")
-    BASE_URL: str = os.getenv("OLLAMA_BASE_URL", "http://127.0.0.1:11434")
-    # Health probe: skip Ollama for this long after a failure (seconds)
-    FAIL_COOLDOWN: float = get_env("OLLAMA_FAIL_COOLDOWN", 60.0, float)
-    # Max prompt chars routed to local model (long prompts → cloud)
-    MAX_PROMPT_CHARS: int = get_env("OLLAMA_MAX_PROMPT_CHARS", 12000, int)
-    # Health/timeout (CPU inference is slower than cloud)
-    HEALTH_TIMEOUT: float = get_env("OLLAMA_HEALTH_TIMEOUT", 2.0, float)
-    CHAT_TIMEOUT: float = get_env("OLLAMA_CHAT_TIMEOUT", 90.0, float)
-
-
-@dataclass
 class RiskTierConfig:
     """System-control risk tiers for safe autonomous execution."""
 
@@ -801,7 +774,6 @@ class Config:
         self.soul = SoulEngine()
         self.emotion = EmotionDetector()
         self.function_calling = FunctionCallingConfig()
-        self.ollama = OllamaConfig()
         self.risk_tiers = RiskTierConfig()
         self.wake_word = WakeWordConfig()
         self.vision_verify = VisionVerifyConfig()
