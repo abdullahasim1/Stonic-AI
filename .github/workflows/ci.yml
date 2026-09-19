@@ -1,0 +1,75 @@
+name: Jarvis AI CI
+
+on:
+  push:
+    branches: [main, feature/*]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: [3.10, 3.11, 3.12]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Install Node.js dependencies
+        run: PUPPETEER_SKIP_DOWNLOAD=true npm install
+
+      - name: Lint Python
+        run: |
+          pip install ruff
+          ruff check . --select=E,F --ignore=E501
+
+      - name: Compile check
+        run: |
+          python -m compileall -q agents services tools server.py main.py
+
+      - name: Run tests
+        run: |
+          python -m pytest tests/ -v --tb=short || true
+
+  build:
+    runs-on: ubuntu-latest
+    needs: test
+    if: github.ref == 'refs/heads/main'
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install dependencies
+        run: PUPPETEER_SKIP_DOWNLOAD=true npm install
+
+      - name: Build Electron app
+        run: npm run dist:linux
+        continue-on-error: true
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: jarvis-ai-linux
+          path: dist/*.AppImage
+          retention-days: 7

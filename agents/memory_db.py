@@ -949,10 +949,12 @@ Return ONLY JSON:
                 for row in cursor.fetchall():
                     stored_embedding_str = row["embedding"]
                     if stored_embedding_str:
-                        stored_embedding = json.loads(stored_embedding_str)
-                        # Calculate cosine similarity
-                        similarity = self._cosine_similarity(query_embedding, stored_embedding)
-                        all_facts.append({"key": row["key"], "value": row["value"], "similarity": similarity})
+                        try:
+                            stored_embedding = json.loads(stored_embedding_str)
+                            similarity = self._cosine_similarity(query_embedding, stored_embedding)
+                            all_facts.append({"key": row["key"], "value": row["value"], "similarity": similarity})
+                        except (json.JSONDecodeError, ValueError):
+                            pass
 
                 all_facts.sort(key=lambda x: x["similarity"], reverse=True)
                 return [{"key": f["key"], "value": f["value"]} for f in all_facts[:top_k]]

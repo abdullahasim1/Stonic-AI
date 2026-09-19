@@ -5162,6 +5162,11 @@ body.theme-light .command-input-box::placeholder {
         letter-spacing: 0.8px;
     }
 
+    /* Neural Core Card Mobile */
+    .neural-core-card {
+        min-height: 280px;
+    }
+
     .hide-on-mobile {
         display: none !important;
     }
@@ -6924,4 +6929,143 @@ body.theme-light .command-input-box::placeholder {
     font-size: 7px;
     color: var(--text-muted);
     flex-shrink: 0;
+}
+
+/* ==========================================
+   NEURAL CORE & AUDIO VISUALIZER
+   ========================================== */
+
+.neural-core-card {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    overflow: hidden;
+}
+
+.three-container {
+    flex: 1;
+    position: relative;
+    min-height: 200px;
+}
+
+.core-status-wrap {
+    position: absolute;
+    bottom: 80px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 10;
+}
+
+.core-status-badge {
+    padding: 8px 24px;
+    border-radius: 9999px;
+    border-color: rgba(0, 243, 255, 0.4);
+    box-shadow: 0 0 10px rgba(0, 243, 255, 0.3);
+    cursor: crosshair;
+    transition: background 0.2s;
+}
+
+.core-status-badge:hover {
+    background: rgba(0, 243, 255, 0.1);
+}
+
+.core-status-badge span {
+    font-family: 'Orbitron', sans-serif;
+    letter-spacing: 0.3em;
+    text-shadow: 0 0 10px rgba(0, 243, 255, 0.8);
+    font-size: 0.875rem;
+    color: #00f3ff;
+}
+
+.audio-visualizer-bar {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 70px;
+    background: rgba(4, 12, 24, 0.9);
+    border-top: 1px solid rgba(0, 243, 255, 0.15);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.audio-canvas {
+    width: 100%;
+    height: 100%;
+    max-width: 600px;
+}
+
+.audio-label {
+    position: absolute;
+    font-size: 10px;
+    font-family: 'Fira Code', monospace;
+    color: rgba(0, 243, 255, 0.5);
+}
+
+.audio-label-left { left: 12px; }
+.audio-label-right { right: 12px; }
+
+/* ==========================================
+   RESPONSIVE: NEURAL CORE
+   ========================================== */
+
+@media (max-width: 1200px) {
+    .core-status-badge span {
+        font-size: 0.7rem;
+        letter-spacing: 0.2em;
+    }
+    .core-status-badge {
+        padding: 6px 16px;
+    }
+    .audio-visualizer-bar {
+        height: 50px;
+    }
+    .audio-label {
+        font-size: 8px;
+    }
+}
+
+@media (max-width: 768px) {
+    .three-container {
+        min-height: 180px;
+    }
+    .core-status-wrap {
+        bottom: 60px;
+    }
+    .core-status-badge span {
+        font-size: 0.6rem;
+        letter-spacing: 0.15em;
+    }
+    .core-status-badge {
+        padding: 4px 12px;
+    }
+    .audio-visualizer-bar {
+        height: 40px;
+    }
+    .audio-label {
+        font-size: 7px;
+    }
+    .audio-label-left { left: 6px; }
+    .audio-label-right { right: 6px; }
+}
+
+@media (max-width: 480px) {
+    .three-container {
+        min-height: 140px;
+    }
+    .core-status-wrap {
+        bottom: 48px;
+    }
+    .core-status-badge span {
+        font-size: 0.5rem;
+        letter-spacing: 0.1em;
+    }
+    .audio-visualizer-bar {
+        height: 32px;
+    }
+    .audio-label {
+        display: none;
+    }
 }

@@ -2,6 +2,7 @@ import os
 import io
 import base64
 import uuid
+import time
 import asyncio
 import httpx
 import re
@@ -482,8 +483,41 @@ class TTSEngine:
                     "mime_type": "audio/wav",
                     "emotion": emotion
                 }
-            # Gemini unavailable — NO other provider, stay silent (text only)
-            return {"success": False, "provider": "gemini-live-audio", "error": "Gemini TTS unavailable this turn", "emotion": emotion}
+            # Gemini unavailable — fallback to Edge TTS
+            print("[TTS Fallback]: Gemini unavailable, trying Edge TTS...")
+
+        # Edge TTS Fallback (always available, no API key needed)
+        try:
+            import edge_tts
+            import tempfile
+            edge_voice = preset.get("edge", "en-US-JennyNeural")
+            edge_rate = prosody.get("edge_rate", "+0%")
+            edge_pitch = prosody.get("edge_pitch", "+0Hz")
+            
+            with tempfile.NamedTemporaryFile(suffix=".mp3", delete=False) as tmp_file:
+                tmp_path = tmp_file.name
+            
+            communicate = edge_tts.Communicate(clean_prompt, edge_voice, rate=edge_rate, pitch=edge_pitch)
+            await communicate.save(tmp_path)
+            
+            with open(tmp_path, "rb") as f:
+                audio_bytes = f.read()
+            os.unlink(tmp_path)
+            
+            if audio_bytes and len(audio_bytes) > 100:
+                return {
+                    "success": True,
+                    "provider": "edge-tts",
+                    "voice": edge_voice,
+                    "voice_name": f"Edge {edge_voice}",
+                    "audio_base64": base64.b64encode(audio_bytes).decode('utf-8'),
+                    "mime_type": "audio/mpeg",
+                    "emotion": emotion
+                }
+        except Exception as e:
+            print(f"[TTS Error]: Edge TTS failed: {e}")
+
+        return {"success": False, "error": "All TTS providers failed", "emotion": emotion}
 
     @classmethod
     async def _call_elevenlabs(cls, text: str, voice_id: str, api_key: str, emotion: str = "calm") -> Optional[str]:

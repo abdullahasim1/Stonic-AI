@@ -28,6 +28,7 @@ from services.tts_engine import TTSEngine
 from services.telegram_bridge import telegram_bridge
 from services.passive_ingestor import passive_ingestor
 from services.vault_manager import vault_manager
+from services.cache import cache, cached
 from services.chrono_daemon import chrono_daemon
 from services.network_bridge import network_bridge
 from services.screen_mirror import screen_mirror
@@ -969,12 +970,44 @@ async def api_chat_stream(payload: dict = Body(...)):
 
     return StreamingResponse(event_generator(), media_type="text/event-stream")
 
-@app.get("/api/memory/overview")
+@app.post("/api/feedback")
+async def api_feedback(payload: dict = Body(...)):
+    """Record user feedback on agent responses."""
+    from services.learning_engine import learning_engine
+    command = payload.get("command", "")
+    response = payload.get("response", "")
+    rating = payload.get("rating", "good")  # good/bad/correction
+    comment = payload.get("comment", "")
+    result = learning_engine.record_feedback(command, response, rating, comment)
+    return JSONResponse(content={"success": True, "feedback_id": result["id"]})
+
+@app.get("/api/learning")
+async def api_learning_summary():
+    """Get learning stats: mistakes, feedback, suggestions."""
+    from services.learning_engine import learning_engine
+    return JSONResponse(content=learning_engine.get_learning_summary())
+
+@app.get("/api/learning/mistakes")
+async def api_learning_mistakes():
+    """Get all unresolved mistakes."""
+    from services.learning_engine import learning_engine
+    mistakes = [m for m in learning_engine._mistakes if not m.get("resolved")]
+    return JSONResponse(content={"mistakes": mistakes[-20:]})
+
+@app.get("/api/learning/suggestions")
+async def api_learning_suggestions():
+    """Get proactive suggestions."""
+    from services.learning_engine import learning_engine
+    suggestions = learning_engine.generate_proactive_suggestions()
+    return JSONResponse(content={"suggestions": suggestions})
+
+@app.post("/api/memory/overview")
 async def api_get_memory_overview():
     """Retrieve full 5-tier living memory brain snapshot."""
     return memory_db.get_memory_overview()
 
 @app.get("/api/memory/facts")
+@cached(ttl=30, key_prefix="memory_facts")
 async def api_get_memory_facts():
     """Retrieve all persistent facts remembered by Jarvis/Stonic."""
     return {"facts": memory_db.get_all_facts()}
@@ -4423,6 +4456,19 @@ async def api_whatsapp_simple_chats():
 async def api_whatsapp_simple_qr():
     """Get current QR code for scanning."""
     return JSONResponse(content={"qr": whatsapp_simple.qr, "connected": whatsapp_simple.connected})
+
+
+@app.get("/api/cache/stats")
+async def api_cache_stats():
+    """Get cache statistics."""
+    return cache.stats()
+
+
+@app.post("/api/cache/clear")
+async def api_cache_clear():
+    """Clear all cache entries."""
+    cache.clear()
+    return {"success": True, "message": "Cache cleared"}
 
 
 if __name__ == "__main__":

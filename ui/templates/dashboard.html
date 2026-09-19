@@ -728,301 +728,176 @@
 
         <!-- ================= CENTER COLUMN ================= -->
         <section class="grid-col col-center">
-          <!-- 1. Voice Assistant (Living Core & Emotion Engine) -->
-          <div class="hud-card voice-assistant-card exact-sci-fi-box">
+          <!-- 3D Neural Core & Audio Visualizer -->
+          <div class="hud-card neural-core-card">
             <span class="hud-bracket-tl"></span><span class="hud-bracket-tr"></span>
             <span class="hud-bracket-bl"></span><span class="hud-bracket-br"></span>
-            <div class="mind-chassis">
-              <!-- Left Circuit Controls (Memory, Skills, Soul, Setting) -->
-              <div class="circuit-pills-column" id="circuit-pills">
-                <button
-                  class="circuit-pill pill-memory"
-                  data-circuit="memory"
-                  id="pill-memory"
-                  title="Living Context Memory"
-                >
-                  <div class="pill-icon-box"><i class="fas fa-atom"></i></div>
-                  <span class="pill-label">MEMORY</span>
-                  <span class="pill-connector-dot"></span>
-                </button>
-
-                <button
-                  class="circuit-pill pill-skills"
-                  data-circuit="skills"
-                  id="pill-skills"
-                  title="Registered System Tools"
-                >
-                  <div class="pill-icon-box">
-                    <i class="fas fa-book-open"></i>
-                  </div>
-                  <span class="pill-label">SKILLS</span>
-                  <span class="pill-connector-dot"></span>
-                </button>
-
-                <button
-                  class="circuit-pill pill-soul"
-                  data-circuit="soul"
-                  id="pill-soul"
-                  title="Personality & Cognition"
-                >
-                  <div class="pill-icon-box"><i class="fas fa-lock"></i></div>
-                  <span class="pill-label">SOUL</span>
-                  <span class="pill-connector-dot"></span>
-                </button>
-
-                <button
-                  class="circuit-pill pill-settings"
-                  data-circuit="settings"
-                  id="pill-settings"
-                  title="System Settings"
-                >
-                  <div class="pill-icon-box"><i class="fas fa-cog"></i></div>
-                  <span class="pill-label">SETTING</span>
-                  <span class="pill-connector-dot"></span>
-                </button>
+            
+            <!-- 3D Core Container -->
+            <div id="three-container" class="three-container"></div>
+            
+            <!-- Core Status Badge -->
+            <div class="core-status-wrap">
+              <div class="glass-panel core-status-badge">
+                <span id="core-status">NEURAL_NET_STABLE</span>
               </div>
+            </div>
 
-              <!-- Dynamic SVG 45-Degree Circuit Traces -->
-              <div class="circuit-svg-container">
-                <svg id="mind-circuits-svg" class="mind-circuits-svg"></svg>
-              </div>
-
-              <!-- Right Chamber: Framed 3D Voice Brain Chamber -->
-              <div class="voice-brain-chamber" id="core-chamber">
-                <!-- Top Status Capsules: Thinking State & Living Emotion -->
-                <div class="chamber-top-capsules">
-                  <div class="chamber-thinking-badge" id="mind-state-badge">
-                    <span class="th-dot">⊙</span>
-                    <span id="mind-state-text">THINKING</span>
-                    <span class="th-toggle"
-                      ><span class="th-toggle-knob"></span
-                    ></span>
-                  </div>
-                  <div class="chamber-emotion-badge" id="voice-emotion-badge" title="Stonic's Living Emotion">
-                    <span class="emotion-dot">●</span>
-                    <span id="voice-emotion-text">Calm</span>
-                  </div>
-                </div>
-
-                <!-- 3D Particle Cloud Canvas with Holographic Arc Rings -->
-                <div class="core-canvas-wrap arc-reactor-core-wrap">
-                  <div class="arc-ring arc-ring-outer"></div>
-                  <div class="arc-ring arc-ring-middle"></div>
-                  <div class="arc-ring arc-ring-inner"></div>
-                  <canvas
-                    id="core-canvas"
-                    class="core-canvas"
-                    width="200"
-                    height="200"
-                  ></canvas>
-                  <canvas
-                    id="audio-visualizer-canvas"
-                    class="audio-spectrum-canvas hidden"
-                  ></canvas>
-                </div>
-
-                <!-- Start AI Hexagonal Red-Border Button -->
-                <button class="start-ai-hex-button" id="start-ai-btn">
-                  <span>START AI</span>
-                </button>
-              </div>
+            <!-- Bottom Audio Visualizer -->
+            <div class="audio-visualizer-bar">
+              <span class="audio-label audio-label-left">AUDIO_WAVEFORM</span>
+              <canvas id="audio-canvas" class="audio-canvas"></canvas>
+              <span class="audio-label audio-label-right">44.1kHz</span>
             </div>
           </div>
 
-          <!-- 2. Agent Town: Retro Pixel-Art Autonomous Co-working Headquarters -->
-          <div class="hud-card agent-town-card exact-pixel-town-card">
-            <span class="hud-bracket-tl"></span><span class="hud-bracket-tr"></span>
-            <span class="hud-bracket-bl"></span><span class="hud-bracket-br"></span>
-            <!-- Top Retro Bar -->
-            <div class="pixel-town-topbar">
-              <div class="pixel-topbar-left">
-                <span class="pixel-red-dot">●</span>
-                <span class="pixel-title">AGENT TOWN</span>
-                <span class="pixel-ready-badge">READY</span>
-              </div>
+          <script>
+          // --- 3D Neural Core (Three.js) ---
+          (function() {
+            const container = document.getElementById('three-container');
+            if (!container) return;
+            
+            const scene = new THREE.Scene();
+            const camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 1000);
+            // Adjust camera distance for mobile
+            camera.position.z = window.innerWidth < 768 ? 280 : 200;
+            
+            const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            renderer.setPixelRatio(window.devicePixelRatio);
+            container.appendChild(renderer.domElement);
 
-              <!-- Center Nav Tabs -->
-              <div class="pixel-center-tabs">
-                <button class="pixel-tab active" data-tab="agents">
-                  agents
-                </button>
-                <button class="pixel-tab" data-tab="visual">visual hub</button>
-                <button class="pixel-tab" data-tab="gesture">gesture</button>
-              </div>
+            // Inner Core (Icosahedron Wireframe)
+            const innerGeo = new THREE.IcosahedronGeometry(30, 2);
+            const innerMat = new THREE.MeshBasicMaterial({ color: 0x00f3ff, wireframe: true, transparent: true, opacity: 0.3 });
+            const innerCore = new THREE.Mesh(innerGeo, innerMat);
+            scene.add(innerCore);
 
-              <!-- 4 Agent Face Cards -->
-              <div class="pixel-agent-faces" id="pixel-agent-faces">
-                <div
-                  class="pixel-face-card active"
-                  data-agent="ALICE"
-                  title="Alice: Executive & Strategy"
-                >
-                  <span class="face-avatar alice-face"></span>
-                  <span class="face-name">Alice</span>
-                  <span class="face-dot"></span>
-                </div>
-                <div
-                  class="pixel-face-card"
-                  data-agent="BOB"
-                  title="Bob: Linux Dev & Servers"
-                >
-                  <span class="face-avatar bob-face"></span>
-                  <span class="face-name">Bob</span>
-                  <span class="face-dot"></span>
-                </div>
-                <div
-                  class="pixel-face-card"
-                  data-agent="CAROL"
-                  title="Carol: Mobile ADB Center"
-                >
-                  <span class="face-avatar carol-face"></span>
-                  <span class="face-name">Carol</span>
-                  <span class="face-dot"></span>
-                </div>
-                <div
-                  class="pixel-face-card"
-                  data-agent="DAVE"
-                  title="Dave: Cyber Threat Intel"
-                >
-                  <span class="face-avatar dave-face"></span>
-                  <span class="face-name">Dave</span>
-                  <span class="face-dot"></span>
-                </div>
-              </div>
+            // Outer Particle Sphere - reduce count on mobile for performance
+            const particleCount = window.innerWidth < 768 ? 1200 : 2500;
+            const particles = new THREE.BufferGeometry();
+            const positions = new Float32Array(particleCount * 3);
+            const colors = new Float32Array(particleCount * 3);
+            const color1 = new THREE.Color(0x00f3ff);
+            const color2 = new THREE.Color(0x0055ff);
 
-              <!-- Right Action Icon Buttons -->
-              <div class="pixel-topbar-actions">
-                <button
-                  class="pixel-icon-btn btn-card-fullscreen"
-                  title="Toggle Fullscreen Agent Town"
-                >
-                  <i class="fas fa-expand"></i>
-                </button>
-                <button
-                  class="pixel-icon-btn"
-                  id="pixel-btn-share"
-                  title="Share Office State"
-                >
-                  <i class="fas fa-share-alt"></i>
-                </button>
-                <button
-                  class="pixel-icon-btn"
-                  id="pixel-btn-tasks"
-                  title="Active Tasks List"
-                >
-                  <i class="fas fa-list-ul"></i>
-                </button>
-                <button
-                  class="pixel-icon-btn"
-                  id="pixel-btn-hire"
-                  title="Personnel Directory"
-                >
-                  <i class="fas fa-user-friends"></i>
-                </button>
-                <button
-                  class="pixel-icon-btn"
-                  id="pixel-btn-refresh"
-                  title="Reset View"
-                >
-                  <i class="fas fa-redo-alt"></i>
-                </button>
-              </div>
-            </div>
+            for (let i = 0; i < particleCount; i++) {
+              const radius = 45 + Math.random() * 5;
+              const theta = Math.random() * 2 * Math.PI;
+              const phi = Math.acos(Math.random() * 2 - 1);
+              positions[i * 3] = radius * Math.sin(phi) * Math.cos(theta);
+              positions[i * 3 + 1] = radius * Math.sin(phi) * Math.sin(theta);
+              positions[i * 3 + 2] = radius * Math.cos(phi);
+              const mixedColor = color1.clone().lerp(color2, Math.random());
+              colors[i * 3] = mixedColor.r;
+              colors[i * 3 + 1] = mixedColor.g;
+              colors[i * 3 + 2] = mixedColor.b;
+            }
+            particles.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            particles.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+            const particleMat = new THREE.PointsMaterial({ size: 1.5, vertexColors: true, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false });
+            const particleSystem = new THREE.Points(particles, particleMat);
+            scene.add(particleSystem);
 
-            <!-- Main 2.5D Pixel-Art Office Viewport -->
-            <div class="pixel-town-viewport" id="pixel-town-viewport">
-              <canvas id="town-pixel-canvas" class="town-pixel-canvas"></canvas>
-              <div
-                id="speech-bubbles-overlay"
-                class="speech-bubbles-overlay"
-              ></div>
-              <!-- Agent Hover Tooltip (Dynamic Task Info) -->
-              <div
-                id="agent-hover-tooltip"
-                class="agent-hover-tooltip hidden"
-              ></div>
-            </div>
+            // Outer Rings
+            const ringMat = new THREE.MeshBasicMaterial({ color: 0x00f3ff, transparent: true, opacity: 0.2 });
+            const ring = new THREE.Mesh(new THREE.TorusGeometry(65, 0.2, 16, 100), ringMat);
+            ring.rotation.x = Math.PI / 2;
+            scene.add(ring);
+            const ring2 = new THREE.Mesh(new THREE.TorusGeometry(80, 0.1, 16, 100), ringMat);
+            ring2.rotation.x = Math.PI / 3;
+            ring2.rotation.y = Math.PI / 4;
+            scene.add(ring2);
 
-            <!-- Bottom Retro Telemetry Bar -->
-            <div class="pixel-town-bottombar">
-              <div class="pixel-bottom-left">
-                <span class="compass-badge" title="Compass North">N</span>
-                <span class="bottom-tag tag-online"
-                  ><span class="pulse-cyan-dot"></span> Online</span
-                >
-                <span class="bottom-tag tag-model"
-                  ><i class="fas fa-bolt"></i> FreeLLMAPI Auto</span
-                >
-                <div class="bottom-tag tag-ctx">
-                  <span class="ctx-label">CTX</span>
-                  <div class="ctx-bar-track">
-                    <div class="ctx-bar-fill"></div>
-                  </div>
-                  <span class="ctx-hint">...?</span>
-                </div>
-                <span class="bottom-tag"
-                  ><i class="fas fa-chair"></i>
-                  <span id="resident-count-tag">4/7 seat</span></span
-                >
-                <span class="bottom-tag"
-                  ><i class="fas fa-briefcase"></i> 0/4 busy</span
-                >
-              </div>
+            // Mouse interaction
+            let mouseX = 0, mouseY = 0;
+            document.addEventListener('mousemove', (e) => {
+              mouseX = (e.clientX - window.innerWidth / 2) * 0.05;
+              mouseY = (e.clientY - window.innerHeight / 2) * 0.05;
+            });
 
-              <div class="resident-badges">
-                <div
-                  class="res-badge active"
-                  id="badge-alice"
-                  onclick="selectAgentBadge('ALICE')"
-                  style="cursor: pointer"
-                >
-                  <span class="res-avatar alice">A</span>
-                  <span class="res-name">Alice</span>
-                  <span class="res-dot"></span>
-                </div>
-                <div
-                  class="res-badge"
-                  id="badge-bob"
-                  onclick="selectAgentBadge('BOB')"
-                  style="cursor: pointer"
-                >
-                  <span class="res-avatar bob">B</span>
-                  <span class="res-name">Bob</span>
-                  <span class="res-dot"></span>
-                </div>
-                <div
-                  class="res-badge"
-                  id="badge-carol"
-                  onclick="selectAgentBadge('CAROL')"
-                  style="cursor: pointer"
-                >
-                  <span class="res-avatar carol">C</span>
-                  <span class="res-name">Carol</span>
-                  <span class="res-dot"></span>
-                </div>
-                <div
-                  class="res-badge"
-                  id="badge-dave"
-                  onclick="selectAgentBadge('DAVE')"
-                  style="cursor: pointer"
-                >
-                  <span class="res-avatar dave">D</span>
-                  <span class="res-name">Dave</span>
-                  <span class="res-dot"></span>
-                </div>
-              </div>
+            // Touch support for mobile
+            document.addEventListener('touchmove', (e) => {
+              if (e.touches.length > 0) {
+                mouseX = (e.touches[0].clientX - window.innerWidth / 2) * 0.05;
+                mouseY = (e.touches[0].clientY - window.innerHeight / 2) * 0.05;
+              }
+            }, { passive: true });
 
-              <div class="pixel-bottom-right">
-                <button
-                  class="pixel-chat-btn"
-                  id="pixel-chat-toggle"
-                  title="Quick Communication Drawer"
-                >
-                  <i class="fas fa-envelope"></i> CHAT
-                </button>
-              </div>
-            </div>
-          </div>
+            const clock = new THREE.Clock();
+            function animate() {
+              requestAnimationFrame(animate);
+              const time = clock.getElapsedTime();
+              innerCore.rotation.x += 0.005;
+              innerCore.rotation.y += 0.01;
+              particleSystem.rotation.y -= 0.002;
+              particleSystem.rotation.z += 0.001;
+              ring.rotation.z -= 0.005;
+              ring2.rotation.z += 0.003;
+              const scale = 1 + Math.sin(time * 2) * 0.02;
+              innerCore.scale.set(scale, scale, scale);
+              particleSystem.scale.set(scale, scale, scale);
+              camera.position.x += (mouseX - camera.position.x) * 0.05;
+              camera.position.y += (-mouseY - camera.position.y) * 0.05;
+              camera.lookAt(scene.position);
+              renderer.render(scene, camera);
+            }
+            animate();
+
+            window.addEventListener('resize', () => {
+              camera.aspect = container.clientWidth / container.clientHeight;
+              camera.updateProjectionMatrix();
+              renderer.setSize(container.clientWidth, container.clientHeight);
+            });
+          })();
+
+          // --- Audio Visualizer (2D Canvas) ---
+          (function() {
+            const canvas = document.getElementById('audio-canvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            
+            function resizeCanvas() {
+              canvas.width = canvas.parentElement.clientWidth;
+              canvas.height = canvas.parentElement.clientHeight;
+            }
+            window.addEventListener('resize', resizeCanvas);
+            resizeCanvas();
+
+            let phase = 0;
+            function drawVisualizer() {
+              requestAnimationFrame(drawVisualizer);
+              ctx.clearRect(0, 0, canvas.width, canvas.height);
+              const centerY = canvas.height / 2;
+              const width = canvas.width;
+
+              for(let i = 0; i < 3; i++) {
+                ctx.beginPath();
+                ctx.lineWidth = i === 1 ? 2 : 1;
+                ctx.strokeStyle = '#00f3ff';
+                ctx.shadowBlur = 8;
+                ctx.shadowColor = '#00f3ff';
+                let offset = i * Math.PI / 4;
+                let amplitude = 12 * (1 - (i * 0.2));
+                
+                for(let x = 0; x < width; x++) {
+                  let y = centerY + 
+                    Math.sin(x * 0.02 + phase + offset) * amplitude + 
+                    Math.sin(x * 0.05 + phase * 1.5) * (amplitude / 2) +
+                    (Math.random() * 2 - 1);
+                  let distFromCenter = Math.abs(x - width / 2);
+                  let fade = Math.max(0, 1 - (distFromCenter / (width / 2)));
+                  y = centerY + (y - centerY) * fade;
+                  if(x === 0) ctx.moveTo(x, y);
+                  else ctx.lineTo(x, y);
+                }
+                ctx.stroke();
+              }
+              phase += 0.05;
+            }
+            drawVisualizer();
+          })();
+          </script>
         </section>
 
         <!-- ================= RIGHT COLUMN: CHAT & COMMAND TERMINAL ================= -->

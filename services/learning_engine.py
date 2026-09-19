@@ -1,0 +1,438 @@
+"""
+Learning Engine — Unified Self-Learning Pipeline
+=================================================
+Wires together: mistake learning, feedback loop, contextual memory,
+auto skill creation, and proactive suggestions.
+"""
+
+import json
+import time
+import uuid
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Literal
+from datetime import datetime, timedelta
+
+
+class LearningEngine:
+    """Unified learning engine that connects all learning subsystems."""
+
+    def __init__(self) -> None:
+        self._data_dir: Path = Path(__file__).parent.parent / "data"
+        self._mistakes_path: Path = self._data_dir / "learned_mistakes.json"
+        self._feedback_path: Path = self._data_dir / "user_feedback.json"
+        self._suggestions_path: Path = self._data_dir / "proactive_suggestions.json"
+        self._mistakes: List[Dict[str, Any]] = []
+        self._feedback: List[Dict[str, Any]] = []
+        self._suggestions: List[Dict[str, Any]] = []
+        self._load()
+
+    def _load(self) -> None:
+        """Load data from JSON files."""
+        for path, target in [
+            (self._mistakes_path, "_mistakes"),
+            (self._feedback_path, "_feedback"),
+            (self._suggestions_path, "_suggestions"),
+        ]:
+            try:
+                if path.exists():
+                    setattr(self, target, json.loads(path.read_text()))
+            except Exception:
+                pass
+
+    def _save(self, which: str) -> None:
+        """Save data to JSON file atomically."""
+        path: Path = getattr(self, f"_{which}_path")
+        data: List[Dict[str, Any]] = getattr(self, f"_{which}")
+        try:
+            path.parent.mkdir(exist_ok=True)
+            tmp = path.with_suffix(".tmp")
+            tmp.write_text(json.dumps(data[-500:], indent=2, ensure_ascii=False))
+            tmp.replace(path)
+        except Exception as e:
+            print(f"[LearningEngine] save {which} error: {e}")
+
+    # ═══════════════════════════════════════════════════════════════════════
+    # FIX 1: Active Learning from Mistakes
+    # ═══════════════════════════════════════════════════════════════════════
+
+    def learn_from_mistake(
+        self,
+        command: str,
+        error: str,
+        tool: str = "",
+        context: str = "",
+    ) -> Dict[str, Any]:
+        """Record a mistake and extract lesson learned.
+        
+        Args:
+            command: The command that was executed
+            error: The error message received
+            tool: The tool name that failed
+            context: Additional context about the failure
+            
+        Returns:
+            Dictionary containing mistake details and extracted lesson
+        """
+        mistake: Dict[str, Any] = {
+            "id": uuid.uuid4().hex[:8],
+            "command": command[:500],
+            "error": error[:500],
+            "tool": tool,
+            "context": context[:500],
+            "timestamp": datetime.now().isoformat(),
+            "lesson": self._extract_lesson(command, error),
+            "times_seen": 1,
+            "resolved": False,
+        }
+        self._mistakes.append(mistake)
+        self._save("mistakes")
+        return mistake
+
+    def _extract_lesson(self, command: str, error: str) -> str:
+        """Auto-extract lesson from mistake.
+        
+        Args:
+            command: The command that failed
+            error: The error message
+            
+        Returns:
+            A string describing the lesson learned
+        """
+        error_lower: str = error.lower()
+        if "permission denied" in error_lower:
+            return "Needs sudo or file permissions fix"
+        if "not found" in error_lower or "no such file" in error_lower:
+            return "File/path does not exist — check spelling or create first"
+        if "connection refused" in error_lower or "timeout" in error_lower:
+            return "Service is down or network issue — check connectivity"
+        if "json" in error_lower and "decode" in error_lower:
+            return "Invalid JSON response — data may be corrupted"
+        if "module" in error_lower and "not found" in error_lower:
+            return "Missing Python dependency — needs pip install"
+        if "api" in error_lower and ("key" in error_lower or "401" in error_lower or "403" in error_lower):
+            return "API key missing or invalid — check .env configuration"
+        if "rate" in error_lower and "limit" in error_lower:
+            return "Rate limited — wait before retrying"
+        return f"Error occurred: {error[:100]}"
+
+    def get_relevant_mistakes(self, command: str, limit: int = 3) -> List[Dict[str, Any]]:
+        """Find past mistakes relevant to current command.
+        
+        Args:
+            command: The current command to find relevant mistakes for
+            limit: Maximum number of mistakes to return
+            
+        Returns:
+            List of relevant mistake dictionaries
+        """
+        cmd_lower: str = command.lower()
+        relevant: List[Dict[str, Any]] = []
+        for m in self._mistakes:
+            if m.get("resolved"):
+                continue
+            # Match by tool name, keywords in command, or error type
+            if (m.get("tool") and m["tool"] in cmd_lower) or \
+               any(w in cmd_lower for w in m.get("command", "").lower().split()[:5]):
+                relevant.append(m)
+        return sorted(relevant, key=lambda x: x.get("times_seen", 1), reverse=True)[:limit]
+
+    def mark_mistake_resolved(self, mistake_id: str) -> None:
+        """Mark a mistake as resolved.
+        
+        Args:
+            mistake_id: The ID of the mistake to mark as resolved
+        """
+        for m in self._mistakes:
+            if m["id"] == mistake_id:
+                m["resolved"] = True
+                m["resolved_at"] = datetime.now().isoformat()
+                break
+        self._save("mistakes")
+
+    # ═══════════════════════════════════════════════════════════════════════
+    # FIX 2: Feedback Loop
+    # ═══════════════════════════════════════════════════════════════════════
+
+    def record_feedback(
+        self,
+        command: str,
+        response: str,
+        rating: Literal["good", "bad", "correction"],
+        user_comment: str = "",
+    ) -> Dict[str, Any]:
+        """Record user feedback on agent responses.
+        
+        Args:
+            command: The user's original command
+            response: The agent's response
+            rating: Feedback rating (good/bad/correction)
+            user_comment: Optional comment from user
+            
+        Returns:
+            Dictionary containing feedback details
+        """
+        feedback: Dict[str, Any] = {
+            "id": uuid.uuid4().hex[:8],
+            "command": command[:500],
+            "response": response[:500],
+            "rating": rating,
+            "user_comment": user_comment[:500],
+            "timestamp": datetime.now().isoformat(),
+            "applied": False,
+        }
+        self._feedback.append(feedback)
+        self._save("feedback")
+        return feedback
+
+    def get_correction_patterns(self, limit: int = 10) -> List[Dict[str, Any]]:
+        """Get recent negative feedback to learn from.
+        
+        Args:
+            limit: Maximum number of corrections to return
+            
+        Returns:
+            List of feedback dictionaries with negative ratings
+        """
+        return [f for f in self._feedback if f["rating"] in ("bad", "correction") and not f.get("applied")][-limit:]
+
+    def mark_feedback_applied(self, feedback_id: str) -> None:
+        """Mark feedback as applied.
+        
+        Args:
+            feedback_id: The ID of the feedback to mark as applied
+        """
+        for f in self._feedback:
+            if f["id"] == feedback_id:
+                f["applied"] = True
+                break
+        self._save("feedback")
+
+    def detect_feedback_intent(self, text: str) -> Optional[Literal["good", "bad"]]:
+        """Detect if user message is feedback.
+        
+        Args:
+            text: User message to analyze
+            
+        Returns:
+            "good" for positive, "bad" for negative, None if neutral
+        """
+        lower: str = text.lower().strip()
+        negative: List[str] = ["galat", "wrong", "incorrect", "nahi", "ye theek nahi", "aise nahi", "dobara", "change", "fix"]
+        positive: List[str] = ["sahi", "correct", "acha", "good", "nice", "perfect", "shukriya", "thanks", "bilkul"]
+        if any(w in lower for w in negative):
+            return "bad"
+        if any(w in lower for w in positive):
+            return "good"
+        return None
+
+    # ═══════════════════════════════════════════════════════════════════════
+    # FIX 3: Contextual Learning (Episodic Memory Auto-Populate)
+    # ═══════════════════════════════════════════════════════════════════════
+
+    def extract_context_from_conversation(
+        self,
+        user_msg: str,
+        agent_msg: str,
+    ) -> List[Dict[str, Any]]:
+        """Extract contextual facts from conversation for episodic memory.
+        
+        Args:
+            user_msg: User's message
+            agent_msg: Agent's response
+            
+        Returns:
+            List of contextual fact dictionaries
+        """
+        facts: List[Dict[str, Any]] = []
+        now: datetime = datetime.now()
+
+        # Time-based context
+        hour: int = now.hour
+        if 0 <= hour < 6:
+            time_ctx: str = "late_night"
+        elif 6 <= hour < 12:
+            time_ctx = "morning"
+        elif 12 <= hour < 17:
+            time_ctx = "afternoon"
+        elif 17 <= hour < 21:
+            time_ctx = "evening"
+        else:
+            time_ctx = "night"
+
+        # Detect activity from user message
+        activities: List[str] = []
+        lower: str = user_msg.lower()
+        if any(w in lower for w in ["code", "coding", "debug", "bug", "develop"]):
+            activities.append("coding")
+        if any(w in lower for w in ["deploy", "vercel", "build", "ship"]):
+            activities.append("deployment")
+        if any(w in lower for w in ["test", "testing", "pytest", "check"]):
+            activities.append("testing")
+        if any(w in lower for w in ["read", "docs", "documentation"]):
+            activities.append("research")
+        if any(w in lower for w in ["whatsapp", "message", "bhej"]):
+            activities.append("communication")
+        if any(w in lower for w in ["phone", "mobile", "adb"]):
+            activities.append("phone_control")
+
+        if activities:
+            facts.append({
+                "type": "activity_context",
+                "activities": activities,
+                "time_context": time_ctx,
+                "timestamp": now.isoformat(),
+            })
+
+        # Detect emotional state
+        if any(w in lower for w in ["tired", "thak", "exhausted", "stress"]):
+            facts.append({"type": "emotional_state", "state": "tired", "timestamp": now.isoformat()})
+        if any(w in lower for w in ["happy", "khush", "great", "awesome"]):
+            facts.append({"type": "emotional_state", "state": "happy", "timestamp": now.isoformat()})
+
+        return facts
+
+    def get_time_pattern(self) -> Dict[int, int]:
+        """Get user's typical activity patterns by time.
+        
+        Returns:
+            Dictionary mapping hour to activity count
+        """
+        from collections import Counter
+        activities_by_hour: Counter = Counter()
+        for f in self._feedback + self._mistakes:
+            try:
+                ts: str = f.get("timestamp", "")
+                if ts:
+                    dt: datetime = datetime.fromisoformat(ts)
+                    activities_by_hour[dt.hour] += 1
+            except Exception:
+                pass
+        return dict(activities_by_hour)
+
+    # ═══════════════════════════════════════════════════════════════════════
+    # FIX 4: Auto Skill Learning from Tool Executions
+    # ═══════════════════════════════════════════════════════════════════════
+
+    def learn_from_tool_execution(
+        self,
+        tool_name: str,
+        params: Dict[str, Any],
+        success: bool,
+        output: str,
+        duration_ms: float = 0,
+    ) -> Optional[Dict[str, Any]]:
+        """Auto-create or update skill based on tool execution result.
+        
+        Args:
+            tool_name: Name of the tool executed
+            params: Parameters passed to the tool
+            success: Whether execution was successful
+            output: Tool output or error message
+            duration_ms: Execution time in milliseconds
+            
+        Returns:
+            Dictionary with error info if failed, None if successful
+        """
+        from agents.skill_registry import skill_registry
+
+        if success:
+            # Successful execution — update skill stats
+            skill_registry.record_usage(tool_name, success=True, response_time_ms=duration_ms)
+            return None
+        else:
+            # Failed execution — learn from mistake
+            error_summary: str = output[:200] if output else "Unknown error"
+            self.learn_from_mistake(
+                command=f"Tool: {tool_name} with {json.dumps(params)[:200]}",
+                error=error_summary,
+                tool=tool_name,
+            )
+            return {
+                "tool": tool_name,
+                "error": error_summary,
+                "lesson_learned": True,
+            }
+
+    def suggest_skill(self, command: str) -> Optional[Dict[str, Any]]:
+        """Suggest creating a skill if command pattern repeats.
+        
+        Args:
+            command: The command to check for repetition
+            
+        Returns:
+            Dictionary with suggestion info, None if no suggestion
+        """
+        # Count similar commands in recent history
+        cmd_words: set = set(command.lower().split())
+        similar_count: int = 0
+        for m in self._mistakes[-50:]:
+            m_words: set = set(m.get("command", "").lower().split())
+            if len(cmd_words & m_words) >= 2:
+                similar_count += 1
+        if similar_count >= 3:
+            return {
+                "suggest": True,
+                "reason": f"Command pattern repeated {similar_count} times",
+                "command": command[:200],
+            }
+        return None
+
+    # ═══════════════════════════════════════════════════════════════════════
+    # FIX 5: Proactive Suggestions
+    # ═══════════════════════════════════════════════════════════════════════
+
+    def generate_proactive_suggestions(self) -> List[str]:
+        """Generate proactive suggestions based on patterns.
+        
+        Returns:
+            List of suggestion strings
+        """
+        suggestions: List[str] = []
+        now: datetime = datetime.now()
+        hour: int = now.hour
+
+        # Time-based suggestions
+        if 22 <= hour or hour < 5:
+            suggestions.append("Late night ho raha hai. Agar tired ho toh break lelo!")
+        elif 7 <= hour < 9:
+            suggestions.append("Subah ka waqt hai. Daily briefing chalau?")
+
+        # Mistake-based suggestions
+        unresolved: List[Dict[str, Any]] = [m for m in self._mistakes if not m.get("resolved")]
+        if unresolved:
+            recent_tool: str = unresolved[-1].get("tool", "unknown")
+            suggestions.append(f"Pichla error '{recent_tool}' mein tha. Fix karna hai?")
+
+        # Feedback-based suggestions
+        negative: List[Dict[str, Any]] = [f for f in self._feedback if f["rating"] == "bad"]
+        if negative:
+            suggestions.append(f"Aapne {len(negative)} baar feedback diya hai. Kya improve karna chahiye?")
+
+        # Pattern-based suggestions
+        from services.pattern_engine import pattern_engine
+        patterns: List[Dict[str, Any]] = pattern_engine._patterns
+        if patterns:
+            latest: Dict[str, Any] = patterns[-1] if patterns else {}
+            if latest.get("type") == "routine":
+                suggestions.append(f"Routine pattern detected: {latest.get('description', 'Check patterns')}")
+
+        return suggestions[:5]
+
+    def get_learning_summary(self) -> Dict[str, Any]:
+        """Get overall learning stats.
+        
+        Returns:
+            Dictionary with learning statistics
+        """
+        return {
+            "total_mistakes": len(self._mistakes),
+            "resolved_mistakes": len([m for m in self._mistakes if m.get("resolved")]),
+            "total_feedback": len(self._feedback),
+            "negative_feedback": len([f for f in self._feedback if f["rating"] == "bad"]),
+            "proactive_suggestions": self.generate_proactive_suggestions(),
+            "recent_lessons": [m.get("lesson", "") for m in self._mistakes[-5:]],
+        }
+
+
+# Global singleton
+learning_engine = LearningEngine()

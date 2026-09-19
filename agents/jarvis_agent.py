@@ -37,6 +37,7 @@ from services.vector_search import get_hybrid_search
 from agents.soul_engine import soul_engine, init_soul_engine, get_soul_engine, MoodState
 from agents.skill_registry import skill_registry
 from services.local_ai_service import local_ai
+from services.learning_engine import learning_engine
 
 # ── Stonic AI Training Modules (Phase 1-5) ───────────────────────────────────
 try:
@@ -1718,6 +1719,7 @@ Return JSON with two keys:
                         final_response = f"{initial_reply}\n\n{tool_output}" if initial_reply else str(tool_output)
                 except Exception as tool_error:
                     self._track_error(tool_error, f"execute_tool:{tool_name}")
+                    learning_engine.learn_from_mistake(command, str(tool_error), tool=tool_name)
                     final_response = ""
                     code_snippet = f"# Error: {str(tool_error)}"
                     success = False
@@ -1760,6 +1762,10 @@ Return JSON with two keys:
             try:
                 memory_db.save_message("user", command, agent="USER")
                 memory_db.save_message("assistant", final_response, agent=target_agent)
+                # Contextual learning: extract facts from conversation
+                context_facts = learning_engine.extract_context_from_conversation(command, final_response)
+                for fact in context_facts:
+                    memory_db.save_fact(f"ctx_{fact['type']}", json.dumps(fact), category="context")
             except Exception as db_error:
                 print(f"Memory DB save error: {db_error}")
 
