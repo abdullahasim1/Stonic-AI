@@ -15,7 +15,6 @@ class TestSoulEngine:
     @pytest.fixture
     def soul(self):
         """Create a fresh SoulEngine instance for each test."""
-        return SoulEngine(memory_db=memory_db)
         engine = SoulEngine(memory_db=memory_db)
         engine._current_mood = MoodState.CALM
         return engine
