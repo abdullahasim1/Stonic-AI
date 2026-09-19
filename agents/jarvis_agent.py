@@ -587,14 +587,9 @@ class JarvisAgent:
             "active_agent": "ALICE"
         }
 
-        # Satellite & World Monitor Data
-        self.headlines = [
-            {"id": 1, "category": "tech", "title": "SpaceX Starship orbital staging verified over Pacific corridor.", "hot": True, "region": "North America"},
-            {"id": 2, "category": "cyber", "title": "Global Cyber Radar: 4.2M DDoS probes intercepted across Frankfurt-Tokyo route.", "hot": True, "region": "Global"},
-            {"id": 3, "category": "iss", "title": "ISS Altitude 418km: Telemetry streaming nominal across European ground stations.", "hot": True, "region": "Orbit"},
-            {"id": 4, "category": "ai", "title": "Multimodal agent latency drops below 25ms on local neural processors.", "hot": False, "region": "Silicon Valley"},
-            {"id": 5, "category": "linux", "title": "Ubuntu Kernel 6.8 live-patch security updates deployed successfully.", "hot": False, "region": "Open Source"}
-        ]
+        # Satellite & World Monitor Data — dynamically refreshed
+        self.headlines = []
+        asyncio.create_task(self._refresh_headlines())
 
         # Latest Execution Telemetry for Code Inspector Card
         self.latest_execution = {
@@ -1014,14 +1009,16 @@ class JarvisAgent:
             self.sub_agents["CAROL"].status = "idle"
             await self.broadcast_status()
             
-            final_report = (
-                f"🤝 Multi-Agent Collaboration Complete\n\n"
-                f"**Goal**: {goal}\n\n"
-                f"1. **Alice** decomposed the task into structured sub-tasks\n"
-                f"2. **Bob** reported system metrics: CPU {cpu}%, RAM {ram}%, Disk {disk}%\n"
-                f"3. **Carol** verified mobile bridge: {'Connected' if phone_connected else 'Standby'}\n"
-                f"\nAll agents collaborated successfully."
-            )
+            final_report = ""
+            try:
+                if reply_engine:
+                    final_report = await reply_engine.generate(
+                        situation="collaboration_report",
+                        context=f"Goal: {goal}, Alice: task decomposition, Bob: CPU {cpu}% RAM {ram}% Disk {disk}%, Carol: phone {'connected' if phone_connected else 'standby'}",
+                        emotion="happy",
+                    )
+            except Exception:
+                pass
             results["final_report"] = final_report
             results["completed_at"] = time.time()
             results["total_duration"] = round(results["completed_at"] - results["started_at"], 2)
@@ -1154,6 +1151,50 @@ class JarvisAgent:
         self.status.status = "offline"
         self.log("INFO", "Neural Core Offline")
         await self.broadcast_status()
+
+    async def _refresh_headlines(self):
+        """Fetch real headlines from news API or generate via LLM."""
+        try:
+            news_api_key = os.environ.get("NEWS_API_KEY", "").strip()
+            if news_api_key:
+                import httpx
+                async with httpx.AsyncClient(timeout=8.0) as client:
+                    res = await client.get(
+                        "https://newsapi.org/v2/top-headlines",
+                        params={"country": "us", "category": "technology", "pageSize": 5, "apiKey": news_api_key},
+                    )
+                    if res.status_code == 200:
+                        data = res.json()
+                        articles = data.get("articles", [])
+                        self.headlines = [
+                            {"id": i + 1, "category": "tech", "title": a.get("title", ""), "hot": i < 2, "region": "Global"}
+                            for i, a in enumerate(articles[:5]) if a.get("title")
+                        ]
+                        if self.headlines:
+                            return
+        except Exception:
+            pass
+
+        # Fallback: generate headlines via LLM
+        try:
+            if reply_engine:
+                raw = await reply_engine.generate(
+                    situation="headlines_refresh",
+                    context="Generate 5 short tech/cyber/AI headlines for a futuristic dashboard. Format: one headline per line.",
+                    emotion="curious",
+                )
+                if raw:
+                    lines = [l.strip().lstrip("0123456789.-) ") for l in raw.split("\n") if l.strip()]
+                    self.headlines = [
+                        {"id": i + 1, "category": "tech", "title": line, "hot": i < 2, "region": "Global"}
+                        for i, line in enumerate(lines[:5]) if line
+                    ]
+        except Exception:
+            pass
+
+        # Ultimate fallback: minimal placeholder
+        if not self.headlines:
+            self.headlines = [{"id": 1, "category": "system", "title": "Headlines will appear here once refreshed.", "hot": False, "region": "Local"}]
 
     async def _call_llm(self, prompt: str, temperature: float = 0.7) -> Optional[str]:
         """Asynchronously call the LLM via the centralized ModelRegistry (LLMGateway)."""
@@ -1677,7 +1718,7 @@ Return JSON with two keys:
                         final_response = f"{initial_reply}\n\n{tool_output}" if initial_reply else str(tool_output)
                 except Exception as tool_error:
                     self._track_error(tool_error, f"execute_tool:{tool_name}")
-                    final_response = f"Tool execution error: {str(tool_error)}"
+                    final_response = ""
                     code_snippet = f"# Error: {str(tool_error)}"
                     success = False
             else:
@@ -1709,9 +1750,9 @@ Return JSON with two keys:
                                 except Exception:
                                     final_response = ""
                                 if not final_response:
-                                    final_response = "[LLM unavailable — no learned response yet]"
+                                    final_response = ""
                     except Exception:
-                        final_response = "[LLM unavailable — no learned response yet]"
+                        final_response = ""
 
             self.chat_history.append({"role": "model", "text": final_response})
             self._record_assistant_opening(final_response)
@@ -1819,7 +1860,7 @@ Return JSON with two keys:
             self.error_count += 1
             self._track_error(e, f"execute_command:{command}")
             
-            error_response = f"An error occurred while processing your command: {str(e)}"
+            error_response = ""
             
             self.status.status = "idle"
             self.status.current_task = ""
@@ -1881,7 +1922,7 @@ Return JSON with two keys:
                         emotion="happy" if tool_result.get("success") else "empathetic",
                     )
                     if not reply:
-                        reply = f"[LLM unavailable — {resolution['tool']} {'done' if tool_result.get('success') else 'failed'}]"
+                        reply = ""
                     return self._wrap_stonic_response(reply, "Happy" if tool_result.get("success") else "Stressed")
                 else:
                     reply = await reply_engine.generate(
@@ -1890,7 +1931,7 @@ Return JSON with two keys:
                         emotion="calm",
                     )
                     if not reply:
-                        reply = "[LLM unavailable — action cancelled]"
+                        reply = ""
                     return self._wrap_stonic_response(reply, "Calm")
             # Not a yes/no answer → treat as a new command
 
@@ -1983,7 +2024,7 @@ Return JSON with two keys:
         except Exception:
             reply = None
         if not reply:
-            reply = "[LLM unavailable — system control module not loaded]"
+            reply = ""
         return self._wrap_stonic_response(reply, "Calm")
 
     def _looks_like_system_command(self, command: str) -> bool:
@@ -2274,32 +2315,43 @@ Reply directly in natural Roman Urdu and English with a warm, sharp tone. Avoid 
                 if mode == "movie":
                     self.smart_home["brightness"] = 25
                     self.smart_home["color"] = "#ff4757"
-                    result = "🎬 Smart Home: MOVIE MODE activated. Ambient lighting dimmed to 25% with soft crimson glow. Command Center adapted for cinematic immersion."
                 elif mode == "cyberpunk":
                     self.smart_home["brightness"] = 90
                     self.smart_home["color"] = "#00f0ff"
-                    result = "⚡ Smart Home: CYBERPUNK MODE activated. High-contrast electric cyan lighting enabled. Full audio visualizer spectrum engaged."
                 elif mode == "focus":
                     self.smart_home["brightness"] = 80
                     self.smart_home["color"] = "#10b981"
-                    result = "🌿 Smart Home: FOCUS WORK MODE activated. Calm emerald lighting active, background notifications suppressed."
                 else:
                     self.smart_home["brightness"] = 100
                     self.smart_home["color"] = "#f8fafc"
-                    result = "☀️ Smart Home: NORMAL DAYLIGHT MODE restored. Balanced 100% illumination."
+                result = ""
+                try:
+                    if reply_engine:
+                        result = await reply_engine.generate(
+                            situation="smart_home_mode_changed",
+                            context=f"Mode: {mode}, Brightness: {self.smart_home['brightness']}%, Color: {self.smart_home['color']}",
+                            emotion="happy",
+                        )
+                except Exception:
+                    pass
                 code = f"smart_home.set_mode('{mode}')\nsync_room_ambiance(brightness={self.smart_home['brightness']}, color='{self.smart_home['color']}')"
                 return result, code
 
             elif tool_name == "collaborative_workflow":
                 # Multi-agent collaboration pipeline
                 goal = params.get("goal", "System audit & phone dispatch")
-                result = (
-                    f"🤝 Autonomous Multi-Agent Collaboration Completed for goal: '{goal}'\n\n"
-                    f"1. 🧠 **Alice** decomposed project directives & indexed memory.\n"
-                    f"2. 🌐 **Dave** audited global threat feeds: 5 hotspots monitored, 0 high-priority inbound breaches.\n"
-                    f"3. 💻 **Bob** performed Linux kernel diagnostics: CPU {psutil.cpu_percent()}%, RAM {psutil.virtual_memory().percent}%, Root storage nominal.\n"
-                    f"4. 📱 **Carol** synchronized Android bridge: Ready for push dispatch."
-                )
+                cpu = psutil.cpu_percent()
+                ram = psutil.virtual_memory().percent
+                result = ""
+                try:
+                    if reply_engine:
+                        result = await reply_engine.generate(
+                            situation="collaboration_report",
+                            context=f"Goal: {goal}, Alice: task decomposition, Dave: threat audit, Bob: CPU {cpu}% RAM {ram}%, Carol: mobile bridge ready",
+                            emotion="happy",
+                        )
+                except Exception:
+                    pass
                 code = "# Multi-Agent Orchestration Pipeline\nalice.plan(goal)\ndave.gather_intel()\nbob.execute_system_checks()\ncarol.notify_mobile()"
                 return result, code
 
@@ -2331,10 +2383,10 @@ Reply directly in natural Roman Urdu and English with a warm, sharp tone. Avoid 
                 result, code_snippet = await asyncio.to_thread(plugin_func, params)
                 return result, code_snippet
 
-            return f"Unknown tool: {tool_name}", "# Unknown tool"
+            return "", "# Unknown tool"
 
         except Exception as e:
-            return f"Error executing tool {tool_name}: {str(e)}", f"# Error: {str(e)}"
+            return "", f"# Error: {str(e)}"
 
     async def _perform_web_search(self, query: str) -> tuple:
         """Search the web in real-time via Tavily or DuckDuckGo."""
@@ -2531,7 +2583,7 @@ Return JSON with two keys:
                 else:
                     final_response = self._extract_clean_reply(synth_reply) or synth_reply
             elif is_stonic_orchestrated and delegated_agent:
-                final_response = f"{delegated_agent} ne task successfully complete kar diya hai:\n\n{tool_output}"
+                final_response = f"{delegated_agent} completed the task. Output: {tool_output}"
             else:
                 clean_init = self._extract_clean_reply(initial_reply)
                 final_response = f"{clean_init}\n\n{tool_output}" if clean_init else str(tool_output)
@@ -2561,9 +2613,9 @@ Return JSON with two keys:
                             except Exception:
                                 final_response = ""
                             if not final_response:
-                                final_response = "[LLM unavailable — task finished]"
+                                final_response = ""
                 except Exception:
-                    final_response = "[LLM unavailable — task finished]"
+                    final_response = ""
             else:
                 final_response = self._extract_clean_reply(initial_reply if initial_reply else raw_response)
                 if not final_response:
@@ -2591,9 +2643,9 @@ Return JSON with two keys:
                                 except Exception:
                                     final_response = ""
                                 if not final_response:
-                                    final_response = "[LLM unavailable — no learned response yet]"
+                                    final_response = ""
                     except Exception:
-                        final_response = "[LLM unavailable — no learned response yet]"
+                        final_response = ""
 
         # Guaranteed cleanup: never allow raw JSON string to be streamed
         final_response = self._extract_clean_reply(final_response) or final_response
@@ -2922,8 +2974,8 @@ Return JSON with two keys:
         except Exception:
             pass
 
-        # LLM down + nothing learned → honest system marker (not a fake reply)
-        return "[LLM unavailable — no learned response for this input yet]"
+        # LLM down + nothing learned → return empty
+        return ""
 
     # ============================================================
     # MEMORY BRAIN 4.0: HYBRID SEARCH, HEALTH & SPACED REPETITION
@@ -3058,12 +3110,16 @@ Return JSON with two keys:
         hour = time.localtime().tm_hour
         greeting = "Good morning" if 4 <= hour < 12 else ("Good afternoon" if 12 <= hour < 18 else "Good evening")
 
-        briefing_text = (
-            f"{greeting}, sir! Alice reporting. All autonomous neural systems are synchronized and nominal. "
-            f"Current system load is stable with RAM at {ram}% and CPU at {cpu}%. System uptime is {uptime_str}. "
-            f"Resident nodes are on active duty: Bob is guarding the Linux kernel, Carol has the mobile bridge locked, "
-            f"and Dave has cleared all cyber perimeter radars. What is our primary strategic directive today?"
-        )
+        briefing_text = ""
+        try:
+            if reply_engine:
+                briefing_text = reply_engine.generate_sync(
+                    situation="morning_briefing",
+                    context=f"Greeting: {greeting}, RAM: {ram}%, CPU: {cpu}%, Uptime: {uptime_str}, Hour: {hour}",
+                    emotion="calm",
+                )
+        except Exception:
+            pass
 
         return {
             "agent": "ALICE",
@@ -3082,12 +3138,22 @@ Return JSON with two keys:
         ram_pct = psutil.virtual_memory().percent
         if ram_pct >= 85:
             self._last_proactive_alert_time = now
+            msg = ""
+            try:
+                if reply_engine:
+                    msg = await reply_engine.generate(
+                        situation="proactive_memory_alert",
+                        context=f"RAM usage is at {ram_pct}%. User should say 'clean memory' or click Optimize.",
+                        emotion="empathetic",
+                    )
+            except Exception:
+                pass
             return {
                 "type": "proactive_alert",
                 "agent": "BOB",
                 "level": "warning",
                 "title": "Proactive Memory Sentry",
-                "message": f"Bob here with a proactive Linux memory alert! Total system RAM usage is at {ram_pct}%. Say 'clean memory' or click Optimize to reclaim inactive page cache."
+                "message": msg
             }
 
         try:
@@ -3097,12 +3163,22 @@ Return JSON with two keys:
                     pname = proc.info.get('name') or 'unknown'
                     if pname.lower() not in ['python', 'python3', 'node', 'electron']:
                         self._last_proactive_alert_time = now
+                        msg = ""
+                        try:
+                            if reply_engine:
+                                msg = await reply_engine.generate(
+                                    situation="proactive_cpu_alert",
+                                    context=f"Process '{pname}' is using {cpu}% CPU. User can kill it.",
+                                    emotion="empathetic",
+                                )
+                        except Exception:
+                            pass
                         return {
                             "type": "proactive_alert",
                             "agent": "BOB",
                             "level": "warning",
                             "title": "High CPU Process Sentry",
-                            "message": f"Bob reporting: Process '{pname}' is drawing {cpu}% CPU. Type 'kill {pname}' if this is unauthorized."
+                            "message": msg
                         }
         except Exception:
             pass
@@ -3131,9 +3207,16 @@ Return JSON with two keys:
             # Check 1: Late-night companion care (1 AM - 4 AM)
             if (current_hour >= 1 or current_hour <= 4) and last_activity_sec < 900:
                 self._last_care_checkin_time = now
-                late_msg = f"{user_name}, raat ke {datetime.now().strftime('%I:%M')} baj rahe hain."
-                late_msg += care_context
-                late_msg += " Thoda rest kar lo, paani piyo. Main yahin hoon."
+                late_msg = ""
+                try:
+                    if reply_engine:
+                        late_msg = await reply_engine.generate(
+                            situation="proactive_late_night_care",
+                            context=f"User: {user_name}, time: {datetime.now().strftime('%I:%M')}, project: {current_project}",
+                            emotion="empathetic",
+                        )
+                except Exception:
+                    pass
                 return {
                     "type": "companion_care",
                     "agent": "STONIC",
@@ -3146,9 +3229,16 @@ Return JSON with two keys:
             elif active_duration_mins >= 90 and last_activity_sec < 600:
                 self._last_care_checkin_time = now
                 self._session_interaction_start = now
-                break_msg = f"{user_name}, tum {active_duration_mins} minute se lage ho."
-                break_msg += care_food
-                break_msg += " 5 minute ka break le lo, stretch karo."
+                break_msg = ""
+                try:
+                    if reply_engine:
+                        break_msg = await reply_engine.generate(
+                            situation="proactive_screen_time_break",
+                            context=f"User: {user_name}, screen time: {active_duration_mins} minutes, preference: {coffee_pref}",
+                            emotion="empathetic",
+                        )
+                except Exception:
+                    pass
                 return {
                     "type": "companion_care",
                     "agent": "STONIC",
@@ -3162,12 +3252,22 @@ Return JSON with two keys:
             if flashbacks and last_activity_sec < 600:
                 fb = flashbacks[0]
                 self._last_care_checkin_time = now
+                fb_msg = ""
+                try:
+                    if reply_engine:
+                        fb_msg = await reply_engine.generate(
+                            situation="proactive_milestone_flashback",
+                            context=f"User: {user_name}, milestone: {fb['milestone']}, prompt: {fb['prompt']}",
+                            emotion="happy",
+                        )
+                except Exception:
+                    pass
                 return {
                     "type": "companion_care",
                     "agent": "STONIC",
                     "level": "care",
                     "title": f"Stonic Flashback ({fb['milestone']})",
-                    "message": f"{user_name}, {fb['prompt']}"
+                    "message": fb_msg
                 }
 
         return None
