@@ -1001,6 +1001,7 @@ async def api_learning_suggestions():
     suggestions = learning_engine.generate_proactive_suggestions()
     return JSONResponse(content={"suggestions": suggestions})
 
+@app.get("/api/memory/overview")
 @app.post("/api/memory/overview")
 async def api_get_memory_overview():
     """Retrieve full 5-tier living memory brain snapshot."""
