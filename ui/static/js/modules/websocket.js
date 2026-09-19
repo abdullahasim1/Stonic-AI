@@ -7,12 +7,6 @@ import {
   clientId,
   playSciFiSound,
   extractCleanMessage,
-} from "./state.js";
-import {
-  state,
-  clientId,
-  playSciFiSound,
-  extractCleanMessage,
   escapeHtml,
 } from "./state.js";
 import {

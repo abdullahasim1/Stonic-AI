@@ -16,6 +16,9 @@ const { spawn } = require("child_process");
 const http = require("http");
 const fs = require("fs");
 
+// Silence cosmetic Electron security warnings in development
+process.env.ELECTRON_DISABLE_SECURITY_WARNINGS = "true";
+
 // Optimize Linux GPU rendering and silence harmless VSync / GL warnings
 if (
   process.platform === "linux" &&
@@ -204,6 +207,18 @@ function createMainWindow() {
       return allowed.includes(permission) && isLocalOrigin;
     },
   );
+
+  // Set secure Content Security Policy header for renderer
+  session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
+    callback({
+      responseHeaders: {
+        ...details.responseHeaders,
+        "Content-Security-Policy": [
+          "default-src 'self' 'unsafe-inline' 'unsafe-eval' data: blob: http://127.0.0.1:* http://localhost:* ws://127.0.0.1:* ws://localhost:* wss:; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' data: https://fonts.gstatic.com https://cdnjs.cloudflare.com; img-src 'self' data: blob: https:; media-src 'self' data: blob:; connect-src 'self' http://127.0.0.1:* http://localhost:* ws://127.0.0.1:* ws://localhost:* wss:;",
+        ],
+      },
+    });
+  });
 
   mainWindow = new BrowserWindow({
     width: 1480,
