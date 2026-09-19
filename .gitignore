@@ -35,6 +35,11 @@ package-lock.json
 # Local Vault & Runtime State
 data/vaults/
 data/*.enc
+data/.vault_*
+*.db-shm
+*.db-wal
+data/phone.json
+data/voice_reference.wav
 data/ingestor_state.json
 data/skill_registry.db
 data/speaker_profile.json

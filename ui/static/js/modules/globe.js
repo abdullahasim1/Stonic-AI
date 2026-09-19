@@ -4,7 +4,7 @@
 // ENHANCED WITH DYNAMIC NEWS-BASED HOTSPOTS
 // =========================================================
 
-import { state } from './state.js';
+import { state } from "./state.js";
 
 let globeScene, globeCamera, globeRenderer, earthMesh, atmosphereMesh;
 let cyberArcsGroup, issGroup, hotspotsGroup, beaconsGroup, newsHotspotsGroup;
@@ -70,92 +70,154 @@ let dynamicNewsHotspots = [];
 // Location database for extracting coordinates from news
 const LOCATION_DATABASE = {
   // Middle East
-  "iran": { lat: 32.4, lon: 53.7 }, "tehran": { lat: 35.7, lon: 51.4 },
-  "iraq": { lat: 33.2, lon: 43.7 }, "baghdad": { lat: 33.3, lon: 44.4 },
-  "syria": { lat: 34.8, lon: 38.9 }, "damascus": { lat: 33.5, lon: 36.3 },
-  "israel": { lat: 31.0, lon: 34.8 }, "tel aviv": { lat: 32.1, lon: 34.8 },
-  "jerusalem": { lat: 31.8, lon: 35.2 }, "gaza": { lat: 31.5, lon: 34.5 },
-  "lebanon": { lat: 33.8, lon: 35.8 }, "beirut": { lat: 33.9, lon: 35.5 },
-  "jordan": { lat: 30.6, lon: 36.2 }, "amman": { lat: 31.9, lon: 35.9 },
-  "saudi arabia": { lat: 23.9, lon: 45.1 }, "riyadh": { lat: 24.7, lon: 46.7 },
-  "dubai": { lat: 25.2, lon: 55.3 }, "uae": { lat: 23.4, lon: 53.8 },
-  "yemen": { lat: 15.5, lon: 48.5 }, "sanaa": { lat: 15.4, lon: 44.2 },
-  "oman": { lat: 21.5, lon: 55.9 }, "bahrain": { lat: 26.1, lon: 50.5 },
-  "qatar": { lat: 25.3, lon: 51.2 }, "kuwait": { lat: 29.3, lon: 47.5 },
-  
+  iran: { lat: 32.4, lon: 53.7 },
+  tehran: { lat: 35.7, lon: 51.4 },
+  iraq: { lat: 33.2, lon: 43.7 },
+  baghdad: { lat: 33.3, lon: 44.4 },
+  syria: { lat: 34.8, lon: 38.9 },
+  damascus: { lat: 33.5, lon: 36.3 },
+  israel: { lat: 31.0, lon: 34.8 },
+  "tel aviv": { lat: 32.1, lon: 34.8 },
+  jerusalem: { lat: 31.8, lon: 35.2 },
+  gaza: { lat: 31.5, lon: 34.5 },
+  lebanon: { lat: 33.8, lon: 35.8 },
+  beirut: { lat: 33.9, lon: 35.5 },
+  jordan: { lat: 30.6, lon: 36.2 },
+  amman: { lat: 31.9, lon: 35.9 },
+  "saudi arabia": { lat: 23.9, lon: 45.1 },
+  riyadh: { lat: 24.7, lon: 46.7 },
+  dubai: { lat: 25.2, lon: 55.3 },
+  uae: { lat: 23.4, lon: 53.8 },
+  yemen: { lat: 15.5, lon: 48.5 },
+  sanaa: { lat: 15.4, lon: 44.2 },
+  oman: { lat: 21.5, lon: 55.9 },
+  bahrain: { lat: 26.1, lon: 50.5 },
+  qatar: { lat: 25.3, lon: 51.2 },
+  kuwait: { lat: 29.3, lon: 47.5 },
+
   // Africa
-  "sudan": { lat: 12.9, lon: 30.2 }, "khartoum": { lat: 15.6, lon: 32.5 },
-  "egypt": { lat: 26.8, lon: 30.8 }, "cairo": { lat: 30.0, lon: 31.2 },
-  "ethiopia": { lat: 9.1, lon: 40.5 }, "addis ababa": { lat: 9.0, lon: 38.7 },
-  "somalia": { lat: 5.2, lon: 46.2 }, "mogadishu": { lat: 2.0, lon: 45.3 },
-  "libya": { lat: 26.3, lon: 17.2 }, "tripoli": { lat: 32.9, lon: 13.2 },
-  "tunisia": { lat: 33.9, lon: 9.5 }, "algiers": { lat: 36.8, lon: 3.0 },
-  "morocco": { lat: 31.8, lon: -7.1 }, "rabat": { lat: 34.0, lon: -6.8 },
-  "nigeria": { lat: 9.1, lon: 8.7 }, "lagos": { lat: 6.5, lon: 3.4 },
-  "ghana": { lat: 7.9, lon: -1.0 }, "accra": { lat: 5.6, lon: -0.2 },
-  "kenya": { lat: -0.0, lon: 37.9 }, "nairobi": { lat: -1.3, lon: 36.8 },
-  "congo": { lat: -4.0, lon: 21.7 }, "kinshasa": { lat: -4.3, lon: 15.3 },
-  "south africa": { lat: -30.6, lon: 22.9 }, "cape town": { lat: -33.9, lon: 18.4 },
-  
+  sudan: { lat: 12.9, lon: 30.2 },
+  khartoum: { lat: 15.6, lon: 32.5 },
+  egypt: { lat: 26.8, lon: 30.8 },
+  cairo: { lat: 30.0, lon: 31.2 },
+  ethiopia: { lat: 9.1, lon: 40.5 },
+  "addis ababa": { lat: 9.0, lon: 38.7 },
+  somalia: { lat: 5.2, lon: 46.2 },
+  mogadishu: { lat: 2.0, lon: 45.3 },
+  libya: { lat: 26.3, lon: 17.2 },
+  tripoli: { lat: 32.9, lon: 13.2 },
+  tunisia: { lat: 33.9, lon: 9.5 },
+  algiers: { lat: 36.8, lon: 3.0 },
+  morocco: { lat: 31.8, lon: -7.1 },
+  rabat: { lat: 34.0, lon: -6.8 },
+  nigeria: { lat: 9.1, lon: 8.7 },
+  lagos: { lat: 6.5, lon: 3.4 },
+  ghana: { lat: 7.9, lon: -1.0 },
+  accra: { lat: 5.6, lon: -0.2 },
+  kenya: { lat: -0.0, lon: 37.9 },
+  nairobi: { lat: -1.3, lon: 36.8 },
+  congo: { lat: -4.0, lon: 21.7 },
+  kinshasa: { lat: -4.3, lon: 15.3 },
+  "south africa": { lat: -30.6, lon: 22.9 },
+  "cape town": { lat: -33.9, lon: 18.4 },
+
   // Europe
-  "ukraine": { lat: 48.4, lon: 31.2 }, "kyiv": { lat: 50.4, lon: 30.5 },
-  "russia": { lat: 61.5, lon: 105.3 }, "moscow": { lat: 55.8, lon: 37.6 },
-  "uk": { lat: 55.4, lon: -3.4 }, "london": { lat: 51.5, lon: -0.1 },
-  "france": { lat: 46.2, lon: 2.2 }, "paris": { lat: 48.9, lon: 2.4 },
-  "germany": { lat: 51.2, lon: 10.4 }, "berlin": { lat: 52.5, lon: 13.4 },
-  "italy": { lat: 41.9, lon: 12.6 }, "rome": { lat: 41.9, lon: 12.5 },
-  "spain": { lat: 40.5, lon: -3.7 }, "madrid": { lat: 40.4, lon: -3.7 },
-  "poland": { lat: 51.9, lon: 19.1 }, "warsaw": { lat: 52.2, lon: 21.0 },
-  "turkey": { lat: 38.9, lon: 35.2 }, "istanbul": { lat: 41.0, lon: 29.0 },
-  
+  ukraine: { lat: 48.4, lon: 31.2 },
+  kyiv: { lat: 50.4, lon: 30.5 },
+  russia: { lat: 61.5, lon: 105.3 },
+  moscow: { lat: 55.8, lon: 37.6 },
+  uk: { lat: 55.4, lon: -3.4 },
+  london: { lat: 51.5, lon: -0.1 },
+  france: { lat: 46.2, lon: 2.2 },
+  paris: { lat: 48.9, lon: 2.4 },
+  germany: { lat: 51.2, lon: 10.4 },
+  berlin: { lat: 52.5, lon: 13.4 },
+  italy: { lat: 41.9, lon: 12.6 },
+  rome: { lat: 41.9, lon: 12.5 },
+  spain: { lat: 40.5, lon: -3.7 },
+  madrid: { lat: 40.4, lon: -3.7 },
+  poland: { lat: 51.9, lon: 19.1 },
+  warsaw: { lat: 52.2, lon: 21.0 },
+  turkey: { lat: 38.9, lon: 35.2 },
+  istanbul: { lat: 41.0, lon: 29.0 },
+
   // Asia
-  "china": { lat: 35.9, lon: 104.2 }, "beijing": { lat: 39.9, lon: 116.4 },
-  "japan": { lat: 36.2, lon: 138.3 }, "tokyo": { lat: 35.7, lon: 139.7 },
-  "india": { lat: 20.6, lon: 78.9 }, "delhi": { lat: 28.7, lon: 77.1 },
-  "mumbai": { lat: 19.1, lon: 72.9 }, "pakistan": { lat: 30.4, lon: 69.3 },
-  "islamabad": { lat: 33.7, lon: 73.1 }, "karachi": { lat: 24.9, lon: 67.0 },
-  "afghanistan": { lat: 33.9, lon: 67.7 }, "kabul": { lat: 34.5, lon: 69.2 },
-  "iraq": { lat: 33.2, lon: 43.7 }, "baghdad": { lat: 33.3, lon: 44.4 },
-  "iran": { lat: 32.4, lon: 53.7 }, "tehran": { lat: 35.7, lon: 51.4 },
-  "syria": { lat: 34.8, lon: 38.9 }, "damascus": { lat: 33.5, lon: 36.3 },
-  "israel": { lat: 31.0, lon: 34.8 }, "tel aviv": { lat: 32.1, lon: 34.8 },
-  "palestine": { lat: 31.9, lon: 35.2 }, "gaza": { lat: 31.5, lon: 34.5 },
-  "north korea": { lat: 40.3, lon: 127.5 }, "pyongyang": { lat: 39.0, lon: 125.7 },
-  "south korea": { lat: 35.9, lon: 127.8 }, "seoul": { lat: 37.6, lon: 127.0 },
-  "taiwan": { lat: 23.7, lon: 120.9 }, "hong kong": { lat: 22.4, lon: 114.1 },
-  
+  china: { lat: 35.9, lon: 104.2 },
+  beijing: { lat: 39.9, lon: 116.4 },
+  japan: { lat: 36.2, lon: 138.3 },
+  tokyo: { lat: 35.7, lon: 139.7 },
+  india: { lat: 20.6, lon: 78.9 },
+  delhi: { lat: 28.7, lon: 77.1 },
+  mumbai: { lat: 19.1, lon: 72.9 },
+  pakistan: { lat: 30.4, lon: 69.3 },
+  islamabad: { lat: 33.7, lon: 73.1 },
+  karachi: { lat: 24.9, lon: 67.0 },
+  afghanistan: { lat: 33.9, lon: 67.7 },
+  kabul: { lat: 34.5, lon: 69.2 },
+  iraq: { lat: 33.2, lon: 43.7 },
+  baghdad: { lat: 33.3, lon: 44.4 },
+  iran: { lat: 32.4, lon: 53.7 },
+  tehran: { lat: 35.7, lon: 51.4 },
+  syria: { lat: 34.8, lon: 38.9 },
+  damascus: { lat: 33.5, lon: 36.3 },
+  israel: { lat: 31.0, lon: 34.8 },
+  "tel aviv": { lat: 32.1, lon: 34.8 },
+  palestine: { lat: 31.9, lon: 35.2 },
+  gaza: { lat: 31.5, lon: 34.5 },
+  "north korea": { lat: 40.3, lon: 127.5 },
+  pyongyang: { lat: 39.0, lon: 125.7 },
+  "south korea": { lat: 35.9, lon: 127.8 },
+  seoul: { lat: 37.6, lon: 127.0 },
+  taiwan: { lat: 23.7, lon: 120.9 },
+  "hong kong": { lat: 22.4, lon: 114.1 },
+
   // Americas
-  "usa": { lat: 37.1, lon: -95.7 }, "washington": { lat: 38.9, lon: -77.0 },
-  "new york": { lat: 40.7, lon: -74.0 }, "los angeles": { lat: 34.1, lon: -118.2 },
-  "canada": { lat: 56.1, lon: -106.3 }, "ottawa": { lat: 45.4, lon: -75.7 },
-  "mexico": { lat: 23.6, lon: -102.6 }, "brazil": { lat: -14.2, lon: -51.9 },
-  "brasil": { lat: -14.2, lon: -51.9 }, "rio": { lat: -22.9, lon: -43.2 },
-  "sao paulo": { lat: -23.5, lon: -46.6 }, "argentina": { lat: -38.4, lon: -63.6 },
-  "buenos aires": { lat: -34.6, lon: -58.4 }, "colombia": { lat: 4.6, lon: -74.3 },
-  "venezuela": { lat: 6.4, lon: -66.6 }, "cuba": { lat: 21.5, lon: -77.8 },
-  
+  usa: { lat: 37.1, lon: -95.7 },
+  washington: { lat: 38.9, lon: -77.0 },
+  "new york": { lat: 40.7, lon: -74.0 },
+  "los angeles": { lat: 34.1, lon: -118.2 },
+  canada: { lat: 56.1, lon: -106.3 },
+  ottawa: { lat: 45.4, lon: -75.7 },
+  mexico: { lat: 23.6, lon: -102.6 },
+  brazil: { lat: -14.2, lon: -51.9 },
+  brasil: { lat: -14.2, lon: -51.9 },
+  rio: { lat: -22.9, lon: -43.2 },
+  "sao paulo": { lat: -23.5, lon: -46.6 },
+  argentina: { lat: -38.4, lon: -63.6 },
+  "buenos aires": { lat: -34.6, lon: -58.4 },
+  colombia: { lat: 4.6, lon: -74.3 },
+  venezuela: { lat: 6.4, lon: -66.6 },
+  cuba: { lat: 21.5, lon: -77.8 },
+
   // Oceania
-  "australia": { lat: -25.3, lon: 133.8 }, "sydney": { lat: -33.9, lon: 151.2 },
-  "new zealand": { lat: -40.9, lon: 174.9 }, "wellington": { lat: -41.3, lon: 174.8 },
-  
+  australia: { lat: -25.3, lon: 133.8 },
+  sydney: { lat: -33.9, lon: 151.2 },
+  "new zealand": { lat: -40.9, lon: 174.9 },
+  wellington: { lat: -41.3, lon: 174.8 },
+
   // Regions
-  "middle east": { lat: 29.3, lon: 47.5 }, "eastern europe": { lat: 48.4, lon: 31.2 },
-  "western europe": { lat: 46.2, lon: 2.2 }, "south asia": { lat: 20.6, lon: 78.9 },
-  "east asia": { lat: 35.9, lon: 104.2 }, "southeast asia": { lat: 12.9, lon: 105.0 },
-  "north america": { lat: 37.1, lon: -95.7 }, "south america": { lat: -14.2, lon: -51.9 },
-  "sub-saharan africa": { lat: -0.0, lon: 25.0 }, "north africa": { lat: 26.8, lon: 30.8 },
+  "middle east": { lat: 29.3, lon: 47.5 },
+  "eastern europe": { lat: 48.4, lon: 31.2 },
+  "western europe": { lat: 46.2, lon: 2.2 },
+  "south asia": { lat: 20.6, lon: 78.9 },
+  "east asia": { lat: 35.9, lon: 104.2 },
+  "southeast asia": { lat: 12.9, lon: 105.0 },
+  "north america": { lat: 37.1, lon: -95.7 },
+  "south america": { lat: -14.2, lon: -51.9 },
+  "sub-saharan africa": { lat: -0.0, lon: 25.0 },
+  "north africa": { lat: 26.8, lon: 30.8 },
 };
 
 // News-to-marker color mapping based on content type
 const NEWS_MARKER_COLORS = {
-  conflict: 0xef4444,      // Red - War, attack, military
-  disaster: 0xf97316,       // Orange - Earthquake, flood, hurricane
-  politics: 0xf59e0b,       // Yellow - Election, government
-  technology: 0x00f0ff,     // Cyan - Tech, AI, cyber
-  economy: 0x22c55e,        // Green - Economy, business
-  health: 0xa855f7,         // Purple - Health, pandemic
-  environment: 0x10b981,    // Emerald - Climate, environment
-  general: 0x3b82f6,        // Blue - General news
+  conflict: 0xef4444, // Red - War, attack, military
+  disaster: 0xf97316, // Orange - Earthquake, flood, hurricane
+  politics: 0xf59e0b, // Yellow - Election, government
+  technology: 0x00f0ff, // Cyan - Tech, AI, cyber
+  economy: 0x22c55e, // Green - Economy, business
+  health: 0xa855f7, // Purple - Health, pandemic
+  environment: 0x10b981, // Emerald - Climate, environment
+  general: 0x3b82f6, // Blue - General news
 };
 
 // =========================================================
@@ -214,48 +276,112 @@ function createProceduralNightEarthTexture() {
 
   // Africa
   drawLandmass([
-    [-17, 15], [-5, 36], [10, 37], [25, 32], [32, 31],
-    [43, 12], [51, 12], [41, -11], [35, -24], [28, -34],
-    [18, -34], [12, -18], [9, 4], [3, 6], [-17, 15]
+    [-17, 15],
+    [-5, 36],
+    [10, 37],
+    [25, 32],
+    [32, 31],
+    [43, 12],
+    [51, 12],
+    [41, -11],
+    [35, -24],
+    [28, -34],
+    [18, -34],
+    [12, -18],
+    [9, 4],
+    [3, 6],
+    [-17, 15],
   ]);
 
   // Europe & Asia
   drawLandmass([
-    [-9, 36], [-9, 44], [0, 49], [5, 58], [28, 71],
-    [60, 70], [100, 77], [140, 72], [170, 66], [140, 36],
-    [122, 30], [108, 12], [98, 10], [80, 13], [68, 24],
-    [54, 26], [44, 30], [36, 36], [28, 41], [14, 45],
-    [3, 43], [-9, 36]
+    [-9, 36],
+    [-9, 44],
+    [0, 49],
+    [5, 58],
+    [28, 71],
+    [60, 70],
+    [100, 77],
+    [140, 72],
+    [170, 66],
+    [140, 36],
+    [122, 30],
+    [108, 12],
+    [98, 10],
+    [80, 13],
+    [68, 24],
+    [54, 26],
+    [44, 30],
+    [36, 36],
+    [28, 41],
+    [14, 45],
+    [3, 43],
+    [-9, 36],
   ]);
 
   // Indian Subcontinent
   drawLandmass([
-    [68, 24], [80, 13], [80, 8], [88, 22], [92, 22], [90, 26], [68, 24]
+    [68, 24],
+    [80, 13],
+    [80, 8],
+    [88, 22],
+    [92, 22],
+    [90, 26],
+    [68, 24],
   ]);
 
   // North America
   drawLandmass([
-    [-168, 66], [-160, 58], [-125, 49], [-117, 30], [-80, 25],
-    [-77, 8], [-60, 10], [-64, 45], [-55, 52], [-65, 60],
-    [-84, 70], [-130, 71], [-168, 66]
+    [-168, 66],
+    [-160, 58],
+    [-125, 49],
+    [-117, 30],
+    [-80, 25],
+    [-77, 8],
+    [-60, 10],
+    [-64, 45],
+    [-55, 52],
+    [-65, 60],
+    [-84, 70],
+    [-130, 71],
+    [-168, 66],
   ]);
 
   // South America
   drawLandmass([
-    [-80, 8], [-35, -5], [-40, -22], [-55, -54],
-    [-70, -54], [-75, -45], [-80, -5], [-80, 8]
+    [-80, 8],
+    [-35, -5],
+    [-40, -22],
+    [-55, -54],
+    [-70, -54],
+    [-75, -45],
+    [-80, -5],
+    [-80, 8],
   ]);
 
   // Australia
   drawLandmass([
-    [114, -22], [115, -34], [135, -35], [150, -38],
-    [153, -28], [143, -12], [130, -13], [114, -22]
+    [114, -22],
+    [115, -34],
+    [135, -35],
+    [150, -38],
+    [153, -28],
+    [143, -12],
+    [130, -13],
+    [114, -22],
   ]);
 
   // 3. Clustered Golden City Night Lights (NASA Black Marble Style)
   function drawCityLightCluster(lon, lat, intensity = 1.0, radius = 12) {
     const [cx, cy] = toPx(lon, lat);
-    const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, radius * intensity);
+    const grad = ctx.createRadialGradient(
+      cx,
+      cy,
+      0,
+      cx,
+      cy,
+      radius * intensity,
+    );
     grad.addColorStop(0, "rgba(254, 240, 138, 0.95)");
     grad.addColorStop(0.35, "rgba(245, 158, 11, 0.65)");
     grad.addColorStop(0.7, "rgba(217, 119, 6, 0.25)");
@@ -278,19 +404,56 @@ function createProceduralNightEarthTexture() {
   // Major Global Night Cities
   const majorCities = [
     // Europe
-    [-0.1, 51.5], [2.3, 48.8], [13.4, 52.5], [12.5, 41.9], [-3.7, 40.4],
-    [4.9, 52.4], [16.4, 48.2], [19.0, 47.5], [21.0, 52.2], [37.6, 55.7],
+    [-0.1, 51.5],
+    [2.3, 48.8],
+    [13.4, 52.5],
+    [12.5, 41.9],
+    [-3.7, 40.4],
+    [4.9, 52.4],
+    [16.4, 48.2],
+    [19.0, 47.5],
+    [21.0, 52.2],
+    [37.6, 55.7],
     // Middle East & Mediterranean
-    [31.2, 30.0], [29.9, 31.2], [34.8, 32.1], [35.9, 31.9], [44.4, 33.3],
-    [51.4, 35.7], [46.7, 24.7], [55.3, 25.2], [54.4, 24.5], [51.5, 25.3],
+    [31.2, 30.0],
+    [29.9, 31.2],
+    [34.8, 32.1],
+    [35.9, 31.9],
+    [44.4, 33.3],
+    [51.4, 35.7],
+    [46.7, 24.7],
+    [55.3, 25.2],
+    [54.4, 24.5],
+    [51.5, 25.3],
     // Asia
-    [72.8, 19.0], [77.2, 28.6], [77.6, 12.9], [88.4, 22.6], [100.5, 13.8],
-    [106.8, -6.2], [121.5, 31.2], [116.4, 39.9], [113.3, 23.1], [114.2, 22.3],
-    [127.0, 37.5], [139.7, 35.7], [135.5, 34.7],
+    [72.8, 19.0],
+    [77.2, 28.6],
+    [77.6, 12.9],
+    [88.4, 22.6],
+    [100.5, 13.8],
+    [106.8, -6.2],
+    [121.5, 31.2],
+    [116.4, 39.9],
+    [113.3, 23.1],
+    [114.2, 22.3],
+    [127.0, 37.5],
+    [139.7, 35.7],
+    [135.5, 34.7],
     // Americas
-    [-74.0, 40.7], [-71.1, 42.4], [-75.2, 39.9], [-77.0, 38.9], [-87.6, 41.8],
-    [-84.4, 33.7], [-80.2, 25.8], [-95.4, 29.8], [-118.2, 34.0], [-122.4, 37.8],
-    [-46.6, -23.5], [-43.2, -22.9], [-58.4, -34.6], [-70.7, -33.4]
+    [-74.0, 40.7],
+    [-71.1, 42.4],
+    [-75.2, 39.9],
+    [-77.0, 38.9],
+    [-87.6, 41.8],
+    [-84.4, 33.7],
+    [-80.2, 25.8],
+    [-95.4, 29.8],
+    [-118.2, 34.0],
+    [-122.4, 37.8],
+    [-46.6, -23.5],
+    [-43.2, -22.9],
+    [-58.4, -34.6],
+    [-70.7, -33.4],
   ];
 
   majorCities.forEach(([lon, lat]) => {
@@ -303,7 +466,10 @@ function createProceduralNightEarthTexture() {
     const lon = (Math.random() - 0.1) * 75 + 5;
     const lat = (Math.random() - 0.1) * 45 + 15;
     const [px, py] = toPx(lon, lat);
-    ctx.fillStyle = Math.random() > 0.5 ? "rgba(254, 240, 138, 0.7)" : "rgba(245, 158, 11, 0.5)";
+    ctx.fillStyle =
+      Math.random() > 0.5
+        ? "rgba(254, 240, 138, 0.7)"
+        : "rgba(245, 158, 11, 0.5)";
     ctx.fillRect(px, py, 1.2, 1.2);
   }
 
@@ -327,19 +493,43 @@ function createProceduralNightEarthTexture() {
 
   // Zone 1: Sudan Conflict Zone
   drawRedCrisisZone([
-    [22, 22], [36, 22], [38, 18], [37, 14], [35, 9], [25, 9], [22, 14], [22, 22]
+    [22, 22],
+    [36, 22],
+    [38, 18],
+    [37, 14],
+    [35, 9],
+    [25, 9],
+    [22, 14],
+    [22, 22],
   ]);
 
   // Zone 2: Middle East / Iran & Persian Gulf
   drawRedCrisisZone([
-    [45, 39], [50, 38], [55, 38], [61, 37], [63, 31], [61, 25],
-    [57, 26], [50, 30], [47, 30], [45, 34], [45, 39]
+    [45, 39],
+    [50, 38],
+    [55, 38],
+    [61, 37],
+    [63, 31],
+    [61, 25],
+    [57, 26],
+    [50, 30],
+    [47, 30],
+    [45, 34],
+    [45, 39],
   ]);
 
   // Zone 3: Eastern Europe / Ukraine
   drawRedCrisisZone([
-    [22, 48], [24, 52], [32, 52], [38, 50], [40, 48],
-    [37, 46], [35, 47], [30, 46], [28, 45], [22, 48]
+    [22, 48],
+    [24, 52],
+    [32, 52],
+    [38, 50],
+    [40, 48],
+    [37, 46],
+    [35, 47],
+    [30, 46],
+    [28, 45],
+    [22, 48],
   ]);
 
   return new THREE.CanvasTexture(c);
@@ -352,7 +542,7 @@ function latLonToVector3(lat, lon, radius, alt = 0) {
   return new THREE.Vector3(
     -r * Math.sin(phi) * Math.cos(theta),
     r * Math.cos(phi),
-    r * Math.sin(phi) * Math.sin(theta)
+    r * Math.sin(phi) * Math.sin(theta),
   );
 }
 
@@ -361,14 +551,14 @@ function latLonToVector3(lat, lon, radius, alt = 0) {
 // =========================================================
 function extractLocationFromNews(title, description = "") {
   const text = (title + " " + description).toLowerCase();
-  
+
   // Try to find location in text
   for (const [location, coords] of Object.entries(LOCATION_DATABASE)) {
     if (text.includes(location.toLowerCase())) {
       return coords;
     }
   }
-  
+
   return null;
 }
 
@@ -377,38 +567,109 @@ function extractLocationFromNews(title, description = "") {
 // =========================================================
 function determineNewsType(title, description = "") {
   const text = (title + " " + description).toLowerCase();
-  
-  const conflictKeywords = ['war', 'attack', 'military', 'strike', 'bomb', 'missile', 'conflict', 'invasion', 'troops', 'battle', 'terrorism', 'terrorist'];
-  const disasterKeywords = ['earthquake', 'flood', 'hurricane', 'typhoon', 'tornado', 'tsunami', 'disaster', 'emergency', 'rescue'];
-  const politicsKeywords = ['election', 'vote', 'government', 'president', 'minister', 'parliament', 'politics', 'democracy', 'coup'];
-  const techKeywords = ['ai', 'artificial intelligence', 'cyber', 'hack', 'technology', 'startup', 'digital', 'robot', 'quantum'];
-  const economyKeywords = ['economy', 'market', 'stock', 'trade', 'business', 'finance', 'gdp', 'inflation', 'recession'];
-  const healthKeywords = ['health', 'virus', 'pandemic', 'disease', 'vaccine', 'hospital', 'medical', 'covid'];
-  const envKeywords = ['climate', 'environment', 'pollution', 'carbon', 'emission', 'renewable', 'forest', 'wildfire'];
-  
+
+  const conflictKeywords = [
+    "war",
+    "attack",
+    "military",
+    "strike",
+    "bomb",
+    "missile",
+    "conflict",
+    "invasion",
+    "troops",
+    "battle",
+    "terrorism",
+    "terrorist",
+  ];
+  const disasterKeywords = [
+    "earthquake",
+    "flood",
+    "hurricane",
+    "typhoon",
+    "tornado",
+    "tsunami",
+    "disaster",
+    "emergency",
+    "rescue",
+  ];
+  const politicsKeywords = [
+    "election",
+    "vote",
+    "government",
+    "president",
+    "minister",
+    "parliament",
+    "politics",
+    "democracy",
+    "coup",
+  ];
+  const techKeywords = [
+    "ai",
+    "artificial intelligence",
+    "cyber",
+    "hack",
+    "technology",
+    "startup",
+    "digital",
+    "robot",
+    "quantum",
+  ];
+  const economyKeywords = [
+    "economy",
+    "market",
+    "stock",
+    "trade",
+    "business",
+    "finance",
+    "gdp",
+    "inflation",
+    "recession",
+  ];
+  const healthKeywords = [
+    "health",
+    "virus",
+    "pandemic",
+    "disease",
+    "vaccine",
+    "hospital",
+    "medical",
+    "covid",
+  ];
+  const envKeywords = [
+    "climate",
+    "environment",
+    "pollution",
+    "carbon",
+    "emission",
+    "renewable",
+    "forest",
+    "wildfire",
+  ];
+
   for (const keyword of conflictKeywords) {
-    if (text.includes(keyword)) return 'conflict';
+    if (text.includes(keyword)) return "conflict";
   }
   for (const keyword of disasterKeywords) {
-    if (text.includes(keyword)) return 'disaster';
+    if (text.includes(keyword)) return "disaster";
   }
   for (const keyword of politicsKeywords) {
-    if (text.includes(keyword)) return 'politics';
+    if (text.includes(keyword)) return "politics";
   }
   for (const keyword of techKeywords) {
-    if (text.includes(keyword)) return 'technology';
+    if (text.includes(keyword)) return "technology";
   }
   for (const keyword of economyKeywords) {
-    if (text.includes(keyword)) return 'economy';
+    if (text.includes(keyword)) return "economy";
   }
   for (const keyword of healthKeywords) {
-    if (text.includes(keyword)) return 'health';
+    if (text.includes(keyword)) return "health";
   }
   for (const keyword of envKeywords) {
-    if (text.includes(keyword)) return 'environment';
+    if (text.includes(keyword)) return "environment";
   }
-  
-  return 'general';
+
+  return "general";
 }
 
 // =========================================================
@@ -416,19 +677,24 @@ function determineNewsType(title, description = "") {
 // =========================================================
 function createNewsHotspot(article, location, type, index) {
   const radius = 54;
-  const pos = latLonToVector3(location.lat, location.lon, radius, 0.5 + (index % 3) * 0.3);
-  
+  const pos = latLonToVector3(
+    location.lat,
+    location.lon,
+    radius,
+    0.5 + (index % 3) * 0.3,
+  );
+
   const color = NEWS_MARKER_COLORS[type] || NEWS_MARKER_COLORS.general;
-  
+
   // Create marker group
   const markerGroup = new THREE.Group();
-  
+
   // Center core dot
   const dotGeom = new THREE.SphereGeometry(0.8, 8, 8);
   const dotMat = new THREE.MeshBasicMaterial({ color: color });
   const dot = new THREE.Mesh(dotGeom, dotMat);
   markerGroup.add(dot);
-  
+
   // Pulsing ring
   const ringGeom = new THREE.RingGeometry(1.2, 1.8, 16);
   const ringMat = new THREE.MeshBasicMaterial({
@@ -440,7 +706,7 @@ function createNewsHotspot(article, location, type, index) {
   const ring = new THREE.Mesh(ringGeom, ringMat);
   ring.lookAt(0, 0, 0);
   markerGroup.add(ring);
-  
+
   // Outer glow ring
   const glowGeom = new THREE.RingGeometry(2.2, 2.8, 16);
   const glowMat = new THREE.MeshBasicMaterial({
@@ -452,7 +718,7 @@ function createNewsHotspot(article, location, type, index) {
   const glow = new THREE.Mesh(glowGeom, glowMat);
   glow.lookAt(0, 0, 0);
   markerGroup.add(glow);
-  
+
   // Store article data for tooltip
   markerGroup.userData = {
     article: article,
@@ -460,9 +726,9 @@ function createNewsHotspot(article, location, type, index) {
     location: location,
     isNewsMarker: true,
   };
-  
+
   markerGroup.position.copy(pos);
-  
+
   return markerGroup;
 }
 
@@ -473,7 +739,7 @@ async function updateGlobeWithNews() {
   try {
     const response = await fetch("/api/news/world-news");
     const data = await response.json();
-    
+
     if (data.success && data.regions) {
       // Clear existing news hotspots
       if (newsHotspotsGroup) {
@@ -481,19 +747,28 @@ async function updateGlobeWithNews() {
           newsHotspotsGroup.remove(newsHotspotsGroup.children[0]);
         }
       }
-      
+
       dynamicNewsHotspots = [];
       let markerIndex = 0;
-      
+
       // Process each region's news
       Object.entries(data.regions).forEach(([regionKey, regionData]) => {
-        regionData.articles.forEach(article => {
-          const location = extractLocationFromNews(article.title, article.description);
-          
-          if (location && markerIndex < 20) { // Limit to 20 markers
+        regionData.articles.forEach((article) => {
+          const location = extractLocationFromNews(
+            article.title,
+            article.description,
+          );
+
+          if (location && markerIndex < 20) {
+            // Limit to 20 markers
             const type = determineNewsType(article.title, article.description);
-            const marker = createNewsHotspot(article, location, type, markerIndex);
-            
+            const marker = createNewsHotspot(
+              article,
+              location,
+              type,
+              markerIndex,
+            );
+
             newsHotspotsGroup.add(marker);
             dynamicNewsHotspots.push({
               marker: marker,
@@ -501,12 +776,12 @@ async function updateGlobeWithNews() {
               type: type,
               location: location,
             });
-            
+
             markerIndex++;
           }
         });
       });
-      
+
       console.log(`Created ${markerIndex} dynamic news markers on globe`);
     }
   } catch (error) {
@@ -521,8 +796,12 @@ export function initGlobe() {
   const globeCanvas = document.getElementById("globe-canvas");
   if (!globeCanvas || typeof THREE === "undefined") return;
 
-  const w = globeCanvas.parentElement ? globeCanvas.parentElement.clientWidth || 340 : 340;
-  const h = globeCanvas.parentElement ? globeCanvas.parentElement.clientHeight || 300 : 300;
+  const w = globeCanvas.parentElement
+    ? globeCanvas.parentElement.clientWidth || 340
+    : 340;
+  const h = globeCanvas.parentElement
+    ? globeCanvas.parentElement.clientHeight || 300
+    : 300;
 
   globeScene = new THREE.Scene();
   globeCamera = new THREE.PerspectiveCamera(45, w / h, 0.1, 1000);
@@ -643,7 +922,7 @@ export function initGlobe() {
         color: att.color,
         transparent: true,
         opacity: 0.75,
-      })
+      }),
     );
     cyberArcsGroup.add(line);
   });
@@ -658,18 +937,18 @@ export function initGlobe() {
       side: THREE.DoubleSide,
       transparent: true,
       opacity: 0.4,
-    })
+    }),
   );
   issOrbit.rotation.x = Math.PI / 3;
   issGroup.add(issOrbit);
 
   const issBody = new THREE.Mesh(
     new THREE.BoxGeometry(3.5, 1.5, 1.5),
-    new THREE.MeshBasicMaterial({ color: 0xffffff })
+    new THREE.MeshBasicMaterial({ color: 0xffffff }),
   );
   const issSolar1 = new THREE.Mesh(
     new THREE.BoxGeometry(1, 6, 0.4),
-    new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+    new THREE.MeshBasicMaterial({ color: 0x38bdf8 }),
   );
   issSolar1.position.x = -2.5;
   const issSolar2 = issSolar1.clone();
@@ -709,10 +988,10 @@ export function initGlobe() {
       e.preventDefault();
       globeCamera.position.z = Math.max(
         90,
-        Math.min(250, globeCamera.position.z + e.deltaY * 0.1)
+        Math.min(250, globeCamera.position.z + e.deltaY * 0.1),
       );
     },
-    { passive: false }
+    { passive: false },
   );
 
   document.getElementById("globe-zoom-in")?.addEventListener("click", () => {
@@ -739,7 +1018,7 @@ export function initGlobe() {
 
   // Initial news fetch for globe
   updateGlobeWithNews();
-  
+
   // Auto-refresh news on globe every 5 minutes
   setInterval(updateGlobeWithNews, 300000);
 
@@ -748,7 +1027,9 @@ export function initGlobe() {
 
 export function setGlobeMode(mode, btnEl) {
   state.globeMode = mode;
-  document.querySelectorAll(".satellite-card .mode-btn").forEach((b) => b.classList.remove("active"));
+  document
+    .querySelectorAll(".satellite-card .mode-btn")
+    .forEach((b) => b.classList.remove("active"));
   if (btnEl) btnEl.classList.add("active");
 
   const globeCanvas = document.getElementById("globe-canvas");
@@ -764,10 +1045,12 @@ export function setGlobeMode(mode, btnEl) {
     if (map2DCanvas) map2DCanvas.style.display = "none";
     if (globeCanvas) globeCanvas.style.display = "block";
 
-    if (cyberArcsGroup) cyberArcsGroup.visible = mode === "3D" || mode === "CYBER";
+    if (cyberArcsGroup)
+      cyberArcsGroup.visible = mode === "3D" || mode === "CYBER";
     if (issGroup) issGroup.visible = mode === "3D" || mode === "ISS";
     if (hotspotsGroup) hotspotsGroup.visible = true;
-    if (newsHotspotsGroup) newsHotspotsGroup.visible = mode === "3D" || mode === "NEWS";
+    if (newsHotspotsGroup)
+      newsHotspotsGroup.visible = mode === "3D" || mode === "NEWS";
   }
 }
 
@@ -821,22 +1104,23 @@ export function render2DMap() {
   dynamicNewsHotspots.forEach((hotspot) => {
     const px = ((hotspot.location.lon + 180) / 360) * c.width;
     const py = ((90 - hotspot.location.lat) / 180) * c.height;
-    
-    const color = NEWS_MARKER_COLORS[hotspot.type] || NEWS_MARKER_COLORS.general;
-    const colorHex = '#' + color.toString(16).padStart(6, '0');
-    
+
+    const color =
+      NEWS_MARKER_COLORS[hotspot.type] || NEWS_MARKER_COLORS.general;
+    const colorHex = "#" + color.toString(16).padStart(6, "0");
+
     // Draw marker
     ctx.fillStyle = colorHex;
     ctx.beginPath();
     ctx.arc(px, py, 6, 0, Math.PI * 2);
     ctx.fill();
-    
+
     // Draw glow
-    ctx.fillStyle = colorHex + '40';
+    ctx.fillStyle = colorHex + "40";
     ctx.beginPath();
     ctx.arc(px, py, 12, 0, Math.PI * 2);
     ctx.fill();
-    
+
     // Draw title
     ctx.fillStyle = "#ffffff";
     ctx.font = "bold 8px monospace";
@@ -857,7 +1141,7 @@ function animateGlobe() {
       const scale = 1 + Math.sin(globeAnimTime * 4) * 0.08;
       hotspotsGroup.scale.set(scale, scale, scale);
     }
-    
+
     // Pulse news markers
     if (newsHotspotsGroup) {
       newsHotspotsGroup.children.forEach((marker, index) => {
@@ -897,7 +1181,7 @@ async function fetchWorldNews() {
       renderNewsFeed(data);
       updateRegionSummary(data);
       newsCountdown = 300;
-      
+
       // Also update globe with news
       updateGlobeWithNews();
     }
@@ -924,12 +1208,12 @@ function renderNewsFeed(data) {
 
   Object.entries(data.regions).forEach(([regionKey, regionData]) => {
     if (currentNewsRegion === "all" || currentNewsRegion === regionKey) {
-      regionData.articles.forEach(article => {
+      regionData.articles.forEach((article) => {
         allArticles.push({
           ...article,
           region: regionKey,
           regionName: regionData.name,
-          regionColor: regionData.color
+          regionColor: regionData.color,
         });
       });
     }
@@ -953,36 +1237,50 @@ function renderNewsFeed(data) {
     return;
   }
 
-  newsFeed.innerHTML = allArticles.map(article => `
-    <div class="news-card" onclick="window.open('${article.url}', '_blank')">
+  newsFeed.innerHTML = allArticles
+    .map((article) => {
+      let rawUrl = String(article.url || "").trim();
+      if (!/^https?:\/\//i.test(rawUrl)) rawUrl = "#";
+      const safeUrl = encodeURI(rawUrl)
+        .replace(/'/g, "%27")
+        .replace(/"/g, "%22");
+      return `
+    <div class="news-card" onclick="window.open('${safeUrl}', '_blank', 'noopener,noreferrer')">
       <div class="news-card-header">
-        <span class="news-card-region ${article.regionColor}">${article.regionName}</span>
-        <span class="news-card-source">${article.source}</span>
+        <span class="news-card-region ${escapeHtml(article.regionColor || "")}">${escapeHtml(article.regionName || "")}</span>
+        <span class="news-card-source">${escapeHtml(article.source || "")}</span>
         <span class="news-card-time">${formatNewsTime(article.published)}</span>
       </div>
-      <div class="news-card-title">${escapeHtml(article.title)}</div>
-      ${article.description ? `<div class="news-card-desc">${escapeHtml(article.description)}</div>` : ''}
+      <div class="news-card-title">${escapeHtml(article.title || "")}</div>
+      ${article.description ? `<div class="news-card-desc">${escapeHtml(article.description)}</div>` : ""}
     </div>
-  `).join('');
+  `;
+    })
+    .join("");
 }
 
 function updateRegionSummary(data) {
   const summary = document.getElementById("news-region-summary");
   if (!summary || !data.regions) return;
 
-  summary.innerHTML = Object.entries(data.regions).map(([key, region]) => `
-    <div class="news-region-pill ${region.color}" data-region="${key}" onclick="filterNewsByRegion('${key}')">
-      <span class="news-region-count">${region.count}</span>
-      <span>${region.name.split(' ')[0]}</span>
+  summary.innerHTML = Object.entries(data.regions)
+    .map(([key, region]) => {
+      const safeKey = String(key).replace(/[^a-zA-Z0-9_-]/g, "");
+      return `
+    <div class="news-region-pill ${escapeHtml(region.color || "")}" data-region="${safeKey}" onclick="filterNewsByRegion('${safeKey}')">
+      <span class="news-region-count">${Number(region.count) || 0}</span>
+      <span>${escapeHtml(region.name || key)}</span>
     </div>
-  `).join('');
+  `;
+    })
+    .join("");
 }
 
 function filterNewsByRegion(region) {
   currentNewsRegion = region;
 
   // Update filter buttons
-  document.querySelectorAll(".news-region-filter").forEach(btn => {
+  document.querySelectorAll(".news-region-filter").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.region === region);
   });
 
@@ -1035,7 +1333,7 @@ function startNewsAutoRefresh() {
     const secs = newsCountdown % 60;
     const timerEl = document.getElementById("news-timer");
     if (timerEl) {
-      timerEl.textContent = `Auto-refresh: ${mins}:${secs.toString().padStart(2, '0')}`;
+      timerEl.textContent = `Auto-refresh: ${mins}:${secs.toString().padStart(2, "0")}`;
     }
   }, 1000);
 }
@@ -1053,7 +1351,7 @@ function stopNewsAutoRefresh() {
 
 function initNewsOverlay() {
   // Region filter buttons
-  document.querySelectorAll(".news-region-filter").forEach(btn => {
+  document.querySelectorAll(".news-region-filter").forEach((btn) => {
     btn.addEventListener("click", () => {
       filterNewsByRegion(btn.dataset.region);
     });
@@ -1066,8 +1364,8 @@ function initNewsOverlay() {
   }
 
   // Watch for fullscreen changes
-  const observer = new MutationObserver(mutations => {
-    mutations.forEach(mutation => {
+  const observer = new MutationObserver((mutations) => {
+    mutations.forEach((mutation) => {
       if (mutation.attributeName === "class") {
         const card = document.querySelector(".satellite-card");
         if (card && card.classList.contains("card-fullscreen")) {
@@ -1086,4 +1384,9 @@ function initNewsOverlay() {
 }
 
 // Export for use in dashboard.js
-export { initNewsOverlay, fetchWorldNews, filterNewsByRegion, updateGlobeWithNews };
+export {
+  initNewsOverlay,
+  fetchWorldNews,
+  filterNewsByRegion,
+  updateGlobeWithNews,
+};

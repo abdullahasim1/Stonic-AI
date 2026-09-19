@@ -343,12 +343,20 @@ class TTSEngine:
 
     @classmethod
     def clean_text_for_speech(cls, text: str) -> str:
-        """Removes emojis, markdown markup, asterisks, and excess whitespace so TTS sounds completely natural and emotional."""
+        """Removes code blocks, URLs, emojis, markdown markup, asterisks, and excess whitespace so TTS sounds completely natural and emotional."""
         if not text:
             return ""
+        # Remove markdown code blocks ```...```
+        t = re.sub(r'```[\s\S]*?```', '', text)
+        # Remove inline code `...`
+        t = re.sub(r'`([^`]+)`', r'\1', t)
+        # Remove URLs
+        t = re.sub(r'https?://\S+', '', t)
+        # Remove HTML tags if any
+        t = re.sub(r'<[^>]+>', '', t)
         # Remove emojis (Dingbats, Emoticons, Supplemental Symbols, Variation Selectors)
-        t = re.sub(r'[\U00010000-\U0010ffff]|[\u2600-\u27bf]|[\ufe00-\ufe0f]', '', text)
-        # Remove markdown symbols (*, _, ~, #, `, >, brackets)
+        t = re.sub(r'[\U00010000-\U0010ffff]|[\u2600-\u27bf]|[\ufe00-\ufe0f]', '', t)
+        # Remove markdown symbols (*, _, ~, #, >, brackets)
         t = re.sub(r'[*_~#`>\[\]\(\)]', ' ', t)
         # Collapse whitespace
         t = re.sub(r'\s+', ' ', t).strip()

@@ -9,6 +9,7 @@ const {
   Menu,
   globalShortcut,
   shell,
+  dialog,
 } = require("electron");
 const path = require("path");
 const { spawn } = require("child_process");
@@ -30,7 +31,11 @@ if (
   // Allow autoplay video (needed for camera preview without user gesture)
   app.commandLine.appendSwitch("autoplay-policy", "no-user-gesture-required");
   // Fix SUID sandbox error on Linux — allow launch without root-owned chrome-sandbox
-  if (!process.argv.includes("--no-sandbox")) {
+  // Only apply --no-sandbox if explicitly opted in via env or CLI flag (avoids default SUID sandbox disablement)
+  if (
+    process.env.STONIC_ALLOW_NO_SANDBOX === "1" ||
+    process.argv.includes("--no-sandbox")
+  ) {
     app.commandLine.appendSwitch("no-sandbox");
   }
 }
@@ -170,16 +175,22 @@ function createSplashWindow() {
 function createMainWindow() {
   const iconPath = path.join(PROJECT_ROOT, "ui/static/assets/icon.png");
 
-  // Grant media permission requests (camera/mic) for our local server
+  // Grant media permission requests (camera/mic) strictly for our local server
   const session = require("electron").session;
   session.defaultSession.setPermissionRequestHandler(
     (webContents, permission, callback) => {
       const allowed = ["media", "camera", "microphone", "notifications"];
-      if (allowed.includes(permission)) {
-        console.log(`[Electron] Granting permission: ${permission}`);
+      const origin = webContents ? webContents.getURL() : "";
+      const isLocalOrigin = origin.startsWith(SERVER_URL);
+      if (allowed.includes(permission) && isLocalOrigin) {
+        console.log(
+          `[Electron] Granting permission: ${permission} to ${origin}`,
+        );
         callback(true);
       } else {
-        console.log(`[Electron] Denying permission: ${permission}`);
+        console.log(
+          `[Electron] Denying permission: ${permission} to ${origin}`,
+        );
         callback(false);
       }
     },
@@ -210,8 +221,10 @@ function createMainWindow() {
     },
   });
 
-  // Ensure fresh scripts are loaded without stale cache
-  mainWindow.webContents.session.clearCache();
+  // Clear cache only in development to allow fast cached startups in production
+  if (process.env.NODE_ENV === "development") {
+    mainWindow.webContents.session.clearCache();
+  }
 
   // Forward frontend browser console messages to CLI for immediate visibility
   mainWindow.webContents.on(
@@ -421,9 +434,30 @@ app.whenReady().then(async () => {
   }
 
   // Ensure backend is running
-  const serverReady = await ensureBackendServer();
+  let serverReady = await ensureBackendServer();
   if (!serverReady) {
     console.error("[Electron] Failed to initialize backend server.");
+    const choice = dialog.showMessageBoxSync({
+      type: "error",
+      title: "Backend Server Initialization Failed",
+      message: `Stonic / Jarvis AI backend server failed to respond on port ${SERVER_PORT}.\n\nWould you like to retry starting the server, or exit?`,
+      buttons: ["Retry", "Exit"],
+      defaultId: 0,
+      cancelId: 1,
+    });
+    if (choice === 1) {
+      app.quit();
+      return;
+    }
+    serverReady = await ensureBackendServer();
+    if (!serverReady) {
+      dialog.showErrorBox(
+        "Connection Error",
+        "Could not connect to backend server. Please run './venv/bin/python server.py' manually and restart the application.",
+      );
+      app.quit();
+      return;
+    }
   }
 
   createMainWindow();
