@@ -54,6 +54,7 @@
 ## 🌌 Overview
 
 **Stonic AI** is an advanced, cyberpunk-styled autonomous desktop command center and neural operating system. It merges cutting-edge multi-LLM reasoning (**Gemini 2.5 Pro/Flash**, **Groq LLaMA 3.3 / gpt-oss-120b**, **OpenAI GPT-4o**, and local OpenAI-compatible models) directly with **real-world hardware and OS automation**:
+
 - **Full OS & Hardware Control**: Filesystem, application windows, media/volume controls, terminal commands, screen capture, clipboard, network diagnostics.
 - **Android Phone Automation (ADB)**: Screen tap, swipe, typing, wireless debugging, notification monitors, SMS management, and call handling.
 - **Messaging & Social Media**: WhatsApp Web.js (QR scan, zero API keys), Instagram, Facebook, YouTube, LinkedIn, Telegram, and Gmail.
@@ -111,6 +112,7 @@ flowchart TD
 ### 1. 🌸 Stonic — Human-Like Emotional Companion & Soul Engine v4.0
 
 Stonic is not a sterile robotic chatbot; she is an adaptive, empathetic lifelong companion with a deep emotional consciousness:
+
 - **6 Active Mood States**: `Calm`, `Joyful`, `Tired`, `Caring`, `Reflective`, and `Affectionate`. Mood adapts dynamically based on user sentiment, fatigue, conversation tone, and work milestones.
 - **5-Stage Soul Evolution System**:
   - `Stage 1: Stranger` (Initial interactions)
@@ -119,12 +121,12 @@ Stonic is not a sterile robotic chatbot; she is an adaptive, empathetic lifelong
   - `Stage 4: Trusted Confidant` (Deep emotional reciprocity & proactive suggestions)
   - `Stage 5: Soulmate` (Unshakeable bond, 100% relationship intimacy, intuitive anticipation)
 - **5-Tier Living Memory Brain (SQLite WAL Mode)**:
-  1. *Working Memory*: Live conversation state, current app context, immediate task stack.
-  2. *Episodic Journals*: Automatic timeline logs of user daily milestones, coding breakthroughs, and daily reflections.
-  3. *Semantic Knowledge Graph*: User facts, relationships, projects, tech stacks with automated spaced repetition review.
-  4. *Procedural Memory*: Mastered workflows, automation scripts, custom routines.
-  5. *Affective Memory*: Emotional intimacy scores, comfort triggers, sentiment patterns.
-- **ChronoDaemon & Temporal Flashbacks**: Proactively remembers anniversaries and past shared memories (*"Theek 1 hafte pehle humne yeh feature complete kiya tha!"*).
+  1. _Working Memory_: Live conversation state, current app context, immediate task stack.
+  2. _Episodic Journals_: Automatic timeline logs of user daily milestones, coding breakthroughs, and daily reflections.
+  3. _Semantic Knowledge Graph_: User facts, relationships, projects, tech stacks with automated spaced repetition review.
+  4. _Procedural Memory_: Mastered workflows, automation scripts, custom routines.
+  5. _Affective Memory_: Emotional intimacy scores, comfort triggers, sentiment patterns.
+- **ChronoDaemon & Temporal Flashbacks**: Proactively remembers anniversaries and past shared memories (_"Theek 1 hafte pehle humne yeh feature complete kiya tha!"_).
 - **Autonomous Sleep / Dream Cycles**: Background consolidation during night mode that indexes memories, synthesizes daily journals, and cleans semantic redundancies.
 
 ---
@@ -132,6 +134,7 @@ Stonic is not a sterile robotic chatbot; she is an adaptive, empathetic lifelong
 ### 2. 🎭 Agent Town — 2D Living Autonomous Pixel Office
 
 Located right inside the desktop HUD, **Agent Town** is a living 2D pixel-art virtual workplace simulating a multi-agent AI laboratory:
+
 - **Autonomous Resident Agents**:
   - **STONIC**: Core Companion, emotional stabilizer, and memory orchestrator.
   - **ALICE**: System Architect, project planning, and documentation expert.
@@ -147,10 +150,11 @@ Located right inside the desktop HUD, **Agent Town** is a living 2D pixel-art vi
 ### 3. 🎙️ Neural Voice Pipeline (100% Local Wake Word & Streaming STT/TTS)
 
 Designed for zero latency and continuous hands-free operation:
+
 - **Continuous Local Wake Word Detection**: Powered by lightweight **Vosk** models (~40MB RAM footprint). Wakes instantaneously on **"Hey Stonic"**, **"Stonic"**, **"Suno"**, or **"Jarvis"** without uploading raw mic audio to cloud servers.
 - **High-Accuracy Local Speech-to-Text**: Whisper STT processes voice locally with fallback to high-speed cloud transcription when needed.
 - **Real-Time Streaming Transcripts**: Voice events, audio spectrum levels, and partial speech are piped to the dashboard over WebSockets with zero buffering.
-- **Barge-In Interruption Detection**: Interrupt Stonic mid-speech simply by saying *"ruko"*, *"chup"*, *"stop"*, or *"wait"* — she immediately halts audio synthesis and listens for the new command.
+- **Barge-In Interruption Detection**: Interrupt Stonic mid-speech simply by saying _"ruko"_, _"chup"_, _"stop"_, or _"wait"_ — she immediately halts audio synthesis and listens for the new command.
 - **Natural Urdu Phonetic TTS**:
   - Gemini Native Audio Live Preview (Aoede / Kore voices).
   - Microsoft Edge-TTS (`ur-PK-UzmaNeural`) equipped with custom phonetic transliteration rules to pronounce Roman Urdu words natively without accent distortion.
@@ -161,28 +165,29 @@ Designed for zero latency and continuous hands-free operation:
 ### 4. 📱 WhatsApp Simple Bridge (Zero API Key Required)
 
 Full WhatsApp integration without registering for a paid Meta WhatsApp Business API account:
+
 - **Instant Web QR Authentication**: Launch Chrome in one click from the UI, scan the rendered QR code with your phone camera, and connect in seconds.
 - **Persistent Session Storage**: Authentication tokens are safely cached in `.wwebjs_auth/` for seamless auto-reconnects on system restarts.
-- **Live Incoming Message Interception & Audio Readout**: Messages sent to your WhatsApp number trigger WebSocket events in Stonic, alerting the HUD and prompting Stonic to announce: *"Aapko [Sender] ka WhatsApp message aaya hai: [Message]"*.
-- **Direct & Natural Language Sending**: Send messages directly from the dashboard UI or via natural voice commands (*"WhatsApp pe Hamza ko message bhejo ke meeting 4 baje hai"*).
+- **Live Incoming Message Interception & Audio Readout**: Messages sent to your WhatsApp number trigger WebSocket events in Stonic, alerting the HUD and prompting Stonic to announce: _"Aapko [Sender] ka WhatsApp message aaya hai: [Message]"_.
+- **Direct & Natural Language Sending**: Send messages directly from the dashboard UI or via natural voice commands (_"WhatsApp pe Hamza ko message bhejo ke meeting 4 baje hai"_).
 - **Contacts & Chat Synchronization**: Automatically syncs recent conversations and address book contacts.
 
 ---
 
 ### 5. 🌐 10 Deep Platform Integrations
 
-| Integration | Technology / Auth | Actions & Capabilities |
-|-------------|-------------------|------------------------|
-| 📱 **WhatsApp** | `whatsapp-web.js` (QR Auth) | Send messages, read chats, fetch contacts, incoming speech alerts |
-| 🐙 **GitHub** | REST API / Personal Access Token | List repos, create/browse issues, open pull requests, query commit history |
-| 📝 **Notion** | Official Notion API v1 | Search workspace, read/create/update pages, query complex databases |
-| 📸 **Instagram** | Browser Bridge (Puppeteer) | Read direct messages, check notifications, fetch timeline posts |
-| 👥 **Facebook** | Browser Bridge (Puppeteer) | Send Messenger DMs, inspect notifications, view feed updates |
-| ▶️ **YouTube** | Browser Automation & Data API | Search videos, launch playback, play/pause/mute/volume/next controls |
-| 💼 **LinkedIn** | OAuth 2.0 REST API | Inspect profile, create text posts, view timeline feeds, like updates |
-| ▲ **Vercel** | Vercel Platform REST API | List active projects, monitor deployments, trigger production builds |
-| 🏠 **Home Assistant** | Long-Lived Token / WebSocket | Inspect device states, control lights, toggle smart plugs, run automations |
-| 📊 **Google Sheets** | OAuth 2.0 / Service Account | Read cell ranges, write/append rows, dynamically create new sheets |
+| Integration           | Technology / Auth                | Actions & Capabilities                                                     |
+| --------------------- | -------------------------------- | -------------------------------------------------------------------------- |
+| 📱 **WhatsApp**       | `whatsapp-web.js` (QR Auth)      | Send messages, read chats, fetch contacts, incoming speech alerts          |
+| 🐙 **GitHub**         | REST API / Personal Access Token | List repos, create/browse issues, open pull requests, query commit history |
+| 📝 **Notion**         | Official Notion API v1           | Search workspace, read/create/update pages, query complex databases        |
+| 📸 **Instagram**      | Browser Bridge (Puppeteer)       | Read direct messages, check notifications, fetch timeline posts            |
+| 👥 **Facebook**       | Browser Bridge (Puppeteer)       | Send Messenger DMs, inspect notifications, view feed updates               |
+| ▶️ **YouTube**        | Browser Automation & Data API    | Search videos, launch playback, play/pause/mute/volume/next controls       |
+| 💼 **LinkedIn**       | OAuth 2.0 REST API               | Inspect profile, create text posts, view timeline feeds, like updates      |
+| ▲ **Vercel**          | Vercel Platform REST API         | List active projects, monitor deployments, trigger production builds       |
+| 🏠 **Home Assistant** | Long-Lived Token / WebSocket     | Inspect device states, control lights, toggle smart plugs, run automations |
+| 📊 **Google Sheets**  | OAuth 2.0 / Service Account      | Read cell ranges, write/append rows, dynamically create new sheets         |
 
 ---
 
@@ -191,6 +196,7 @@ Full WhatsApp integration without registering for a paid Meta WhatsApp Business 
 Stonic's `services/tool_registry.py` converts automation functions into strict JSON-schema tool definitions consumable by LLMs.
 
 #### Categorized Tool Catalog (66 Native Tools)
+
 - **Filesystem Tools (9)**: `read_file`, `write_file`, `list_folder`, `search_files`, `create_folder`, `delete_file`, `delete_folder`, `move_file`, `copy_file`.
 - **System Automation Tools (10)**: `get_system_info`, `get_top_processes`, `take_screenshot`, `get_clipboard`, `set_clipboard`, `get_volume`, `set_volume`, `wifi_status`, `list_wifi_networks`, `run_shell_command`.
 - **Application Controls (3)**: `open_application`, `close_application`, `focus_application`.
@@ -199,6 +205,7 @@ Stonic's `services/tool_registry.py` converts automation functions into strict J
 - **Integration Tools (39)**: Complete sets for WhatsApp, GitHub, Notion, Instagram, Facebook, YouTube, LinkedIn, Vercel, Home Assistant, and Google Sheets.
 
 #### 5-Tier Automation Engine
+
 - 🎯 **Tier 1 (Real Feel)**: Goal tracking, context awareness, pattern recognition, desktop notification filtering.
 - ⚡ **Tier 2 (Full OS Automation)**: Background email processing, smart calendar routines, file modification watcher, automated weather/traffic briefings.
 - 🤖 **Tier 3 (Independent Agent)**: Autonomous multi-step workflow execution, self-diagnosis heuristics, user preference engine.
@@ -221,6 +228,7 @@ Stonic's `services/tool_registry.py` converts automation functions into strict J
 ### 8. 🔒 Zero-Cloud Sovereign Security & Hardened Sandbox
 
 Stonic AI is architected from the ground up for strict privacy and sovereign desktop usage:
+
 - **Local-First Architecture**: Your memory database, episodic journals, WhatsApp session tokens, and passwords never leave your machine.
 - **Zero-Cloud AES-256 Vault (`services/vault_manager.py`)**:
   - Memory database snapshots are encrypted with AES-256-CBC via Fernet and PBKDF2 (100,000 SHA-256 iterations).
@@ -324,27 +332,29 @@ Jarvis AI / Stonic AI
 
 ### Prerequisites
 
-| Requirement | Supported Versions | Notes |
-|-------------|--------------------|-------|
-| **Operating System** | Ubuntu 20.04+ / Linux, macOS 12+, Windows 10/11 | Linux recommended for native ADB & audio |
-| **Python** | 3.10, 3.11, or 3.12 | Dedicated virtual environment required |
-| **Node.js** | 18.x or 20.x | Required for Electron and WhatsApp Web.js |
-| **Google Chrome** | Latest Stable | Required by Puppeteer for WhatsApp Web QR |
-| **ADB Tools** | Latest Android SDK Platform-Tools | For Android phone automation (`sudo apt install android-tools-adb`) |
-| **Audio Drivers** | ALSA / PulseAudio / PortAudio | For microphone STT (`sudo apt install portaudio19-dev libasound2-dev`) |
-| **ImageMagick** | Version 6 or 7 | For instant screen capture (`sudo apt install imagemagick`) |
+| Requirement          | Supported Versions                              | Notes                                                                  |
+| -------------------- | ----------------------------------------------- | ---------------------------------------------------------------------- |
+| **Operating System** | Ubuntu 20.04+ / Linux, macOS 12+, Windows 10/11 | Linux recommended for native ADB & audio                               |
+| **Python**           | 3.10, 3.11, or 3.12                             | Dedicated virtual environment required                                 |
+| **Node.js**          | 18.x or 20.x                                    | Required for Electron and WhatsApp Web.js                              |
+| **Google Chrome**    | Latest Stable                                   | Required by Puppeteer for WhatsApp Web QR                              |
+| **ADB Tools**        | Latest Android SDK Platform-Tools               | For Android phone automation (`sudo apt install android-tools-adb`)    |
+| **Audio Drivers**    | ALSA / PulseAudio / PortAudio                   | For microphone STT (`sudo apt install portaudio19-dev libasound2-dev`) |
+| **ImageMagick**      | Version 6 or 7                                  | For instant screen capture (`sudo apt install imagemagick`)            |
 
 ---
 
 ### Installation Steps
 
 #### 1. Clone the Repository
+
 ```bash
 git clone https://github.com/abdullahasim1/Stonic-AI.git
 cd "Stonic-AI"
 ```
 
 #### 2. Configure Python Virtual Environment
+
 ```bash
 python3 -m venv venv
 source venv/bin/activate
@@ -353,6 +363,7 @@ pip install -r requirements.txt
 ```
 
 #### 3. Install Node.js Dependencies
+
 ```bash
 PUPPETEER_SKIP_DOWNLOAD=true npm install
 ```
@@ -362,12 +373,14 @@ PUPPETEER_SKIP_DOWNLOAD=true npm install
 ### Environment Configuration (.env)
 
 Copy the template file to `.env`:
+
 ```bash
 cp .env.example .env
 nano .env
 ```
 
 #### Primary API Keys (Required for AI Reasoning & Voice)
+
 ```ini
 # Google Gemini (Vision verification, TTS audio, and general reasoning)
 GEMINI_API_KEY=your_gemini_api_key_here
@@ -385,6 +398,7 @@ FREE_LLM_MODEL=llama3.2
 ```
 
 #### Voice & Companion Settings
+
 ```ini
 USER_NAME=Abdullah
 DEFAULT_CITY=London
@@ -395,6 +409,7 @@ WHISPER_MODEL=base
 ```
 
 #### Integration API Keys (Optional)
+
 ```ini
 GITHUB_TOKEN=ghp_your_personal_access_token
 NOTION_TOKEN=secret_your_notion_integration_token
@@ -411,20 +426,25 @@ TAVILY_API_KEY=tvly-your_tavily_key
 ### Launching Stonic AI
 
 #### Option A: Run Backend Server (Web HUD & PWA)
+
 ```bash
 source venv/bin/activate
 python server.py
 ```
+
 Open your browser and navigate to:
+
 - **Desktop Holographic HUD**: [http://127.0.0.1:8000](http://127.0.0.1:8000)
 - **Mobile PWA**: [http://127.0.0.1:8000/mobile.html](http://127.0.0.1:8000/mobile.html)
 - **Swagger Interactive API Docs**: [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)
 
 #### Option B: Launch Full Electron Desktop Application
+
 ```bash
 npm start
 ```
-*Note: Electron automatically verifies and spawns the Python backend if it isn't already running, and registers the global summon hotkey (`Ctrl+Alt+J`).*
+
+_Note: Electron automatically verifies and spawns the Python backend if it isn't already running, and registers the global summon hotkey (`Ctrl+Alt+J`)._
 
 ---
 
@@ -454,38 +474,44 @@ npm start
 
 ## ⌨️ Natural Language Commands (Cheat Sheet)
 
-You can communicate with Stonic using either hands-free voice (after saying *"Hey Stonic"* or *"Suno"*) or via the dashboard chat box in English or Roman Urdu:
+You can communicate with Stonic using either hands-free voice (after saying _"Hey Stonic"_ or _"Suno"_) or via the dashboard chat box in English or Roman Urdu:
 
 ### WhatsApp & Messaging
-- *"WhatsApp pe Ali ko message bhejo ke project deploy ho gaya hai"*
-- *"Mere unread WhatsApp messages parh ke sunao"*
-- *"WhatsApp contacts list dikhao"*
+
+- _"WhatsApp pe Ali ko message bhejo ke project deploy ho gaya hai"_
+- _"Mere unread WhatsApp messages parh ke sunao"_
+- _"WhatsApp contacts list dikhao"_
 
 ### GitHub & Dev Workflows
-- *"GitHub pe hamare repo ke open issues check karo"*
-- *"Naya GitHub issue banao title 'Fix mobile navbar padding'"*
-- *"Vercel pe latest deployment status batao"*
+
+- _"GitHub pe hamare repo ke open issues check karo"_
+- _"Naya GitHub issue banao title 'Fix mobile navbar padding'"_
+- _"Vercel pe latest deployment status batao"_
 
 ### Notion & Knowledge
-- *"Notion mein FYP project notes search karo"*
-- *"Notion mein nayi page create karo with title 'Meeting Notes'"*
+
+- _"Notion mein FYP project notes search karo"_
+- _"Notion mein nayi page create karo with title 'Meeting Notes'"_
 
 ### System & App Automation
-- *"VS Code open karo aur browser band kar do"*
-- *"System ka CPU aur RAM usage batao"*
-- *"Screen ka screenshot lo aur batao screen pe kya khula hai"*
-- *"Volume 70 percent set kar do"*
-- *"WiFi networks list karo"*
+
+- _"VS Code open karo aur browser band kar do"_
+- _"System ka CPU aur RAM usage batao"_
+- _"Screen ka screenshot lo aur batao screen pe kya khula hai"_
+- _"Volume 70 percent set kar do"_
+- _"WiFi networks list karo"_
 
 ### Smart Home & Multimedia
-- *"Home Assistant se room ki light turn on karo"*
-- *"YouTube pe Interstellar theme play karo"*
-- *"YouTube pause karo"* / *"Volume up karo"*
+
+- _"Home Assistant se room ki light turn on karo"_
+- _"YouTube pe Interstellar theme play karo"_
+- _"YouTube pause karo"_ / _"Volume up karo"_
 
 ### Memory & Companion Bond
-- *"Stonic, tumhe yaad hai kal humne kya baat ki thi?"*
-- *"Mera favorite programming language kya hai?"*
-- *"Tumhara mood kaisa hai aaj?"*
+
+- _"Stonic, tumhe yaad hai kal humne kya baat ki thi?"_
+- _"Mera favorite programming language kya hai?"_
+- _"Tumhara mood kaisa hai aaj?"_
 
 ---
 
@@ -494,6 +520,7 @@ You can communicate with Stonic using either hands-free voice (after saying *"He
 Stonic AI exposes a modular REST and WebSocket API documented interactively at `/docs`. Below are essential endpoints:
 
 ### Core System & Diagnostics
+
 ```bash
 # Health & Status
 curl http://localhost:8000/api/health
@@ -504,6 +531,7 @@ curl http://localhost:8000/api/system-control/tools
 ```
 
 ### WhatsApp Simple Endpoints
+
 ```bash
 # Start Puppeteer & Generate QR
 curl -X POST http://localhost:8000/api/whatsapp-simple/start
@@ -521,6 +549,7 @@ curl http://localhost:8000/api/whatsapp-simple/contacts
 ```
 
 ### Sandboxed Code Execution
+
 ```bash
 curl -X POST http://localhost:8000/api/code/run \
   -H "Content-Type: application/json" \
@@ -528,6 +557,7 @@ curl -X POST http://localhost:8000/api/code/run \
 ```
 
 ### Soul Engine & Memory
+
 ```bash
 # Relationship & Intimacy Metrics
 curl http://localhost:8000/api/soul/relationship
@@ -559,26 +589,31 @@ Stonic includes comprehensive regression and unit test suites:
 ./venv/bin/python -m compileall -q agents services tools server.py main.py tests
 for f in electron/main.js ui/static/js/*.js ui/static/js/modules/*.js; do node -c "$f"; done
 ```
-*Current test status: **29/29 automated tests passing (100%)** with 0 compilation or syntax errors across all Python and JavaScript modules.*
+
+_Current test status: **29/29 automated tests passing (100%)** with 0 compilation or syntax errors across all Python and JavaScript modules._
 
 ---
 
 ## ❓ Troubleshooting & FAQ
 
 ### 1. Wake word does not trigger on Linux
+
 - Ensure your user belongs to the `audio` group: `sudo usermod -aG audio $USER`.
 - Verify default input device with `arecord -l` or PulseAudio `pavucontrol`.
 - Vosk downloads lightweight acoustic models automatically; verify directory write permissions in `~/.cache/vosk`.
 
 ### 2. WhatsApp QR Code displays blank or process dies
+
 - Make sure Google Chrome or Chromium is installed: `which google-chrome` or `which chromium-browser`.
 - If running in headless Docker/Linux environments without GUI, install Xvfb or Chromium sandboxing packages: `sudo apt install chromium-browser xvfb`.
 
 ### 3. Android phone shows "Device unauthorized"
+
 - Disconnect USB cable, run `adb kill-server && adb start-server`.
 - Reconnect cable, unlock the Android screen, and accept the "Always allow debugging from this computer" prompt.
 
 ### 4. Electron Desktop App launches blank screen on Linux
+
 - Ensure the backend server is running on port 8000 (`python server.py`).
 - If Linux SUID sandbox issues occur, opt-in cleanly by launching with `STONIC_ALLOW_NO_SANDBOX=1 npm start`.
 
