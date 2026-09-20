@@ -3949,6 +3949,19 @@ async def api_system_info():
 async def api_code_health():
     return JSONResponse(content=await self_diagnosis.check_code_health())
 
+@app.post("/api/health/self-heal")
+async def api_self_heal():
+    return JSONResponse(content=await self_diagnosis.self_heal())
+
+@app.post("/api/health/apply-fix")
+async def api_apply_fix(request: Request):
+    body = await request.json()
+    return JSONResponse(content=await self_diagnosis.apply_fix(
+        body.get("file", ""),
+        body.get("code", ""),
+        backup=body.get("backup", True),
+    ))
+
 # ── TIER 3: PREFERENCES ────────────────────────────────────────────────────
 
 @app.get("/api/preferences")

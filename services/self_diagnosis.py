@@ -435,6 +435,162 @@ class SelfDiagnosis:
 
     # ── Aggregate Methods ───────────────────────────────────────────────────
 
+    # ── Self-Healing: Detect → Analyze → Fix ────────────────────────────────
+
+    async def analyze_and_fix(self, error: Dict[str, Any]) -> Dict[str, Any]:
+        """Read the buggy file, send error to LLM, return fix suggestion."""
+        from pathlib import Path as _P
+        base = _P(__file__).parent.parent
+        rel_path = error.get("file", "")
+        module = error.get("module", "")
+        err_msg = error.get("error", "")
+
+        if not rel_path:
+            return {"success": False, "error": "No file path in error"}
+
+        fpath = base / rel_path
+        if not fpath.exists():
+            return {"success": False, "error": f"File not found: {rel_path}"}
+
+        try:
+            code = fpath.read_text(errors="replace")
+        except Exception as e:
+            return {"success": False, "error": f"Cannot read file: {e}"}
+
+        # Truncate large files to avoid token limits
+        if len(code) > 8000:
+            code = code[:8000] + "\n# ... truncated ..."
+
+        prompt = (
+            "You are a Python bug fixer. Analyze this error and provide the fix.\n\n"
+            f"FILE: {rel_path}\n"
+            f"MODULE: {module}\n"
+            f"ERROR: {err_msg}\n\n"
+            "SOURCE CODE:\n```python\n" + code + "\n```\n\n"
+            "Return JSON with:\n"
+            "- explanation: what's wrong (1-2 sentences)\n"
+            "- fix_description: what to change\n"
+            "- fixed_code: the COMPLETE fixed file content (not a diff)\n"
+            "- confidence: 0.0-1.0\n"
+            "- risk: low/medium/high (how safe is this fix)\n"
+        )
+
+        try:
+            from services.llm_gateway import llm_gateway
+            response = await llm_gateway.generate(prompt, temperature=0.2)
+        except Exception as e:
+            return {"success": False, "error": f"LLM call failed: {e}"}
+
+        if not response:
+            return {"success": False, "error": "LLM returned empty response"}
+
+        # Parse LLM response
+        import json
+        import re
+        # Try to extract JSON from response
+        json_match = re.search(r'\{[\s\S]*\}', response)
+        if not json_match:
+            return {"success": False, "error": "LLM response not JSON", "raw_response": response[:500]}
+
+        try:
+            fix = json.loads(json_match.group())
+        except json.JSONDecodeError:
+            return {"success": False, "error": "Invalid JSON in LLM response", "raw_response": response[:500]}
+
+        return {
+            "success": True,
+            "file": rel_path,
+            "module": module,
+            "explanation": fix.get("explanation", ""),
+            "fix_description": fix.get("fix_description", ""),
+            "fixed_code": fix.get("fixed_code", ""),
+            "confidence": fix.get("confidence", 0.0),
+            "risk": fix.get("risk", "medium"),
+            "original_error": err_msg,
+        }
+
+    async def apply_fix(self, file_path: str, fixed_code: str, backup: bool = True) -> Dict[str, Any]:
+        """Apply a fix to a file (with backup)."""
+        from pathlib import Path as _P
+        base = _P(__file__).parent.parent
+        fpath = base / file_path
+
+        if not fpath.exists():
+            return {"success": False, "error": f"File not found: {file_path}"}
+
+        if not fixed_code.strip():
+            return {"success": False, "error": "Empty fix code"}
+
+        try:
+            # Backup original
+            if backup:
+                backup_path = fpath.with_suffix(f"{fpath.suffix}.bak")
+                backup_path.write_text(fpath.read_text(errors="replace"))
+
+            # Validate syntax before writing
+            import py_compile
+            import tempfile
+            with tempfile.NamedTemporaryFile(mode='w', suffix='.py', delete=False) as tmp:
+                tmp.write(fixed_code)
+                tmp_path = tmp.name
+            try:
+                py_compile.compile(tmp_path, doraise=True)
+            except py_compile.PyCompileError as e:
+                return {"success": False, "error": f"Fixed code has syntax errors: {e}"}
+            finally:
+                import os
+                os.unlink(tmp_path)
+
+            # Apply
+            fpath.write_text(fixed_code)
+
+            # Verify it imports
+            import importlib
+            import sys
+            mod_name = file_path.replace('/', '.').replace('\\', '.').replace('.py', '')
+            if mod_name.startswith('.'):
+                mod_name = mod_name[1:]
+            # Remove cached version
+            sys.modules.pop(mod_name, None)
+            try:
+                importlib.import_module(mod_name)
+            except Exception as e:
+                # Rollback
+                if backup:
+                    backup_path = fpath.with_suffix(f"{fpath.suffix}.bak")
+                    if backup_path.exists():
+                        fpath.write_text(backup_path.read_text())
+                return {"success": False, "error": f"Import failed after fix, rolled back: {e}"}
+
+            return {"success": True, "message": f"Fix applied to {file_path}", "backup": str(fpath.with_suffix(f"{fpath.suffix}.bak")) if backup else None}
+
+        except Exception as e:
+            return {"success": False, "error": f"Apply failed: {e}"}
+
+    async def self_heal(self) -> Dict[str, Any]:
+        """Full self-heal cycle: detect → analyze → suggest fixes."""
+        # 1. Detect
+        code_check = await self.check_code_health()
+        errors = code_check.get("value", {}).get("errors", [])
+
+        if not errors:
+            return {"status": "ok", "message": "No code errors found", "errors_found": 0, "fixes": []}
+
+        # 2. Analyze each error (max 5 to avoid token burn)
+        fixes = []
+        for err in errors[:5]:
+            result = await self.analyze_and_fix(err)
+            fixes.append(result)
+
+        return {
+            "status": "healed" if any(f.get("success") for f in fixes) else "failed",
+            "errors_found": len(errors),
+            "fixes": fixes,
+            "message": f"{len([f for f in fixes if f.get('success')])}/{len(fixes)} fixes generated",
+        }
+
+    # ── Aggregate Methods (original) ────────────────────────────────────────
+
     async def run_full_check(self) -> Dict[str, Any]:
         """Run all health checks and return summary."""
         checks = await asyncio.gather(
