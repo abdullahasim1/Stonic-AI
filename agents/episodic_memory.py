@@ -113,9 +113,22 @@ def _detect_emotion_from_text(text: str) -> str:
 
 def _simple_word_vector(text: str) -> List[float]:
     """
-    Very simple bag-of-words vector for cosine similarity.
-    Returns a 100-dim vector (enough for lightweight local similarity).
+    Generate text embedding using sentence-transformers if available,
+    otherwise fall back to bag-of-words vector.
+    Returns a vector for cosine similarity.
     """
+    # Try sentence-transformers first
+    try:
+        from sentence_transformers import SentenceTransformer
+        import os
+        cache_dir = os.path.join(os.path.dirname(__file__), '..', '.cache')
+        os.makedirs(cache_dir, exist_ok=True)
+        model = SentenceTransformer('all-MiniLM-L6-v2', cache_folder=cache_dir)
+        return model.encode(text).tolist()
+    except Exception:
+        pass
+    
+    # Fallback to bag-of-words
     words = text.lower().split()
     vec = [0.0] * 100
     for word in words:
@@ -168,6 +181,26 @@ class EpisodicMemory:
             """)
             conn.commit()
 
+    def prune_old_episodes(self, max_episodes: int = 1000):
+        """Prune low-importance episodes to keep database size manageable."""
+        with sqlite3.connect(self.db_path) as conn:
+            # Count total episodes
+            total = conn.execute("SELECT COUNT(*) FROM episodic_memory").fetchone()[0]
+            if total <= max_episodes:
+                return
+            
+            # Delete oldest episodes with low importance and low recall count
+            conn.execute("""
+                DELETE FROM episodic_memory 
+                WHERE id IN (
+                    SELECT id FROM episodic_memory 
+                    WHERE importance < 0.5 AND recall_count < 2
+                    ORDER BY timestamp ASC 
+                    LIMIT ?
+                )
+            """, (total - max_episodes,))
+            conn.commit()
+
     # ─────────────────────────────────────────────────────────────────────────
     # Write
     # ─────────────────────────────────────────────────────────────────────────
@@ -215,6 +248,11 @@ class EpisodicMemory:
                 importance,
             ))
             conn.commit()
+            
+            # Prune old episodes periodically (every 50 new recordings)
+            if cursor.lastrowid % 50 == 0:
+                self.prune_old_episodes()
+            
             return cursor.lastrowid
 
     # ─────────────────────────────────────────────────────────────────────────

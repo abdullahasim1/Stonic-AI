@@ -13,10 +13,6 @@ from pathlib import Path
 from datetime import datetime
 
 
-DB_DIR = Path(__file__).parent.parent / "data"
-SKILL_DB_PATH = DB_DIR / "skill_registry.db"
-
-
 class SkillRegistry:
     """
     A living skill system that:
@@ -28,18 +24,17 @@ class SkillRegistry:
     """
 
     def __init__(self):
-        self._db_path = str(SKILL_DB_PATH)
         self._init_db()
 
     def _get_conn(self):
-        conn = sqlite3.connect(self._db_path)
-        conn.row_factory = sqlite3.Row
-        return conn
+        from agents.memory_db import memory_db
+        return memory_db._get_conn()
 
     def _init_db(self):
-        """Initialize skill registry tables."""
+        """Initialize skill registry tables in the main memory database."""
         with self._get_conn() as conn:
-            conn.executescript("""
+            cursor = conn.cursor()
+            cursor.execute("""
                 CREATE TABLE IF NOT EXISTS skills (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     name TEXT UNIQUE NOT NULL,
@@ -56,8 +51,9 @@ class SkillRegistry:
                     created_at REAL DEFAULT 0,
                     version INTEGER DEFAULT 1,
                     enabled INTEGER DEFAULT 1
-                );
-
+                )
+            """)
+            cursor.execute("""
                 CREATE TABLE IF NOT EXISTS skill_chains (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     chain_name TEXT UNIQUE NOT NULL,
@@ -67,8 +63,9 @@ class SkillRegistry:
                     success_count INTEGER DEFAULT 0,
                     created_at REAL DEFAULT 0,
                     enabled INTEGER DEFAULT 1
-                );
-
+                )
+            """)
+            cursor.execute("""
                 CREATE TABLE IF NOT EXISTS skill_suggestions (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     skill_name TEXT NOT NULL,
@@ -76,16 +73,89 @@ class SkillRegistry:
                     reason TEXT DEFAULT '',
                     suggested_at REAL DEFAULT 0,
                     accepted INTEGER DEFAULT 0
-                );
-
+                )
+            """)
+            cursor.execute("""
                 CREATE TABLE IF NOT EXISTS skill_failures (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     skill_name TEXT NOT NULL,
                     error_message TEXT DEFAULT '',
                     command TEXT DEFAULT '',
                     timestamp REAL DEFAULT 0
-                );
+                )
             """)
+            conn.commit()
+        
+        # Migrate data from old skill_registry.db if it exists
+        self._migrate_old_data()
+
+    def _migrate_old_data(self):
+        """Migrate data from old skill_registry.db to main memory database."""
+        old_db_path = Path(__file__).parent.parent / "data" / "skill_registry.db"
+        if not old_db_path.exists():
+            return
+        
+        try:
+            old_conn = sqlite3.connect(str(old_db_path))
+            old_conn.row_factory = sqlite3.Row
+            new_conn = self._get_conn()
+            
+            # Migrate skills table
+            try:
+                old_skills = old_conn.execute("SELECT * FROM skills").fetchall()
+                for skill in old_skills:
+                    new_conn.execute(
+                        """INSERT OR IGNORE INTO skills (name, description, category, trigger_patterns, parameters, source, success_count, failure_count, total_calls, avg_response_time_ms, last_used_at, created_at, version, enabled)
+                           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                        (skill["name"], skill["description"], skill["category"], skill["trigger_patterns"], skill["parameters"], skill["source"], skill["success_count"], skill["failure_count"], skill["total_calls"], skill["avg_response_time_ms"], skill["last_used_at"], skill["created_at"], skill["version"], skill["enabled"])
+                    )
+            except Exception:
+                pass
+            
+            # Migrate skill_chains table
+            try:
+                old_chains = old_conn.execute("SELECT * FROM skill_chains").fetchall()
+                for chain in old_chains:
+                    new_conn.execute(
+                        """INSERT OR IGNORE INTO skill_chains (chain_name, description, steps, trigger_patterns, success_count, created_at, enabled)
+                           VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                        (chain["chain_name"], chain["description"], chain["steps"], chain["trigger_patterns"], chain["success_count"], chain["created_at"], chain["enabled"])
+                    )
+            except Exception:
+                pass
+            
+            # Migrate skill_suggestions table
+            try:
+                old_suggestions = old_conn.execute("SELECT * FROM skill_suggestions").fetchall()
+                for sug in old_suggestions:
+                    new_conn.execute(
+                        """INSERT OR IGNORE INTO skill_suggestions (skill_name, context, reason, suggested_at, accepted)
+                           VALUES (?, ?, ?, ?, ?)""",
+                        (sug["skill_name"], sug["context"], sug["reason"], sug["suggested_at"], sug["accepted"])
+                    )
+            except Exception:
+                pass
+            
+            # Migrate skill_failures table
+            try:
+                old_failures = old_conn.execute("SELECT * FROM skill_failures").fetchall()
+                for fail in old_failures:
+                    new_conn.execute(
+                        """INSERT OR IGNORE INTO skill_failures (skill_name, error_message, command, timestamp)
+                           VALUES (?, ?, ?, ?)""",
+                        (fail["skill_name"], fail["error_message"], fail["command"], fail["timestamp"])
+                    )
+            except Exception:
+                pass
+            
+            new_conn.commit()
+            old_conn.close()
+            new_conn.close()
+            
+            # Rename old database to .bak
+            old_db_path.rename(old_db_path.with_suffix(".db.bak"))
+        except Exception as e:
+            print(f"[SkillRegistry] Migration note: {e}")
 
     # ==========================================
     # SKILL REGISTRATION & MANAGEMENT
@@ -255,19 +325,45 @@ class SkillRegistry:
         except Exception:
             return []
 
+    # Pattern cache for user-taught skills
+    _pattern_cache: Dict[str, List[tuple]] = {}
+    _PATTERN_CACHE_TTL = 300  # 5 minutes
+    
     def match_user_taught_skill(self, command: str) -> Optional[Dict]:
-        """Check if a command matches any user-taught skill trigger."""
+        """Check if a command matches any user-taught skill trigger with pattern caching."""
         cmd_lower = command.lower().strip()
+        now = time.time()
+        
+        # Check cache
+        cache_key = "user_taught_patterns"
+        if cache_key in self._pattern_cache:
+            cached_time, cached_patterns = self._pattern_cache[cache_key]
+            if now - cached_time < self._PATTERN_CACHE_TTL:
+                for skill_dict, patterns in cached_patterns:
+                    for pattern in patterns:
+                        if pattern in cmd_lower or cmd_lower in pattern:
+                            return skill_dict
+                return None
+        
         try:
             with self._get_conn() as conn:
                 rows = conn.execute(
                     "SELECT * FROM skills WHERE source = 'user_taught' AND enabled = 1"
                 ).fetchall()
+                
+                # Build cache
+                patterns_list = []
                 for row in rows:
+                    skill_dict = dict(row)
                     patterns = json.loads(row["trigger_patterns"])
+                    patterns_list.append((skill_dict, patterns))
+                
+                self._pattern_cache[cache_key] = (now, patterns_list)
+                
+                for skill_dict, patterns in patterns_list:
                     for pattern in patterns:
                         if pattern in cmd_lower or cmd_lower in pattern:
-                            return dict(row)
+                            return skill_dict
         except Exception:
             pass
         return None

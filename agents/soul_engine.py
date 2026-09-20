@@ -72,10 +72,8 @@ class SoulEngine:
 
     def _init_soul_db(self) -> Any:
         """Initialize soul-specific tables in the memory database."""
-        import sqlite3
         db_path = self.memory_db.db_path if self.memory_db else "data/jarvis_memory.db"
-        conn = sqlite3.connect(db_path)
-        conn.row_factory = sqlite3.Row
+        conn = self._get_conn()
         cursor = conn.cursor()
 
         # Soul metrics — relationship depth tracking
@@ -137,7 +135,6 @@ class SoulEngine:
 
         conn.commit()
         self.sync_from_database(conn)
-        conn.close()
         return db_path
 
     def sync_from_database(self, conn=None):
@@ -205,6 +202,8 @@ class SoulEngine:
                 conn.close()
 
     def _get_conn(self):
+        if self.memory_db:
+            return self.memory_db._get_conn()
         import sqlite3
         conn = sqlite3.connect(self._db)
         conn.row_factory = sqlite3.Row
@@ -215,13 +214,36 @@ class SoulEngine:
     # ==========================================
 
     def detect_mood_from_input(self, user_message: str, probabilistic: bool = False) -> MoodState:
-        """Analyze user message and determine mood transition."""
+        """Analyze user message and determine mood transition with negation handling."""
         msg_lower = user_message.lower()
         best_mood = MoodState.CALM
         best_score = 0
+        
+        # Negation words that flip sentiment
+        negation_words = ["nahi", "nahin", "mat", "na", "not", "never", "don't", "doesn't", "isn't", "aren't", "wasn't"]
+        has_negation = any(neg in msg_lower for neg in negation_words)
+        
+        # Check for negated patterns (e.g., "nahi khush" = not happy)
+        negated_patterns = {
+            MoodState.HAPPY: ["nahi khush", "not happy", "nahi acha"],
+            MoodState.EMPATHETIC: ["nahi udaas", "not sad", "nahi pareshan", "nahi naraz"],
+        }
 
         for mood, keywords in MOOD_KEYWORDS.items():
-            score = sum(1 for kw in keywords if kw in msg_lower)
+            score = 0
+            for kw in keywords:
+                if kw in msg_lower:
+                    # Check if this keyword is negated
+                    is_negated = False
+                    if has_negation:
+                        for neg_pattern in negated_patterns.get(mood, []):
+                            if neg_pattern in msg_lower:
+                                is_negated = True
+                                break
+                    
+                    if not is_negated:
+                        score += 1
+            
             if score > best_score:
                 best_score = score
                 best_mood = mood

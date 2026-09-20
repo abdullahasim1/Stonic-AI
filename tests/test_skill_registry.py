@@ -2,10 +2,12 @@
 import sys
 import os
 import pytest
+import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from agents.skill_registry import SkillRegistry
+from agents.memory_db import MemoryDB
 
 
 class TestSkillRegistry:
@@ -14,12 +16,18 @@ class TestSkillRegistry:
     @pytest.fixture
     def registry(self, tmp_path):
         """Create a fresh SkillRegistry with temp DB."""
-        import tempfile
-        db_path = tempfile.mktemp(suffix=".db")
+        db_path = str(tmp_path / "test_memory.db")
+        test_memory_db = MemoryDB(db_path)
+        
+        # Patch the skill registry to use our test database
+        original_get_conn = SkillRegistry._get_conn
+        SkillRegistry._get_conn = lambda self: test_memory_db._get_conn()
+        
         reg = SkillRegistry()
-        reg._db_path = db_path
-        reg._init_db()
         yield reg
+        
+        # Restore original method
+        SkillRegistry._get_conn = original_get_conn
         if os.path.exists(db_path):
             os.remove(db_path)
 

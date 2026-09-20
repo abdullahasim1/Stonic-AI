@@ -490,6 +490,33 @@ class JarvisAgent:
 
         # Initialize Soul Engine — living emotional consciousness
         self.soul = init_soul_engine(memory_db)
+        
+        # Wire cognitive learner to soul engine for emotional memory binding
+        def _on_fact_learned(event):
+            key = event.get("key", "")
+            category = event.get("category", "")
+            value = event.get("value", "")
+            if category in ["emotion", "romance", "relationship"] and self.soul:
+                emotion = "neutral"
+                intensity = 0.5
+                if category == "emotion":
+                    if "tired" in value.lower() or "exhaust" in value.lower():
+                        emotion = "tired"
+                        intensity = 0.7
+                    elif "upset" in value.lower() or "stress" in value.lower():
+                        emotion = "stressed"
+                        intensity = 0.8
+                    elif "happy" in value.lower() or "joy" in value.lower():
+                        emotion = "happy"
+                        intensity = 0.6
+                elif category == "romance":
+                    emotion = "love"
+                    intensity = 0.9
+                elif category == "relationship":
+                    emotion = "affection"
+                    intensity = 0.7
+                self.soul.bind_emotion_to_fact(key, emotion, intensity, context=value)
+        cognitive_learner.on_memory_learned(_on_fact_learned)
 
         # Initialize Local AI Service — human-like learning & emotion
         self.local_ai = local_ai

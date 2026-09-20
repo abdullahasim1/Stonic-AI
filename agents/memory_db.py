@@ -3,6 +3,7 @@ import os
 import re
 import time
 import json
+from collections import OrderedDict
 from typing import List, Dict, Optional, Any
 from pathlib import Path
 from datetime import datetime, timedelta
@@ -210,12 +211,14 @@ class MemoryDB:
             """)
             conn.commit()
 
-    _embedding_cache: Dict[str, List[float]] = {}
+    _embedding_cache: OrderedDict = OrderedDict()
+    _EMBEDDING_CACHE_MAX = 2000
 
     def _get_embedding(self, text: str) -> Optional[List[float]]:
-        """Generate an embedding for the given text using local or Gemini models with fast-path caching."""
+        """Generate an embedding for the given text using local or Gemini models with LRU caching."""
         cache_key = text.strip().lower()
         if cache_key in self._embedding_cache:
+            self._embedding_cache.move_to_end(cache_key)
             return self._embedding_cache[cache_key]
 
         # Fast-path for conversational greetings: skip 500ms network embedding API call
@@ -256,10 +259,44 @@ class MemoryDB:
                 pass
 
         if emb:
-            if len(self._embedding_cache) > 1500:
-                self._embedding_cache.clear()
+            if len(self._embedding_cache) >= self._EMBEDDING_CACHE_MAX:
+                self._embedding_cache.popitem(last=False)
             self._embedding_cache[cache_key] = emb
         return emb
+
+    def _get_embeddings_batch(self, texts: List[str]) -> List[Optional[List[float]]]:
+        """Generate embeddings for multiple texts efficiently with batch processing."""
+        results = []
+        uncached_texts = []
+        uncached_indices = []
+        
+        for i, text in enumerate(texts):
+            cache_key = text.strip().lower()
+            if cache_key in self._embedding_cache:
+                self._embedding_cache.move_to_end(cache_key)
+                results.append(self._embedding_cache[cache_key])
+            else:
+                results.append(None)
+                uncached_texts.append(text)
+                uncached_indices.append(i)
+        
+        if not uncached_texts:
+            return results
+        
+        # Batch encode with sentence-transformers
+        if _local_embeddings_available and _sentence_model:
+            try:
+                embeddings = _sentence_model.encode(uncached_texts).tolist()
+                for idx, emb in zip(uncached_indices, embeddings):
+                    results[idx] = emb
+                    cache_key = texts[idx].strip().lower()
+                    if len(self._embedding_cache) >= self._EMBEDDING_CACHE_MAX:
+                        self._embedding_cache.popitem(last=False)
+                    self._embedding_cache[cache_key] = emb
+            except Exception as e:
+                print(f"Batch embedding error: {e}")
+        
+        return results
 
     @staticmethod
     def _clean_str(val: Any) -> str:
@@ -607,11 +644,11 @@ class MemoryDB:
         """Searches past episodic journals matching temporal anchors like 'kal', 'subah', 'raat', 'sunday'."""
         clean_phrase = time_phrase.strip().lower()
         now = datetime.now()
+        yesterday = now - timedelta(days=1)
         target_iso = None
         target_time_of_day = None
 
         if "kal" in clean_phrase or "yesterday" in clean_phrase:
-            yesterday = now - timedelta(days=1)
             target_iso = yesterday.strftime("%Y-%m-%d")
         elif "aaj" in clean_phrase or "today" in clean_phrase:
             target_iso = now.strftime("%Y-%m-%d")
@@ -1506,13 +1543,17 @@ BEHAVIORAL DIRECTIVE FOR STONIC:
             return [dict(r) for r in cursor.fetchall()]
 
     def clear_all_memory(self, include_conversations: bool = True) -> bool:
-        """Completely wipes user_facts, episodic_journals, user_habits, emotional_history, and optionally conversations."""
+        """Completely wipes all memory tables and optionally conversations."""
         with self._get_conn() as conn:
             cursor = conn.cursor()
             cursor.execute("DELETE FROM user_facts")
             cursor.execute("DELETE FROM episodic_journals")
             cursor.execute("DELETE FROM user_habits")
             cursor.execute("DELETE FROM emotional_history")
+            cursor.execute("DELETE FROM entity_links")
+            cursor.execute("DELETE FROM memory_evolution")
+            cursor.execute("DELETE FROM working_memory_scratchpad")
+            cursor.execute("DELETE FROM task_history")
             if include_conversations:
                 cursor.execute("DELETE FROM conversations")
             conn.commit()
