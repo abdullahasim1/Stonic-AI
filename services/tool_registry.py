@@ -657,6 +657,13 @@ class ToolRegistry:
         handler = self._handlers.get(name)
         if not handler:
             return {"success": False, "error": f"Unknown tool: {name}"}
+        
+        # SECURITY: Validate argument sizes to prevent abuse
+        MAX_ARG_SIZE = 50_000  # 50KB max per string argument
+        for k, v in arguments.items():
+            if isinstance(v, str) and len(v) > MAX_ARG_SIZE:
+                return {"success": False, "error": f"Argument '{k}' too large ({len(v)} chars, max {MAX_ARG_SIZE})"}
+        
         try:
             if asyncio.iscoroutinefunction(handler):
                 result = await handler(**arguments)

@@ -141,6 +141,9 @@ PROTECTED_ENDPOINTS = {
     "/api/phone/disconnect",
     "/api/passwords/save",
     "/api/passwords/sites",
+    "/api/desktop/command",
+    "/api/desktop/file/write",
+    "/api/desktop/file/delete",
 }
 
 def is_local_request(request: Request) -> bool:
@@ -375,9 +378,10 @@ app = FastAPI(title="Jarvis AI OS - Command Center", version="2.0.0", lifespan=l
 # ==========================================
 # CORS CONFIGURATION
 # ==========================================
+ALLOWED_ORIGINS = os.environ.get("ALLOWED_ORIGINS", "http://127.0.0.1:8000,http://localhost:8000").split(",")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=ALLOWED_ORIGINS,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -409,7 +413,7 @@ async def rate_limit_middleware(request: Request, call_next):
         return await call_next(request)
     if path.startswith("/api/"):
         client_ip = request.client.host if request.client else "unknown"
-        key = f"{client_ip}:{path}"
+        key = client_ip  # Global rate limit per IP, not per-path
         if not check_rate_limit(key):
             return JSONResponse(
                 content={"error": "Rate limit exceeded", "message": "Too many requests. Try again later."},
@@ -435,6 +439,15 @@ async def auth_middleware(request: Request, call_next):
             status_code=401
         )
     return await call_next(request)
+
+@app.exception_handler(Exception)
+async def global_exception_handler(request: Request, exc: Exception):
+    """Catch-all exception handler to prevent stack trace leaks."""
+    logger.error(f"Unhandled exception: {type(exc).__name__}: {exc}", exc_info=True)
+    return JSONResponse(
+        status_code=500,
+        content={"error": "Internal server error", "message": str(exc)[:200]},
+    )
 
 app.mount("/static", StaticFiles(directory=str(config.paths["static_dir"])), name="static")
 templates = Jinja2Templates(directory=str(config.paths["templates_dir"]))

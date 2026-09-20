@@ -83,7 +83,7 @@ class LocalEncryptedVaultManager:
             algorithm=hashes.SHA256(),
             length=32,
             salt=salt,
-            iterations=100_000,
+            iterations=600_000,
         )
         key = base64.urlsafe_b64encode(kdf.derive(master_secret))
         return Fernet(key)
@@ -139,9 +139,14 @@ class LocalEncryptedVaultManager:
         """
         Decrypts an encrypted snapshot and restores it to jarvis_memory.db.
         """
-        vault_filepath = VAULT_DIR / vault_filename
+        # SECURITY: Prevent path traversal
+        safe_name = os.path.basename(vault_filename)
+        if safe_name != vault_filename or ".." in vault_filename:
+            return {"success": False, "error": "Invalid vault filename (path traversal blocked)"}
+        
+        vault_filepath = VAULT_DIR / safe_name
         if not vault_filepath.exists():
-            return {"success": False, "error": f"Vault file {vault_filename} not found"}
+            return {"success": False, "error": f"Vault file {safe_name} not found"}
 
         try:
             with open(vault_filepath, "rb") as f:
