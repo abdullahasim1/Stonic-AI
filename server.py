@@ -358,6 +358,8 @@ async def lifespan(app: FastAPI):
 
     print(" Stonic/Jarvis Living Core, Proactive Sentry, Mobile Bridge, Passive Ingestor & ChronoDaemon Online!")
     yield
+    # ── Graceful Shutdown ──────────────────────────────────────────────
+    logger.info("Shutting down Jarvis AI OS...")
     chrono_daemon.stop()
     chrono_task.cancel()
     passive_ingestor.stop()
@@ -365,8 +367,36 @@ async def lifespan(app: FastAPI):
     telegram_bridge.stop()
     telegram_task.cancel()
     sentry_task.cancel()
+
+    # Clean temp files
+    try:
+        import tempfile, glob
+        for pattern in ["data/*.tmp", "data/*.bak", "/tmp/jarvis_*"]:
+            for f in glob.glob(pattern):
+                try:
+                    os.unlink(f)
+                except Exception:
+                    pass
+    except Exception:
+        pass
+
+    # Flush memory DB
+    try:
+        from agents.memory_db import memory_db
+        conn = memory_db._get_conn()
+        conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        conn.close()
+    except Exception:
+        pass
+
+    # Flush health state
+    try:
+        self_diagnosis._save()
+    except Exception:
+        pass
+
     await agent.stop()
-    print(" Living Core Offline.")
+    logger.info("Jarvis AI OS shutdown complete.")
 
 app = FastAPI(title="Jarvis AI OS - Command Center", version="2.0.0", lifespan=lifespan)
 
@@ -3961,6 +3991,16 @@ async def api_apply_fix(request: Request):
         body.get("code", ""),
         backup=body.get("backup", True),
     ))
+
+@app.get("/api/monitor")
+async def api_monitor():
+    from services.monitor_dashboard import monitor_dashboard
+    return JSONResponse(content=monitor_dashboard.get_metrics())
+
+@app.get("/api/monitor/latency")
+async def api_monitor_latency(last_n: int = 60):
+    from services.monitor_dashboard import monitor_dashboard
+    return JSONResponse(content=monitor_dashboard.get_latency_history(last_n))
 
 # ── TIER 3: PREFERENCES ────────────────────────────────────────────────────
 

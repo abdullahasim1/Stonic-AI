@@ -1,49 +1,24 @@
 {
-  "name": "Stonic AI - Your AI Companion",
-  "short_name": "Stonic AI",
-  "description": "Chat with Stonic AI - Your loving AI girlfriend companion. Voice, camera, screen access.",
-  "start_url": "/",
+  "name": "Jarvis AI Command Center",
+  "short_name": "Jarvis AI",
+  "description": "Enterprise Autonomous Command Center",
+  "start_url": "/dashboard",
   "display": "standalone",
-  "orientation": "portrait",
-  "background_color": "#0b0f19",
-  "theme_color": "#ec4899",
-  "lang": "en",
-  "scope": "/",
+  "background_color": "#0a0e17",
+  "theme_color": "#0a0e17",
+  "orientation": "any",
   "icons": [
     {
-      "src": "/static/assets/icon-192.png",
+      "src": "/static/icons/icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any maskable"
     },
     {
-      "src": "/static/assets/icon-512.png",
+      "src": "/static/icons/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
-    }
-  ],
-  "screenshots": [
-    {
-      "src": "/static/assets/screenshot-mobile.png",
-      "sizes": "1080x1920",
-      "type": "image/png",
-      "form_factor": "portrait"
-    }
-  ],
-  "categories": ["social", "communication", "entertainment"],
-  "shortcuts": [
-    {
-      "name": "Chat with Stonic",
-      "short_name": "Chat",
-      "url": "/?mode=chat",
-      "icons": [{ "src": "/static/assets/icon-192.png", "sizes": "192x192" }]
-    },
-    {
-      "name": "Voice Call",
-      "short_name": "Voice",
-      "url": "/?mode=voice",
-      "icons": [{ "src": "/static/assets/icon-192.png", "sizes": "192x192" }]
     }
   ]
 }

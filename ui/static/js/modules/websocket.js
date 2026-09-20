@@ -29,6 +29,9 @@ import { handleHudWsEvent } from "./hud_fx.js";
 
 let ws = null;
 const messageQueue = [];
+let reconnectAttempts = 0;
+const MAX_RECONNECT_DELAY = 30000;
+const BASE_RECONNECT_DELAY = 1000;
 
 export function getWebSocket() {
   return ws;
@@ -39,9 +42,7 @@ export function connectWS(callbacks = {}) {
   ws = new WebSocket(`${protocol}//${window.location.host}/ws/${clientId}`);
 
   ws.onopen = () => {
-    // Keep console stream clean and uncluttered upon connection
-
-    // Flush any commands queued while disconnected
+    reconnectAttempts = 0;
     if (messageQueue.length > 0) {
       appendChatMessage(
         "SYSTEM",
@@ -65,12 +66,19 @@ export function connectWS(callbacks = {}) {
   };
 
   ws.onclose = () => {
+    reconnectAttempts++;
+    const delay = Math.min(BASE_RECONNECT_DELAY * Math.pow(2, reconnectAttempts - 1), MAX_RECONNECT_DELAY);
+    const seconds = Math.round(delay / 1000);
     appendChatMessage(
       "SYSTEM",
-      "Neural link disconnected. Re-syncing in 3s...",
+      `Neural link disconnected. Re-syncing in ${seconds}s (attempt ${reconnectAttempts})...`,
       "msg-system",
     );
-    setTimeout(() => connectWS(callbacks), 3000);
+    setTimeout(() => connectWS(callbacks), delay);
+  };
+
+  ws.onerror = () => {
+    if (ws) ws.close();
   };
 }
 

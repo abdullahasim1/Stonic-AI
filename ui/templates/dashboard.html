@@ -28,6 +28,12 @@
     <!-- Three.js -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <link rel="stylesheet" href="/static/css/style.css" />
+    <!-- PWA Manifest -->
+    <link rel="manifest" href="/static/manifest.json" />
+    <meta name="theme-color" content="#0a0e17" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="apple-touch-icon" href="/static/icons/icon-192.png" />
     <link rel="stylesheet" href="/static/css/effects.css?v=1.0" />
     <link rel="stylesheet" href="/static/css/automation.css?v=1.0" />
   </head>
@@ -2016,6 +2022,10 @@ Select a report type above and click Generate Report.</pre
         <i class="fas fa-brain text-cyan"></i>
         <span>Memory</span>
       </button>
+      <button class="mobile-nav-btn" data-action="theme" id="theme-toggle-btn" title="Toggle Theme">
+        <i class="fas fa-adjust"></i>
+        <span>Theme</span>
+      </button>
     </nav>
 
     <!-- Automation Dashboard Panel -->
@@ -2027,6 +2037,7 @@ Select a report type above and click Generate Report.</pre
     </button>
 
     <script src="/static/js/modules/automation_dashboard.js?v=1.0"></script>
+    <script src="/static/js/modules/theme_toggle.js?v=1.0"></script>
     <script type="module" src="/static/js/dashboard.js?v=5.0"></script>
     <script type="module" src="/static/js/super_features_init.js?v=1.0"></script>
   </body>
