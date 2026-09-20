@@ -2243,7 +2243,7 @@ Reply directly in natural Roman Urdu and English with a warm, sharp tone. Avoid 
                     result = f"Desktop screenshot captured successfully: {res.get('path')}."
                 else:
                     result = f"Screen capture attempted: {res.get('output')}"
-                code = "import subprocess\nsubprocess.run('import -window root /tmp/jarvis_screen.png', shell=True)"
+                code = "import subprocess\nsubprocess.run('scrot /tmp/jarvis_screen.png || maim /tmp/jarvis_screen.png', shell=True)"
                 return result, code
 
             elif tool_name == "control_media":
