@@ -84,26 +84,48 @@ async function startCamera() {
       document.getElementById("camera-modal-placeholder").style.display = "none";
       document.getElementById("camera-modal-img").style.display = "block";
       showToast("Camera activated", "success");
+      // Start continuous polling for server camera
+      startCameraPoll();
       return;
     }
 
-    // If server camera fails, try browser camera
-    if (data.browser_mode || !data.success) {
-      showToast("Trying browser camera...", "info");
-      await startBrowserCamera();
-    }
+    // Server camera not available — try browser camera
+    showToast("Trying browser camera...", "info");
+    await startBrowserCamera();
   } catch (e) {
-    // Try browser camera as fallback
-    showToast("Server camera failed, trying browser camera...", "info");
+    console.warn("Server camera failed:", e);
+    showToast("Trying browser camera...", "info");
     try {
       await startBrowserCamera();
     } catch (browserError) {
-      showToast("Camera not available", "error");
+      console.error("Browser camera also failed:", browserError);
+      showToast("Camera not available: " + (browserError.message || "unknown error"), "error");
     }
   }
 }
 
+function startCameraPoll() {
+  stopCameraPoll();
+  cameraPoll = setInterval(async () => {
+    if (!cameraActive) { stopCameraPoll(); return; }
+    try {
+      const res = await fetch("/api/camera/capture", { method: "POST" });
+      const data = await res.json();
+      if (data.success) showCameraFrame(data.frame);
+    } catch {}
+  }, 1000);
+}
+
+function stopCameraPoll() {
+  if (cameraPoll) { clearInterval(cameraPoll); cameraPoll = null; }
+}
+
 async function startBrowserCamera() {
+  // Check if browser supports getUserMedia
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    throw new Error("Camera API not available (use HTTPS or localhost)");
+  }
+
   try {
     // Request camera access from browser
     const stream = await navigator.mediaDevices.getUserMedia({
@@ -116,42 +138,35 @@ async function startBrowserCamera() {
     
     browserStream = stream;
     browserMode = true;
-
-    // Create hidden video element
-    if (!browserVideoElement) {
-      browserVideoElement = document.createElement('video');
-      browserVideoElement.autoplay = true;
-      browserVideoElement.playsInline = true;
-      browserVideoElement.style.display = 'none';
-      document.body.appendChild(browserVideoElement);
-    }
-    
-    browserVideoElement.srcObject = stream;
-    await browserVideoElement.play();
-
-    // Wait until video metadata/dimensions are ready
-    if (browserVideoElement.readyState < 1) {
-      await new Promise((resolve) => {
-        browserVideoElement.addEventListener("loadedmetadata", resolve, { once: true });
-        setTimeout(resolve, 3000); // safety timeout
-      });
-    }
-
-    // Update UI
     cameraActive = true;
+
+    // Show live video directly in the modal
+    const img = document.getElementById("camera-modal-img");
+    if (img) {
+      img.style.display = "none";
+    }
+
+    let videoEl = document.getElementById("camera-modal-video");
+    if (!videoEl) {
+      videoEl = document.createElement("video");
+      videoEl.id = "camera-modal-video";
+      videoEl.autoplay = true;
+      videoEl.playsInline = true;
+      videoEl.muted = true;
+      videoEl.style.cssText = "width:100%;height:100%;object-fit:contain;display:block;border-radius:6px;";
+      img?.parentNode?.appendChild(videoEl);
+    }
+    videoEl.srcObject = stream;
+    await videoEl.play();
+
     document.getElementById("camera-modal-start")?.classList.add("hidden");
     document.getElementById("camera-modal-stop")?.classList.remove("hidden");
     document.getElementById("camera-modal-placeholder").style.display = "none";
-    document.getElementById("camera-modal-img").style.display = "block";
     
-    // Update badge
     const badge = document.getElementById("camera-status-badge");
     if (badge) badge.textContent = "BROWSER CAMERA";
     
     showToast("Browser camera activated", "success");
-    
-    // Auto-capture first frame
-    setTimeout(() => captureBrowserFrame(), 500);
     
   } catch (err) {
     console.error("Browser camera error:", err);
@@ -169,6 +184,7 @@ async function startBrowserCamera() {
 function stopCamera() {
   cameraActive = false;
   browserMode = false;
+  stopCameraPoll();
 
   // Stop browser stream if active
   if (browserStream) {
@@ -176,11 +192,10 @@ function stopCamera() {
     browserStream = null;
   }
   
-  // Stop browser video element
-  if (browserVideoElement) {
-    browserVideoElement.srcObject = null;
-  }
-  
+  // Remove live video element
+  const videoEl = document.getElementById("camera-modal-video");
+  if (videoEl) { videoEl.srcObject = null; videoEl.remove(); }
+
   document.getElementById("camera-modal-start")?.classList.remove("hidden");
   document.getElementById("camera-modal-stop")?.classList.add("hidden");
   document.getElementById("camera-modal-placeholder").style.display = "flex";
@@ -285,15 +300,15 @@ async function detectFaces() {
 
 async function analyzeForStonic() {
   try {
-    const res = await fetch("/api/stonic/see-camera");
+    const res = await fetch("/api/stonic/see-camera", { method: "POST" });
     const data = await res.json();
     if (data.success) {
       const status = document.getElementById("camera-analysis-status");
       if (status) {
-        status.textContent = "ANALYZING...";
+        status.textContent = data.output || "ANALYZED";
         status.className = "phone-screen-badge on";
       }
-      showToast("Sent to Stonic for analysis", "success");
+      showToast(data.output || "Stonic analyzed the image", "success");
     } else {
       showToast(data.output || "Analysis failed", "error");
     }
@@ -384,7 +399,7 @@ function setupQuickAnalysis() {
   document.getElementById("quick-mood-check")?.addEventListener("click", async () => {
     showToast("Capturing camera for mood check...", "info");
     try {
-      const res = await fetch("/api/stonic/see-camera");
+    const res = await fetch("/api/stonic/see-camera", { method: "POST" });
       const data = await res.json();
       if (data.success) {
         showToast("Mood analysis sent to Stonic", "success");

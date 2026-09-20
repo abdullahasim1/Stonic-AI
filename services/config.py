@@ -170,7 +170,7 @@ class AIModels:
     
     # Groq Models
     GROQ_MODELS: List[str] = field(default_factory=lambda: get_env_list(
-        "GROQ_MODELS", "openai/gpt-oss-120b,openai/gpt-oss-120b-optimized,deepseek-r1-distill-llama-70b,meta-llama/llama-4-scout-17b-16e-instruct"
+        "GROQ_MODELS", "deepseek-r1-distill-llama-70b,meta-llama/llama-4-scout-17b-16e-instruct"
     ))
     
     # Gemini Models

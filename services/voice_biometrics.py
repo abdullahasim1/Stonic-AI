@@ -178,24 +178,33 @@ class VoiceBiometrics:
         }
 
     def _embed_any_format(self, audio_b64: str, mime_type: str) -> Optional[np.ndarray]:
-        """Fallback embed for webm/other formats via librosa."""
+        """Fallback embed for webm/other formats via ffmpeg → wav → resemblyzer."""
         if not self._ensure_model():
             return None
+        import subprocess
+        ext = ".webm" if "webm" in (mime_type or "") else ".ogg" if "ogg" in (mime_type or "") else ".audio"
+        src_path = None
+        wav_path = None
         try:
-            import librosa
-            with tempfile.NamedTemporaryFile(suffix=".webm", delete=False) as tmp:
+            with tempfile.NamedTemporaryFile(suffix=ext, delete=False) as tmp:
                 tmp.write(base64.b64decode(audio_b64))
-                tmp_path = tmp.name
-            try:
-                wav, sr = librosa.load(tmp_path, sr=16000, mono=True)
-                if len(wav) < 16000:
-                    return None
-                return self._encoder.embed_utterance(wav)
-            finally:
-                os.unlink(tmp_path)
+                src_path = tmp.name
+            wav_path = src_path + ".wav"
+            subprocess.run(
+                ["ffmpeg", "-y", "-i", src_path, "-ar", "16000", "-ac", "1", "-f", "wav", wav_path],
+                capture_output=True, timeout=10,
+            )
+            if not os.path.exists(wav_path):
+                return None
+            return self._embed_wav_file(wav_path)
         except Exception as e:
             print(f"[VoiceBiometrics] any-format embed error: {e}")
             return None
+        finally:
+            if src_path and os.path.exists(src_path):
+                os.unlink(src_path)
+            if wav_path and os.path.exists(wav_path):
+                os.unlink(wav_path)
 
     def reset(self) -> Dict[str, Any]:
         """Delete voiceprint (re-enroll from scratch)."""
