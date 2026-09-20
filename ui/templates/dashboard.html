@@ -52,26 +52,6 @@
           </div>
         </div>
 
-        <!-- Center: 4-Way Dynamic Cockpit Layout Switcher -->
-        <div class="cockpit-mode-nav" id="cockpit-mode-nav">
-          <button class="cockpit-mode-btn active" data-mode="panoramica" title="Panoramica Matrix: Balanced 3-Column Cockpit">
-            <i class="fas fa-border-all"></i>
-            <span class="mode-btn-text">Panoramica</span>
-          </button>
-          <button class="cockpit-mode-btn" data-mode="companion" title="Companion Sanctum: Stonic Voice Core & Dialogue Focus">
-            <i class="fas fa-heart text-pink"></i>
-            <span class="mode-btn-text">Companion</span>
-          </button>
-          <button class="cockpit-mode-btn" data-mode="agents" title="Agent Town War Room: Multi-Agent Dev & Terminal Focus">
-            <i class="fas fa-users-gear text-indigo"></i>
-            <span class="mode-btn-text">Agents</span>
-          </button>
-          <button class="cockpit-mode-btn" data-mode="tactical" title="Tactical Sensor Deck: 3D Globe, ADB Phone & Vision Focus">
-            <i class="fas fa-globe text-emerald"></i>
-            <span class="mode-btn-text">Tactical</span>
-          </button>
-        </div>
-
         <div class="titlebar-right">
           <!-- Top HUD Quick Omnibar Actions -->
           <div class="titlebar-quick-actions">
@@ -895,16 +875,6 @@
                   <i class="fas fa-microphone"></i>
                   <span>VOICE</span>
                 </button>
-                <button
-                  class="console-tab-btn"
-                  id="tab-btn-agents"
-                  data-tab="agents"
-                  title="Specialized Autonomous Agents (Alice, Bob, Carol, Dave)"
-                >
-                  <i class="fas fa-users-gear"></i>
-                  <span>AGENTS</span>
-                  <span class="tab-agents-count">4</span>
-                </button>
               </div>
               <div class="header-right">
                 <button
@@ -979,89 +949,6 @@
                   class="input-send-btn"
                   id="send-command-btn"
                   title="Send to Stonic"
-                >
-                  <i class="fas fa-paper-plane"></i>
-                </button>
-              </div>
-            </div>
-
-            <!-- ================= TAB 2 VIEW: DEDICATED AGENTS ================= -->
-            <div class="console-view-container" id="view-agents-console" style="display: none;">
-              <!-- Agent Switcher Strip (Alice, Bob, Carol, Dave) -->
-              <div class="agent-switcher-strip" id="agent-switcher-strip">
-                <button class="agent-chip active" data-agent="ALICE" title="Strategy, Vision & Coordination">
-                  <span class="agent-chip-avatar avatar-alice"><i class="fas fa-chess-queen"></i></span>
-                  <div class="agent-chip-meta">
-                    <span class="agent-chip-name">ALICE</span>
-                    <span class="agent-chip-role">Strategy Lead</span>
-                  </div>
-                </button>
-                <button class="agent-chip" data-agent="BOB" title="Linux Dev, Shell, Process & Kernel">
-                  <span class="agent-chip-avatar avatar-bob"><i class="fas fa-terminal"></i></span>
-                  <div class="agent-chip-meta">
-                    <span class="agent-chip-name">BOB</span>
-                    <span class="agent-chip-role">Linux & Kernel</span>
-                  </div>
-                </button>
-                <button class="agent-chip" data-agent="CAROL" title="Mobile ADB, Phone & WhatsApp">
-                  <span class="agent-chip-avatar avatar-carol"><i class="fas fa-mobile-alt"></i></span>
-                  <div class="agent-chip-meta">
-                    <span class="agent-chip-name">CAROL</span>
-                    <span class="agent-chip-role">Mobile / ADB</span>
-                  </div>
-                </button>
-                <button class="agent-chip" data-agent="DAVE" title="Cyber Threat, Security & Radar">
-                  <span class="agent-chip-avatar avatar-dave"><i class="fas fa-shield-alt"></i></span>
-                  <div class="agent-chip-meta">
-                    <span class="agent-chip-name">DAVE</span>
-                    <span class="agent-chip-role">Cyber Threat</span>
-                  </div>
-                </button>
-              </div>
-
-              <!-- Active Agent Context Bar & Quick Action Suggestions -->
-              <div class="agent-context-bar" id="agent-context-bar">
-                <div class="agent-context-info">
-                  <span class="agent-context-dot dot-alice" id="agent-context-dot"></span>
-                  <span class="agent-context-title" id="agent-context-title">Direct Channel: ALICE</span>
-                  <span class="agent-context-sub" id="agent-context-sub">// Executive AI & Strategy Lead</span>
-                </div>
-                <div class="agent-quick-prompts" id="agent-quick-prompts">
-                  <!-- Populated by JS based on selected agent -->
-                </div>
-              </div>
-
-              <!-- Dedicated Agents Terminal Stream -->
-              <div class="terminal-stream" id="terminal-stream-agents"></div>
-
-              <!-- Typing Indicator for Agents -->
-              <div class="chat-typing-indicator" id="chat-typing-agents" style="display: none;">
-                <span class="typing-dot"></span>
-                <span class="typing-dot"></span>
-                <span class="typing-dot"></span>
-                <span class="typing-text" id="chat-typing-agent-text">Agent is formulating response...</span>
-              </div>
-
-              <!-- Agent Direct Messaging Input Bar -->
-              <div class="command-input-bar agent-input-bar">
-                <button
-                  class="input-tool-btn"
-                  id="agent-voice-input-btn"
-                  title="Speak directly to selected agent"
-                >
-                  <i class="fas fa-microphone"></i>
-                </button>
-                <input
-                  type="text"
-                  id="command-input-box-agents"
-                  class="command-input-box"
-                  placeholder="Direct message to Alice..."
-                  autocomplete="off"
-                />
-                <button
-                  class="input-send-btn"
-                  id="send-agent-command-btn"
-                  title="Dispatch Message"
                 >
                   <i class="fas fa-paper-plane"></i>
                 </button>
@@ -2033,17 +1920,9 @@ Select a report type above and click Generate Report.</pre
 
     <!-- Mobile Bottom Navigation Dock (Optimized for Handheld Form Factors) -->
     <nav class="mobile-bottom-nav" id="mobile-bottom-nav">
-      <button class="mobile-nav-btn active" data-mode="companion" title="Companion Sanctum: Voice & Chat">
+      <button class="mobile-nav-btn active" data-mode="companion" title="Chat">
         <i class="fas fa-heart text-pink"></i>
         <span>Chat</span>
-      </button>
-      <button class="mobile-nav-btn" data-mode="agents" title="Agent Town War Room">
-        <i class="fas fa-users-gear text-indigo"></i>
-        <span>Agents</span>
-      </button>
-      <button class="mobile-nav-btn" data-mode="tactical" title="Tactical Sensor Deck: Vision & Radar">
-        <i class="fas fa-globe text-emerald"></i>
-        <span>Sensors</span>
       </button>
       <button class="mobile-nav-btn" data-action="memory" id="mobile-nav-memory-btn" title="Neural Memory Chamber">
         <i class="fas fa-brain text-cyan"></i>
