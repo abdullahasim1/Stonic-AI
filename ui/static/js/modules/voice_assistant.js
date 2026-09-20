@@ -677,9 +677,13 @@ export function initSpeechRecognition(onCommand) {
       _stream: null,
       _processor: null,
       _chunks: [],
+      _vadThreshold: 0.02,
+      _silenceFrames: 0,
+      _maxSilenceFrames: 30,
       start() {
         this._active = true;
         this._chunks = [];
+        this._silenceFrames = 0;
         navigator.mediaDevices.getUserMedia({ audio: true }).then(stream => {
           this._stream = stream;
           const ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -689,7 +693,19 @@ export function initSpeechRecognition(onCommand) {
           processor.onaudioprocess = (e) => {
             if (!this._active) return;
             const data = e.inputBuffer.getChannelData(0);
-            this._chunks.push(new Float32Array(data));
+            // VAD: check audio energy
+            let sum = 0;
+            for (let i = 0; i < data.length; i++) sum += data[i] * data[i];
+            const rms = Math.sqrt(sum / data.length);
+            if (rms < this._vadThreshold) {
+              this._silenceFrames++;
+            } else {
+              this._silenceFrames = 0;
+            }
+            // Only record if voice detected or recently detected
+            if (this._silenceFrames < this._maxSilenceFrames) {
+              this._chunks.push(new Float32Array(data));
+            }
           };
           source.connect(processor);
           processor.connect(ctx.destination);
@@ -769,7 +785,9 @@ export function initSpeechRecognition(onCommand) {
   recognition = new SpeechRec();
   recognition.continuous = false;
   recognition.interimResults = true;
-  recognition.lang = "en-US";
+  // Support Urdu, Hindi, and English based on stored preference
+  const savedLang = localStorage.getItem("stonic_voice_lang") || "ur-PK";
+  recognition.lang = savedLang;
 
   recognition.onstart = () => {
     state.isListening = true;
@@ -899,8 +917,18 @@ export function initSpeechRecognition(onCommand) {
   };
 
   recognition.onerror = (event) => {
-    if (isDuplexConversationActive && event && event.error === "no-speech") {
-      // Normal pause in conversation; don't terminate continuous duplex loop
+    const err = event?.error;
+    if (isDuplexConversationActive && err === "no-speech") {
+      return;
+    }
+    // Auto-retry on transient errors
+    if (err === "network" || err === "aborted" || err === "audio-capture") {
+      console.warn(`[Voice] Transient error: ${err}, retrying in 1s...`);
+      setTimeout(() => {
+        if (isDuplexConversationActive && !state.isListening) {
+          try { recognition.start(); state.isListening = true; } catch (e) {}
+        }
+      }, 1000);
       return;
     }
     state.isListening = false;
@@ -959,6 +987,31 @@ export function toggleVoiceInput() {
     } catch (e) {
       console.warn("Speech recognition already active:", e);
     }
+  }
+}
+
+// Push-to-Talk: hold mic button to talk, release to send
+let _pttActive = false;
+export function pushToTalkStart() {
+  if (!recognition || state.isListening) return;
+  _pttActive = true;
+  isDuplexConversationActive = false;
+  setupMicTelemetry();
+  updateVoiceButtonUI(true);
+  updateAgentState("LISTENING");
+  try {
+    recognition.start();
+    state.isListening = true;
+  } catch (e) {}
+}
+
+export function pushToTalkStop() {
+  if (!_pttActive) return;
+  _pttActive = false;
+  if (state.isListening) {
+    try {
+      recognition.stop();
+    } catch (e) {}
   }
 }
 

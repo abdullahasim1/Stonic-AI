@@ -23,6 +23,7 @@ class VoiceInput:
         self.temp_dir.mkdir(exist_ok=True)
         self.listening = False
         self.callback = None
+        self._whisper_model = None  # Cache Whisper model
 
     def record_audio(self, duration: int = 5, output_path: str = None) -> Dict:
         """Record audio from microphone."""
@@ -90,11 +91,14 @@ class VoiceInput:
             return {"success": False, "error": str(e)}
 
     def _try_whisper(self, audio_path: str, language: str) -> Dict:
-        """Try OpenAI Whisper for STT."""
+        """Try OpenAI Whisper for STT (cached model)."""
         try:
             import whisper
-            model = whisper.load_model("base")
-            result = model.transcribe(audio_path, language=language)
+            if self._whisper_model is None:
+                print("[VoiceInput] Loading Whisper model (first time only)...")
+                self._whisper_model = whisper.load_model("base")
+                print("[VoiceInput] Whisper model loaded and cached.")
+            result = self._whisper_model.transcribe(audio_path, language=language)
             return {"success": True, "text": result["text"], "engine": "whisper"}
         except ImportError:
             return {"success": False, "error": "Whisper not installed"}

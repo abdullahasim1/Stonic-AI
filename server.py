@@ -1882,13 +1882,19 @@ async def api_stonic_see_screen():
     return JSONResponse(content=result)
 
 @app.post("/api/stonic/see-camera")
-async def api_stonic_see_camera():
+async def api_stonic_see_camera(payload: dict = Body(default={})):
     """Capture camera and send to Gemini for visual analysis."""
-    result = camera_service.capture_for_analysis()
-    if not result["success"]:
-        return JSONResponse(content=result)
+    # Accept image from browser camera or capture from server camera
+    image_payload = payload.get("image") if isinstance(payload, dict) else None
 
-    frame_b64 = result.get("frame", "")
+    if image_payload:
+        frame_b64 = image_payload
+    else:
+        result = camera_service.capture_for_analysis()
+        if not result["success"]:
+            return JSONResponse(content=result)
+        frame_b64 = result.get("frame", "")
+
     if not frame_b64:
         return JSONResponse(content={"success": False, "output": "No frame captured"})
 
@@ -1921,7 +1927,6 @@ async def api_stonic_see_camera():
         return JSONResponse(content={
             "success": True,
             "output": analysis,
-            "frame": result.get("frame"),
         })
     except Exception as e:
         return JSONResponse(content={"success": False, "output": f"Analysis error: {str(e)}"})
@@ -1935,6 +1940,62 @@ async def api_whatsapp_status():
     """Get WhatsApp automation status."""
     status = whatsapp.get_status()
     return JSONResponse(content=status)
+
+# ==========================================
+# DESKTOP CONTROL ENDPOINTS (mouse/keyboard)
+# ==========================================
+
+@app.post("/api/desktop/click")
+async def api_desktop_click(payload: dict = Body(...)):
+    x = payload.get("x", 0)
+    y = payload.get("y", 0)
+    button = payload.get("button", "left")
+    from services.desktop_automation import DesktopAutomation
+    result = DesktopAutomation().click_at(x, y, button)
+    return JSONResponse(content=result)
+
+@app.post("/api/desktop/type")
+async def api_desktop_type(payload: dict = Body(...)):
+    text = payload.get("text", "")
+    from services.desktop_automation import DesktopAutomation
+    result = DesktopAutomation().type_text(text)
+    return JSONResponse(content=result)
+
+@app.post("/api/desktop/key")
+async def api_desktop_key(payload: dict = Body(...)):
+    key = payload.get("key", "")
+    from services.desktop_automation import DesktopAutomation
+    result = DesktopAutomation().press_key(key)
+    return JSONResponse(content=result)
+
+@app.post("/api/desktop/hotkey")
+async def api_desktop_hotkey(payload: dict = Body(...)):
+    keys = payload.get("keys", [])
+    from services.desktop_automation import DesktopAutomation
+    result = DesktopAutomation().hotkey(keys)
+    return JSONResponse(content=result)
+
+@app.post("/api/desktop/scroll")
+async def api_desktop_scroll(payload: dict = Body(...)):
+    direction = payload.get("direction", "down")
+    amount = payload.get("amount", 5)
+    from services.desktop_automation import DesktopAutomation
+    result = DesktopAutomation().scroll(direction, amount)
+    return JSONResponse(content=result)
+
+@app.post("/api/desktop/mouse")
+async def api_desktop_mouse(payload: dict = Body(...)):
+    x = payload.get("x", 0)
+    y = payload.get("y", 0)
+    from services.desktop_automation import DesktopAutomation
+    result = DesktopAutomation().move_mouse(x, y)
+    return JSONResponse(content=result)
+
+@app.post("/api/desktop/screenshot")
+async def api_desktop_screenshot():
+    from services.desktop_automation import DesktopAutomation
+    result = DesktopAutomation().take_screenshot()
+    return JSONResponse(content=result)
 
 @app.post("/api/whatsapp/send")
 async def api_whatsapp_send(payload: dict = Body(...)):

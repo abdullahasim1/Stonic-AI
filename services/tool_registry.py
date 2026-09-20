@@ -183,6 +183,57 @@ class ToolRegistry:
             category="browser",
         )
 
+        # ── Mouse & Keyboard (desktop control) ──────────────────────────────
+        self._register(
+            "click_at", "Click at specific screen coordinates (x, y)",
+            d.click_at,
+            {
+                "x": {"type": "integer", "description": "X coordinate"},
+                "y": {"type": "integer", "description": "Y coordinate"},
+                "button": {"type": "string", "enum": ["left", "right", "middle"], "default": "left"},
+            },
+            required=["x", "y"], category="desktop",
+        )
+        self._register(
+            "move_mouse", "Move mouse cursor to screen coordinates",
+            d.move_mouse,
+            {
+                "x": {"type": "integer", "description": "X coordinate"},
+                "y": {"type": "integer", "description": "Y coordinate"},
+            },
+            required=["x", "y"], category="desktop",
+        )
+        self._register(
+            "type_text", "Type text at current cursor position",
+            d.type_text,
+            {
+                "text": {"type": "string", "description": "Text to type"},
+                "delay": {"type": "number", "description": "Delay between keystrokes in seconds", "default": 0.02},
+            },
+            required=["text"], category="desktop",
+        )
+        self._register(
+            "press_key", "Press a single keyboard key (e.g. enter, space, tab, backspace, escape)",
+            d.press_key,
+            {"key": {"type": "string", "description": "Key name like enter, space, tab, etc."}},
+            required=["key"], category="desktop",
+        )
+        self._register(
+            "hotkey", "Press a key combination (e.g. ctrl+c, alt+tab, ctrl+shift+t)",
+            d.hotkey,
+            {"keys": {"type": "array", "items": {"type": "string"}, "description": "Keys to press together, e.g. ['ctrl', 'c']"}},
+            required=["keys"], category="desktop",
+        )
+        self._register(
+            "scroll", "Scroll mouse wheel up or down",
+            d.scroll,
+            {
+                "direction": {"type": "string", "enum": ["up", "down"], "default": "down"},
+                "amount": {"type": "integer", "description": "Number of scroll steps", "default": 5},
+            },
+            category="desktop",
+        )
+
         # ── Write operations (cautious tier) ─────────────────────────────────
         self._register(
             "write_file", "Write or append text content to a file",
