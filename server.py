@@ -405,7 +405,7 @@ def check_rate_limit(key: str, max_requests: int = RATE_LIMIT_MAX) -> bool:
 async def rate_limit_middleware(request: Request, call_next):
     """Rate limit API endpoints (skip static files and health checks)."""
     path = request.url.path
-    if path.startswith("/static") or path in ("/", "/dashboard", "/mobile", "/api/health"):
+    if path.startswith("/static") or path in ("/", "/dashboard", "/mobile", "/api/health", "/api/status"):
         return await call_next(request)
     if path.startswith("/api/"):
         client_ip = request.client.host if request.client else "unknown"
@@ -718,8 +718,7 @@ async def _generate_and_send_audio(reply_text: str, speech_text: Optional[str], 
         final_tts_input = cleaned_voice_text or target_voice_text
 
         async for chunk in TTSEngine.stream_gemini_tts(
-            reply_text, gemini_api_key,
-            final_tts_input, gemini_api_key,
+            text=reply_text, api_key=gemini_api_key,
             voice_name=gemini_voice, emotion=emotion_str, is_urdu=is_urdu
         ):
             if chunk.get("final"):
@@ -1884,15 +1883,48 @@ async def api_stonic_see_screen():
 
 @app.post("/api/stonic/see-camera")
 async def api_stonic_see_camera():
-    """Capture camera and send to Stonic for analysis."""
+    """Capture camera and send to Gemini for visual analysis."""
     result = camera_service.capture_for_analysis()
-    if result["success"]:
+    if not result["success"]:
+        return JSONResponse(content=result)
+
+    frame_b64 = result.get("frame", "")
+    if not frame_b64:
+        return JSONResponse(content={"success": False, "output": "No frame captured"})
+
+    # Strip data URL prefix for Gemini
+    if "," in frame_b64:
+        frame_b64 = frame_b64.split(",", 1)[1]
+
+    try:
+        import google.generativeai as genai
+        from services.config import config as _cfg
+        api_key = _cfg.api_keys.GEMINI_API_KEY
+        if not api_key:
+            return JSONResponse(content={"success": False, "output": "No Gemini API key configured"})
+
+        genai.configure(api_key=api_key)
+        model = genai.GenerativeModel("gemini-2.0-flash")
+
+        import base64 as _b64
+        image_bytes = _b64.b64decode(frame_b64)
+        image_part = {"mime_type": "image/jpeg", "data": image_bytes}
+
+        response = model.generate_content([
+            "You are Stonic AI. Analyze this camera image. Identify any objects, people, animals, text, or notable things visible. Be concise — 1-2 sentences in mixed Urdu/English style like a friendly AI assistant. If someone is present, describe them briefly.",
+            image_part
+        ])
+
+        analysis = response.text.strip()
+        camera_service._last_mood = analysis[:80]
+
         return JSONResponse(content={
             "success": True,
-            "frame": result["frame"],
-            "message": "Camera captured. Send to Gemini for mood/face analysis.",
+            "output": analysis,
+            "frame": result.get("frame"),
         })
-    return JSONResponse(content=result)
+    except Exception as e:
+        return JSONResponse(content={"success": False, "output": f"Analysis error: {str(e)}"})
 
 # ==========================================
 # WHATSAPP AUTOMATION ENDPOINTS
