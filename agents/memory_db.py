@@ -158,6 +158,17 @@ class MemoryDB:
                 )
             """)
 
+            # Performance indexes
+            cursor.execute("CREATE INDEX IF NOT EXISTS idx_conv_session_ts ON conversations(session_id, id DESC)")
+            cursor.execute("CREATE INDEX IF NOT EXISTS idx_conv_timestamp ON conversations(timestamp DESC)")
+            cursor.execute("CREATE INDEX IF NOT EXISTS idx_ep_journals_ts ON episodic_journals(timestamp DESC)")
+            cursor.execute("CREATE INDEX IF NOT EXISTS idx_ep_journals_date ON episodic_journals(date)")
+            cursor.execute("CREATE INDEX IF NOT EXISTS idx_entity_src ON entity_links(source_key)")
+            cursor.execute("CREATE INDEX IF NOT EXISTS idx_entity_tgt ON entity_links(target_key)")
+            cursor.execute("CREATE INDEX IF NOT EXISTS idx_task_history_ts ON task_history(timestamp DESC)")
+            cursor.execute("CREATE INDEX IF NOT EXISTS idx_emotional_ts ON emotional_history(timestamp DESC)")
+            cursor.execute("CREATE INDEX IF NOT EXISTS idx_memory_evo_ts ON memory_evolution(evolved_at DESC)")
+
             # 9. Memory Brain 3.0: Working Memory Scratchpad Table
             cursor.execute("""
                 CREATE TABLE IF NOT EXISTS working_memory_scratchpad (

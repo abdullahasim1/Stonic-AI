@@ -505,6 +505,7 @@ class TTSEngine:
             print("[TTS Fallback]: Gemini unavailable, trying Edge TTS...")
 
         # Edge TTS Fallback (always available, no API key needed)
+        tmp_path = None
         try:
             import edge_tts
             import tempfile
@@ -520,7 +521,6 @@ class TTSEngine:
             
             with open(tmp_path, "rb") as f:
                 audio_bytes = f.read()
-            os.unlink(tmp_path)
             
             if audio_bytes and len(audio_bytes) > 100:
                 return {
@@ -534,6 +534,12 @@ class TTSEngine:
                 }
         except Exception as e:
             print(f"[TTS Error]: Edge TTS failed: {e}")
+        finally:
+            if tmp_path and os.path.exists(tmp_path):
+                try:
+                    os.unlink(tmp_path)
+                except Exception:
+                    pass
 
         return {"success": False, "error": "All TTS providers failed", "emotion": emotion}
 

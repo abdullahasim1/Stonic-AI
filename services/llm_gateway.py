@@ -60,9 +60,11 @@ class LLMGateway:
         return await self.generate_content(prompt, temperature=temperature, max_retries=max_retries)
 
     async def generate_content(self, prompt: str, temperature: float = 0.7, max_retries: int = 3) -> Optional[str]:
-        """Call LLM with multi-provider fallback (FreeLLM -> Groq -> Gemini -> OpenAI)."""
+        """Call LLM with multi-provider fallback (Groq -> Gemini -> FreeLLM -> OpenAI)."""
         now = time.time()
         for retry in range(max_retries):
+            backoff = 0.5 * (2 ** retry)
+
             # 1. Groq Cloud (Ultra fast <500ms latency if key provided)
             if self.groq_api_key:
                 for groq_model in self.groq_models:
@@ -90,17 +92,20 @@ class LLMGateway:
                         print(f"Groq API notice ({groq_model}): {e}, falling back.")
                         continue
 
-            # 2. Google Gemini (Primary Brain: Ultra-fast Flash-Lite with chat interface)
+            # 2. Google Gemini (Primary Brain: with 30s timeout protection)
             if self.gemini_client:
                 for model in self.gemini_models:
                     try:
                         chat = self.gemini_client.chats.create(model=model)
-                        response = await asyncio.to_thread(
-                            chat.send_message,
-                            prompt
+                        response = await asyncio.wait_for(
+                            asyncio.to_thread(chat.send_message, prompt),
+                            timeout=30.0,
                         )
                         if response and response.text:
                             return response.text.strip()
+                    except asyncio.TimeoutError:
+                        print(f"Gemini {model} timed out after 30s, skipping.")
+                        continue
                     except Exception as e:
                         print(f"Gemini {model} error in LLMGateway: {type(e).__name__}: {e}")
                         continue
@@ -140,25 +145,32 @@ class LLMGateway:
                 except Exception:
                     self._freellm_last_failed = time.time() + 1800.0
 
-            # 4. OpenAI (if key provided)
+            # 4. OpenAI (only use json_object format when prompt requests JSON)
             if self.openai_api_key:
                 try:
+                    payload = {
+                        "model": config.ai_models.OPENAI_MODEL,
+                        "messages": [{"role": "user", "content": prompt}],
+                        "temperature": temperature,
+                    }
+                    if "json" in prompt.lower():
+                        payload["response_format"] = {"type": "json_object"}
+
                     async with httpx.AsyncClient(timeout=config.timeouts.OPENAI_API_TIMEOUT) as client:
                         res = await client.post(
                             config.api_endpoints.OPENAI_API_BASE_URL,
                             headers={"Authorization": f"Bearer {self.openai_api_key}", "Content-Type": "application/json"},
-                            json={
-                                "model": config.ai_models.OPENAI_MODEL,
-                                "messages": [{"role": "user", "content": prompt}],
-                                "temperature": temperature,
-                                "response_format": {"type": "json_object"}
-                            },
+                            json=payload,
                         )
                     if res.status_code == 200:
                         data = res.json()
                         return data["choices"][0]["message"]["content"].strip()
                 except Exception as e:
                     print(f"OpenAI API notice: {e}, no more fallbacks.")
+
+            # Exponential backoff before retrying
+            if retry < max_retries - 1:
+                await asyncio.sleep(backoff)
 
         return None
 
@@ -172,9 +184,15 @@ class LLMGateway:
                 for model in self.gemini_models:
                     try:
                         chat = self.gemini_client.chats.create(model=model)
-                        response = chat.send_message([prompt, part])
+                        response = await asyncio.wait_for(
+                            asyncio.to_thread(chat.send_message, [prompt, part]),
+                            timeout=30.0,
+                        )
                         if response and response.text:
                             return response.text.strip()
+                    except asyncio.TimeoutError:
+                        print(f"Gemini vision {model} timed out, skipping.")
+                        continue
                     except Exception as e:
                         print(f"Gemini vision model {model} failed: {e}")
                         continue

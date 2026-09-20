@@ -334,7 +334,7 @@ class VoiceCommandEngine:
                 print(f"[VoiceCommand] Dispatch failed: {e}")
 
     def _transcribe(self, wav_bytes: bytes) -> Optional[str]:
-        """Transcribe WAV bytes with local Whisper."""
+        """Transcribe WAV bytes with local Whisper (with 15s timeout)."""
         model = self._load_whisper()
         if model is None:
             return self._transcribe_sr_fallback(wav_bytes)
@@ -346,19 +346,28 @@ class VoiceCommandEngine:
                 tmp.write(wav_bytes)
                 tmp_path = tmp.name
 
-            result = model.transcribe(
-                tmp_path,
-                language=config.wake_word.WHISPER_LANGUAGE,
-                fp16=False,
-            )
+            import concurrent.futures
+            with concurrent.futures.ThreadPoolExecutor(max_workers=1) as executor:
+                future = executor.submit(
+                    model.transcribe, tmp_path,
+                    language=config.wake_word.WHISPER_LANGUAGE,
+                    fp16=False,
+                )
+                result = future.result(timeout=15.0)
             return (result.get("text") or "").strip()
 
+        except concurrent.futures.TimeoutError:
+            print("[VoiceCommand] Whisper timed out after 15s")
+            return self._transcribe_sr_fallback(wav_bytes)
         except Exception as e:
             print(f"[VoiceCommand] Whisper failed: {e}")
             return self._transcribe_sr_fallback(wav_bytes)
         finally:
             if tmp_path and os.path.exists(tmp_path):
-                os.unlink(tmp_path)
+                try:
+                    os.unlink(tmp_path)
+                except Exception:
+                    pass
 
     def _transcribe_sr_fallback(self, wav_bytes: bytes) -> Optional[str]:
         """SpeechRecognition + Vosk fallback transcription."""
