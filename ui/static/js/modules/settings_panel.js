@@ -157,8 +157,24 @@ async function loadVoiceprint(host) {
 
   const enrolled = st.enrolled;
   const samples = st.sample_count || 0;
+  const savedLang = localStorage.getItem("stonic_voice_lang") || "ur-PK";
 
   host.innerHTML = `
+    <div style="padding:16px;background:rgba(0,229,255,0.06);border:1px solid rgba(0,229,255,0.25);border-radius:12px;margin-bottom:16px;">
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px;">
+        <i class="fas fa-language" style="font-size:24px;color:#00e5ff;"></i>
+        <div>
+          <div style="font-weight:600;color:#e4e8f1;font-size:15px;">Voice Language</div>
+          <div style="font-size:12px;color:#8892a4;">Speech recognition language select karo</div>
+        </div>
+      </div>
+      <select id="vp-lang-select" style="width:100%;padding:10px;background:rgba(255,255,255,0.06);border:1px solid rgba(0,229,255,0.3);border-radius:8px;color:#e4e8f1;font-size:13px;">
+        <option value="ur-PK" ${savedLang === "ur-PK" ? "selected" : ""}>Urdu (اردو)</option>
+        <option value="hi-IN" ${savedLang === "hi-IN" ? "selected" : ""}>Hindi (हिन्दी)</option>
+        <option value="en-US" ${savedLang === "en-US" ? "selected" : ""}>English (US)</option>
+        <option value="en-GB" ${savedLang === "en-GB" ? "selected" : ""}>English (UK)</option>
+      </select>
+    </div>
     <div class="voiceprint-card" style="padding:16px;background:rgba(16,185,129,0.06);border:1px solid rgba(16,185,129,0.25);border-radius:12px;margin-bottom:16px;">
       <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px;">
         <i class="fas fa-fingerprint" style="font-size:28px;color:#10b981;"></i>
@@ -183,6 +199,12 @@ async function loadVoiceprint(host) {
   `;
 
   const feedback = host.querySelector("#vp-feedback");
+
+  // Language selector
+  host.querySelector("#vp-lang-select")?.addEventListener("change", (e) => {
+    localStorage.setItem("stonic_voice_lang", e.target.value);
+    showToast("Voice language updated: " + e.target.value, "success");
+  });
 
   // ENROLLMENT WIZARD — record 3s phrase per sample via MediaRecorder
   async function recordSample() {

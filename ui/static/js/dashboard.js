@@ -20,6 +20,8 @@ import {
   initCoreVisualizer,
   initSpeechRecognition,
   toggleVoiceInput,
+  pushToTalkStart,
+  pushToTalkStop,
   speakVoice,
   fallbackBrowserTTS,
   startAiWithGreeting,
@@ -702,6 +704,14 @@ function init() {
     state.activeConsoleTab = "voice";
     toggleVoiceInput();
   });
+  // Push-to-Talk: hold mic button to talk
+  voiceInputToggle?.addEventListener("mousedown", (e) => {
+    e.preventDefault();
+    state.activeConsoleTab = "voice";
+    pushToTalkStart();
+  });
+  voiceInputToggle?.addEventListener("mouseup", () => pushToTalkStop());
+  voiceInputToggle?.addEventListener("mouseleave", () => pushToTalkStop());
 
   // 10. Agent Direct Messaging Handlers (Agents Tab)
   const agentInputBox = document.getElementById("command-input-box-agents");

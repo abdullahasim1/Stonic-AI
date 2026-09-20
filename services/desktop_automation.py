@@ -356,9 +356,15 @@ class DesktopAutomation:
         except Exception as e:
             return {"success": False, "error": str(e)}
 
-    def hotkey(self, *keys) -> Dict:
-        """Press a key combination (e.g., Ctrl+C)."""
+    def hotkey(self, keys=None, *args) -> Dict:
+        """Press a key combination (e.g., Ctrl+C). Accepts list or varargs."""
         try:
+            if keys is None:
+                keys = args
+            elif isinstance(keys, str):
+                keys = [keys] + list(args)
+            else:
+                keys = list(keys) + list(args)
             combo = "+".join(keys)
             self.run_command(f"xdotool key {combo}")
             return {"success": True, "combo": combo}

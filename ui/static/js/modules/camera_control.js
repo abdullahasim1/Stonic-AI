@@ -300,20 +300,52 @@ async function detectFaces() {
 
 async function analyzeForStonic() {
   try {
-    const res = await fetch("/api/stonic/see-camera", { method: "POST" });
+    let imageB64 = null;
+
+    // If browser camera is active, capture frame from it
+    if (browserStream && browserVideoElement) {
+      const canvas = document.createElement("canvas");
+      canvas.width = browserVideoElement.videoWidth || 640;
+      canvas.height = browserVideoElement.videoHeight || 480;
+      canvas.getContext("2d").drawImage(browserVideoElement, 0, 0);
+      imageB64 = canvas.toDataURL("image/jpeg", 0.8);
+    }
+
+    const status = document.getElementById("camera-analysis-status");
+    if (status) {
+      status.textContent = "ANALYZING...";
+      status.className = "phone-screen-badge on";
+    }
+
+    let res;
+    if (imageB64) {
+      // Send browser camera frame to server for analysis
+      res = await fetch("/api/stonic/see-camera", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ image: imageB64 }),
+      });
+    } else {
+      // Fallback: let server capture from its own camera
+      res = await fetch("/api/stonic/see-camera", { method: "POST" });
+    }
+
     const data = await res.json();
     if (data.success) {
-      const status = document.getElementById("camera-analysis-status");
       if (status) {
         status.textContent = data.output || "ANALYZED";
         status.className = "phone-screen-badge on";
       }
       showToast(data.output || "Stonic analyzed the image", "success");
     } else {
+      if (status) {
+        status.textContent = "FAILED";
+        status.className = "phone-screen-badge off";
+      }
       showToast(data.output || "Analysis failed", "error");
     }
   } catch (e) {
-    showToast("Analysis failed", "error");
+    showToast("Analysis failed: " + e.message, "error");
   }
 }
 
