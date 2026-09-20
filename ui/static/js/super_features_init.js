@@ -108,15 +108,19 @@ document.addEventListener("DOMContentLoaded", () => {
   setTimeout(initSuperFeatures, 1000);
 
   // Automation Dashboard — init + FAB binding
-  setTimeout(() => {
-    if (typeof AutomationDashboard !== "undefined") {
-      window._autoDash = new AutomationDashboard().init();
-      const fab = document.getElementById("auto-fab-btn");
-      if (fab) {
-        fab.addEventListener("click", () => {
-          if (window._autoDash) window._autoDash.show();
-        });
-      }
+  function _initAutoDash() {
+    const AD = window.AutomationDashboard || (typeof AutomationDashboard !== 'undefined' ? AutomationDashboard : null);
+    if (!AD) { setTimeout(_initAutoDash, 300); return; }
+    if (!window._autoDash) {
+      window._autoDash = new AD().init();
     }
-  }, 500);
+    const fab = document.getElementById("auto-fab-btn");
+    if (fab && !fab._autoBound) {
+      fab._autoBound = true;
+      fab.addEventListener("click", () => {
+        if (window._autoDash) window._autoDash.show();
+      });
+    }
+  }
+  _initAutoDash();
 });
