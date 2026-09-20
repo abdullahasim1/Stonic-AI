@@ -3945,6 +3945,10 @@ async def api_auto_fix(alert_id: str):
 async def api_system_info():
     return JSONResponse(content=self_diagnosis.get_system_info())
 
+@app.get("/api/health/code")
+async def api_code_health():
+    return JSONResponse(content=await self_diagnosis.check_code_health())
+
 # ── TIER 3: PREFERENCES ────────────────────────────────────────────────────
 
 @app.get("/api/preferences")

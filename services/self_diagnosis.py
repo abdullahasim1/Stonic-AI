@@ -366,6 +366,73 @@ class SelfDiagnosis:
             self._checks["schedule"] = check
             return check
 
+    # ── Code-Level Checks ───────────────────────────────────────────────────
+
+    async def check_code_health(self) -> Dict[str, Any]:
+        """Scan own Python modules for import/syntax errors."""
+        import importlib
+        import py_compile
+        from pathlib import Path as _P
+
+        base = _P(__file__).parent.parent
+        modules = {
+            "memory_db": "agents/memory_db.py",
+            "jarvis_agent": "agents/jarvis_agent.py",
+            "soul_engine": "agents/soul_engine.py",
+            "skill_registry": "agents/skill_registry.py",
+            "episodic_memory": "agents/episodic_memory.py",
+            "cognitive_learner": "agents/cognitive_learner.py",
+            "self_diagnosis": "services/self_diagnosis.py",
+            "llm_gateway": "services/llm_gateway.py",
+            "vault_manager": "services/vault_manager.py",
+        }
+        errors = []
+        warnings = []
+        checked = 0
+
+        # 1) Syntax check via py_compile (no execution)
+        for mod_name, rel_path in modules.items():
+            fpath = base / rel_path
+            if not fpath.exists():
+                warnings.append(f"{mod_name}: file missing ({rel_path})")
+                continue
+            checked += 1
+            try:
+                py_compile.compile(str(fpath), doraise=True)
+            except py_compile.PyCompileError as e:
+                errors.append({"module": mod_name, "error": str(e), "file": rel_path})
+
+        # 2) Import check for critical modules (shallow — catches circular/missing deps)
+        critical_imports = [
+            "agents.memory_db",
+            "agents.skill_registry",
+            "services.self_diagnosis",
+        ]
+        for imp in critical_imports:
+            try:
+                importlib.import_module(imp)
+            except Exception as e:
+                errors.append({"module": imp, "error": f"Import failed: {e}"})
+
+        status = "ok"
+        if errors:
+            status = "critical"
+        elif warnings:
+            status = "warning"
+
+        message = f"Code: {checked} files syntax-checked, {len(errors)} errors, {len(warnings)} warnings"
+        check = HealthCheck(
+            component="code",
+            status=status,
+            message=message,
+            value={"errors": errors, "warnings": warnings},
+            threshold=0,
+        ).to_dict()
+        self._checks["code"] = check
+        if errors:
+            self._add_alert("code", "critical", f"{len(errors)} code errors found", {"errors": errors})
+        return check
+
     # ── Aggregate Methods ───────────────────────────────────────────────────
 
     async def run_full_check(self) -> Dict[str, Any]:
@@ -378,6 +445,7 @@ class SelfDiagnosis:
             self.check_network(),
             self.check_services(),
             self.check_schedule(),
+            self.check_code_health(),
             return_exceptions=True,
         )
 
