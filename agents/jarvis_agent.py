@@ -615,10 +615,6 @@ class JarvisAgent:
             "active_agent": "ALICE"
         }
 
-        # Satellite & World Monitor Data — dynamically refreshed
-        self.headlines = []
-        self._headlines_task_scheduled = False
-
         # Latest Execution Telemetry for Code Inspector Card
         self.latest_execution = {
             "title": "jarvis_core.py",
@@ -1179,50 +1175,6 @@ class JarvisAgent:
         self.status.status = "offline"
         self.log("INFO", "Neural Core Offline")
         await self.broadcast_status()
-
-    async def _refresh_headlines(self):
-        """Fetch real headlines from news API or generate via LLM."""
-        try:
-            news_api_key = os.environ.get("NEWS_API_KEY", "").strip()
-            if news_api_key:
-                import httpx
-                async with httpx.AsyncClient(timeout=8.0) as client:
-                    res = await client.get(
-                        "https://newsapi.org/v2/top-headlines",
-                        params={"country": "us", "category": "technology", "pageSize": 5, "apiKey": news_api_key},
-                    )
-                    if res.status_code == 200:
-                        data = res.json()
-                        articles = data.get("articles", [])
-                        self.headlines = [
-                            {"id": i + 1, "category": "tech", "title": a.get("title", ""), "hot": i < 2, "region": "Global"}
-                            for i, a in enumerate(articles[:5]) if a.get("title")
-                        ]
-                        if self.headlines:
-                            return
-        except Exception:
-            pass
-
-        # Fallback: generate headlines via LLM
-        try:
-            if reply_engine:
-                raw = await reply_engine.generate(
-                    situation="headlines_refresh",
-                    context="Generate 5 short tech/cyber/AI headlines for a futuristic dashboard. Format: one headline per line.",
-                    emotion="curious",
-                )
-                if raw:
-                    lines = [l.strip().lstrip("0123456789.-) ") for l in raw.split("\n") if l.strip()]
-                    self.headlines = [
-                        {"id": i + 1, "category": "tech", "title": line, "hot": i < 2, "region": "Global"}
-                        for i, line in enumerate(lines[:5]) if line
-                    ]
-        except Exception:
-            pass
-
-        # Ultimate fallback: minimal placeholder
-        if not self.headlines:
-            self.headlines = [{"id": 1, "category": "system", "title": "Headlines will appear here once refreshed.", "hot": False, "region": "Local"}]
 
     async def _call_llm(self, prompt: str, temperature: float = 0.7) -> Optional[str]:
         """Asynchronously call the LLM via the centralized ModelRegistry (LLMGateway)."""
@@ -3126,7 +3078,6 @@ Return JSON with two keys:
             "history": self.history.commands[-20:],
             "sub_agents": {k: asdict(v) for k, v in self.sub_agents.items()},
             "latest_execution": self.latest_execution,
-            "headlines": self.headlines,
             "circuits": self.circuits
         }
 

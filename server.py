@@ -315,11 +315,6 @@ async def lifespan(app: FastAPI):
 
     await agent.start()
 
-    # Schedule headline refresh now that event loop is running
-    if not agent._headlines_task_scheduled:
-        agent._headlines_task_scheduled = True
-        asyncio.create_task(agent._refresh_headlines())
-
     # Routine Engine — NL scheduled jobs (deferred while user is mid-turn)
     try:
         def user_active() -> bool:
@@ -585,7 +580,6 @@ async def websocket_endpoint(websocket: WebSocket, client_id: str):
         await manager.send_personal_message({
             "type": "init",
             "status": agent.get_status(),
-            "headlines": agent.headlines,
             "latest_execution": agent.latest_execution,
             "circuits": agent.circuits
         }, websocket)
@@ -798,10 +792,6 @@ async def _generate_and_send_audio(reply_text: str, speech_text: Optional[str], 
 @app.get("/api/status")
 async def get_status():
     return agent.get_status()
-
-@app.get("/api/headlines")
-async def get_headlines():
-    return {"headlines": agent.headlines}
 
 @app.get("/api/history")
 async def get_history(limit: int = config.limits.DEFAULT_HISTORY_LIMIT):
@@ -3163,12 +3153,6 @@ async def api_weather_forecast(city: Optional[str] = None, location: Optional[st
 # ==========================================
 # 6. NEWS API ENDPOINTS
 # ==========================================
-
-@app.get("/api/news/headlines")
-async def api_news_headlines(category: str = "general", country: str = config.defaults.DEFAULT_COUNTRY_CODE):
-    """Get top headlines."""
-    result = news.get_headlines(country, category)
-    return JSONResponse(content=result)
 
 @app.post("/api/news/search")
 async def api_news_search(payload: dict = Body(...)):
