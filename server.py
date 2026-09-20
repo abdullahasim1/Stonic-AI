@@ -2284,48 +2284,6 @@ async def api_desktop_clipboard_set(payload: dict = Body(...)):
     result = desktop.set_clipboard(text)
     return JSONResponse(content=result)
 
-@app.post("/api/desktop/screenshot")
-async def api_desktop_screenshot():
-    """Take a screenshot."""
-    result = desktop.take_screenshot()
-    return JSONResponse(content=result)
-
-@app.post("/api/desktop/click")
-async def api_desktop_click(payload: dict = Body(...)):
-    """Click at coordinates."""
-    x = payload.get("x", 0)
-    y = payload.get("y", 0)
-    button = payload.get("button", "left")
-    result = desktop.click_at(x, y, button)
-    return JSONResponse(content=result)
-
-@app.post("/api/desktop/type")
-async def api_desktop_type(payload: dict = Body(...)):
-    """Type text."""
-    text = payload.get("text", "")
-    if not text:
-        return JSONResponse(content={"error": "text required"}, status_code=400)
-    result = desktop.type_text(text)
-    return JSONResponse(content=result)
-
-@app.post("/api/desktop/key")
-async def api_desktop_key(payload: dict = Body(...)):
-    """Press a key."""
-    key = payload.get("key", "")
-    if not key:
-        return JSONResponse(content={"error": "key required"}, status_code=400)
-    result = desktop.press_key(key)
-    return JSONResponse(content=result)
-
-@app.post("/api/desktop/hotkey")
-async def api_desktop_hotkey(payload: dict = Body(...)):
-    """Press key combination."""
-    keys = payload.get("keys", [])
-    if not keys:
-        return JSONResponse(content={"error": "keys required"}, status_code=400)
-    result = desktop.hotkey(*keys)
-    return JSONResponse(content=result)
-
 @app.post("/api/desktop/volume")
 async def api_desktop_volume(payload: dict = Body(...)):
     """Set volume."""
