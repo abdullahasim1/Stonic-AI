@@ -77,60 +77,31 @@ class ScreenCaptureService:
 
     def _capture_linux(self) -> Dict:
         """Capture screen on Linux."""
-        # Try scrot first (fastest)
-        try:
-            result = subprocess.run(
-                "scrot -o /tmp/jarvis_screen.png",
-                shell=True, capture_output=True, timeout=5
-            )
-            if result.returncode == 0 and os.path.exists("/tmp/jarvis_screen.png"):
-                return self._encode_image("/tmp/jarvis_screen.png")
-        except Exception:
-            pass
-
-        # Try maim
-        try:
-            result = subprocess.run(
-                "maim /tmp/jarvis_screen.png",
-                shell=True, capture_output=True, timeout=5
-            )
-            if result.returncode == 0 and os.path.exists("/tmp/jarvis_screen.png"):
-                return self._encode_image("/tmp/jarvis_screen.png")
-        except Exception:
-            pass
-
-        # Try gnome-screenshot
-        try:
-            result = subprocess.run(
-                "gnome-screenshot -f /tmp/jarvis_screen.png",
-                shell=True, capture_output=True, timeout=5
-            )
-            if result.returncode == 0 and os.path.exists("/tmp/jarvis_screen.png"):
-                return self._encode_image("/tmp/jarvis_screen.png")
-        except Exception:
-            pass
-
-        # Try import (ImageMagick)
-        try:
-            result = subprocess.run(
-                "import -window root /tmp/jarvis_screen.png",
-                shell=True, capture_output=True, timeout=5
-            )
-            if result.returncode == 0 and os.path.exists("/tmp/jarvis_screen.png"):
-                return self._encode_image("/tmp/jarvis_screen.png")
-        except Exception:
-            pass
+        output = "/tmp/jarvis_screen.png"
+        # Try tools in order of reliability
+        for cmd in [
+            f"scrot '{output}'",
+            f"maim '{output}'",
+            f"gnome-screenshot -f '{output}'",
+            f"import -window root '{output}'",
+        ]:
+            try:
+                result = subprocess.run(cmd, shell=True, capture_output=True, timeout=5)
+                if result.returncode == 0 and os.path.exists(output):
+                    return self._encode_image(output)
+            except Exception:
+                continue
 
         # Try Python Pillow as last resort
         try:
             from PIL import ImageGrab
             img = ImageGrab.grab()
-            img.save("/tmp/jarvis_screen.png")
-            return self._encode_image("/tmp/jarvis_screen.png")
-        except ImportError:
+            img.save(output)
+            return self._encode_image(output)
+        except Exception:
             pass
 
-        return {"success": False, "output": "No screenshot tool available. Install: sudo apt install scrot maim"}
+        return {"success": False, "output": "No screenshot tool available. Install: sudo apt install scrot"}
 
     def _capture_windows(self) -> Dict:
         """Capture screen on Windows."""

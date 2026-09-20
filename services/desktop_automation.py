@@ -318,14 +318,23 @@ class DesktopAutomation:
         try:
             if not output_path:
                 output_path = f"/tmp/jarvis_screenshot_{int(time.time())}.png"
-            cmd = f"import -window root '{output_path}' 2>/dev/null || scrot '{output_path}' 2>/dev/null || gnome-screenshot -f '{output_path}' 2>/dev/null"
-            result = self.run_command(cmd)
-            if os.path.exists(output_path):
-                with open(output_path, "rb") as f:
-                    img_bytes = f.read()
-                b64 = base64.b64encode(img_bytes).decode('utf-8')
-                return {"success": True, "path": output_path, "base64": b64, "size": len(img_bytes)}
-            return {"success": False, "error": "Screenshot failed"}
+            # Try tools in order of reliability
+            for cmd in [
+                f"scrot '{output_path}'",
+                f"maim '{output_path}'",
+                f"gnome-screenshot -f '{output_path}'",
+                f"import -window root '{output_path}'",
+            ]:
+                try:
+                    subprocess.run(cmd, shell=True, capture_output=True, timeout=5)
+                    if os.path.exists(output_path):
+                        with open(output_path, "rb") as f:
+                            img_bytes = f.read()
+                        b64 = base64.b64encode(img_bytes).decode('utf-8')
+                        return {"success": True, "path": output_path, "base64": b64, "size": len(img_bytes)}
+                except Exception:
+                    continue
+            return {"success": False, "error": "No screenshot tool available. Install: sudo apt install scrot"}
         except Exception as e:
             return {"success": False, "error": str(e)}
 
