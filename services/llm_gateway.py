@@ -55,14 +55,31 @@ class LLMGateway:
                 print(f"Gemini client initialization error in LLMGateway: {e}")
                 self.gemini_client = None
 
+    def _record_usage(self, provider: str, model: str, prompt: str, content: str) -> str:
+        try:
+            from services.cost_tracker import cost_tracker
+            cost_tracker.record(provider, model=model, prompt_chars=len(prompt or ""), completion_chars=len(content or ""))
+        except Exception:
+            pass
+        return content
+
     async def generate(self, prompt: str, temperature: float = 0.7, max_retries: int = 3) -> Optional[str]:
         """Convenience alias for generate_content."""
         return await self.generate_content(prompt, temperature=temperature, max_retries=max_retries)
 
     async def generate_content(self, prompt: str, temperature: float = 0.7, max_retries: int = 3) -> Optional[str]:
         """Call LLM with multi-provider fallback (Groq -> Gemini -> FreeLLM -> OpenAI)."""
+        # Hard ceiling so dead/slow providers never hang API handlers (autonomy/swarm/scene).
+        try:
+            return await asyncio.wait_for(self._generate_content_inner(prompt, temperature, max_retries), timeout=25.0)
+        except asyncio.TimeoutError:
+            print("LLMGateway: overall generate timeout (25s), returning None.")
+            return None
+
+    async def _generate_content_inner(self, prompt: str, temperature: float = 0.7, max_retries: int = 3) -> Optional[str]:
         now = time.time()
-        for retry in range(max_retries):
+        # One pass is enough when all providers are down/quota'd — avoid 3× cascade.
+        for retry in range(max(1, min(max_retries, 2))):
             backoff = 0.5 * (2 ** retry)
 
             # 1. Groq Cloud (Ultra fast <500ms latency if key provided)
@@ -87,7 +104,7 @@ class LLMGateway:
                             data = res.json()
                             content = data["choices"][0]["message"]["content"]
                             if content:
-                                return content.strip()
+                                return self._record_usage("groq", groq_model, prompt, content.strip())
                     except Exception as e:
                         print(f"Groq API notice ({groq_model}): {e}, falling back.")
                         continue
@@ -102,7 +119,7 @@ class LLMGateway:
                             timeout=30.0,
                         )
                         if response and response.text:
-                            return response.text.strip()
+                            return self._record_usage("gemini", model, prompt, response.text.strip())
                     except asyncio.TimeoutError:
                         print(f"Gemini {model} timed out after 30s, skipping.")
                         continue
@@ -139,7 +156,7 @@ class LLMGateway:
                         data = res.json()
                         content = data["choices"][0]["message"]["content"]
                         if content:
-                            return content.strip()
+                            return self._record_usage("freellm", self.free_llm_model, prompt, content.strip())
                     else:
                         self._freellm_last_failed = time.time() + 1800.0
                 except Exception:
@@ -164,7 +181,7 @@ class LLMGateway:
                         )
                     if res.status_code == 200:
                         data = res.json()
-                        return data["choices"][0]["message"]["content"].strip()
+                        return self._record_usage("openai", config.ai_models.OPENAI_MODEL, prompt, data["choices"][0]["message"]["content"].strip())
                 except Exception as e:
                     print(f"OpenAI API notice: {e}, no more fallbacks.")
 
@@ -189,7 +206,7 @@ class LLMGateway:
                             timeout=30.0,
                         )
                         if response and response.text:
-                            return response.text.strip()
+                            return self._record_usage("gemini", f"{model}-vision", prompt, response.text.strip())
                     except asyncio.TimeoutError:
                         print(f"Gemini vision {model} timed out, skipping.")
                         continue
@@ -224,7 +241,7 @@ class LLMGateway:
                     )
                 if res.status_code == 200:
                     data = res.json()
-                    return data["choices"][0]["message"]["content"].strip()
+                    return self._record_usage("openai", config.ai_models.OPENAI_VISION_MODEL, prompt, data["choices"][0]["message"]["content"].strip())
             except Exception as e:
                 print(f"OpenAI vision fallback error: {e}")
 

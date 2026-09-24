@@ -1241,6 +1241,14 @@ class JarvisAgent:
                     "(Note: recalled memories are BACKGROUND knowledge for relevance only — "
                     "mention one ONLY if directly related to what the user just said.)\n"
                 )
+            # Uploaded documents (RAG pipeline)
+            try:
+                from services.rag_pipeline import rag_pipeline
+                doc_block = rag_pipeline.context_block(current_query)
+                if doc_block:
+                    recalled_memory_block += f"\n{doc_block}\n(Quote uploaded docs when relevant; cite filename.)\n"
+            except Exception:
+                pass
 
         # Soul Engine: Living emotional consciousness context
         soul_context = ""

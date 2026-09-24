@@ -67,7 +67,11 @@ class DynamicReplyEngine:
                 f"no quotes, max 2 sentences."
             )
         try:
-            reply = await self._llm.generate_content(prompt, temperature=0.9)
+            # Never hang scene/mode handlers on a dead LLM cascade.
+            reply = await asyncio.wait_for(
+                self._llm.generate_content(prompt, temperature=0.9),
+                timeout=12.0,
+            )
             if reply and len(reply.strip()) >= 3:
                 return reply.strip()
         except Exception as e:

@@ -87,3 +87,6 @@ notion-client==2.2.1
 
 # 9. GitHub
 PyGithub==2.5.0
+
+# 10. RAG (PDF parsing)
+pypdf==5.1.0

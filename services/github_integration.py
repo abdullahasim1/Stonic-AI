@@ -228,6 +228,58 @@ class GitHubIntegration:
         except Exception as e:
             return {"success": False, "error": str(e)}
 
+    async def create_pull_request(
+        self, repo: str, branch: str, file_path: str, content: str,
+        title: str, body: str = "", base: str = "main",
+    ) -> Dict:
+        """Branch → commit file → open PR (Contents + Pulls APIs)."""
+        if not self.is_configured:
+            return {"success": False, "error": "GitHub token not configured"}
+        import base64 as _b64
+        try:
+            async with httpx.AsyncClient(timeout=30) as client:
+                # resolve default base branch if needed
+                if not base:
+                    r = await client.get(f"{self.base_url}/repos/{repo}", headers=self._headers())
+                    base = (r.json() or {}).get("default_branch", "main")
+
+                r = await client.get(f"{self.base_url}/repos/{repo}/git/ref/heads/{base}", headers=self._headers())
+                if r.status_code != 200:
+                    return {"success": False, "error": f"Base branch not found: {base}"}
+                base_sha = r.json()["object"]["sha"]
+
+                r = await client.post(
+                    f"{self.base_url}/repos/{repo}/git/refs",
+                    json={"ref": f"refs/heads/{branch}", "sha": base_sha},
+                    headers=self._headers(),
+                )
+                if r.status_code not in (201, 222):  # 222 = already exists
+                    return {"success": False, "error": f"Create branch failed: {r.text[:200]}"}
+
+                r = await client.put(
+                    f"{self.base_url}/repos/{repo}/contents/{file_path}",
+                    json={
+                        "message": title,
+                        "content": _b64.b64encode(content.encode()).decode(),
+                        "branch": branch,
+                    },
+                    headers=self._headers(),
+                )
+                if r.status_code not in (200, 201):
+                    return {"success": False, "error": f"Commit failed: {r.text[:200]}"}
+
+                r = await client.post(
+                    f"{self.base_url}/repos/{repo}/pulls",
+                    json={"title": title, "head": branch, "base": base, "body": body},
+                    headers=self._headers(),
+                )
+                if r.status_code == 201:
+                    data = r.json()
+                    return {"success": True, "url": data.get("html_url"), "number": data.get("number")}
+                return {"success": False, "error": f"PR failed: {r.text[:200]}"}
+        except Exception as e:
+            return {"success": False, "error": str(e)}
+
 
 # Singleton
 github = GitHubIntegration()
