@@ -168,14 +168,14 @@ class APIEndpoints:
 class AIModels:
     """AI model configurations."""
     
-    # Groq Models
+    # Groq Models — current IDs only (deprecated ones return 400/404)
     GROQ_MODELS: List[str] = field(default_factory=lambda: get_env_list(
-        "GROQ_MODELS", "deepseek-r1-distill-llama-70b,meta-llama/llama-4-scout-17b-16e-instruct"
+        "GROQ_MODELS", "llama-3.3-70b-versatile,meta-llama/llama-4-scout-17b-16e-instruct"
     ))
     
-    # Gemini Models
+    # Gemini Models — only current IDs (dead ones cascade 404×30s and hang requests)
     GEMINI_MODELS: List[str] = field(default_factory=lambda: get_env_list(
-        "GEMINI_MODELS", "gemini-flash-lite-latest,gemini-2.0-flash,gemini-2.5-flash,gemini-2.5-pro"
+        "GEMINI_MODELS", "gemini-flash-lite-latest,gemini-3.6-flash,gemini-3.1-pro-preview"
     ))
     GEMINI_TTS_MODEL: str = os.getenv("GEMINI_TTS_MODEL", "gemini-2.5-flash-native-audio-preview-12-2025")
     

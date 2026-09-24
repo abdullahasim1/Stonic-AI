@@ -97,7 +97,6 @@ class TestLLMGateway:
         gw.gemini_client.chats.create.return_value = mock_chat
 
         with patch("services.llm_gateway.httpx.AsyncClient", return_value=mock_client), \
-             patch("services.llm_gateway.asyncio.wait_for", new_callable=AsyncMock, return_value=mock_gemini_resp), \
              patch("services.llm_gateway.asyncio.to_thread", new_callable=AsyncMock, return_value=mock_gemini_resp):
             result = await gw.generate("hello")
 

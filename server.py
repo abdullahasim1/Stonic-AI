@@ -106,6 +106,17 @@ from services.habit_builder import habit_builder
 from services.knowledge_graph import knowledge_graph
 from services.night_mode import night_mode
 
+# ── Roadmap: Intelligence / Autonomy / Scale ─────────────────────────────────
+from services.rag_pipeline import rag_pipeline
+from services.cost_tracker import cost_tracker
+from services.task_executor import task_executor
+from services.code_pipeline import code_pipeline, run_code_sandboxed
+from services.chat_bridges import slack_bridge, discord_bridge
+from services.proactive_advisor import proactive_advisor
+from services.swarm import swarm
+from services.federated_learning import federated_learning
+from services.context_window import context_window
+
 from agents.jarvis_agent import (
     JarvisAgent,
     _SYSTEM_CONTROL_ENABLED as SYSCTRL_ENABLED,
@@ -339,6 +350,21 @@ async def lifespan(app: FastAPI):
     ingestor_task = asyncio.create_task(passive_ingestor.start())
     chrono_task = asyncio.create_task(chrono_daemon.start())
 
+    # Proactive advisor (calendar + weather leave-now nudges)
+    try:
+        proactive_advisor.bind_ws(manager)
+        await proactive_advisor.start()
+    except Exception as e:
+        print(f"Proactive advisor startup note: {e}")
+
+    # Context window: archive old conversations on boot
+    try:
+        compress_result = await context_window.compress_archive(older_than_days=30)
+        if compress_result and not compress_result.get("error"):
+            print(f" Context compress: {compress_result}")
+    except Exception as e:
+        print(f"Context compress note: {e}")
+
     # Auto-rebuild vector search index on startup
     try:
         from services.vector_search import get_hybrid_search
@@ -360,6 +386,7 @@ async def lifespan(app: FastAPI):
     yield
     # ── Graceful Shutdown ──────────────────────────────────────────────
     logger.info("Shutting down Jarvis AI OS...")
+    proactive_advisor.stop()
     chrono_daemon.stop()
     chrono_task.cancel()
     passive_ingestor.stop()
@@ -416,8 +443,8 @@ app.add_middleware(
 # RATE LIMITING (in-memory)
 # ==========================================
 _rate_limits: Dict[str, List[float]] = {}
-RATE_LIMIT_WINDOW = 60  # seconds
-RATE_LIMIT_MAX = 30  # requests per window
+RATE_LIMIT_WINDOW = int(os.environ.get("RATE_LIMIT_WINDOW", "60"))  # seconds
+RATE_LIMIT_MAX = int(os.environ.get("RATE_LIMIT_MAX", "30"))  # requests per window
 
 def check_rate_limit(key: str, max_requests: int = RATE_LIMIT_MAX) -> bool:
     """Check if request is within rate limit. Returns True if allowed."""
@@ -659,6 +686,53 @@ async def websocket_endpoint(websocket: WebSocket, client_id: str):
 
 async def handle_agent_command(command: str, websocket: WebSocket, target_agent: Optional[str] = None, audio_telemetry: Optional[dict] = None):
     """Process command with real-time token streaming and instant response + synchronized background TTS."""
+    # Multi-step skill chains: run every step (not just the first)
+    try:
+        chain = skill_registry.match_skill_chain(command)
+        if chain:
+            steps = json.loads(chain.get("steps") or "[]")
+            if len(steps) > 1:
+                step_results = []
+                all_ok = True
+                for st in steps:
+                    tool = st.get("skill") or st.get("tool") or "llm"
+                    args = st.get("params") or st.get("args") or {}
+                    if tool == "llm":
+                        out = await llm_gateway.generate(str(args.get("task", command)), temperature=0.5)
+                        ok = bool(out)
+                        step_results.append({"tool": tool, "ok": ok, "output": (out or "")[:400]})
+                    else:
+                        res = await tool_registry.execute_tool(tool, args)
+                        ok = bool(res.get("success", res.get("ok")))
+                        step_results.append({"tool": tool, "ok": ok, "output": str(res.get("output") or res)[:400]})
+                    all_ok = all_ok and ok
+                skill_registry.record_chain_execution(chain["chain_name"], all_ok)
+                summary = "\n".join(
+                    f"{'✓' if s['ok'] else '✗'} {s['tool']}: {s['output'][:120]}" for s in step_results
+                )
+                reply = f"Chain '{chain['chain_name']}' done ({'ok' if all_ok else 'partial'}):\n{summary}"
+                await manager.send_personal_message({
+                    "type": "stream_start",
+                    "agent": "STONIC",
+                    "command": command,
+                }, websocket)
+                await manager.send_personal_message({
+                    "type": "command_response",
+                    "command": command,
+                    "response": reply,
+                    "speech_text": reply,
+                    "audio_base64": None,
+                    "mime_type": "audio/mpeg",
+                    "agent": "STONIC",
+                    "duration": 0,
+                    "tool": "skill_chain",
+                    "execution": {"steps": step_results},
+                    "audio_pending": False,
+                }, websocket)
+                return
+    except Exception:
+        pass
+
     async for chunk in agent.stream_command(command, target_agent=target_agent, audio_telemetry=audio_telemetry):
         chunk_type = chunk.get("type")
         if chunk_type == "start":
@@ -1008,7 +1082,11 @@ async def api_run_code(payload: dict = Body(...)):
     code = payload.get("code", "")
     lang = payload.get("lang", "python")
 
-    # SAFETY: Block dangerous shell and network exfiltration commands
+    # SAFETY: Limit code length
+    if len(code) > 50000:
+        return {"success": False, "output": "Code too long (max 50,000 characters)", "code": code, "lang": lang}
+
+    # SAFETY: Block dangerous shell and network exfiltration commands (pre-sandbox)
     DANGEROUS_PATTERNS = [
         "rm -rf", "rm -r ", "mkfs", "dd if=", "> /dev/", "chmod 777",
         "wget ", "curl ", "nc ", "netcat", "socat", "/dev/tcp", "/dev/udp",
@@ -1020,40 +1098,14 @@ async def api_run_code(payload: dict = Body(...)):
         if pattern in code_lower:
             return {"success": False, "output": f"Blocked: potentially dangerous pattern detected ('{pattern}')", "code": code, "lang": lang}
 
-    # SAFETY: Limit code length
-    if len(code) > 50000:
-        return {"success": False, "output": "Code too long (max 50,000 characters)", "code": code, "lang": lang}
-
-    import tempfile, os, subprocess
-    suffix = ".py" if lang == "python" else ".sh"
-    with tempfile.NamedTemporaryFile("w", suffix=suffix, delete=False) as f:
-        if lang != "python":
-            f.write("#!/usr/bin/env bash\nset -e\n")
-        f.write(code)
-        temp_path = f.name
-
-    try:
-        cmd = ["timeout", "30", "python3", temp_path] if lang == "python" else ["timeout", "30", "bash", temp_path]
-        res = await asyncio.to_thread(
-            subprocess.run, cmd, capture_output=True, text=True, timeout=35
-        )
-        out = (res.stdout or "") + ("\n" + res.stderr if res.stderr else "")
-        success = (res.returncode == 0)
-    except Exception as run_err:
-        out = f"Execution error: {run_err}"
-        success = False
-    finally:
-        if os.path.exists(temp_path):
-            try:
-                os.remove(temp_path)
-            except Exception:
-                pass
-
+    # Docker sandbox (network-none, 256MB) with local timeout fallback
+    result = await asyncio.to_thread(run_code_sandboxed, code, lang, 30)
     return {
-        "success": success,
-        "output": out.strip()[:5000],
+        "success": bool(result.get("success")),
+        "output": (result.get("output") or "").strip()[:5000],
         "code": code,
-        "lang": lang
+        "lang": lang,
+        "sandbox": result.get("sandbox", "unknown"),
     }
 
 # =========================================================
@@ -1422,6 +1474,7 @@ async def api_vector_stats():
     return JSONResponse(content=hs.get_stats())
 
 @app.post("/api/memory/hybrid-search")
+@app.post("/api/memory/search")
 async def api_hybrid_search(payload: dict = Body(...)):
     """Hybrid search combining vector + keyword + graph traversal."""
     query = payload.get("query", "").strip()
@@ -4082,7 +4135,7 @@ async def api_smarthome_control(payload: dict = Body(...)):
 
 @app.get("/api/smarthome/scenes")
 async def api_smarthome_scenes():
-    return JSONResponse(content=smart_home.get_scenes())
+    return JSONResponse(content=await smart_home.get_scenes())
 
 @app.post("/api/smarthome/scene")
 async def api_set_scene(payload: dict = Body(...)):
@@ -4091,6 +4144,59 @@ async def api_set_scene(payload: dict = Body(...)):
 @app.post("/api/smarthome/auto")
 async def api_smarthome_auto(payload: dict = Body(...)):
     return JSONResponse(content=await smart_home.auto_mode(payload.get("enabled", True)))
+
+# Guest / scene orchestration presets ("Guest aa rahe hain")
+_GUEST_SCENES = {
+    "guest": {
+        "name": "guest",
+        "device_states": {
+            "living_light": {"power": "on", "brightness": 90},
+            "hall_light": {"power": "on", "brightness": 80},
+            "ac_living": {"power": "on", "temperature": 24},
+        },
+    },
+    "party": {
+        "name": "party",
+        "device_states": {
+            "living_light": {"power": "on", "brightness": 40},
+            "ac_living": {"power": "on", "temperature": 22},
+        },
+    },
+}
+
+@app.post("/api/smarthome/scene/preset")
+async def api_smarthome_scene_preset(payload: dict = Body(...)):
+    """Apply a named orchestration preset (guest/party/...), creating it if needed."""
+    name = (payload.get("name") or "").lower().strip()
+    if not name:
+        return JSONResponse(content={"error": "name required"}, status_code=400)
+    if name in _GUEST_SCENES and name not in smart_home._scenes:
+        await smart_home.create_scene(_GUEST_SCENES[name]["name"], _GUEST_SCENES[name]["device_states"])
+    result = await smart_home.set_scene(name)
+    # Also flip room mode so local ambiance matches
+    try:
+        mode = "normal" if name == "guest" else ("movie" if name == "party" else name)
+        await agent._execute_tool("set_room_mode", {"mode": mode})
+        result["room_mode"] = mode
+        result["smart_home"] = agent.smart_home
+    except Exception:
+        pass
+    # Fire-and-forget music cue if spotify configured
+    return JSONResponse(content=result)
+
+@app.post("/api/smarthome/orchestrate")
+async def api_smarthome_orchestrate(payload: dict = Body(...)):
+    """NL orchestration: {intent: 'guests arriving'} → scene + room mode."""
+    intent = (payload.get("intent") or "").lower()
+    if any(w in intent for w in ("guest", "visitor", "mehmaan")):
+        name = "guest"
+    elif any(w in intent for w in ("party", "music", "dost")):
+        name = "party"
+    elif "sleep" in intent or "sona" in intent:
+        name = "sleep"
+    else:
+        name = payload.get("scene", "day")
+    return await api_smarthome_scene_preset({"name": name})
 
 # ── TIER 5: MOOD TRACKER ───────────────────────────────────────────────────
 
@@ -4656,6 +4762,384 @@ async def api_cache_clear():
     """Clear all cache entries."""
     cache.clear()
     return {"success": True, "message": "Cache cleared"}
+
+
+# ═════════════════════════════════════════════════════════════════════════════
+# ROADMAP — Phase 1..5 endpoints
+# ═════════════════════════════════════════════════════════════════════════════
+
+# ── 1. RAG Pipeline ──────────────────────────────────────────────────────────
+
+@app.post("/api/rag/upload")
+async def api_rag_upload(payload: dict = Body(...)):
+    """Upload a document: {filename, content_base64} or {filename, text}."""
+    filename = payload.get("filename", "document.txt")
+    if payload.get("text") is not None:
+        content = str(payload["text"]).encode("utf-8")
+    else:
+        b64 = payload.get("content_base64", "") or payload.get("content", "")
+        try:
+            content = base64.b64decode(b64)
+        except Exception:
+            return JSONResponse(content={"success": False, "error": "invalid base64"}, status_code=400)
+    try:
+        result = rag_pipeline.ingest(filename, content)
+    except Exception as e:
+        return JSONResponse(content={"success": False, "error": str(e)}, status_code=400)
+    return JSONResponse(content=result)
+
+@app.get("/api/rag/documents")
+async def api_rag_documents():
+    return JSONResponse(content={"documents": rag_pipeline.list_documents()})
+
+@app.delete("/api/rag/document/{doc_id}")
+async def api_rag_delete(doc_id: str):
+    return JSONResponse(content={"success": rag_pipeline.delete_document(doc_id)})
+
+@app.post("/api/rag/search")
+async def api_rag_search(payload: dict = Body(...)):
+    q = payload.get("query", "")
+    return JSONResponse(content={"results": rag_pipeline.search(q, top_k=int(payload.get("top_k", 5)))})
+
+@app.post("/api/rag/ask")
+async def api_rag_ask(payload: dict = Body(...)):
+    """RAG Q&A: retrieve chunks + LLM answer."""
+    q = payload.get("query", "").strip()
+    if not q:
+        return JSONResponse(content={"error": "query required"}, status_code=400)
+    hits = rag_pipeline.search(q, top_k=4)
+    context = "\n\n".join(f"[{h['filename']}]: {h['text']}" for h in hits)
+    prompt = (
+        "Answer using ONLY this document context. If not in context, say you don't know.\n\n"
+        f"Context:\n{context or '(empty)'}\n\nQuestion: {q}"
+    )
+    answer = await llm_gateway.generate(prompt, temperature=0.3)
+    return JSONResponse(content={"answer": answer or "", "sources": hits})
+
+# ── 2/3. Memory consolidation + context window ──────────────────────────────
+
+@app.post("/api/memory/consolidate/run")
+async def api_memory_consolidate_run():
+    """Force dream-cycle: decay trivial, reinforce important."""
+    return JSONResponse(content=memory_db.consolidate_memories())
+
+@app.post("/api/memory/compress")
+async def api_memory_compress(payload: dict = Body(...)):
+    return JSONResponse(content=await context_window.compress_archive(
+        older_than_days=int(payload.get("older_than_days", 30))
+    ))
+
+@app.post("/api/context/manage")
+async def api_context_manage(payload: dict = Body(...)):
+    """Summarize overflow of a long message list. {messages: [{role,message}]}"""
+    messages = payload.get("messages") or []
+    result = await context_window.manage(messages)
+    return JSONResponse(content=result)
+
+@app.get("/api/context/summaries")
+async def api_context_summaries():
+    return JSONResponse(content={"summaries": context_window.get_summaries()})
+
+# ── 4. Multi-modal chat (image → vision) ────────────────────────────────────
+
+@app.post("/api/chat/image")
+async def api_chat_image(payload: dict = Body(...)):
+    """Image upload chat: {image_base64, prompt?, mime_type?} — screenshot→code fix."""
+    b64 = payload.get("image_base64", "") or payload.get("image", "")
+    if not b64:
+        return JSONResponse(content={"error": "image_base64 required"}, status_code=400)
+    b64 = b64.split(",", 1)[-1]
+    try:
+        image_bytes = base64.b64decode(b64)
+    except Exception:
+        return JSONResponse(content={"error": "invalid base64"}, status_code=400)
+    mime = payload.get("mime_type", "image/png")
+    prompt = payload.get("prompt") or (
+        "Describe this image precisely. If it contains code, a bug, or an error screenshot, "
+        "explain the issue and give the fix as code."
+    )
+    answer = await llm_gateway.generate_vision(prompt, image_bytes, mime)
+    # Persist exchange so follow-ups have context
+    try:
+        memory_db.save_message("user", f"[image] {prompt[:200]}", agent="STONIC")
+        memory_db.save_message("assistant", answer or "", agent="STONIC")
+    except Exception:
+        pass
+    return JSONResponse(content={"answer": answer or "", "prompt": prompt})
+
+# ── 5. Proactive advisor ────────────────────────────────────────────────────
+
+@app.post("/api/proactive/check")
+async def api_proactive_check():
+    alert = await proactive_advisor.check_once()
+    return JSONResponse(content={"alert": alert})
+
+@app.get("/api/proactive/status")
+async def api_proactive_status():
+    return JSONResponse(content={"running": proactive_advisor._running, "cooldown_s": proactive_advisor._cooldown})
+
+# ── 6. Autonomous task execution ────────────────────────────────────────────
+
+@app.post("/api/autonomy/execute")
+async def api_autonomy_execute(payload: dict = Body(...)):
+    goal = (payload.get("goal") or "").strip()
+    if not goal:
+        return JSONResponse(content={"error": "goal required"}, status_code=400)
+    dry = bool(payload.get("dry_run", False))
+    run = await task_executor.execute(goal, dry_run=dry)
+    return JSONResponse(content=run)
+
+@app.get("/api/autonomy/history")
+async def api_autonomy_history(limit: int = 20):
+    return JSONResponse(content={"runs": task_executor.get_history(limit)})
+
+# ── 8. Code generation pipeline ─────────────────────────────────────────────
+
+@app.post("/api/code/pipeline")
+async def api_code_pipeline(payload: dict = Body(...)):
+    feature = (payload.get("feature") or "").strip()
+    if not feature:
+        return JSONResponse(content={"error": "feature required"}, status_code=400)
+    result = await code_pipeline.run_feature(
+        feature,
+        run_tests=payload.get("run_tests", True),
+        repo=payload.get("repo"),
+    )
+    return JSONResponse(content=result)
+
+# ── 11. Slack / Discord ─────────────────────────────────────────────────────
+
+@app.get("/api/slack/status")
+async def api_slack_status():
+    return JSONResponse(content=slack_bridge.get_status())
+
+@app.post("/api/slack/events")
+async def api_slack_events(request: Request):
+    raw = await request.body()
+    try:
+        payload = json.loads(raw)
+    except Exception:
+        return JSONResponse(content={"error": "invalid json"}, status_code=400)
+    ts = request.headers.get("X-Slack-Request-Timestamp", "")
+    sig = request.headers.get("X-Slack-Signature", "")
+    if not slack_bridge.verify_signature(ts, sig, raw):
+        return JSONResponse(content={"error": "bad signature"}, status_code=401)
+    return JSONResponse(content=await slack_bridge.handle_event(payload))
+
+@app.post("/api/slack/send")
+async def api_slack_send(payload: dict = Body(...)):
+    return JSONResponse(content=await slack_bridge.send(payload.get("channel", ""), payload.get("text", "")))
+
+@app.get("/api/discord/status")
+async def api_discord_status():
+    return JSONResponse(content=discord_bridge.get_status())
+
+@app.post("/api/discord/interactions")
+async def api_discord_interactions(payload: dict = Body(...)):
+    return JSONResponse(content=await discord_bridge.handle_interaction(payload))
+
+@app.post("/api/discord/send")
+async def api_discord_send(payload: dict = Body(...)):
+    return JSONResponse(content=await discord_bridge.send(
+        str(payload.get("channel_id", "")), payload.get("text", "")
+    ))
+
+# ── 13. Calendar conflicts ──────────────────────────────────────────────────
+
+@app.get("/api/calendar/conflicts")
+async def api_calendar_conflicts():
+    """Detect overlapping events in the local calendar store."""
+    events = []
+    for e in calendar_engine._events.values():
+        try:
+            s = datetime.fromisoformat(e.get("start_time", ""))
+            en = datetime.fromisoformat(e.get("end_time", "")) if e.get("end_time") else s
+            events.append({"id": e.get("id"), "title": e.get("title"), "start": s, "end": en})
+        except Exception:
+            continue
+    events.sort(key=lambda x: x["start"])
+    conflicts = []
+    for i in range(len(events)):
+        for j in range(i + 1, len(events)):
+            a, b = events[i], events[j]
+            if b["start"] < a["end"] and a["start"] < b["end"]:
+                conflicts.append({
+                    "a": {"title": a["title"], "start": a["start"].isoformat(), "end": a["end"].isoformat()},
+                    "b": {"title": b["title"], "start": b["start"].isoformat(), "end": b["end"].isoformat()},
+                })
+    return JSONResponse(content={"conflicts": conflicts, "checked": len(events)})
+
+# ── 15. Multi-device sync ───────────────────────────────────────────────────
+
+_SYNC_PATH = Path(__file__).parent / "data" / "device_sync.json"
+
+@app.get("/api/sync/state")
+async def api_sync_state():
+    if _SYNC_PATH.exists():
+        try:
+            return JSONResponse(content=json.loads(_SYNC_PATH.read_text()))
+        except Exception:
+            pass
+    return JSONResponse(content={"turns": [], "facts": {}, "updated_at": 0})
+
+@app.post("/api/sync/state")
+async def api_sync_state_push(payload: dict = Body(...)):
+    """Devices push/pull shared context (recent turns + core facts)."""
+    state = {"turns": [], "facts": {}, "updated_at": time.time()}
+    if _SYNC_PATH.exists():
+        try:
+            state = json.loads(_SYNC_PATH.read_text())
+        except Exception:
+            pass
+    if payload.get("turns"):
+        state["turns"] = (state.get("turns") or []) + payload["turns"]
+        state["turns"] = state["turns"][-50:]
+    if payload.get("facts"):
+        state["facts"].update(payload["facts"])
+    state["updated_at"] = time.time()
+    _SYNC_PATH.parent.mkdir(parents=True, exist_ok=True)
+    _SYNC_PATH.write_text(json.dumps(state, indent=2, default=str))
+    # optionally seed facts into memory
+    for k, v in (payload.get("facts") or {}).items():
+        try:
+            memory_db.save_fact(str(k), str(v), category="sync")
+        except Exception:
+            pass
+    return JSONResponse(content={"success": True, "updated_at": state["updated_at"]})
+
+# ── 17. Audit trail ─────────────────────────────────────────────────────────
+
+@app.get("/api/audit")
+async def api_audit(limit: int = 50, agent: str = ""):
+    from agents.activity_logger import activity_logger
+    entries = activity_logger.get_recent_activities(limit)
+    if agent:
+        entries = [e for e in entries if (e.get("agent") or "").upper() == agent.upper()]
+    # enrich with authorize/risk info when present
+    for e in entries:
+        kw = e.get("kwargs") or {}
+        e.setdefault("authorized_by", kw.get("authorized_by") or kw.get("user") or "local")
+        e.setdefault("why", kw.get("why") or kw.get("reason") or e.get("command", "")[:80])
+    return JSONResponse(content={"entries": entries})
+
+@app.get("/api/audit/stats")
+async def api_audit_stats():
+    from agents.activity_logger import activity_logger
+    return JSONResponse(content=activity_logger.get_system_stats())
+
+# ── 19. Cost tracker ────────────────────────────────────────────────────────
+
+@app.get("/api/cost")
+async def api_cost(days: int = 7):
+    return JSONResponse(content=cost_tracker.summary(days))
+
+@app.get("/api/cost/budget")
+async def api_cost_budget():
+    s = cost_tracker.summary(1)
+    return JSONResponse(content={
+        "daily_limit_usd": s["daily_limit_usd"],
+        "today_cost_usd": s["today_cost_usd"],
+        "over_budget": s["over_budget"],
+    })
+
+@app.post("/api/cost/budget")
+async def api_cost_budget_set(payload: dict = Body(...)):
+    return JSONResponse(content=cost_tracker.set_budget(float(payload.get("daily_limit_usd", 0))))
+
+@app.post("/api/cost/record")
+async def api_cost_record(payload: dict = Body(...)):
+    return JSONResponse(content=cost_tracker.record(
+        payload.get("provider", "unknown"),
+        model=payload.get("model", ""),
+        prompt_chars=int(payload.get("prompt_chars", 0)),
+        completion_chars=int(payload.get("completion_chars", 0)),
+    ))
+
+# ── 20. Federated learning ──────────────────────────────────────────────────
+
+@app.post("/api/federated/round")
+async def api_federated_round():
+    return JSONResponse(content=await federated_learning.run_round())
+
+@app.get("/api/federated/status")
+async def api_federated_status():
+    return JSONResponse(content=federated_learning.status())
+
+@app.post("/api/federated/update")
+async def api_federated_update(payload: dict = Body(...)):
+    """Peer node: receive a weight delta, return our local update."""
+    # Accept peer update (average into local immediately if weights match)
+    peer = payload.get("update") or {}
+    local = federated_learning.local_update()
+    if peer.get("weights") and local.get("weights") and len(peer["weights"]) == len(local["weights"]):
+        avg = federated_learning.average_weights([peer["weights"], local["weights"]])
+        local["weights"] = avg
+    return JSONResponse(content={"update": local})
+
+# ── 21. Digital twin page ───────────────────────────────────────────────────
+
+@app.get("/digital-twin", response_class=HTMLResponse)
+@app.get("/twin", response_class=HTMLResponse)
+async def digital_twin_page(request: Request):
+    return templates.TemplateResponse(request, "digital_twin.html", {"request": request})
+
+# ── 23. AR overlay ──────────────────────────────────────────────────────────
+
+@app.get("/ar", response_class=HTMLResponse)
+async def ar_page(request: Request):
+    return templates.TemplateResponse(request, "ar_overlay.html", {"request": request})
+
+@app.post("/api/ar/identify")
+async def api_ar_identify(payload: dict = Body(...)):
+    """Capture/vision → labels for AR overlay."""
+    b64 = payload.get("image_base64", "") or payload.get("image", "")
+    if not b64 and payload.get("source") == "camera":
+        cap = camera_service.capture_frame()
+        b64 = cap.get("frame") or cap.get("image_base64") or ""
+        if b64.startswith("data:"):
+            b64 = b64.split(",", 1)[-1]
+    if not b64 and payload.get("source") == "screen":
+        cap = screen_capture.capture_full_screen()
+        b64 = cap.get("frame") or cap.get("image_base64") or ""
+        if b64.startswith("data:"):
+            b64 = b64.split(",", 1)[-1]
+    if not b64:
+        return JSONResponse(content={"error": "image_base64 or source required"}, status_code=400)
+    b64 = b64.split(",", 1)[-1]
+    try:
+        image_bytes = base64.b64decode(b64)
+    except Exception:
+        return JSONResponse(content={"error": "invalid base64"}, status_code=400)
+    user_prompt = payload.get("prompt") or "List visible objects"
+    prompt = (
+        f"{user_prompt}. "
+        "Return ONLY JSON: {{\"labels\":[{{\"label\":\"...\",\"x\":50,\"y\":50}}]}} "
+        "where x,y are percentages 0-100."
+    )
+    answer = await llm_gateway.generate_vision(prompt, image_bytes, payload.get("mime_type", "image/png"))
+    labels = []
+    if answer:
+        try:
+            start, end = answer.find("{"), answer.rfind("}")
+            if start >= 0 and end > start:
+                labels = (json.loads(answer[start:end + 1]) or {}).get("labels") or []
+        except Exception:
+            pass
+    return JSONResponse(content={"answer": answer or "", "labels": labels})
+
+# ── 25. Swarm intelligence ──────────────────────────────────────────────────
+
+@app.post("/api/swarm/run")
+async def api_swarm_run(payload: dict = Body(...)):
+    task = (payload.get("task") or payload.get("goal") or "").strip()
+    if not task:
+        return JSONResponse(content={"error": "task required"}, status_code=400)
+    agents_n = int(payload.get("agents", 3))
+    return JSONResponse(content=await swarm.run(task, agents_n))
+
+@app.get("/api/swarm/history")
+async def api_swarm_history():
+    return JSONResponse(content={"runs": swarm.history})
 
 
 if __name__ == "__main__":

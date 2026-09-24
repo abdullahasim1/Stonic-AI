@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Stonic — Digital Twin</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #0a0e17; color: #e2e8f0; font-family: ui-monospace, monospace; min-height: 100vh; display: flex; flex-direction: column; align-items: center; }
+  header { padding: 1rem; text-align: center; }
+  h1 { font-size: 1.2rem; color: #38bdf8; letter-spacing: 2px; }
+  #stage { position: relative; width: min(420px, 92vw); aspect-ratio: 1; margin: 1rem auto; }
+  canvas { width: 100%; height: 100%; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #1e293b, #0f172a 70%); box-shadow: 0 0 60px rgba(56,189,248,.25); }
+  #hud { position: absolute; bottom: 8%; left: 50%; transform: translateX(-50%); text-align: center; width: 90%; }
+  #emotion { font-size: 1.4rem; color: #f8fafc; text-shadow: 0 0 12px currentColor; }
+  #moodbar { height: 6px; background: #1e293b; border-radius: 3px; margin-top: .5rem; overflow: hidden; }
+  #moodfill { height: 100%; width: 50%; background: linear-gradient(90deg,#38bdf8,#a78bfa); transition: width .6s; }
+  #status { margin-top: .75rem; font-size: .75rem; color: #94a3b8; }
+  .links { display: flex; gap: .75rem; margin: 1rem; flex-wrap: wrap; justify-content: center; }
+  .links a { color: #38bdf8; text-decoration: none; font-size: .85rem; border: 1px solid #1e3a5f; padding: .4rem .8rem; border-radius: 6px; }
+  .links a:hover { background: #0ea5e922; }
+</style>
+</head>
+<body>
+<header>
+  <h1>◈ STONIC DIGITAL TWIN</h1>
+  <div id="status">binding to soul engine…</div>
+</header>
+<div id="stage">
+  <canvas id="twin" width="420" height="420"></canvas>
+  <div id="hud">
+    <div id="emotion">calm</div>
+    <div id="moodbar"><div id="moodfill"></div></div>
+  </div>
+</div>
+<nav class="links">
+  <a href="/dashboard">Dashboard</a>
+  <a href="/mobile">Mobile</a>
+  <a href="/api/soul/state">Soul API</a>
+</nav>
+<script>
+const cv = document.getElementById('twin');
+const ctx = cv.getContext('2d');
+const emotionEl = document.getElementById('emotion');
+const moodfill = document.getElementById('moodfill');
+const statusEl = document.getElementById('status');
+
+const PALETTE = {
+  calm: '#38bdf8', happy: '#fbbf24', excited: '#f472b6', sad: '#60a5fa',
+  angry: '#f87171', empathetic: '#a78bfa', neutral: '#94a3b8', focus: '#34d399'
+};
+let emotion = 'calm', intensity = 0.5, t = 0;
+
+function eyeOpen() {
+  const blink = (Math.sin(t * 0.05) > 0.98) ? 0.1 : 1;
+  return (emotion === 'sad' ? 0.5 : emotion === 'excited' ? 1.2 : 1) * blink;
+}
+function mouth() {
+  if (emotion === 'happy' || emotion === 'excited') return { curve: 18, open: emotion === 'excited' ? 8 : 3 };
+  if (emotion === 'sad') return { curve: -14, open: 0 };
+  if (emotion === 'angry') return { curve: -8, open: 4 };
+  if (emotion === 'focus') return { curve: 0, open: 0 };
+  return { curve: 6, open: 2 };
+}
+
+function draw() {
+  t++;
+  const w = cv.width, h = cv.height, cx = w/2, cy = h/2 - 10;
+  ctx.clearRect(0,0,w,h);
+
+  // glow pulse
+  const pulse = 1 + Math.sin(t * 0.03) * 0.02 * (0.5 + intensity);
+  const color = PALETTE[emotion] || PALETTE.neutral;
+
+  // head
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(pulse, pulse);
+  const g = ctx.createRadialGradient(-40, -50, 10, 0, 0, 150);
+  g.addColorStop(0, '#1e293b');
+  g.addColorStop(1, '#0f172a');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 130, 150, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 3;
+  ctx.globalAlpha = 0.7 + intensity * 0.3;
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+
+  // eyes
+  const eo = eyeOpen();
+  ctx.fillStyle = color;
+  for (const sx of [-48, 48]) {
+    ctx.beginPath();
+    ctx.ellipse(sx, -20, 22, 26 * eo, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath();
+    ctx.arc(sx + Math.sin(t*0.02)*4, -18, 8, 0, Math.PI*2);
+    ctx.fill();
+    ctx.fillStyle = color;
+  }
+
+  // brows (angry)
+  if (emotion === 'angry') {
+    ctx.strokeStyle = color; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.moveTo(-70, -55); ctx.lineTo(-25, -42); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(70, -55); ctx.lineTo(25, -42); ctx.stroke();
+  }
+
+  // mouth
+  const m = mouth();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 5;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-40, 60);
+  ctx.quadraticCurveTo(0, 60 + m.curve, 40, 60);
+  ctx.stroke();
+  if (m.open > 0) {
+    ctx.fillStyle = color;
+    ctx.globalAlpha = 0.35;
+    ctx.beginPath();
+    ctx.ellipse(0, 62, 30, m.open, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+
+  // orbiting particles
+  for (let i = 0; i < 8; i++) {
+    const a = t * 0.01 + (i * Math.PI / 4);
+    const r = 175 + Math.sin(t * 0.02 + i) * 10;
+    ctx.fillStyle = color;
+    ctx.globalAlpha = 0.4 + 0.3 * Math.sin(t * 0.03 + i);
+    ctx.beginPath();
+    ctx.arc(Math.cos(a) * r, Math.sin(a) * r * 0.85, 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  ctx.restore();
+  requestAnimationFrame(draw);
+}
+draw();
+
+async function poll() {
+  try {
+    const [soulRes, moodRes] = await Promise.all([
+      fetch('/api/soul/state'),
+      fetch('/api/mood/summary')
+    ]);
+    const soul = await soulRes.json();
+    const mood = await moodRes.json();
+    const e = (soul.mood || soul.emotion || soul.state || 'calm');
+    emotion = String(e).toLowerCase().split(',')[0].trim() || 'calm';
+    if (!PALETTE[emotion]) emotion = 'neutral';
+    emotionEl.textContent = emotion;
+    emotionEl.style.color = PALETTE[emotion];
+    const score = typeof mood.score === 'number' ? mood.score
+      : (typeof mood.average_intensity === 'number' ? mood.average_intensity : 5);
+    intensity = Math.max(0, Math.min(1, score > 1 ? score / 10 : score));
+    moodfill.style.width = Math.round(intensity * 100) + '%';
+    statusEl.textContent = 'live · soul+mood linked · ' + new Date().toLocaleTimeString();
+  } catch (e) {
+    statusEl.textContent = 'offline: ' + e.message;
+  }
+}
+poll();
+setInterval(poll, 5000);
+</script>
+</body>
+</html>

@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Stonic — AR Overlay</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #05070d; color: #e2e8f0; font-family: ui-monospace, monospace; min-height: 100vh; }
+  header { padding: 1rem; text-align: center; }
+  h1 { color: #38bdf8; font-size: 1.1rem; letter-spacing: 2px; }
+  #wrap { position: relative; width: min(720px, 96vw); margin: 0 auto; aspect-ratio: 4/3; background: #0f172a; border: 1px solid #1e293b; border-radius: 12px; overflow: hidden; }
+  #feed { width: 100%; height: 100%; object-fit: cover; opacity: .85; }
+  #overlay { position: absolute; inset: 0; pointer-events: none; }
+  .tag { position: absolute; border: 1px solid #38bdf8; background: #0ea5e933; color: #e0f2fe; font-size: .7rem; padding: .15rem .4rem; border-radius: 4px; transform: translate(-50%, -50%); white-space: nowrap; }
+  .controls { display: flex; gap: .5rem; justify-content: center; padding: 1rem; flex-wrap: wrap; }
+  button { background: #0ea5e9; border: 0; color: #04101c; font-weight: 700; padding: .6rem 1.1rem; border-radius: 8px; cursor: pointer; font-family: inherit; }
+  button.secondary { background: #1e293b; color: #e2e8f0; }
+  #results { width: min(720px, 96vw); margin: 0 auto 2rem; font-size: .85rem; color: #94a3b8; white-space: pre-wrap; }
+  .links { text-align: center; padding-bottom: 2rem; }
+  .links a { color: #38bdf8; }
+</style>
+</head>
+<body>
+<header><h1>◈ AR OVERLAY — stonic dekh ke batata hai</h1></header>
+<div id="wrap">
+  <img id="feed" alt="camera feed"/>
+  <div id="overlay"></div>
+</div>
+<div class="controls">
+  <button id="btnCapture">Capture &amp; Identify</button>
+  <button id="btnScreen" class="secondary">Use Screen</button>
+  <button id="btnCustom" class="secondary">Image + Prompt…</button>
+</div>
+<div id="results">Ready. Camera ya screen se identify karao.</div>
+<div class="links"><a href="/dashboard">← Dashboard</a></div>
+<script>
+const feed = document.getElementById('feed');
+const overlay = document.getElementById('overlay');
+const results = document.getElementById('results');
+
+async function refreshFeed(src) {
+  feed.src = src + (src.includes('?') ? '&' : '?') + 't=' + Date.now();
+}
+refreshFeed('/api/screen/capture');
+
+function frameB64(cap) {
+  let b64 = cap.frame || cap.image_base64 || cap.image || '';
+  if (b64.startsWith('data:')) b64 = b64.split(',')[1];
+  return b64;
+}
+
+document.getElementById('btnCapture').onclick = async () => {
+  results.textContent = 'Identifying…';
+  overlay.innerHTML = '';
+  try {
+    const cap = await fetch('/api/camera/capture', {method: 'POST'}).then(r => r.json());
+    const b64 = frameB64(cap);
+    if (!b64) { results.textContent = 'Camera capture failed: ' + JSON.stringify(cap).slice(0, 300); return; }
+    feed.src = (cap.frame || '');
+    const res = await fetch('/api/ar/identify', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ image_base64: b64, prompt: 'List visible objects as JSON array of {label, x, y} with x,y as 0-100 percentages.' })
+    }).then(r => r.json());
+    render(res);
+  } catch (e) { results.textContent = 'Error: ' + e.message; }
+};
+
+document.getElementById('btnScreen').onclick = async () => {
+  results.textContent = 'Reading screen…';
+  overlay.innerHTML = '';
+  try {
+    const cap = await fetch('/api/screen/capture', {method: 'POST'}).then(r => r.json());
+    const b64 = frameB64(cap);
+    if (!b64) { results.textContent = 'Screen capture failed'; return; }
+    feed.src = (cap.frame || '');
+    const res = await fetch('/api/ar/identify', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ image_base64: b64, prompt: 'Identify UI elements / errors on this screenshot. JSON array of {label,x,y} 0-100.' })
+    }).then(r => r.json());
+    render(res);
+  } catch (e) { results.textContent = 'Error: ' + e.message; }
+};
+
+document.getElementById('btnCustom').onclick = async () => {
+  const data = prompt('Paste base64 image (no data: prefix) OR leave and use camera path');
+  const promptText = prompt('What to identify?', 'List visible objects');
+  if (!promptText) return;
+  results.textContent = 'Identifying…';
+  const res = await fetch('/api/ar/identify', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ image_base64: data || '', prompt: promptText })
+  }).then(r => r.json());
+  render(res);
+};
+
+function render(res) {
+  overlay.innerHTML = '';
+  results.textContent = res.answer || res.error || JSON.stringify(res).slice(0, 800);
+  const labels = res.labels || [];
+  for (const l of labels) {
+    const el = document.createElement('div');
+    el.className = 'tag';
+    el.textContent = l.label || l.name || '?';
+    el.style.left = (l.x ?? 50) + '%';
+    el.style.top = (l.y ?? 50) + '%';
+    overlay.appendChild(el);
+  }
+}
+</script>
+</body>
+</html>

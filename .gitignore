@@ -75,3 +75,15 @@ data/backups/
 .social_profile_instagram/
 .social_profile_facebook/
 .social_profile_youtube/
+
+# Roadmap runtime state (generated at runtime)
+.cache/
+data/cost_budget.json
+data/device_sync.json
+data/federated.json
+data/health.json
+data/reward_model.pkl
+data/smart_home.json
+data/user_feedback.json
+data/code_pipeline/
+data/archive/
