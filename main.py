@@ -26,7 +26,8 @@ def load_env():
 load_env()
 
 USE_REAL_AI = True
-GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "")
+# Loaded from .env — never hardcode API keys
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 
 # Initialize Gemini - using google-genai (new package)
 gemini_client = None
