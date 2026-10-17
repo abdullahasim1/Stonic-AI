@@ -5,11 +5,10 @@ Top 10 API Integrations for Stonic AI
 """
 
 import os
-import json
 import httpx
 from pathlib import Path
-from typing import Dict, List, Optional
-from datetime import datetime, timedelta
+from typing import Dict
+from datetime import datetime
 
 from services.config import config
 
@@ -38,7 +37,6 @@ class GmailAPI:
     def get_unread_emails(self, max_results: int = 10) -> Dict:
         """Get unread emails from Gmail."""
         try:
-            import base64
             from googleapiclient.discovery import build
             from google.oauth2.credentials import Credentials
 
