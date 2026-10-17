@@ -30,8 +30,8 @@ class ProactiveAdvisor:
             except Exception:
                 pass
 
-    async def check_once(self) -> Optional[Dict]:
-        """Single sweep — returns alert dict if one should fire."""
+    async def _build_meeting_alert(self) -> Optional[Dict]:
+        """Pure builder: meeting-soon alert dict, or None. Broadcasts nothing."""
         now = time.time()
         if now - self._last_alert < self._cooldown:
             return None
@@ -66,9 +66,41 @@ class ProactiveAdvisor:
             f" ({nxt.get('location') or 'online'}).{weather_note} "
             f"Traffic ke hisaab se {leave_in} min pehle nikalna."
         )
-        self._last_alert = now
-        alert = {"message": msg, "meeting": nxt.get("title"), "minutes": int(mins)}
-        await self._broadcast(msg, level="warning")
+        return {
+            "message": msg,
+            "meeting": nxt.get("title"),
+            "minutes": int(mins),
+            "start_time": nxt.get("start_time"),
+            "location": nxt.get("location"),
+        }
+
+    async def build_suggestion(self) -> Optional[Dict]:
+        """Phase 6: suggestion for the decision engine (no broadcast, no side effects).
+
+        Returns an event-ready dict, or None. The decision engine decides what
+        to do with it — the advisor suggests, the mind decides.
+        """
+        alert = await self._build_meeting_alert()
+        if not alert:
+            return None
+        return {
+            "id": f"advisor:{alert.get('meeting', '?')}:{alert.get('start_time', '?')}",
+            "type": "advisor_suggestion",
+            "source": "proactive_advisor",
+            "summary": alert["message"][:160],
+            # The advisor's own loop still broadcasts time-sensitive alerts
+            # directly (tested UX); this event lets the mind add intelligence
+            # around it (follow-ups, nudges) instead of double-notifying.
+            "data": {**alert, "ui_path_active": True},
+        }
+
+    async def check_once(self) -> Optional[Dict]:
+        """Single sweep — returns alert dict if one should fire."""
+        alert = await self._build_meeting_alert()
+        if not alert:
+            return None
+        self._last_alert = time.time()
+        await self._broadcast(alert["message"], level="warning")
         return alert
 
     async def _loop(self):
