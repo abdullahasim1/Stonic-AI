@@ -3074,6 +3074,23 @@ async def api_autonomy_audit(limit: int = 20):
     return JSONResponse(content={"entries": decision_engine.recent_audit(limit)})
 
 # ==========================================
+# SENSES — unified perception feed (Phase 2)
+# (protected by default-deny auth like everything else)
+# ==========================================
+
+@app.get("/api/senses/snapshot")
+async def api_senses_snapshot():
+    """What the AI's senses report right now: screen, mic, calendar, smart home, notifications."""
+    from services.perception_feed import get_snapshot
+    return JSONResponse(content={"snapshot": await get_snapshot()})
+
+@app.get("/api/senses/wake-word")
+async def api_wake_word_status():
+    """Wake-word listener state (env-gated; off unless WAKE_WORD_ENABLED=1)."""
+    from services.wake_word import wake_word_listener
+    return JSONResponse(content=wake_word_listener.status())
+
+# ==========================================
 # ROUTINES — natural language scheduling
 # ==========================================
 

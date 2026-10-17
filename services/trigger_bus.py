@@ -18,6 +18,8 @@ POLL_INTERVALS = {
     "files": 120,
     "notifications": 180,
     "email": 300,
+    "calendar": 900,      # Phase 2: upcoming events starting soon
+    "smart_home": 600,    # Phase 2: device state changes
 }
 
 
@@ -199,6 +201,13 @@ def register_default_sources(bus: "TriggerBus") -> None:
     bus.register_poll_source("files", _poll_new_files, POLL_INTERVALS["files"])
     bus.register_poll_source("notifications", _poll_notifications, POLL_INTERVALS["notifications"])
     bus.register_poll_source("email", _poll_urgent_email, POLL_INTERVALS["email"])
+    # Phase 2 — unified senses: calendar + smart home feed the same queue.
+    try:
+        from services.perception_feed import poll_calendar_upcoming, poll_smart_home_changes
+        bus.register_poll_source("calendar", poll_calendar_upcoming, POLL_INTERVALS["calendar"])
+        bus.register_poll_source("smart_home", poll_smart_home_changes, POLL_INTERVALS["smart_home"])
+    except Exception as e:
+        print(f"[TriggerBus] sense sources note: {e}")
 
 
 # Global singleton
