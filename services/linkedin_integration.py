@@ -4,11 +4,22 @@ Profile, posts, comments, company pages, analytics.
 """
 import os
 import httpx
-from typing import Optional, Dict, List
+from typing import Dict
+from services.base_integration import BaseIntegration
 
 
-class LinkedInIntegration:
+class LinkedInIntegration(BaseIntegration):
     """LinkedIn API — profile, posts, comments, company pages."""
+
+    _credential_attrs = ("access_token",)
+    _credential_label = "access_token_set"
+
+    def _extra_status(self) -> Dict:
+        return {
+            "person_urn": self.person_urn or "Not set",
+            "organization_id": self.organization_id or "Not set",
+        }
+
 
     def __init__(self):
         self.access_token = os.getenv("LINKEDIN_ACCESS_TOKEN", "")
@@ -16,17 +27,6 @@ class LinkedInIntegration:
         self.organization_id = os.getenv("LINKEDIN_ORGANIZATION_ID", "")
         self.base_url = "https://api.linkedin.com/v2"
 
-    @property
-    def is_configured(self) -> bool:
-        return bool(self.access_token)
-
-    def get_status(self) -> Dict:
-        return {
-            "configured": self.is_configured,
-            "access_token_set": bool(self.access_token),
-            "person_urn": self.person_urn or "Not set",
-            "organization_id": self.organization_id or "Not set",
-        }
 
     def _headers(self) -> Dict:
         return {

@@ -7,7 +7,6 @@ logging them into episodic memory without interrupting the user.
 """
 
 import asyncio
-import os
 import subprocess
 import json
 from pathlib import Path
@@ -133,7 +132,7 @@ class PassiveWorkspaceIngestor:
                 "author": author,
                 "rel_time": rel_time
             }
-        except Exception as e:
+        except Exception:
             return None
 
     async def start(self):

@@ -3,13 +3,17 @@ Notion Integration Service
 Read/write pages, databases, blocks, search.
 """
 import os
-import json
 import httpx
-from typing import Optional, Dict, List, Any
+from typing import Dict, List
+from services.base_integration import BaseIntegration
 
 
-class NotionIntegration:
+class NotionIntegration(BaseIntegration):
     """Notion API integration — pages, databases, blocks."""
+
+    _credential_attrs = ("api_key",)
+    _credential_label = "api_key_set"
+
 
     def __init__(self):
         self.api_key = os.getenv("NOTION_API_KEY", os.getenv("NOTION_TOKEN", ""))
@@ -20,15 +24,6 @@ class NotionIntegration:
             "Notion-Version": "2022-06-28"
         }
 
-    @property
-    def is_configured(self) -> bool:
-        return bool(self.api_key)
-
-    def get_status(self) -> Dict:
-        return {
-            "configured": self.is_configured,
-            "api_key_set": bool(self.api_key),
-        }
 
     async def search(self, query: str, filter_type: str = "", page_size: int = 10) -> Dict:
         """Search Notion pages and databases."""

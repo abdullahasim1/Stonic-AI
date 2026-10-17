@@ -84,7 +84,6 @@ class PatternEngine:
             return self._patterns
 
         hour_counts = Counter(a["hour"] for a in recent)
-        day_counts = Counter(a["day"] for a in recent)
         activity_counts = Counter(a["activity"] for a in recent)
 
         new_patterns: list[dict[str, Any]] = []

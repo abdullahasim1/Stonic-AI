@@ -30,13 +30,12 @@ Usage:
 """
 
 import sqlite3
-import json
 import time
 import math
 import pickle
 import random
 from pathlib import Path
-from typing import Optional, List, Dict, Tuple
+from typing import List, Dict
 
 PROJECT_ROOT = Path(__file__).parent.parent
 DB_PATH    = PROJECT_ROOT / "data" / "jarvis_memory.db"

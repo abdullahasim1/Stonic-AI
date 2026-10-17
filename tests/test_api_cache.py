@@ -3,11 +3,10 @@ import sys
 import os
 import time
 import asyncio
-import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from services.api_cache import CachedResponse, APICache, api_cache
+from services.api_cache import CachedResponse, APICache
 
 
 class TestCachedResponse:

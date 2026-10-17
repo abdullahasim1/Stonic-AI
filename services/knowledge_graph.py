@@ -10,7 +10,6 @@ from typing import Any, Optional
 from dataclasses import dataclass, field, asdict
 from collections import defaultdict
 
-from services.config import config
 
 ENTITY_TYPES = ["person", "project", "concept", "tool", "location", "event", "organization"]
 

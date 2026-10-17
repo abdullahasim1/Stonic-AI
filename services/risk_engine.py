@@ -15,7 +15,7 @@ approved by voice phrases ("haan", "kar do") or cancelled ("nahi", "ruko").
 import time
 import uuid
 from enum import Enum
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Optional
 
 from services.config import config
 

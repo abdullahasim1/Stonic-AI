@@ -3,7 +3,6 @@ import sys
 import os
 import json
 import time
-import tempfile
 import sqlite3
 
 import pytest

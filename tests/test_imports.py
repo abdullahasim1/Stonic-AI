@@ -1,5 +1,4 @@
 """Tests for service imports and basic initialization."""
-import pytest
 
 
 def test_import_config():

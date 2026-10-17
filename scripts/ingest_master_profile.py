@@ -13,7 +13,6 @@ INSTRUCTIONS:
 
 import sys
 import os
-import time
 import json
 from pathlib import Path
 
@@ -43,10 +42,10 @@ def ingest_master_profile():
     # Check if profile exists
     if not PROFILE_PATH.exists():
         print("\n⚠️  No personal profile found!")
-        print(f"📋 Please copy the template:")
+        print("📋 Please copy the template:")
         print(f"   cp {TEMPLATE_PATH} {PROFILE_PATH}")
         print(f"   nano {PROFILE_PATH}")
-        print(f"\n   Then fill in YOUR details and run this script again.")
+        print("\n   Then fill in YOUR details and run this script again.")
         return False
 
     # Load custom facts if available

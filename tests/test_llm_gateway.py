@@ -117,7 +117,7 @@ class TestLLMGateway:
 
         with patch("services.llm_gateway.httpx.AsyncClient", return_value=mock_client), \
              patch("services.llm_gateway.time.time", return_value=0.0):
-            result = await gw.generate("hello")
+            await gw.generate("hello")
 
         # OpenAI was attempted (post called multiple times: Groq + FreeLLM + OpenAI)
         assert mock_client.post.call_count >= 2
@@ -146,7 +146,6 @@ class TestLLMGateway:
             await gw.generate("return json with keys")
 
         call_args = mock_client.post.call_args
-        payload = call_args.kwargs.get("json") or call_args[1].get("json", call_args[0][0] if len(call_args[0]) > 0 else None)
         # The payload should contain response_format
         posted_json = call_args.kwargs.get("json", {})
         assert "response_format" in posted_json

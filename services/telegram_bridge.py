@@ -96,7 +96,7 @@ class TelegramCompanionBridge:
 
                 except asyncio.CancelledError:
                     break
-                except Exception as e:
+                except Exception:
                     await asyncio.sleep(4)
 
     def stop(self):

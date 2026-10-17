@@ -4,12 +4,10 @@ Provides sub-10ms semantic search using local embeddings + in-memory FAISS-like 
 Falls back to keyword search if embeddings are unavailable.
 """
 
-import os
 import json
 import time
 import math
-from typing import List, Dict, Optional, Tuple
-from pathlib import Path
+from typing import List, Dict, Optional
 
 
 class VectorSearchEngine:
@@ -174,7 +172,6 @@ class HybridSearchEngine:
         if not self._initialized or self.vector_engine.needs_rebuild():
             try:
                 from agents.memory_db import memory_db as mdb
-                all_facts = mdb.get_all_facts()
                 # Only index facts with embeddings
                 facts_with_embeddings = []
                 with mdb._get_conn() as conn:

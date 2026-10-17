@@ -1,11 +1,10 @@
 """Memory compression and archival for old conversations."""
-import sqlite3
 import os
 import re
 import json
 import time
-from typing import List, Dict, Optional
-from datetime import datetime, timedelta
+from typing import List, Dict
+from datetime import datetime
 
 
 class MemoryCompressor:

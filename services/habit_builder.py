@@ -8,9 +8,7 @@ from pathlib import Path
 from datetime import datetime, timedelta
 from typing import Any, Optional
 from dataclasses import dataclass, field, asdict
-from collections import defaultdict
 
-from services.config import config
 
 
 @dataclass

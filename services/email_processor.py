@@ -13,7 +13,7 @@ from email.header import decode_header
 from pathlib import Path
 from datetime import datetime, timedelta
 from typing import Optional
-from dataclasses import dataclass, field, asdict
+from dataclasses import dataclass, field
 
 from services.config import config, DATA_DIR
 
@@ -163,7 +163,6 @@ class EmailProcessor:
         # Try Gmail API first
         if self._gmail_service:
             try:
-                from services.llm_gateway import llm_gateway
                 results = (
                     self._gmail_service.users()
                     .messages()

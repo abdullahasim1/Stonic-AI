@@ -192,7 +192,7 @@ def read_sms(limit=5):
     if not conn["success"]:
         return conn
 
-    cmd = f"shell content query --uri content://sms/inbox --projection address,body,date --sort 'date DESC' 2>/dev/null"
+    cmd = "shell content query --uri content://sms/inbox --projection address,body,date --sort 'date DESC' 2>/dev/null"
     res = run_adb(cmd)
     res = run_adb(["shell", "content", "query", "--uri", "content://sms/inbox", "--projection", "address,body,date", "--sort", "date DESC"])
     if res.get("success") and res.get("output"):
@@ -224,7 +224,6 @@ def send_touch_input(x_pct, y_pct):
     real_x = int(w * float(x_pct))
     real_y = int(h * float(y_pct))
     return run_adb(f"shell input tap {real_x} {real_y}")
-    return run_adb(["shell", "input", "tap", str(real_x), str(real_y)])
 
 def connect_wireless(ip_address, port=5555):
     """Connect to an Android device over local Wi-Fi."""

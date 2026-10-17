@@ -13,7 +13,6 @@ import subprocess
 import time
 import re
 import json
-import os
 import hashlib
 from typing import Dict, List, Optional
 from pathlib import Path
@@ -114,7 +113,6 @@ class WhatsAppAutomation:
         try:
             if phone:
                 # Open chat via phone number
-                import urllib.parse
                 clean_phone = re.sub(r"[^\d+]", "", phone)
                 intent_url = f"https://api.whatsapp.com/send?phone={clean_phone}"
                 cmd = f"shell am start -a android.intent.action.VIEW -d '{intent_url}'"

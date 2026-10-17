@@ -11,9 +11,8 @@ import os
 import tempfile
 import json
 import threading
-import signal
 from pathlib import Path
-from typing import Dict, Optional, Callable
+from typing import Dict, Callable
 
 class VoiceInput:
     """Voice input service using various STT engines."""
@@ -191,19 +190,16 @@ class VoiceInput:
         engines = {}
 
         try:
-            import whisper
             engines["whisper"] = True
         except ImportError:
             engines["whisper"] = False
 
         try:
-            import vosk
             engines["vosk"] = True
         except ImportError:
             engines["vosk"] = False
 
         try:
-            import speech_recognition
             engines["google"] = True
         except ImportError:
             engines["google"] = False

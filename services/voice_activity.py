@@ -7,7 +7,6 @@ Detects speech segments by analyzing audio energy levels.
 
 import struct
 import math
-from typing import Optional
 
 
 class VoiceActivityDetector:
@@ -53,7 +52,6 @@ class VoiceActivityDetector:
         """
         energy_db = self._compute_energy_db(audio_chunk, sample_width)
         is_speech = energy_db > self.threshold_db
-        chunk_duration_ms = (len(audio_chunk) / (sample_rate * sample_width)) * 1000
 
         import time
         now = time.time() * 1000

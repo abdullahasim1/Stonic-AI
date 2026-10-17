@@ -3,7 +3,6 @@ import sys
 import os
 import json
 import pytest
-from pathlib import Path
 from unittest.mock import patch, MagicMock, AsyncMock, mock_open
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -70,7 +69,6 @@ class TestSelfDiagnosis:
         sd = SelfDiagnosis(store_path=tmp_path / "h.json")
         meminfo = "MemTotal: 16000000 kB\nMemAvailable: 12000000 kB\n"
         mock_stat = MagicMock(f_blocks=1000, f_bavail=500, f_frsize=4096)
-        loadavg = "0.50 0.60 0.70 1/400 100\n"
 
         with patch("builtins.open", mock_open(read_data=meminfo)), \
              patch("services.self_diagnosis.os.statvfs", return_value=mock_stat), \

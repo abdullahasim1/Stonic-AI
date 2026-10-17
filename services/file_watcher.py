@@ -8,7 +8,6 @@ Tracks recent files and manages watched folders.
 import os
 import json
 import shutil
-import time
 from pathlib import Path
 from datetime import datetime, timedelta
 from typing import Optional

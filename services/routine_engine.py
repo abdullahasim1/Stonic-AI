@@ -292,7 +292,6 @@ class RoutineEngine:
 
     async def _run_routine(self, routine: Dict[str, Any]):
         """Execute all steps sequentially through the agent, collect a summary."""
-        rid = routine["id"]
         routine["last_run_at"] = time.time()
         routine["run_count"] = int(routine.get("run_count", 0)) + 1
         routine["next_run_ts"] = self._next_run_ts(routine["schedule"], time.time())

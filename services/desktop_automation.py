@@ -8,15 +8,34 @@ Allows Stonic to control files, browser, apps, clipboard, screen, and more.
 import subprocess
 import os
 import shutil
-import json
 import time
 import base64
-import tempfile
 from pathlib import Path
-from typing import Dict, List, Optional, Any
+from typing import Dict, List
 import psutil
 
 from services.config import config
+
+
+def _workspace_root() -> "Path":
+    """Allowed file-operation root. Configure via JARVIS_WORKSPACE env var."""
+    return Path(os.environ.get("JARVIS_WORKSPACE", str(Path.home() / "jarvis-workspace"))).expanduser().resolve()
+
+
+def _jail(path: str) -> "Path":
+    """Resolve *path* and verify it stays inside the allowed workspace.
+
+    Raises ValueError if the resolved path escapes the workspace (path
+    traversal / absolute-path attacks). All file operations below go through
+    this; the HTTP layer additionally requires API-key auth (see server.py).
+    """
+    root = _workspace_root()
+    resolved = _jail(path)
+    try:
+        resolved.relative_to(root)
+    except ValueError:
+        raise ValueError(f"Path escapes allowed workspace ({root}): {path}")
+    return resolved
 
 
 class DesktopAutomation:
@@ -33,7 +52,7 @@ class DesktopAutomation:
     def read_file(self, path: str) -> Dict:
         """Read file contents."""
         try:
-            file_path = Path(path).expanduser().resolve()
+            file_path = _jail(path)
             if not file_path.exists():
                 return {"success": False, "error": f"File not found: {path}"}
             if file_path.stat().st_size > config.limits.MAX_FILE_READ_SIZE:
@@ -47,7 +66,7 @@ class DesktopAutomation:
     def write_file(self, path: str, content: str, append: bool = False) -> Dict:
         """Write content to file."""
         try:
-            file_path = Path(path).expanduser().resolve()
+            file_path = _jail(path)
             file_path.parent.mkdir(parents=True, exist_ok=True)
             mode = "a" if append else "w"
             with open(file_path, mode, encoding="utf-8") as f:
@@ -63,7 +82,7 @@ class DesktopAutomation:
     def delete_file(self, path: str) -> Dict:
         """Delete a file or empty directory."""
         try:
-            file_path = Path(path).expanduser().resolve()
+            file_path = _jail(path)
             if not file_path.exists():
                 return {"success": False, "error": f"Not found: {path}"}
             if file_path.is_dir():
@@ -77,7 +96,7 @@ class DesktopAutomation:
     def delete_folder(self, path: str, recursive: bool = True) -> Dict:
         """Delete a folder and all its contents."""
         try:
-            folder_path = Path(path).expanduser().resolve()
+            folder_path = _jail(path)
             if not folder_path.exists():
                 return {"success": False, "error": f"Not found: {path}"}
             if recursive:
@@ -91,8 +110,8 @@ class DesktopAutomation:
     def move_file(self, source: str, destination: str) -> Dict:
         """Move/rename a file."""
         try:
-            src = Path(source).expanduser().resolve()
-            dst = Path(destination).expanduser().resolve()
+            src = _jail(source)
+            dst = _jail(destination)
             if not src.exists():
                 return {"success": False, "error": f"Source not found: {source}"}
             dst.parent.mkdir(parents=True, exist_ok=True)
@@ -104,8 +123,8 @@ class DesktopAutomation:
     def copy_file(self, source: str, destination: str) -> Dict:
         """Copy a file."""
         try:
-            src = Path(source).expanduser().resolve()
-            dst = Path(destination).expanduser().resolve()
+            src = _jail(source)
+            dst = _jail(destination)
             if not src.exists():
                 return {"success": False, "error": f"Source not found: {source}"}
             dst.parent.mkdir(parents=True, exist_ok=True)
@@ -120,7 +139,7 @@ class DesktopAutomation:
     def rename_file(self, old_path: str, new_name: str) -> Dict:
         """Rename a file or folder."""
         try:
-            old = Path(old_path).expanduser().resolve()
+            old = _jail(old_path)
             if not old.exists():
                 return {"success": False, "error": f"Not found: {old_path}"}
             new = old.parent / new_name
@@ -132,7 +151,7 @@ class DesktopAutomation:
     def create_folder(self, path: str) -> Dict:
         """Create a directory."""
         try:
-            folder_path = Path(path).expanduser().resolve()
+            folder_path = _jail(path)
             folder_path.mkdir(parents=True, exist_ok=True)
             return {"success": True, "path": str(folder_path)}
         except Exception as e:
@@ -141,7 +160,7 @@ class DesktopAutomation:
     def list_folder(self, path: str = "~", show_hidden: bool = False) -> Dict:
         """List folder contents with details."""
         try:
-            folder = Path(path).expanduser().resolve()
+            folder = _jail(path)
             if not folder.exists():
                 return {"success": False, "error": f"Not found: {path}"}
             items = []
@@ -163,7 +182,7 @@ class DesktopAutomation:
     def search_files(self, path: str, pattern: str) -> Dict:
         """Search for files matching pattern."""
         try:
-            folder = Path(path).expanduser().resolve()
+            folder = _jail(path)
             if not folder.exists():
                 return {"success": False, "error": f"Not found: {path}"}
             matches = list(folder.rglob(pattern))
@@ -217,7 +236,7 @@ class DesktopAutomation:
     def close_browser(self, browser: str = "chrome") -> Dict:
         """Close browser by name."""
         try:
-            result = self.run_command(f"pkill -f {browser}")
+            self.run_command(f"pkill -f {browser}")
             return {"success": True, "output": f"Closed {browser}"}
         except Exception as e:
             return {"success": False, "error": str(e)}
@@ -240,7 +259,7 @@ class DesktopAutomation:
     def close_app(self, app_name: str) -> Dict:
         """Close an application by name."""
         try:
-            result = self.run_command(f"pkill -f {app_name}")
+            self.run_command(f"pkill -f {app_name}")
             return {"success": True, "output": f"Closed {app_name}"}
         except Exception as e:
             return {"success": False, "error": str(e)}
@@ -248,7 +267,7 @@ class DesktopAutomation:
     def focus_app(self, app_name: str) -> Dict:
         """Bring application window to focus."""
         try:
-            result = self.run_command(f"wmctrl -a {app_name} 2>/dev/null || xdotool search --name {app_name} windowactivate")
+            self.run_command(f"wmctrl -a {app_name} 2>/dev/null || xdotool search --name {app_name} windowactivate")
             return {"success": True, "output": f"Focused {app_name}"}
         except Exception as e:
             return {"success": False, "error": str(e)}
@@ -256,7 +275,7 @@ class DesktopAutomation:
     def minimize_app(self, app_name: str) -> Dict:
         """Minimize application window."""
         try:
-            result = self.run_command(f"xdotool search --name {app_name} windowminimize")
+            self.run_command(f"xdotool search --name {app_name} windowminimize")
             return {"success": True, "output": f"Minimized {app_name}"}
         except Exception as e:
             return {"success": False, "error": str(e)}
@@ -264,7 +283,7 @@ class DesktopAutomation:
     def maximize_app(self, app_name: str) -> Dict:
         """Maximize application window."""
         try:
-            result = self.run_command(f"xdotool search --name {app_name} windowsize 100% 100%")
+            self.run_command(f"xdotool search --name {app_name} windowsize 100% 100%")
             return {"success": True, "output": f"Maximized {app_name}"}
         except Exception as e:
             return {"success": False, "error": str(e)}
@@ -318,6 +337,8 @@ class DesktopAutomation:
         try:
             if not output_path:
                 output_path = f"/tmp/jarvis_screenshot_{int(time.time())}.png"
+            else:
+                output_path = str(_jail(output_path))  # caller-supplied paths stay in the workspace
             # Try tools in order of reliability
             for cmd in [
                 f"scrot '{output_path}'",
@@ -404,7 +425,12 @@ class DesktopAutomation:
     # ==========================================
 
     def run_command(self, cmd: str, timeout: int = 30) -> Dict:
-        """Execute any shell command."""
+        """Execute any shell command.
+
+        NOTE (security): shell=True is by design for the agent. Every HTTP path
+        reaching this function requires API-key auth (server.py default-deny
+        auth_middleware). Do not add unauthenticated routes that call it.
+        """
         try:
             self.command_history.append({"cmd": cmd, "time": time.time()})
             result = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=timeout)

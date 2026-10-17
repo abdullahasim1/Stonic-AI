@@ -7,11 +7,10 @@ Super Features Pack - AI Memory, Smart Replies, Voice History, Learning Dashboar
 import os
 import json
 import sqlite3
-import hashlib
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Dict, List
 from datetime import datetime, timedelta
-import random
+import secrets
 
 PROJECT_ROOT = Path(__file__).parent.parent
 DB_PATH = PROJECT_ROOT / "data" / "super_features.db"
@@ -22,6 +21,39 @@ def get_db():
     conn = sqlite3.connect(str(DB_PATH))
     conn.row_factory = sqlite3.Row
     return conn
+
+
+_VAULT_KEY_FILE = PROJECT_ROOT / "data" / ".vault_passwords.key"
+
+
+def _vault_fernet():
+    """Fernet instance for the password vault.
+
+    Key comes from the PASSWORD_VAULT_KEY env var; if unset, a key is
+    generated once and stored at data/.vault_passwords.key (mode 0o600,
+    gitignored via data/.vault_*). Passwords are ENCRYPTED (retrievable),
+    never hashed — the old unsalted-SHA-256 column is no longer written.
+    """
+    from cryptography.fernet import Fernet
+    key = os.environ.get("PASSWORD_VAULT_KEY", "").strip()
+    if not key:
+        _VAULT_KEY_FILE.parent.mkdir(parents=True, exist_ok=True)
+        if _VAULT_KEY_FILE.exists():
+            key = _VAULT_KEY_FILE.read_text().strip()
+        else:
+            key = Fernet.generate_key().decode()
+            fd = os.open(str(_VAULT_KEY_FILE), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            with os.fdopen(fd, "w") as f:
+                f.write(key)
+    return Fernet(key.encode())
+
+
+def _ensure_passwords_schema(conn):
+    """Add the password_enc column to older databases (idempotent)."""
+    cols = [r[1] for r in conn.execute("PRAGMA table_info(passwords)").fetchall()]
+    if "password_enc" not in cols:
+        conn.execute("ALTER TABLE passwords ADD COLUMN password_enc TEXT")
+        conn.commit()
 
 
 def init_super_features_db():
@@ -98,6 +130,7 @@ def init_super_features_db():
         created_at TEXT DEFAULT CURRENT_TIMESTAMP,
         last_used TEXT
     )""")
+    _ensure_passwords_schema(conn)
 
     conn.commit()
     conn.close()
@@ -574,11 +607,16 @@ class PasswordGenerator:
 
     def generate(self, length: int = 16, include_symbols: bool = True) -> Dict:
         try:
+            try:
+                length = int(length)
+            except (TypeError, ValueError):
+                return {"success": False, "error": "length must be an integer"}
+            length = max(1, min(128, length))  # clamp: 1..128
             chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
             if include_symbols:
                 chars += "!@#$%^&*()_+-=[]{}|;:,.<>?"
 
-            password = "".join(random.choices(chars, k=length))
+            password = "".join(secrets.choice(chars) for _ in range(length))
             strength = "Weak" if length < 8 else "Medium" if length < 12 else "Strong"
 
             return {
@@ -592,16 +630,45 @@ class PasswordGenerator:
 
     def save_password(self, site: str, username: str, password: str, notes: str = "") -> Dict:
         try:
+            if not site or not password:
+                return {"success": False, "error": "site and password required"}
+            fernet = _vault_fernet()
+            enc = fernet.encrypt(password.encode()).decode()
             conn = get_db()
+            _ensure_passwords_schema(conn)
             c = conn.cursor()
-            password_hash = hashlib.sha256(password.encode()).hexdigest()
             c.execute(
-                "INSERT INTO passwords (site, username, password_hash, notes) VALUES (?, ?, ?, ?)",
-                (site, username, password_hash, notes)
+                "INSERT INTO passwords (site, username, password_hash, password_enc, notes) VALUES (?, ?, ?, ?, ?)",
+                (site, username, "", enc, notes)  # password_hash legacy col: no longer written
             )
             conn.commit()
             conn.close()
             return {"success": True}
+        except Exception as e:
+            return {"success": False, "error": str(e)}
+
+    def get_password(self, site: str) -> Dict:
+        """Retrieve (decrypt) the most recently saved password for a site."""
+        try:
+            fernet = _vault_fernet()
+            conn = get_db()
+            _ensure_passwords_schema(conn)
+            c = conn.cursor()
+            c.execute(
+                "SELECT username, password_enc, notes FROM passwords WHERE site = ? ORDER BY id DESC LIMIT 1",
+                (site,),
+            )
+            row = c.fetchone()
+            conn.close()
+            if not row or not row["password_enc"]:
+                return {"success": False, "error": "no saved password for this site"}
+            return {
+                "success": True,
+                "site": site,
+                "username": row["username"],
+                "password": fernet.decrypt(row["password_enc"].encode()).decode(),
+                "notes": row["notes"],
+            }
         except Exception as e:
             return {"success": False, "error": str(e)}
 
@@ -841,7 +908,7 @@ class SMSAutomation:
     def send_sms(self, number: str, message: str) -> Dict:
         try:
             import subprocess
-            result = subprocess.run(
+            subprocess.run(
                 ["adb", "shell", "am", "start", "-a", "android.intent.action.SENDTO",
                  "-d", f"sms:{number}", "--es", "sms_body", message, "--ez", "exit_on_sent", "true"],
                 capture_output=True, text=True, timeout=10
@@ -948,7 +1015,7 @@ class PhotoSync:
             import subprocess
             remote = f"/sdcard/DCIM/Camera/{filename}"
             local = str(self.sync_dir / filename)
-            result = subprocess.run(
+            subprocess.run(
                 ["adb", "pull", remote, local],
                 capture_output=True, text=True, timeout=30
             )

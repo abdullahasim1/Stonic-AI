@@ -3,7 +3,7 @@ import asyncio
 import json
 import time
 import uuid
-from typing import Any, Dict, List, Optional
+from typing import Dict, List
 
 from services.llm_gateway import llm_gateway
 from services.tool_registry import tool_registry

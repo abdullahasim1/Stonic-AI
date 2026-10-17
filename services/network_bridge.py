@@ -12,8 +12,7 @@ import time
 import re
 import os
 import json
-import asyncio
-from typing import Dict, List, Optional, Any
+from typing import Dict, List, Optional
 from pathlib import Path
 from datetime import datetime
 
@@ -399,7 +398,6 @@ class NetworkBridge:
         try:
             result = self._run_adb("exec-out screencap -p")
             if result["success"] and result.get("output"):
-                import base64
                 # Output is binary PNG data
                 return {"success": True, "frame": f"data:image/png;base64,{result['output']}"}
         except Exception:

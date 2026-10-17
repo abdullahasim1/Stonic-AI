@@ -6,7 +6,6 @@ from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 from typing import Optional, List, Dict, Any
 from pathlib import Path
-from pydantic import BaseModel, Field
 import asyncio
 import json
 import time
@@ -16,6 +15,7 @@ import psutil
 import io
 import wave
 import base64
+import hmac
 import logging
 
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
@@ -35,7 +35,6 @@ logger = logging.getLogger("jarvis")
 
 from datetime import datetime
 from services.config import config
-from agents.jarvis_agent import JarvisAgent
 from agents.memory_db import memory_db
 from agents.cognitive_learner import cognitive_learner
 from agents.soul_engine import MoodState
@@ -51,20 +50,19 @@ from services.screen_mirror import screen_mirror
 from services.notification_relay import notification_relay
 from services.camera_service import camera_service
 from services.screen_capture import screen_capture
-from services.whatsapp_service import whatsapp
 from services.whatsapp_simple_bridge import whatsapp_simple
 from services.reminder_service import reminder_service
 from services.desktop_automation import desktop
 from services.browser_automation import browser
 from services.auto_agent import auto_agent
 from services.voice_input import voice_input
-from services.api_integrations import gmail, calendar_api, whatsapp_business, spotify, weather, news, maps, telegram, notion, github
+from services.api_integrations import gmail, calendar_api, whatsapp_business, spotify, weather, news, maps, telegram
 from services.super_features import (
     chat_memory, smart_replies, voice_history, learning_dashboard,
     task_manager, daily_report, password_generator, image_generator,
-    doc_summarizer, notification_center, activity_monitor,
-    app_usage_tracker, call_log, sms_automation, battery_optimizer,
-    photo_sync, location_tracker, tab_manager, youtube_control
+    doc_summarizer, activity_monitor,
+    app_usage_tracker, call_log,
+    photo_sync, location_tracker, tab_manager
 )
 from services.local_ai_service import local_ai
 
@@ -129,7 +127,16 @@ from agents.jarvis_agent import (
 # ==========================================
 JARVIS_API_KEY = os.environ.get("JARVIS_API_KEY", "").strip()
 
-# Endpoints that are ALWAYS public (no auth required)
+# Repos the /api/code/pipeline endpoint is allowed to open PRs against.
+# Comma-separated "owner/repo" values, e.g. "abdullahasim1/Stonic-AI".
+# Empty = PR creation disabled (code is still generated + tested).
+CODE_PIPELINE_ALLOWED_REPOS = {
+    r.strip() for r in os.environ.get("CODE_PIPELINE_ALLOWED_REPOS", "").split(",") if r.strip()
+}
+
+# Endpoints that are ALWAYS public (no auth required, even from the network).
+# Keep this list minimal. Webhook receivers that Meta/Slack call directly
+# authenticate via HMAC signatures instead of the API key.
 PUBLIC_ENDPOINTS = {
     "/",
     "/dashboard",
@@ -137,24 +144,11 @@ PUBLIC_ENDPOINTS = {
     "/phone",
     "/api/health",
     "/api/status",
-    "/ws",
     "/api/version",
-}
-
-# Endpoints that REQUIRE auth or local loopback access
-PROTECTED_ENDPOINTS = {
-    "/api/code/run",
-    "/api/memory/clear",
-    "/api/memory/vault/export",
-    "/api/memory/vault/restore",
-    "/api/phone/shell",
-    "/api/phone/connect",
-    "/api/phone/disconnect",
-    "/api/passwords/save",
-    "/api/passwords/sites",
-    "/api/desktop/command",
-    "/api/desktop/file/write",
-    "/api/desktop/file/delete",
+    "/favicon.ico",
+    # Inbound webhooks: secured by provider HMAC signatures (see handlers)
+    "/api/whatsapp-full/webhook",  # Meta: X-Hub-Signature-256 + hub.challenge verify
+    "/api/slack/events",           # Slack: X-Slack-Signature
 }
 
 def is_local_request(request: Request) -> bool:
@@ -163,39 +157,36 @@ def is_local_request(request: Request) -> bool:
     return client_host in ("127.0.0.1", "::1", "localhost", "testclient")
 
 def is_auth_required(path: str, request: Optional[Request] = None) -> bool:
-    """Check if a path requires authentication."""
+    """Default-deny: every endpoint requires auth except the explicit public
+    allowlist above.
+
+    Localhost requests (the local Electron/desktop app) are trusted without a
+    key, mirroring the WebSocket key-or-localhost gate. Remote requests always
+    need a valid X-API-Key header.
+    """
     if path in PUBLIC_ENDPOINTS:
         return False
-    if path.startswith("/static") or path.endswith(".html") or path.endswith(".js") or path.endswith(".css"):
+    if path.startswith("/static") or path.endswith((".html", ".js", ".css", ".ico", ".png", ".svg", ".map")):
         return False
     if path.startswith("/ws"):
+        return False  # WebSocket enforces its own key-or-localhost check
+    if request and is_local_request(request):
         return False
-
-    if JARVIS_API_KEY:
-        return path in PROTECTED_ENDPOINTS
-
-    # If no JARVIS_API_KEY is configured:
-    # Allow local loopback, but block external network calls to protected endpoints
-    if path in PROTECTED_ENDPOINTS:
-        if request and is_local_request(request):
-            return False
-        return True
-
-    return False
+    return True
 
 def verify_api_key(request: Request) -> bool:
-    """Verify API key from header or query parameter."""
+    """Verify API key from the X-API-Key header ONLY.
+
+    Query-param keys (?api_key=...) were removed: they leak into server logs,
+    proxies, and browser history.
+    """
     if not JARVIS_API_KEY:
         return is_local_request(request)
-    # Check X-API-Key header
     api_key = request.headers.get("X-API-Key", "")
-    if api_key and api_key == JARVIS_API_KEY:
-        return True
-    # Check query parameter
-    api_key_param = request.query_params.get("api_key", "")
-    if api_key_param and api_key_param == JARVIS_API_KEY:
-        return True
-    return False
+    if not api_key:
+        return False
+    return hmac.compare_digest(api_key, JARVIS_API_KEY)
+
 
 class ConnectionManager:
     def __init__(self):
@@ -397,7 +388,7 @@ async def lifespan(app: FastAPI):
 
     # Clean temp files
     try:
-        import tempfile, glob
+        import glob
         for pattern in ["data/*.tmp", "data/*.bak", "/tmp/jarvis_*"]:
             for f in glob.glob(pattern):
                 try:
@@ -443,12 +434,23 @@ app.add_middleware(
 # RATE LIMITING (in-memory)
 # ==========================================
 _rate_limits: Dict[str, List[float]] = {}
+_rate_limit_seen: Dict[str, float] = {}  # key -> last-seen timestamp (for eviction)
 RATE_LIMIT_WINDOW = int(os.environ.get("RATE_LIMIT_WINDOW", "60"))  # seconds
 RATE_LIMIT_MAX = int(os.environ.get("RATE_LIMIT_MAX", "30"))  # requests per window
+
+def _evict_stale_rate_limits(now: float) -> None:
+    """Drop per-IP buckets idle for >2 windows so the dict can't grow unbounded."""
+    cutoff = now - (2 * RATE_LIMIT_WINDOW)
+    for key in [k for k, seen in _rate_limit_seen.items() if seen < cutoff]:
+        _rate_limits.pop(key, None)
+        _rate_limit_seen.pop(key, None)
 
 def check_rate_limit(key: str, max_requests: int = RATE_LIMIT_MAX) -> bool:
     """Check if request is within rate limit. Returns True if allowed."""
     now = time.time()
+    _rate_limit_seen[key] = now
+    if len(_rate_limit_seen) % 100 == 0:  # amortized cleanup
+        _evict_stale_rate_limits(now)
     if key not in _rate_limits:
         _rate_limits[key] = []
     _rate_limits[key] = [t for t in _rate_limits[key] if now - t < RATE_LIMIT_WINDOW]
@@ -822,11 +824,6 @@ async def _generate_and_send_audio(reply_text: str, speech_text: Optional[str], 
         total_chunks = 0
         first_chunk_sent = False
         pcm_buffer = bytearray()
-
-        # Prioritize speech_text (if set by agent), otherwise reply_text; clean markdown/code
-        target_voice_text = speech_text if speech_text else reply_text
-        cleaned_voice_text = TTSEngine.clean_text_for_speech(target_voice_text)
-        final_tts_input = cleaned_voice_text or target_voice_text
 
         async for chunk in TTSEngine.stream_gemini_tts(
             text=reply_text, api_key=gemini_api_key,
@@ -1925,7 +1922,7 @@ async def api_screen_info():
     return JSONResponse(content=info)
 
 @app.post("/api/screen/capture")
-async def api_screen_capture():
+async def api_screen_capture_full():
     """Capture full desktop screenshot."""
     result = screen_capture.capture_full_screen()
     return JSONResponse(content=result)
@@ -2786,7 +2783,6 @@ async def api_voice_transcribe_audio(payload: dict = Body(...)):
         os.unlink(tmp.name)
 
         # Voiceprint identity check (runs only if enrolled)
-        speaker = {"verified": None, "is_owner": True, "score": 0.0}
         try:
             from services.voice_biometrics import voice_biometrics
             st = voice_biometrics.status()
@@ -2794,7 +2790,6 @@ async def api_voice_transcribe_audio(payload: dict = Body(...)):
                 vres = await voice_biometrics.verify_base64(audio_b64, mime_type)
                 # Annotate transcript with speaker identity
                 if vres.get("verified") is not None:
-                    speaker = vres
                     result["speaker"] = {
                         "is_owner": vres.get("is_owner", True),
                         "verified": vres.get("verified"),
@@ -3031,8 +3026,19 @@ async def api_get_risk_level():
     return JSONResponse(content=risk_engine.get_risk_level())
 
 @app.post("/api/risk-level")
-async def api_set_risk_level(payload: dict = Body(...)):
-    """Set risk level: conservative | balanced | fearless."""
+async def api_set_risk_level(request: Request, payload: dict = Body(...)):
+    """Set risk level: conservative | balanced | fearless.
+
+    Always requires a valid X-API-Key header — even on localhost — so a
+    stray local page/script can't silently flip the agent to 'fearless'.
+    (When no JARVIS_API_KEY is configured at all, there is no key to check
+    and local use is trusted, as before.)
+    """
+    if JARVIS_API_KEY and not verify_api_key(request):
+        return JSONResponse(
+            content={"error": "Unauthorized", "message": "Valid X-API-Key header required to change risk level"},
+            status_code=401,
+        )
     from services.risk_engine import risk_engine
     result = risk_engine.set_risk_level(payload.get("level", ""))
     return JSONResponse(content=result)
@@ -3471,6 +3477,12 @@ async def api_passwords_sites():
     result = password_generator.get_saved_sites()
     return JSONResponse(content=result)
 
+@app.get("/api/passwords/get")
+async def api_passwords_get(site: str):
+    """Retrieve (decrypt) the saved password for a site."""
+    result = password_generator.get_password(site)
+    return JSONResponse(content=result)
+
 # ==========================================
 # IMAGE GENERATION
 # ==========================================
@@ -3554,7 +3566,8 @@ async def api_browser_tabs():
     return JSONResponse(content=result)
 
 @app.post("/api/youtube/search")
-async def api_youtube_search(payload: dict = Body(...)):
+async def api_youtube_search_post(payload: dict = Body(...)):
+    """YouTube search (POST alias of GET /api/youtube/search). Kept for backward compatibility."""
     query = payload.get("query", "")
     result = await social_simple.yt_search(query)
     return JSONResponse(content=result)
@@ -3776,12 +3789,12 @@ async def api_schedule_suggestion():
     return JSONResponse(content=await pattern_engine.get_schedule_suggestion())
 
 @app.post("/api/patterns/mood")
-async def api_record_mood(payload: dict = Body(...)):
+async def api_record_mood_pattern(payload: dict = Body(...)):
     await pattern_engine.record_mood(payload["mood"], payload.get("intensity", 5))
     return JSONResponse(content={"success": True})
 
 @app.get("/api/patterns/mood/trend")
-async def api_mood_trend(days: int = 7):
+async def api_mood_trend_pattern(days: int = 7):
     return JSONResponse(content=await pattern_engine.get_mood_trend(days))
 
 @app.get("/api/patterns/streak/{habit}")
@@ -3948,7 +3961,7 @@ async def api_traffic(from_loc: str = None, to_loc: str = None):
     return JSONResponse(content=await weather_traffic.get_traffic(from_loc, to_loc))
 
 @app.get("/api/weather/briefing")
-async def api_morning_briefing():
+async def api_weather_briefing():
     return JSONResponse(content=await weather_traffic.get_morning_briefing())
 
 # ── TIER 3: WORKFLOWS ──────────────────────────────────────────────────────
@@ -4403,9 +4416,30 @@ async def api_whatsapp_full_unread():
     return JSONResponse(content={"unread": result})
 
 @app.post("/api/whatsapp-full/webhook")
-async def api_whatsapp_full_webhook(payload: dict = Body(...)):
+async def api_whatsapp_full_webhook(request: Request):
+    """Meta WhatsApp webhook. Public by design (Meta calls it), so auth here is
+    the HMAC-SHA256 X-Hub-Signature-256 check — requests with a bad/missing
+    signature are rejected before any message is processed."""
+    raw = await request.body()
+    if not whatsapp.verify_webhook_signature(request.headers.get("X-Hub-Signature-256", ""), raw):
+        return JSONResponse(content={"error": "bad signature"}, status_code=401)
+    try:
+        payload = json.loads(raw)
+    except Exception:
+        return JSONResponse(content={"error": "invalid json"}, status_code=400)
     result = await whatsapp.process_webhook(payload)
     return JSONResponse(content=result)
+
+
+@app.get("/api/whatsapp-full/webhook")
+async def api_whatsapp_full_webhook_verify(request: Request):
+    """Meta webhook verification handshake (hub.challenge)."""
+    mode = request.query_params.get("hub.mode", "")
+    token = request.query_params.get("hub.verify_token", "")
+    challenge = request.query_params.get("hub.challenge", "")
+    if mode == "subscribe" and whatsapp.check_verify_token(token):
+        return HTMLResponse(content=challenge)
+    return JSONResponse(content={"error": "verification failed"}, status_code=403)
 
 # ── Notion ──
 @app.get("/api/notion/status")
@@ -4746,8 +4780,17 @@ async def api_whatsapp_simple_chats():
     return JSONResponse(content={"chats": chats})
 
 @app.get("/api/whatsapp-simple/qr")
-async def api_whatsapp_simple_qr():
-    """Get current QR code for scanning."""
+async def api_whatsapp_simple_qr(request: Request):
+    """Get current QR code for scanning.
+
+    LOCALHOST ONLY: the live pairing QR is never served over the network, so a
+    network attacker can't link their device to this WhatsApp account.
+    """
+    if not is_local_request(request):
+        return JSONResponse(
+            content={"error": "Forbidden", "message": "QR pairing is only available on localhost"},
+            status_code=403,
+        )
     return JSONResponse(content={"qr": whatsapp_simple.qr, "connected": whatsapp_simple.connected})
 
 
@@ -4900,10 +4943,16 @@ async def api_code_pipeline(payload: dict = Body(...)):
     feature = (payload.get("feature") or "").strip()
     if not feature:
         return JSONResponse(content={"error": "feature required"}, status_code=400)
+    repo = payload.get("repo")
+    if repo and repo not in CODE_PIPELINE_ALLOWED_REPOS:
+        return JSONResponse(
+            content={"error": f"repo '{repo}' is not in CODE_PIPELINE_ALLOWED_REPOS; PR creation refused"},
+            status_code=403,
+        )
     result = await code_pipeline.run_feature(
         feature,
         run_tests=payload.get("run_tests", True),
-        repo=payload.get("repo"),
+        repo=repo,
     )
     return JSONResponse(content=result)
 

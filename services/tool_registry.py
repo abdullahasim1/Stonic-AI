@@ -8,10 +8,6 @@ Each tool = one safe, typed, validated action. No raw shell from LLM.
 """
 
 import asyncio
-import inspect
-import json
-from functools import partial
-from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
 from services.config import config
@@ -22,7 +18,6 @@ from services.notion_integration import notion_integration
 from services.github_integration import github
 from services.home_assistant_integration import home_assistant
 from services.google_sheets_integration import google_sheets
-from services.social_simple_bridge import social_simple  # noqa: F401 — used by handlers below
 from services.vercel_integration import vercel
 from services.linkedin_integration import linkedin
 

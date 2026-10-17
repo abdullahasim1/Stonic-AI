@@ -3,13 +3,11 @@ Smart Home Service — MQTT/HTTP device control for lights, AC, fans, switches, 
 """
 
 import json
-import asyncio
 from pathlib import Path
 from datetime import datetime
 from typing import Any, Optional
 from dataclasses import dataclass, field, asdict
 
-from services.config import config
 
 
 @dataclass

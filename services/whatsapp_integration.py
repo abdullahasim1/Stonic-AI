@@ -4,16 +4,27 @@ Send/receive messages, manage chats, auto-reply, contacts.
 Uses WhatsApp Business API or web-based bridge.
 """
 import os
-import json
 import time
-import asyncio
+import hashlib
+import hmac
 import httpx
-from typing import Optional, Dict, List, Any
-from datetime import datetime
+from typing import Dict, List
+from services.base_integration import BaseIntegration
 
 
-class WhatsAppIntegration:
+class WhatsAppIntegration(BaseIntegration):
     """Full WhatsApp integration — send, receive, contacts, auto-reply."""
+
+    _credential_attrs = ("api_token", "phone_number_id")
+    _credential_label = "api_token_set"
+
+    def _extra_status(self) -> Dict:
+        return {
+            "phone_number_id": self.phone_number_id or "Not set",
+            "cached_contacts": len(self._contacts_cache),
+            "cached_messages": len(self._message_cache),
+        }
+
 
     def __init__(self):
         self.api_token = os.getenv("WHATSAPP_API_TOKEN", "")
@@ -25,18 +36,6 @@ class WhatsAppIntegration:
         self._contacts_cache = {}
         self._last_sync = 0
 
-    @property
-    def is_configured(self) -> bool:
-        return bool(self.api_token and self.phone_number_id)
-
-    def get_status(self) -> Dict:
-        return {
-            "configured": self.is_configured,
-            "phone_number_id": self.phone_number_id or "Not set",
-            "api_token_set": bool(self.api_token),
-            "cached_contacts": len(self._contacts_cache),
-            "cached_messages": len(self._message_cache),
-        }
 
     async def send_message(self, to: str, message: str, msg_type: str = "text") -> Dict:
         """Send a WhatsApp message."""
@@ -146,6 +145,24 @@ class WhatsAppIntegration:
                 if msg.get("id") == mid:
                     msg["read"] = True
         return {"success": True, "marked": len(message_ids)}
+
+    def verify_webhook_signature(self, signature_header: str, raw_body: bytes) -> bool:
+        """Verify Meta's X-Hub-Signature-256 HMAC-SHA256 signature.
+
+        Fail closed: if WHATSAPP_APP_SECRET is not configured, every request
+        is rejected (a webhook that can't be verified must not be trusted).
+        """
+        secret = os.getenv("WHATSAPP_APP_SECRET", "")
+        if not secret:
+            return False
+        if not signature_header or not signature_header.startswith("sha256="):
+            return False
+        expected = hmac.new(secret.encode(), raw_body, hashlib.sha256).hexdigest()
+        return hmac.compare_digest("sha256=" + expected, signature_header)
+
+    def check_verify_token(self, token: str) -> bool:
+        """Check Meta's hub.verify_token during the webhook handshake."""
+        return bool(self.verify_token) and hmac.compare_digest(token, self.verify_token)
 
     async def process_webhook(self, payload: Dict) -> Dict:
         """Process incoming WhatsApp webhook."""

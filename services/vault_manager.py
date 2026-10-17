@@ -8,7 +8,6 @@ and 1-click restore functionality without relying on third-party cloud servers.
 
 import os
 import base64
-import time
 import shutil
 from pathlib import Path
 from typing import Dict, List, Optional

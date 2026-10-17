@@ -4,26 +4,24 @@ Control smart home devices, automations, states.
 """
 import os
 import httpx
-from typing import Optional, Dict, List, Any
+from typing import Dict
+from services.base_integration import BaseIntegration
 
 
-class HomeAssistantIntegration:
+class HomeAssistantIntegration(BaseIntegration):
     """Home Assistant API — entities, services, automations."""
+
+    _credential_attrs = ("url", "token")
+    _credential_label = "token_set"
+
+    def _extra_status(self) -> Dict:
+        return {"url": self.url}
+
 
     def __init__(self):
         self.url = os.getenv("HOMEASSISTANT_URL", "http://localhost:8123")
         self.token = os.getenv("HOMEASSISTANT_TOKEN", "")
 
-    @property
-    def is_configured(self) -> bool:
-        return bool(self.url and self.token)
-
-    def get_status(self) -> Dict:
-        return {
-            "configured": self.is_configured,
-            "url": self.url,
-            "token_set": bool(self.token),
-        }
 
     def _headers(self) -> Dict:
         return {

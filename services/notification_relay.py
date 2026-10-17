@@ -5,8 +5,6 @@ Monitors phone notifications and pushes them to desktop via WebSocket.
 Supports filtering, snoozing, and action buttons.
 """
 
-import subprocess
-import time
 import json
 import hashlib
 from typing import Dict, List, Optional

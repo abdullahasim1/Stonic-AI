@@ -1,12 +1,10 @@
 import os
 import io
 import base64
-import uuid
 import time
 import asyncio
 import httpx
 import re
-import json
 import wave
 from typing import Dict, Any, Optional
 
@@ -458,8 +456,6 @@ class TTSEngine:
             preset = cls.VOICE_PRESETS["urdu"]
 
         cls._ensure_env_loaded()
-        elevenlabs_key = os.environ.get("ELEVENLABS_API_KEY", "").strip() or os.environ.get("ELEVEN_API_KEY", "").strip()
-        openai_key = os.environ.get("OPENAI_API_KEY", "").strip()
         gemini_api_key = os.environ.get("GEMINI_API_KEY", "").strip()
         provider_pref = os.environ.get("STONIC_TTS_PROVIDER", "edge").lower().strip()
 

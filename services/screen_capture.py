@@ -15,7 +15,7 @@ import base64
 import json
 import os
 import platform
-from typing import Dict, Optional, Tuple
+from typing import Dict
 from pathlib import Path
 from datetime import datetime
 
@@ -118,7 +118,7 @@ class ScreenCaptureService:
             $graphics.Dispose()
             $bitmap.Dispose()
             """
-            result = subprocess.run(
+            subprocess.run(
                 ["powershell", "-Command", ps_cmd],
                 capture_output=True, timeout=10
             )

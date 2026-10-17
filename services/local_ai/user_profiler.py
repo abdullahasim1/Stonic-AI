@@ -4,12 +4,10 @@
 # =========================================================
 
 import sqlite3
-import json
 import time
 from pathlib import Path
-from typing import Dict, List, Optional
-from datetime import datetime, timedelta
-from collections import Counter
+from typing import Dict, List
+from datetime import datetime
 
 PROJECT_ROOT = Path(__file__).parent.parent.parent
 DB_PATH = PROJECT_ROOT / "data" / "local_ai.db"

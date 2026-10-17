@@ -1,9 +1,8 @@
 """Tests for Agent Orchestrator — Native LLM Function Calling Loop."""
 import sys
 import os
-import json
 import pytest
-from unittest.mock import patch, AsyncMock, MagicMock
+from unittest.mock import patch, AsyncMock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 

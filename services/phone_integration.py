@@ -9,7 +9,6 @@ from datetime import datetime
 from typing import Any, Optional
 from dataclasses import dataclass, field, asdict
 
-from services.config import config
 
 
 @dataclass

@@ -1,7 +1,7 @@
 """Proactive Advisor — background calendar/weather/traffic nudges."""
 import asyncio
 import time
-from typing import Any, Dict, Optional
+from typing import Dict, Optional
 
 
 class ProactiveAdvisor:

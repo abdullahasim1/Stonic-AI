@@ -2,11 +2,10 @@
 import sys
 import os
 import pytest
-import importlib
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from services.plugin_loader import PluginLoader, Plugin
+from services.plugin_loader import PluginLoader
 
 
 SAMPLE_PLUGIN = '''\

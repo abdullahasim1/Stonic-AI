@@ -34,7 +34,7 @@ from services.llm_gateway import llm_gateway
 from services.speaker_profiler import speaker_profiler
 from services.chrono_daemon import chrono_daemon
 from services.vector_search import get_hybrid_search
-from agents.soul_engine import soul_engine, init_soul_engine, get_soul_engine, MoodState
+from agents.soul_engine import init_soul_engine
 from agents.skill_registry import skill_registry
 from services.local_ai_service import local_ai
 from services.learning_engine import learning_engine
@@ -62,7 +62,6 @@ except Exception as _e:
     print(f"[Training] episodic_memory not loaded: {_e}")
 
 try:
-    from services.reward_learner import reward_learner
     _REWARD_LEARNER_ENABLED = True
 except Exception as _e:
     _REWARD_LEARNER_ENABLED = False
@@ -79,7 +78,7 @@ except Exception as _e:
 try:
     from services.tool_registry import tool_registry
     from services.agent_orchestrator import agent_orchestrator
-    from services.risk_engine import risk_engine, RiskTier
+    from services.risk_engine import risk_engine
     from services.reply_engine import reply_engine
     _SYSTEM_CONTROL_ENABLED = True
 except Exception as _e:
@@ -703,7 +702,6 @@ class JarvisAgent:
                         tool_name = reg.get('name')
                         tool_desc = reg.get('desc')
                         tool_func = reg.get('func')
-                        tool_category = reg.get('category', 'system')
 
                         if tool_name and tool_func:
                             self.plugin_tools[tool_name] = tool_func
@@ -1222,7 +1220,6 @@ class JarvisAgent:
 
     def _build_system_context(self, target_agent: str = "STONIC", current_query: str = "", audio_telemetry: Optional[dict] = None, user_emotion: Optional[str] = None) -> str:
         """Construct living context string for the AI from persistent memory with targeted agent persona."""
-        persona = AGENT_PERSONAS.get(target_agent.upper(), AGENT_PERSONAS["STONIC"])
 
         # Load organically learned user profile from SQLite
         user_profile = memory_db.get_formatted_user_profile()
@@ -1256,16 +1253,6 @@ class JarvisAgent:
             soul_ctx = self.soul.build_soul_context() if hasattr(self, 'soul') and self.soul else ""
             if soul_ctx:
                 soul_context = f"\nSoul State:\n{soul_ctx}\n"
-        except Exception:
-            pass
-
-        # Local AI: Human-like learning & emotion context
-        local_ai_context = ""
-        try:
-            if hasattr(self, 'local_ai') and self.local_ai:
-                memory_stats = self.local_ai.get_memory_stats()
-                if memory_stats:
-                    local_ai_context = f"\nLocal AI Learning: {memory_stats.get('total_conversations', 0)} conversations learned, {memory_stats.get('patterns_learned', 0)} patterns recognized\n"
         except Exception:
             pass
 
@@ -1618,7 +1605,7 @@ CRITICAL: Return ONLY valid JSON."""
                             memory_facts=user_known_facts,
                         )
                         if _ce_fixed:
-                            print(f"[ConsistencyEngine] Contradiction corrected")
+                            print("[ConsistencyEngine] Contradiction corrected")
                     except Exception as _ce_err:
                         print(f"[ConsistencyEngine] error: {_ce_err}")
 
@@ -1642,7 +1629,7 @@ CRITICAL: Return ONLY valid JSON."""
                         stonic_reply=initial_reply[:300] if initial_reply else "",
                         emotion=_ep_emotion,
                     )
-                except Exception as _em_err:
+                except Exception:
                     pass  # Non-blocking
             # ── End Training Pipeline ──────────────────────────────────────
 
@@ -2132,7 +2119,7 @@ Return JSON with two keys:
                     result = res.get("output", f"WhatsApp message intent sent to {phone}.")
                     code = f"import urllib.parse, subprocess\nurl = 'https://api.whatsapp.com/send?phone={phone}&text=' + urllib.parse.quote('{msg}')\nsubprocess.run(f'adb shell am start -a android.intent.action.VIEW -d \"{{url}}\"', shell=True)"
                 else:
-                    result = f"WhatsApp Web connect nahi hai aur phone connected nahi mila. Kripya Settings se WhatsApp Web QR code scan karein."
+                    result = "WhatsApp Web connect nahi hai aur phone connected nahi mila. Kripya Settings se WhatsApp Web QR code scan karein."
                     code = "# WhatsApp Web disconnected and ADB offline"
                 return result, code
 
@@ -2237,7 +2224,7 @@ Reply directly in natural Roman Urdu and English with a warm, sharp tone. Avoid 
                 action = params.get("action", "play_pause")
                 res = self.system_tools['control_media'](action)
                 result = res.get("output", f"Media command '{action}' triggered.")
-                code = f"import subprocess\nsubprocess.run('xdotool key XF86AudioPlay', shell=True)"
+                code = "import subprocess\nsubprocess.run('xdotool key XF86AudioPlay', shell=True)"
                 return result, code
 
             elif tool_name == "organize_directory":
@@ -2393,7 +2380,7 @@ Reply directly in natural Roman Urdu and English with a warm, sharp tone. Avoid 
                         data = res.json()
                         results = [f"• {r['title']}: {r['content'][:250]}" for r in data.get('results', [])]
                         return "\n".join(results), f"# Tavily Search: {query}"
-            except Exception as e:
+            except Exception:
                 pass
 
         try:
@@ -2513,7 +2500,6 @@ Reply directly in natural Roman Urdu and English with a warm, sharp tone. Avoid 
         tool_name = parsed_action.get("tool")
         params = parsed_action.get("params", {})
         initial_reply = self._extract_clean_reply(parsed_action.get("reply", ""))
-        speech_text = parsed_action.get("speech_text")
 
         llm_emotion = parsed_action.get("emotion") if parsed_action else None
         active_emotion = self.emotion_detector.analyze(command, llm_emotion=llm_emotion, audio_telemetry=audio_telemetry)
@@ -2569,8 +2555,6 @@ Return JSON with two keys:
                     try:
                         sj = json.loads(synth_reply[synth_reply.index("{"):synth_reply.rindex("}")+1])
                         final_response = sj.get("reply") or self._extract_clean_reply(synth_reply)
-                        if sj.get("speech_text"):
-                            speech_text = sj.get("speech_text")
                     except Exception:
                         final_response = self._extract_clean_reply(synth_reply) or synth_reply
                 else:
@@ -2887,7 +2871,6 @@ Return JSON with two keys:
         ZERO hardcoded responses - Everything from adaptive engine or memory.
         """
         persona = AGENT_PERSONAS.get(target_agent.upper(), AGENT_PERSONAS["ALICE"])
-        user_name = memory_db.get_fact("user_name") or "User"
         hour = datetime.now().hour
 
         # Agent-specific minimal routing (functional agents, not companions)
@@ -2934,8 +2917,6 @@ Return JSON with two keys:
             pass
 
         # === Dynamic Memory-Driven Context (used to SEED the LLM, not reply) ===
-        all_facts_list = memory_db.get_all_facts() or []
-        recent_facts = {f["key"]: f["value"] for f in all_facts_list if "key" in f}
         current_project = memory_db.get_fact("current_project") or ""
         location = memory_db.get_fact("user_location") or ""
         last_conversation = memory_db.get_recent_conversations(limit=1)
@@ -3193,8 +3174,6 @@ Return JSON with two keys:
             # Gather memory context for organic care messages
             current_project = memory_db.get_fact("current_project") or ""
             coffee_pref = memory_db.get_fact("coffee_preference") or ""
-            care_context = f" Uska project '{current_project}' hai." if current_project else ""
-            care_food = f" Tumhe {coffee_pref} pasand hai." if coffee_pref else ""
 
             # Check 1: Late-night companion care (1 AM - 4 AM)
             if (current_hour >= 1 or current_hour <= 4) and last_activity_sec < 900:

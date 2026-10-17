@@ -13,14 +13,12 @@ Model stays warm in RAM after first load.
 """
 
 import os
-import io
 import base64
 import tempfile
 import threading
 import time
 from typing import Optional, Dict, Any
 
-from services.config import config
 
 REF_PATH = os.path.join("data", "voice_reference.wav")
 _MODEL_DIR = os.path.join("data", "models", "xtts_v2")
