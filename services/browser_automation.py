@@ -7,12 +7,9 @@ Full Browser Automation — Access Chrome profiles, send emails, control tabs
 import subprocess
 import os
 import json
-import time
-import webbrowser
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Dict
 
-from services.config import config
 
 
 class BrowserAutomation:
@@ -29,7 +26,6 @@ class BrowserAutomation:
     def get_chrome_profiles(self) -> Dict:
         """List all Chrome profiles."""
         try:
-            profiles_path = Path(self.chrome_data_dir) / "Default" / ".."
             profiles = []
             for item in Path(self.chrome_data_dir).iterdir():
                 if item.is_dir() and (item / "Preferences").exists():
@@ -224,7 +220,7 @@ class BrowserAutomation:
                 phone = phone.replace("+", "").replace(" ", "").replace("-", "")
                 url = f"https://web.whatsapp.com/send?phone={phone}"
             elif name:
-                url = f"https://web.whatsapp.com/send?text=&phone="
+                url = "https://web.whatsapp.com/send?text=&phone="
             else:
                 url = "https://web.whatsapp.com"
 

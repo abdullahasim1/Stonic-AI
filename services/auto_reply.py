@@ -5,12 +5,11 @@ Manages auto-reply rules and generates LLM-powered responses.
 Supports keyword, sender, time, and mood-based triggers.
 """
 
-import os
 import json
 import uuid
 from datetime import datetime
 from typing import Optional
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 from services.config import DATA_DIR
 
