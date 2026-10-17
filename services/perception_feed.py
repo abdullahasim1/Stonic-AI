@@ -209,3 +209,17 @@ async def poll_health_check() -> List[Dict[str, Any]]:
         }]
     except Exception:
         return []
+
+
+async def poll_advisor_suggestions() -> List[Dict[str, Any]]:
+    """Phase 6: proactive advisor suggestions → the decision engine.
+
+    The advisor's own loop still handles time-sensitive UI broadcasts; this
+    lets the mind add intelligence (follow-ups, cross-channel nudges).
+    """
+    try:
+        from services.proactive_advisor import proactive_advisor
+        suggestion = await asyncio.wait_for(proactive_advisor.build_suggestion(), timeout=30)
+        return [suggestion] if suggestion else []
+    except Exception:
+        return []

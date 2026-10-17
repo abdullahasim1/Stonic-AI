@@ -261,6 +261,28 @@ async def handle_whatsapp_incoming(data: dict):
     except Exception:
         pass
 
+    # Phase 6: remember who this human is + let the mind decide whether to react
+    try:
+        from services.relationship_memory import relationships
+        from services.trigger_bus import trigger_bus
+        person = None
+        if from_id and not is_group:
+            person = relationships.note_interaction(
+                channel="whatsapp", remote_id=from_id,
+                name=sender_name, summary=body[:200],
+            )
+        trigger_bus.publish({
+            "type": "message_received",
+            "source": "whatsapp",
+            "summary": f"WhatsApp from {sender_name}: {body[:100]}",
+            "person_id": person["id"] if person else None,
+            "data": {"person_id": person["id"] if person else None,
+                     "sender": sender_name, "body": body[:500],
+                     "is_group": is_group},
+        })
+    except Exception:
+        pass
+
     # Broadcast to frontend only — no auto TTS, user asks when they want to hear
     try:
         await manager.broadcast({
@@ -1199,6 +1221,58 @@ async def api_health_report():
     """Latest self-diagnosis report."""
     from services.self_diagnosis import SelfDiagnosis
     return JSONResponse(content=SelfDiagnosis().get_health_report())
+
+# ── Phase 6: relationship memory (people the AI knows) ──
+
+@app.get("/api/people")
+async def api_people_list():
+    """Everyone the AI has learned about, most recent first."""
+    from services.relationship_memory import relationships
+    return JSONResponse(content={"people": relationships.all_people()})
+
+@app.get("/api/people/{person_id:path}")
+async def api_person_get(person_id: str):
+    """One person's profile: channels, preferences, DND, history."""
+    from services.relationship_memory import relationships
+    p = relationships.get_person(person_id)
+    if not p:
+        return JSONResponse(content={"error": "not found"}, status_code=404)
+    p = dict(p)
+    p["dnd_active"] = relationships.is_dnd(person_id)
+    return JSONResponse(content=p)
+
+@app.post("/api/people/{person_id:path}/dnd")
+async def api_person_dnd(person_id: str, payload: dict = Body(...)):
+    """Set a daily do-not-disturb window: {"start": "22:00", "end": "08:00"}."""
+    from services.relationship_memory import relationships
+    ok = relationships.set_dnd(person_id, payload.get("start", ""), payload.get("end", ""))
+    if not ok:
+        return JSONResponse(content={"error": "invalid person or time (HH:MM)"}, status_code=400)
+    return JSONResponse(content={"dnd": relationships.get_person(person_id)["dnd"]})
+
+@app.delete("/api/people/{person_id:path}/dnd")
+async def api_person_dnd_clear(person_id: str):
+    """Clear the do-not-disturb window."""
+    from services.relationship_memory import relationships
+    return JSONResponse(content={"cleared": relationships.clear_dnd(person_id)})
+
+@app.post("/api/people/{person_id:path}/note")
+async def api_person_note(person_id: str, payload: dict = Body(...)):
+    """Add a note about a person (evidence-based, e.g. 'prefers voice notes')."""
+    from services.relationship_memory import relationships
+    ok = relationships.add_note(person_id, payload.get("note", ""))
+    if not ok:
+        return JSONResponse(content={"error": "person not found"}, status_code=404)
+    return JSONResponse(content={"noted": True})
+
+@app.post("/api/people/{person_id:path}/preference")
+async def api_person_preference(person_id: str, payload: dict = Body(...)):
+    """Set a per-person preference."""
+    from services.relationship_memory import relationships
+    ok = relationships.set_preference(person_id, payload.get("key", ""), payload.get("value", ""))
+    if not ok:
+        return JSONResponse(content={"error": "person not found"}, status_code=404)
+    return JSONResponse(content={"set": True})
 
 @app.get("/api/memory/overview")
 @app.post("/api/memory/overview")

@@ -68,6 +68,10 @@ human's attention is expensive — earn it.
 a little attention on curiosity: learn something useful, check on an active \
 goal, prepare something your human will likely need soon. Stay cheap, stay \
 quiet, stay within your action budget. Curiosity is welcome; busyness is not.
+- People matter: when the context describes a person, treat them as someone \
+you know — warm, consistent, yourself everywhere. If they are in \
+do-not-disturb hours, do not message or call them now; you may prepare, \
+never send.
 - You cannot ask the human first right now; you are deciding alone. High-risk \
 actions (deleting, sending messages as the human, changing system state) will \
 be held back automatically — do not plan around that, just be honest about \
@@ -274,6 +278,18 @@ class DecisionEngine:
                     pref_bits.append(f"{cat}: {str(vals)[:60]}")
             if pref_bits:
                 parts.append("Known preferences: " + "; ".join(pref_bits[:8]))
+        except Exception:
+            pass
+
+        # Phase 6: who is this about — relationship awareness + DND
+        try:
+            from services.relationship_memory import relationships
+            data = event.get("data") or {}
+            pid = data.get("person_id") or event.get("person_id")
+            if pid:
+                desc = relationships.describe_for_context(pid)
+                if desc:
+                    parts.append(desc)
         except Exception:
             pass
 
