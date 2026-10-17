@@ -325,6 +325,19 @@ async def lifespan(app: FastAPI):
 
         async def on_routine_result(routine, summary):
             """Routine finished → broadcast result as a proactive message."""
+            # Phase 4: also feed the decision engine, so the mind sees outcomes
+            # (especially failures) and can decide to follow up or stay quiet.
+            try:
+                from services.trigger_bus import trigger_bus
+                trigger_bus.publish({
+                    "type": "routine_completed",
+                    "source": "routine_engine",
+                    "summary": f"Routine '{routine['name']}' finished: {'ok' if summary.get('success') else 'had issues'}",
+                    "data": {"routine": routine.get("name"), "success": summary.get("success"),
+                             "steps": summary.get("steps", [])[:5]},
+                })
+            except Exception:
+                pass
             if agent.ws_manager:
                 steps_txt = "\n".join(summary.get("steps", [])[:5])
                 await agent.ws_manager.broadcast({
@@ -3834,6 +3847,31 @@ async def api_daily_focus():
 @app.get("/api/goals/report")
 async def api_goal_report():
     return JSONResponse(content=await goal_engine.get_progress_report())
+
+# ── Phase 4: AI-proposed goals (propose ≠ adopt; approval is always human) ──
+
+@app.get("/api/goals/proposed")
+async def api_list_proposed_goals():
+    """Goals the AI proposed itself, awaiting human approval."""
+    return JSONResponse(content={
+        "goals": await goal_engine.list_goals(status_filter="proposed"),
+    })
+
+@app.post("/api/goals/{goal_id}/approve")
+async def api_approve_goal(goal_id: str):
+    """Human approves a proposed goal → it becomes active."""
+    goal = await goal_engine.approve_goal(goal_id)
+    if not goal:
+        return JSONResponse(content={"error": "not found or not proposed"}, status_code=404)
+    return JSONResponse(content=goal)
+
+@app.post("/api/goals/{goal_id}/reject")
+async def api_reject_goal(goal_id: str):
+    """Human rejects a proposed goal."""
+    ok = await goal_engine.reject_goal(goal_id)
+    if not ok:
+        return JSONResponse(content={"error": "not found or not proposed"}, status_code=404)
+    return JSONResponse(content={"rejected": goal_id})
 
 # ── TIER 1: CONTEXT MEMORY ─────────────────────────────────────────────────
 

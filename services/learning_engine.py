@@ -490,25 +490,45 @@ class LearningEngine:
             "change how you behave tomorrow. Prefer concrete, specific lessons over "
             "vague ones. Skip anything trivial or one-off.\n\n"
             f"--- TODAY ---\n{digest}\n\n--- FEEDBACK ---\n{feedback_txt}\n\n"
-            "Respond with JSON only: a list of 0-8 lessons, each like\n"
-            '{"lesson": "one sentence", "category": "preference|behavior|fact", '
-            '"key": "short_snake_key (preference only)", "value": "the preference value (preference only)"}\n'
+            "Respond with JSON only, an object like this: "
+            '{"lessons": [0-8 lesson objects as described above], '
+            '"proposed_goals": [0-2 goal proposals]}. '
             "A 'preference' lesson is something stable about the human "
             "(e.g. likes brief morning summaries). A 'behavior' lesson is about "
             "your own conduct (e.g. announcing file cleanups startled them). "
-            "A 'fact' lesson is world knowledge worth keeping."
+            "A 'fact' lesson is world knowledge worth keeping.\n"
+            "A goal proposal is something the human would plausibly WANT to pursue "
+            "but hasn't asked for — grounded in today's evidence, never invented. "
+            'Each like {"title": "short", "description": "1-2 sentences", '
+            '"rationale": "why, from today\'s evidence"}. Propose 0 unless there '
+            "is a genuinely good candidate; proposing nothing is normal and fine."
         )
 
         lessons: List[Dict[str, Any]] = []
+        proposed: List[Dict[str, Any]] = []
         try:
             from services.llm_gateway import llm_gateway
             raw = await llm_gateway.generate_content(prompt, temperature=0.4)
             if raw:
-                start, end = raw.find("["), raw.rfind("]")
+                # New shape: {"lessons": [...], "proposed_goals": [...]}
+                start, end = raw.find("{"), raw.rfind("}")
                 if start != -1 and end != -1 and end > start:
-                    parsed = json.loads(raw[start:end + 1])
-                    if isinstance(parsed, list):
-                        lessons = [l for l in parsed if isinstance(l, dict) and l.get("lesson")][:8]
+                    try:
+                        parsed = json.loads(raw[start:end + 1])
+                        if isinstance(parsed, dict):
+                            lessons = [l for l in (parsed.get("lessons") or [])
+                                       if isinstance(l, dict) and l.get("lesson")][:8]
+                            proposed = [g for g in (parsed.get("proposed_goals") or [])
+                                        if isinstance(g, dict) and g.get("title")][:2]
+                    except Exception:
+                        pass
+                # Legacy fallback: a bare list of lessons
+                if not lessons and not proposed:
+                    ls, le = raw.find("["), raw.rfind("]")
+                    if ls != -1 and le != -1 and le > ls:
+                        parsed = json.loads(raw[ls:le + 1])
+                        if isinstance(parsed, list):
+                            lessons = [l for l in parsed if isinstance(l, dict) and l.get("lesson")][:8]
         except Exception as e:
             print(f"[LearningEngine] nightly reflection LLM note: {e}")
 
@@ -538,6 +558,22 @@ class LearningEngine:
         if stored:
             self._save("lessons")
 
+        # Phase 4: the AI may PROPOSE goals (never adopt them — approval is
+        # always human). Rate-limited inside goal_engine (2/day).
+        proposed_stored = 0
+        try:
+            from services.goal_engine import goal_engine
+            for g in proposed:
+                res = await goal_engine.propose_goal(
+                    title=str(g.get("title", ""))[:120],
+                    description=str(g.get("description", ""))[:500],
+                    rationale=str(g.get("rationale", ""))[:500],
+                )
+                if res:
+                    proposed_stored += 1
+        except Exception as e:
+            print(f"[LearningEngine] goal proposal note: {e}")
+
         # Let the soul's understanding of the human drift on real evidence:
         # today's actual messages, not assumptions.
         try:
@@ -550,9 +586,10 @@ class LearningEngine:
         # Remember that learning happened (so tomorrow's context includes it).
         try:
             lesson_txt = "; ".join(l["lesson"] for l in self._lessons[-stored:]) if stored else "no new lessons"
+            prop_txt = f", proposed {proposed_stored} goal(s)" if proposed_stored else ""
             episodic_memory.record(
                 user_text="[nightly reflection] reviewed the day",
-                stonic_reply=f"Learned {stored} lesson(s): {lesson_txt[:400]}",
+                stonic_reply=f"Learned {stored} lesson(s): {lesson_txt[:400]}{prop_txt}",
                 importance=0.8,
             )
         except Exception:
