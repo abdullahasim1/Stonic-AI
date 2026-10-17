@@ -185,3 +185,27 @@ async def poll_habit_check() -> List[Dict[str, Any]]:
         }]
     except Exception:
         return []
+
+
+async def poll_health_check() -> List[Dict[str, Any]]:
+    """Phase 5: daily self-diagnosis. Emits an event ONLY if something needs attention."""
+    try:
+        from services.self_diagnosis import SelfDiagnosis
+        diag = SelfDiagnosis()
+        report = await asyncio.wait_for(diag.run_full_check(), timeout=120)
+        alerts = [a for a in (report.get("alerts") or []) if not a.get("resolved")]
+        if not alerts:
+            return []
+        top = "; ".join(
+            f"[{a.get('severity', '?')}] {a.get('component', '?')}: {a.get('message', '')[:100]}"
+            for a in alerts[:5]
+        )
+        return [{
+            "id": f"health:{datetime.now().strftime('%Y-%m-%d')}",
+            "type": "health_report",
+            "source": "self_diagnosis",
+            "summary": f"Self-diagnosis found {len(alerts)} open issue(s): {top}",
+            "data": {"alert_count": len(alerts), "alerts": alerts[:5]},
+        }]
+    except Exception:
+        return []

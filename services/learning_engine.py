@@ -184,6 +184,14 @@ class LearningEngine:
         }
         self._feedback.append(feedback)
         self._save("feedback")
+        # Phase 5: train the reward model from real feedback, so future
+        # decisions are shaped by what the human liked — learning, not rules.
+        try:
+            from services.reward_learner import reward_learner
+            mapped = {"good": "like", "bad": "dislike", "correction": "dislike"}.get(rating, "neutral")
+            reward_learner.record_feedback(command, response, mapped)
+        except Exception:
+            pass
         return feedback
 
     def get_correction_patterns(self, limit: int = 10) -> List[Dict[str, Any]]:
@@ -574,6 +582,61 @@ class LearningEngine:
         except Exception as e:
             print(f"[LearningEngine] goal proposal note: {e}")
 
+        # Phase 5: distill repeated successful patterns into named skills.
+        # The AI teaches itself: what worked more than once becomes reusable.
+        skills_stored = 0
+        try:
+            auto_eps = [
+                e for e in episodes
+                if str(e.get("user_text", "")).startswith("[autonomous]")
+                and "success" in str(e.get("stonic_reply", ""))[:400].lower()
+            ][:20]
+            if len(auto_eps) >= 3:
+                from services.llm_gateway import llm_gateway as _gw
+                sdigest = "\n".join(
+                    f"- {str(e.get('user_text',''))[:150]} → {str(e.get('stonic_reply',''))[:200]}"
+                    for e in auto_eps
+                )
+                sprompt = (
+                    "You are reviewing successful autonomous actions by a personal AI. "
+                    "Distill REUSABLE skills — patterns that worked and are worth repeating "
+                    "as named procedures. Be strict: only propose a skill if the pattern "
+                    "appears at least twice or is clearly generalizable. Max 3.\n\n"
+                    f"--- SUCCESSFUL ACTIONS ---\n{sdigest}\n\n"
+                    'Respond with JSON only: {"skills": [{"name": "snake_case", '
+                    '"description": "one sentence", "trigger": "when to use it"}]} '
+                    "(empty list is fine and normal)"
+                )
+                sraw = await _gw.generate_content(sprompt, temperature=0.3)
+                sproposed: list = []
+                if sraw:
+                    ss, se = sraw.find("{"), sraw.rfind("}")
+                    if ss != -1 and se != -1 and se > ss:
+                        try:
+                            sdata = json.loads(sraw[ss:se + 1])
+                            sproposed = [s for s in (sdata.get("skills") or [])
+                                         if isinstance(s, dict) and s.get("name")][:3]
+                        except Exception:
+                            pass
+                if sproposed:
+                    from services.skill_learner import SkillLearner
+                    from agents.skill_registry import SkillRegistry
+                    sl, sr = SkillLearner(), SkillRegistry()
+                    for s in sproposed:
+                        name = str(s.get("name", ""))[:60].strip().lower().replace(" ", "_")
+                        if not name:
+                            continue
+                        r1 = sl.learn_skill(name=name,
+                                            description=str(s.get("description", ""))[:300],
+                                            examples=[{"trigger": str(s.get("trigger", ""))[:200]}])
+                        if r1.get("success"):
+                            sr.register_skill(name=name,
+                                              description=str(s.get("description", ""))[:300],
+                                              category="learned", source="skill_learner")
+                            skills_stored += 1
+        except Exception as e:
+            print(f"[LearningEngine] skill distillation note: {e}")
+
         # Let the soul's understanding of the human drift on real evidence:
         # today's actual messages, not assumptions.
         try:
@@ -587,9 +650,10 @@ class LearningEngine:
         try:
             lesson_txt = "; ".join(l["lesson"] for l in self._lessons[-stored:]) if stored else "no new lessons"
             prop_txt = f", proposed {proposed_stored} goal(s)" if proposed_stored else ""
+            skill_txt = f", distilled {skills_stored} skill(s)" if skills_stored else ""
             episodic_memory.record(
                 user_text="[nightly reflection] reviewed the day",
-                stonic_reply=f"Learned {stored} lesson(s): {lesson_txt[:400]}{prop_txt}",
+                stonic_reply=f"Learned {stored} lesson(s): {lesson_txt[:400]}{prop_txt}{skill_txt}",
                 importance=0.8,
             )
         except Exception:

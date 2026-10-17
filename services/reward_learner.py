@@ -268,6 +268,33 @@ class RewardLearner:
                 "SELECT COUNT(*) FROM rlhf_feedback WHERE used_in_training = 0"
             ).fetchone()[0]
 
+    # ── Phase 5: behavior guidance distilled from real feedback ──────────
+    # The decision engine includes this in its context so the AI's choices are
+    # shaped by what the human actually liked/disliked — learning, not rules.
+    def recent_summary(self, limit: int = 5) -> str:
+        """Short text: what recent feedback says about the AI's behavior."""
+        try:
+            with sqlite3.connect(self.db_path) as conn:
+                rows = conn.execute(
+                    """SELECT query, response, feedback FROM rlhf_feedback
+                       ORDER BY timestamp DESC LIMIT ?""",
+                    (limit * 3,),
+                ).fetchall()
+        except Exception:
+            return ""
+        if not rows:
+            return ""
+        likes = sum(1 for r in rows if r[2] in ("like", "love"))
+        dislikes = sum(1 for r in rows if r[2] == "dislike")
+        bits = [f"{likes} liked, {dislikes} disliked in recent feedback"]
+        bad = [r for r in rows if r[2] == "dislike"][:3]
+        for q, resp, _ in bad:
+            bits.append(f"avoid repeating: '{q[:70]}' → '{resp[:70]}'")
+        good = [r for r in rows if r[2] in ("like", "love")][:2]
+        for q, resp, _ in good:
+            bits.append(f"worked well: '{q[:70]}' → '{resp[:70]}'")
+        return "; ".join(bits)[:600]
+
 
 # ── Singleton ─────────────────────────────────────────────────────────────────
 reward_learner = RewardLearner()
