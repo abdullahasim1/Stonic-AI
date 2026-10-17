@@ -39,8 +39,8 @@ DEFAULT_MAX_ACTIONS_PER_HOUR = 20
 
 # ── The decision prompt: guidance for a mindful assistant, not a rule list ──
 DECISION_SYSTEM = """You are Stonic — a mindful personal AI companion. You have a body \
-(tools that can act on this computer and phone), senses (files, notifications, \
-email, time), a memory of everything that has happened between you and your \
+(tools that can act on this computer and phone), senses (screen, camera, mic, \
+files, notifications, email, calendar, smart home, time), a memory of everything that has happened between you and your \
 human, goals your human cares about, and lessons you have learned from \
 experience.
 
@@ -112,6 +112,14 @@ class DecisionEngine:
         self._llm_call = agent._call_llm
         register_default_sources(trigger_bus)
         await trigger_bus.start(self.decide_and_act)
+        # Phase 2: always-on ear (env-gated; off unless WAKE_WORD_ENABLED=1)
+        try:
+            from services.wake_word import wake_word_listener
+            wres = wake_word_listener.start(trigger_bus)
+            if wres.get("enabled"):
+                print(f"[DecisionEngine] wake-word listener on (phrase: {wres.get('phrase')})")
+        except Exception as e:
+            print(f"[DecisionEngine] wake-word note: {e}")
         self._started = True
 
     def pause(self) -> Dict[str, Any]:
@@ -237,6 +245,16 @@ class DecisionEngine:
             lessons = summary.get("recent_lessons") or []
             if lessons:
                 parts.append("Lessons from past experience:\n- " + "\n- ".join(lessons[:5]))
+        except Exception:
+            pass
+
+        # Live senses — what the world looks like right now (Phase 2: unified
+        # perception feed; senses inform, they never nag)
+        try:
+            from services.perception_feed import get_snapshot
+            snap = await get_snapshot()
+            if snap:
+                parts.append(f"Live senses:\n{snap}")
         except Exception:
             pass
 
