@@ -8,8 +8,8 @@ import asyncio
 import time
 import shutil
 from pathlib import Path
-from datetime import datetime, timedelta
-from typing import Optional, Dict, Any, List
+from datetime import datetime
+from typing import Dict, Any, List
 
 from services.config import config
 
@@ -149,12 +149,6 @@ class ChronoDaemon:
             pass
         if hasattr(self, "_last_user_interaction") and self._last_user_interaction:
             last_user_msg = max(last_user_msg, self._last_user_interaction)
-
-        # Track user activity via activity_logger (newest activity timestamp)
-        try:
-            from agents.activity_logger import ActivityLogger
-        except Exception:
-            pass
 
         now_dt = datetime.now()
         hour = now_dt.hour

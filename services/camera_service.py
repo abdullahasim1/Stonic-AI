@@ -10,13 +10,11 @@ Features:
 6. Browser camera fallback
 """
 
-import subprocess
 import time
 import base64
 import json
 import os
-import sys
-from typing import Dict, Optional, List
+from typing import Dict, List
 from pathlib import Path
 from datetime import datetime
 

@@ -17,10 +17,8 @@ Usage:
 
 import re
 import json
-import random
-from typing import Optional, Dict, Tuple
+from typing import Dict, Tuple
 
-from services.config import config
 
 
 # ── Panic Signatures → Warm Replacements ─────────────────────────────────────
