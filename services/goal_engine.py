@@ -136,6 +136,60 @@ class GoalEngine:
         self._save()
         return goal
 
+    # ── Phase 4: the AI may PROPOSE goals, never adopt them ──────────────
+    # A proposed goal sits in status "proposed" until the human approves it.
+    # Rate-limited (2/day) so the AI can't spam proposals; approval is always
+    # a human action via the API/UI. This is a rate limit, not a behavior rule.
+    MAX_PROPOSALS_PER_DAY = 2
+
+    async def propose_goal(
+        self,
+        title: str,
+        description: str = "",
+        rationale: str = "",
+    ) -> dict[str, Any] | None:
+        """AI-proposed goal. Returns None if the daily proposal budget is spent."""
+        today = datetime.now().strftime("%Y-%m-%d")
+        todays = [
+            g for g in self._goals
+            if g.get("status") == "proposed" and str(g.get("created_at", "")).startswith(today)
+        ]
+        if len(todays) >= self.MAX_PROPOSALS_PER_DAY:
+            return None
+        goal: dict[str, Any] = {
+            "id": uuid.uuid4().hex[:8],
+            "title": title,
+            "description": description,
+            "rationale": rationale,
+            "deadline": "",
+            "milestones": [],
+            "progress": 0,
+            "status": "proposed",
+            "created_at": datetime.now().isoformat(),
+            "notes": [],
+        }
+        self._goals.append(goal)
+        self._save()
+        return goal
+
+    async def approve_goal(self, goal_id: str) -> dict[str, Any] | None:
+        """Human approves a proposed goal → it becomes active."""
+        goal = self._get_goal(goal_id)
+        if not goal or goal.get("status") != "proposed":
+            return None
+        goal["status"] = "active"
+        self._save()
+        return goal
+
+    async def reject_goal(self, goal_id: str) -> bool:
+        """Human rejects a proposed goal."""
+        goal = self._get_goal(goal_id)
+        if not goal or goal.get("status") != "proposed":
+            return False
+        goal["status"] = "rejected"
+        self._save()
+        return True
+
     async def update_progress(self, goal_id: str, progress: int, note: str = "") -> dict[str, Any] | None:
         goal = self._get_goal(goal_id)
         if not goal:

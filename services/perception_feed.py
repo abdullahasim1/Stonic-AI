@@ -159,3 +159,29 @@ async def poll_smart_home_changes() -> List[Dict[str, Any]]:
         return out
     except Exception:
         return []
+
+
+async def poll_habit_check() -> List[Dict[str, Any]]:
+    """Phase 4: one quiet digest of habits due today (never one event per habit)."""
+    try:
+        from services.habit_builder import HabitBuilder
+        habits = HabitBuilder().list_habits() or []
+        today = datetime.now().strftime("%Y-%m-%d")
+        pending = []
+        for h in habits:
+            if h.get("frequency", "daily") != "daily":
+                continue
+            if today in (h.get("completions") or []):
+                continue
+            pending.append(f"{h.get('name', '?')} (streak {h.get('current_streak', 0)})")
+        if not pending:
+            return []
+        return [{
+            "id": f"habits:{today}",
+            "type": "habit_check",
+            "source": "habit_builder",
+            "summary": f"Habits not yet done today: {'; '.join(pending[:5])}",
+            "data": {"pending": pending[:10], "date": today},
+        }]
+    except Exception:
+        return []
