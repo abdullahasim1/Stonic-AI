@@ -20,9 +20,11 @@ class LearningEngine:
         self._mistakes_path: Path = self._data_dir / "learned_mistakes.json"
         self._feedback_path: Path = self._data_dir / "user_feedback.json"
         self._suggestions_path: Path = self._data_dir / "proactive_suggestions.json"
+        self._lessons_path: Path = self._data_dir / "lessons.json"
         self._mistakes: List[Dict[str, Any]] = []
         self._feedback: List[Dict[str, Any]] = []
         self._suggestions: List[Dict[str, Any]] = []
+        self._lessons: List[Dict[str, Any]] = []
         self._load()
 
     def _load(self) -> None:
@@ -31,6 +33,7 @@ class LearningEngine:
             (self._mistakes_path, "_mistakes"),
             (self._feedback_path, "_feedback"),
             (self._suggestions_path, "_suggestions"),
+            (self._lessons_path, "_lessons"),
         ]:
             try:
                 if path.exists():
@@ -431,6 +434,131 @@ class LearningEngine:
             "proactive_suggestions": self.generate_proactive_suggestions(),
             "recent_lessons": [m.get("lesson", "") for m in self._mistakes[-5:]],
         }
+
+
+    # ═══════════════════════════════════════════════════════════════════════
+    # Nightly reflection — the AI reviews its own day and learns from it
+    # ═══════════════════════════════════════════════════════════════════════
+
+    async def nightly_reflection(self) -> Dict[str, Any]:
+        """Review the last 24h of episodes + feedback, distill durable lessons.
+
+        Called from the chrono daemon's dream-consolidation slot. Lessons are
+        episode-driven: they come from what actually happened, never from
+        hardcoded rules. Learned preferences are written to the preference
+        engine (as observations, modest confidence) so tomorrow's decisions
+        are shaped by today's experience.
+        """
+        from datetime import datetime as _dt, timedelta as _td
+
+        try:
+            from agents.episodic_memory import episodic_memory
+        except Exception as e:
+            return {"status": "no_memory", "error": str(e)}
+
+        episodes = episodic_memory.recall_recent(hours=24, limit=60) or []
+        if not episodes:
+            return {"status": "no_episodes", "lessons": 0}
+
+        digest_lines = []
+        user_texts: List[str] = []
+        for e in episodes:
+            ut = (e.get("user_text") or "")[:220]
+            sr = (e.get("stonic_reply") or "")[:220]
+            anchor = e.get("time_anchor") or ""
+            digest_lines.append(f"- [{anchor}] {ut}  →  {sr}")
+            if ut and not ut.startswith("[autonomous]") and not ut.startswith("[nightly reflection]"):
+                user_texts.append(ut)
+        digest = "\n".join(digest_lines[:60])
+
+        cutoff = (_dt.now() - _td(hours=24)).isoformat()
+        recent_feedback = [
+            f for f in self._feedback
+            if str(f.get("timestamp", "")) >= cutoff
+        ]
+        fb_lines = [
+            f"- {f.get('rating')}: {f.get('command', '')[:120]}"
+            + (f" (note: {f.get('user_comment', '')[:120]})" if f.get("user_comment") else "")
+            for f in recent_feedback[-10:]
+        ]
+        feedback_txt = "\n".join(fb_lines) if fb_lines else "(no feedback today)"
+
+        prompt = (
+            "You are reviewing your own last 24 hours as a personal AI companion. "
+            "Below is what happened (triggers, your decisions, outcomes) and any "
+            "feedback your human gave. Distill DURABLE lessons — things that should "
+            "change how you behave tomorrow. Prefer concrete, specific lessons over "
+            "vague ones. Skip anything trivial or one-off.\n\n"
+            f"--- TODAY ---\n{digest}\n\n--- FEEDBACK ---\n{feedback_txt}\n\n"
+            "Respond with JSON only: a list of 0-8 lessons, each like\n"
+            '{"lesson": "one sentence", "category": "preference|behavior|fact", '
+            '"key": "short_snake_key (preference only)", "value": "the preference value (preference only)"}\n'
+            "A 'preference' lesson is something stable about the human "
+            "(e.g. likes brief morning summaries). A 'behavior' lesson is about "
+            "your own conduct (e.g. announcing file cleanups startled them). "
+            "A 'fact' lesson is world knowledge worth keeping."
+        )
+
+        lessons: List[Dict[str, Any]] = []
+        try:
+            from services.llm_gateway import llm_gateway
+            raw = await llm_gateway.generate_content(prompt, temperature=0.4)
+            if raw:
+                start, end = raw.find("["), raw.rfind("]")
+                if start != -1 and end != -1 and end > start:
+                    parsed = json.loads(raw[start:end + 1])
+                    if isinstance(parsed, list):
+                        lessons = [l for l in parsed if isinstance(l, dict) and l.get("lesson")][:8]
+        except Exception as e:
+            print(f"[LearningEngine] nightly reflection LLM note: {e}")
+
+        stored = 0
+        prefs_written = 0
+        today = _dt.now().strftime("%Y-%m-%d")
+        for l in lessons:
+            entry = {
+                "date": today,
+                "lesson": str(l.get("lesson", ""))[:400],
+                "category": str(l.get("category", "behavior"))[:20],
+                "source": "nightly_reflection",
+            }
+            self._lessons.append(entry)
+            stored += 1
+            # Learned preferences flow into the preference engine as
+            # observations (modest confidence — evidence, not decree).
+            if entry["category"] == "preference" and l.get("key") and l.get("value"):
+                try:
+                    from services.preference_engine import preference_engine
+                    preference_engine.observe_preference(
+                        "learned", str(l["key"])[:60], str(l["value"])[:300], confidence=0.55
+                    )
+                    prefs_written += 1
+                except Exception:
+                    pass
+        if stored:
+            self._save("lessons")
+
+        # Let the soul's understanding of the human drift on real evidence:
+        # today's actual messages, not assumptions.
+        try:
+            if user_texts:
+                from agents.soul_engine import get_soul_engine
+                get_soul_engine().analyze_personality_drift(user_texts[-20:])
+        except Exception:
+            pass
+
+        # Remember that learning happened (so tomorrow's context includes it).
+        try:
+            lesson_txt = "; ".join(l["lesson"] for l in self._lessons[-stored:]) if stored else "no new lessons"
+            episodic_memory.record(
+                user_text="[nightly reflection] reviewed the day",
+                stonic_reply=f"Learned {stored} lesson(s): {lesson_txt[:400]}",
+                importance=0.8,
+            )
+        except Exception:
+            pass
+
+        return {"status": "ok", "lessons": stored, "preferences_written": prefs_written}
 
 
 # Global singleton

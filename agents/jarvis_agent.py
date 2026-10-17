@@ -1104,6 +1104,16 @@ class JarvisAgent:
         except Exception as e:
             print(f"ChronoDaemon startup note: {e}")
 
+        # Start the autonomous mind: decision engine drains the trigger bus
+        # (chrono events, new files, notifications, email) and decides,
+        # like a human would, what deserves action and what doesn't.
+        try:
+            from services.decision_engine import decision_engine
+            await decision_engine.start(agent=self)
+            self.log("INFO", "DecisionEngine: Autonomous Mind Online")
+        except Exception as e:
+            print(f"DecisionEngine startup note: {e}")
+
         # Initialize hybrid search engine
         try:
             self._hybrid_search = get_hybrid_search()
@@ -1116,6 +1126,13 @@ class JarvisAgent:
 
     async def _handle_chrono_event(self, event: Dict[str, Any]):
         """Handle events from ChronoDaemon (proactive care, milestones, consolidation)."""
+        # Feed the autonomous mind: every chrono event goes through the
+        # decision engine's trigger bus (it decides act vs. nothing).
+        try:
+            from services.trigger_bus import trigger_bus
+            trigger_bus.publish(dict(event or {}, source="chrono_daemon"))
+        except Exception:
+            pass
         try:
             event_type = event.get("type", "")
 

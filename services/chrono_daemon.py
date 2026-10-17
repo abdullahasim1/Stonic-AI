@@ -312,6 +312,24 @@ class ChronoDaemon:
             except Exception as refl_err:
                 print(f"[Chrono] skill reflection note: {refl_err}")
 
+            # ── Nightly reflection: the AI reviews its own day and learns ────
+            # Episode-driven (what actually happened), never rule-driven.
+            try:
+                from services.learning_engine import learning_engine
+                nightly = await learning_engine.nightly_reflection()
+                if nightly.get("lessons", 0) > 0:
+                    await self._emit_event({
+                        "type": "nightly_reflection",
+                        "lessons": nightly.get("lessons", 0),
+                        "preferences_written": nightly.get("preferences_written", 0),
+                        "message": (
+                            f"Overnight reflection complete: {nightly.get('lessons', 0)} "
+                            f"lesson(s) learned from yesterday."
+                        ),
+                    })
+            except Exception as night_err:
+                print(f"[Chrono] nightly reflection note: {night_err}")
+
             if result.get("fragile_memories", 0) > 3:
                 await self._emit_event({
                     "type": "dream_consolidation",

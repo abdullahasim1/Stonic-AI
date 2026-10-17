@@ -3044,6 +3044,36 @@ async def api_set_risk_level(request: Request, payload: dict = Body(...)):
     return JSONResponse(content=result)
 
 # ==========================================
+# AUTONOMY — the AI's own decision engine
+# (protected by default-deny auth like everything else)
+# ==========================================
+
+@app.get("/api/autonomy/status")
+async def api_autonomy_status():
+    """Is the autonomous mind on? Stats on what it has decided lately."""
+    from services.decision_engine import decision_engine
+    return JSONResponse(content=decision_engine.status())
+
+@app.post("/api/autonomy/pause")
+async def api_autonomy_pause():
+    """Kill switch: pause all autonomous decisions (back to reactive mode)."""
+    from services.decision_engine import decision_engine
+    return JSONResponse(content=decision_engine.pause())
+
+@app.post("/api/autonomy/resume")
+async def api_autonomy_resume():
+    """Resume autonomous decisions."""
+    from services.decision_engine import decision_engine
+    return JSONResponse(content=decision_engine.resume())
+
+@app.get("/api/autonomy/audit")
+async def api_autonomy_audit(limit: int = 20):
+    """Recent autonomous decisions: trigger → reasoning → actions → outcome."""
+    from services.decision_engine import decision_engine
+    limit = max(1, min(int(limit or 20), 100))
+    return JSONResponse(content={"entries": decision_engine.recent_audit(limit)})
+
+# ==========================================
 # ROUTINES — natural language scheduling
 # ==========================================
 
