@@ -3091,6 +3091,51 @@ async def api_wake_word_status():
     return JSONResponse(content=wake_word_listener.status())
 
 # ==========================================
+# BODY — voice calls + media generation (Phase 3)
+# (protected by default-deny auth; calls/media self-gate via risk engine;
+#  money movement is hard-blocked in config and can never be autonomous)
+# ==========================================
+
+@app.get("/api/voice-call/status")
+async def api_voice_call_status():
+    """AI voice-call provider status (configured or not, never exposes keys)."""
+    from services.voice_call_ai import voice_call_ai
+    return JSONResponse(content=voice_call_ai.status())
+
+@app.post("/api/voice-call/place")
+async def api_voice_call_place(payload: dict = Body(...)):
+    """Place an AI-handled outbound call. Risk-gated: needs confirmation unless allowed."""
+    from services.voice_call_ai import voice_call_ai
+    return JSONResponse(content=voice_call_ai.place_call(
+        to_number=payload.get("to_number", ""),
+        purpose=payload.get("purpose", ""),
+        dynamic_vars=payload.get("dynamic_vars"),
+        agent_id=payload.get("agent_id"),
+    ))
+
+@app.get("/api/voice-call/call/{call_id}")
+async def api_voice_call_get(call_id: str):
+    """Call status / transcript after the call."""
+    from services.voice_call_ai import voice_call_ai
+    return JSONResponse(content=voice_call_ai.get_call(call_id))
+
+@app.get("/api/media/status")
+async def api_media_status():
+    """Media generation provider status."""
+    from services.media_gen import media_gen
+    return JSONResponse(content=media_gen.status())
+
+@app.post("/api/media/generate-image")
+async def api_media_generate_image(payload: dict = Body(...)):
+    """Generate an image from a prompt (confirmation-gated when autonomous)."""
+    from services.media_gen import media_gen
+    return JSONResponse(content=media_gen.generate_image(
+        prompt=payload.get("prompt", ""),
+        size=payload.get("size", "1024x1024"),
+        filename=payload.get("filename"),
+    ))
+
+# ==========================================
 # ROUTINES — natural language scheduling
 # ==========================================
 

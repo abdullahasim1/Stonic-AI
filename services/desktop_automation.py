@@ -368,6 +368,25 @@ class DesktopAutomation:
         except Exception as e:
             return {"success": False, "error": str(e)}
 
+    def double_click(self, x: int, y: int) -> Dict:
+        """Double-click at specific screen coordinates."""
+        try:
+            self.run_command(f"xdotool mousemove {x} {y} click --repeat 2 --delay 100 1")
+            return {"success": True, "x": x, "y": y}
+        except Exception as e:
+            return {"success": False, "error": str(e)}
+
+    def drag(self, from_x: int, from_y: int, to_x: int, to_y: int) -> Dict:
+        """Drag the mouse from one point to another (select, move windows, sliders)."""
+        try:
+            self.run_command(
+                f"xdotool mousemove {from_x} {from_y} mousedown 1 "
+                f"mousemove {to_x} {to_y} mouseup 1"
+            )
+            return {"success": True, "from": [from_x, from_y], "to": [to_x, to_y]}
+        except Exception as e:
+            return {"success": False, "error": str(e)}
+
     def type_text(self, text: str, delay: float = 0.02) -> Dict:
         """Type text at current cursor position."""
         try:
