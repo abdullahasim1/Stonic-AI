@@ -332,7 +332,7 @@ Jarvis AI
 │       ├── bob.py                    # OS Automation & Dev Lead
 │       ├── carol.py                  # Android ADB Specialist
 │       └── dave.py                   # Cyber Security & Audit Lead
-├── services/                         # Microservices, Tools & Integrations (70+ modules)
+├── services/                         # Microservices, Tools & Integrations (85 modules)
 │   ├── tool_registry.py              # ★ 74 Typed Tools for Native LLM Function Calling
 │   ├── agent_orchestrator.py         # ★ Multi-step Groq / Gemini Tool Calling Loop
 │   ├── risk_engine.py                # ★ 3-Tier Safety Gate (Safe, Cautious, Blocked)

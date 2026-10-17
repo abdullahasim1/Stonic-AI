@@ -13,17 +13,11 @@ from tools.adb_tools import check_connection, unlock_phone, send_whatsapp_messag
 # ============================================
 # CONFIGURATION - Load from .env file
 # ============================================
-def load_env():
-    env_path = Path(__file__).parent / '.env'
-    if env_path.exists():
-        with open(env_path) as f:
-            for line in f:
-                line = line.strip()
-                if line and not line.startswith('#') and '=' in line:
-                    key, value = line.split('=', 1)
-                    os.environ[key.strip()] = value.strip()
-
-load_env()
+# Single .env loader via python-dotenv (replaces the old hand-rolled parser,
+# which kept quote characters in values). Values already in the real
+# environment are never overridden.
+from dotenv import load_dotenv
+load_dotenv(dotenv_path=Path(__file__).parent / '.env', override=False)
 
 USE_REAL_AI = True
 # Loaded from .env — never hardcode API keys
