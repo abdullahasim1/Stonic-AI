@@ -4,9 +4,8 @@ All hardcoded values moved here - single source of truth
 """
 
 import os
-import json
 from pathlib import Path
-from typing import Any, Optional, Dict, List
+from typing import Any, Dict, List
 from dataclasses import dataclass, field
 from dotenv import load_dotenv
 
