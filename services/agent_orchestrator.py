@@ -236,6 +236,7 @@ class AgentOrchestrator:
         on_event: Optional[Any] = None,
         risk_check: Optional[Any] = None,
         confirm_callback: Optional[Any] = None,
+        cancel_message: str = "User cancelled the action.",
     ) -> Dict[str, Any]:
         """
         Execute a user command with native function calling.
@@ -331,7 +332,7 @@ class AgentOrchestrator:
                         approved = await confirm_callback(name, args, user_command)
                         if approved:
                             return await tool_registry.execute_tool(name, args), "confirmed"
-                        return {"success": False, "error": "User cancelled the action."}, "cancelled"
+                        return {"success": False, "error": cancel_message}, "cancelled"
                     return {"success": False, "error": "Confirmation required but no callback available."}, "confirm"
                 return await tool_registry.execute_tool(name, args), "allow"
 
