@@ -6,7 +6,7 @@
 # =========================================================
 
 import time
-from typing import Dict, Optional
+from typing import Dict
 from services.local_ai.emotion_detector import emotion_detector
 from services.local_ai.conversation_memory import conversation_memory
 from services.local_ai.response_generator import response_generator
@@ -47,7 +47,6 @@ class LocalAIService:
         confidence = emotion_result["confidence"]
         
         # 2. Track user behavior
-        hour = context.get("hour", time.localtime().tm_hour)
         user_profiler.track_activity("message", details=user_input[:100])
         user_profiler.track_mood(emotion, confidence, user_input[:50])
         

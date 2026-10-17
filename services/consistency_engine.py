@@ -24,7 +24,6 @@ import json
 import time
 from typing import Dict, List, Optional, Tuple
 
-from services.config import config
 
 
 # ── Persona constants — NEVER contradict these ────────────────────────────────

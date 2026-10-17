@@ -15,11 +15,10 @@ Design: runs fully locally on CPU. No audio ever leaves the machine.
 import asyncio
 import json
 import os
-import queue
 import threading
 import time
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, Optional
 
 from services.config import config
 
@@ -59,7 +58,6 @@ class VoiceCommandEngine:
         if self._vosk_model is not None:
             return self._vosk_model
         try:
-            from vosk import Model, SpkModel  # noqa: F401
             model_path = self._project_root / config.wake_word.VOSK_MODEL_PATH
             if not model_path.exists():
                 # Try env absolute path
@@ -373,7 +371,6 @@ class VoiceCommandEngine:
         """SpeechRecognition + Vosk fallback transcription."""
         try:
             import speech_recognition as sr
-            import io
 
             audio_data = sr.AudioData(wav_bytes, config.wake_word.VOSK_SAMPLE_RATE, 2)
             r = sr.Recognizer()

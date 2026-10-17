@@ -1,5 +1,4 @@
 """Tests for Soul Engine mood transitions."""
-import pytest
 from agents.soul_engine import MoodState, MOOD_KEYWORDS, MOOD_TRANSITIONS
 
 

@@ -6,9 +6,8 @@ Structured error reporting, retry logic, and circuit breaker pattern.
 import time
 import logging
 import functools
-import traceback
 from datetime import datetime
-from typing import Any, Callable, Dict, Optional
+from typing import Any, Dict, Optional
 
 logger = logging.getLogger("jarvis.error_handler")
 
@@ -42,12 +41,10 @@ class ErrorHandler:
         """Handle an error, return standardized error dict."""
         if isinstance(error, ServiceError):
             severity = error.severity
-            details = {**error.details, **(context or {})}
             component = error.component
             message = error.message
         else:
             severity = "error"
-            details = dict(context) if context else {}
             message = str(error)
 
         self._error_counts[component] = self._error_counts.get(component, 0) + 1
@@ -134,7 +131,7 @@ class ErrorHandler:
                     return result
                 except CircuitOpenError:
                     raise
-                except Exception as e:
+                except Exception:
                     state["failures"] += 1
                     if state["failures"] >= failure_threshold:
                         state["open_since"] = time.time()

@@ -2,6 +2,7 @@
 .env
 .env.*
 !.env.example
+env.local
 
 # Python
 __pycache__/
@@ -48,6 +49,9 @@ data/agent_persistence.db
 scratch/
 
 # Personal Data - NEVER commit
+data/goals.json
+data/habits.json
+data/moods.json
 data/user_profile_master.md
 data/custom_facts.json
 data/jarvis_memory.db

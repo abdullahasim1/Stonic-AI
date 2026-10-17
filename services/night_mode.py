@@ -3,12 +3,10 @@ Night Mode Service — DND activation, night routine, backup, cleanup, and next-
 """
 
 import json
-import asyncio
 from pathlib import Path
 from datetime import datetime, timedelta
 from typing import Any, Optional
 
-from services.config import config
 
 
 class NightMode:

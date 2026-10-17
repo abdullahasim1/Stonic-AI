@@ -18,11 +18,8 @@ with Gemma-2B or Phi-3-mini.
 import argparse
 import json
 import sqlite3
-import re
-import os
 from pathlib import Path
-from datetime import datetime
-from typing import List, Dict, Optional
+from typing import List, Dict
 
 PROJECT_ROOT = Path(__file__).parent.parent
 DB_PATH     = PROJECT_ROOT / "data" / "jarvis_memory.db"
@@ -169,7 +166,7 @@ def main():
     parser.add_argument("--max_samples", type=int, default=2000, help="Max training samples")
     args = parser.parse_args()
 
-    print(f"\n🤖 Stonic Fine-Tuning Data Export")
+    print("\n🤖 Stonic Fine-Tuning Data Export")
     print(f"   Database: {args.db}")
     print(f"   Min quality: {args.min_quality}")
     print()
@@ -229,12 +226,12 @@ def main():
     # Print quality distribution
     qualities = [p["quality"] for p in pairs]
     avg_q = sum(qualities) / len(qualities)
-    print(f"\n📈 Quality Stats:")
+    print("\n📈 Quality Stats:")
     print(f"   Average: {avg_q:.3f}")
     print(f"   Best: {max(qualities):.3f}")
     print(f"   Worst: {min(qualities):.3f}")
-    print(f"\n💡 Tip: More conversations = better fine-tuning!")
-    print(f"   Run this script weekly as Stonic learns more from you.\n")
+    print("\n💡 Tip: More conversations = better fine-tuning!")
+    print("   Run this script weekly as Stonic learns more from you.\n")
 
 
 if __name__ == "__main__":

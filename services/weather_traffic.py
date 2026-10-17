@@ -5,10 +5,8 @@ Provides weather data via wttr.in (free) with OpenWeatherMap fallback.
 Combines with traffic data for morning briefings.
 """
 
-import os
 import json
-from pathlib import Path
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import Optional
 from dataclasses import dataclass, field
 

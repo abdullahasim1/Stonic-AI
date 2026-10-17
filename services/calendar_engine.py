@@ -5,7 +5,6 @@ Manages events, generates meeting notes, and finds free slots.
 Uses Google Calendar API when available, falls back to local JSON store.
 """
 
-import os
 import json
 import uuid
 from pathlib import Path

@@ -13,7 +13,6 @@ automatic fallback. Multi-step: LLM can chain up to MAX_EXECUTION_STEPS tools.
 
 import asyncio
 import json
-import re
 from typing import Any, Dict, List, Optional
 
 import httpx

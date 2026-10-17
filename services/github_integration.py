@@ -4,25 +4,21 @@ Repos, issues, PRs, commits, actions.
 """
 import os
 import httpx
-from typing import Optional, Dict, List
+from typing import Dict, List
+from services.base_integration import BaseIntegration
 
 
-class GitHubIntegration:
+class GitHubIntegration(BaseIntegration):
     """GitHub API integration — repos, issues, PRs, actions."""
+
+    _credential_attrs = ("token",)
+    _credential_label = "token_set"
+
 
     def __init__(self):
         self.token = os.getenv("GITHUB_TOKEN", os.getenv("GH_TOKEN", ""))
         self.base_url = "https://api.github.com"
 
-    @property
-    def is_configured(self) -> bool:
-        return bool(self.token)
-
-    def get_status(self) -> Dict:
-        return {
-            "configured": self.is_configured,
-            "token_set": bool(self.token),
-        }
 
     def _headers(self) -> Dict:
         return {

@@ -7,10 +7,8 @@ import torch
 import torch.nn as nn
 from transformers import AutoTokenizer, AutoModel
 import numpy as np
-import json
-import os
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Tuple
 
 # Emotion categories
 EMOTIONS = ["happy", "sad", "angry", "fear", "surprise", "disgust", "neutral", "love", "tired", "stressed"]
@@ -227,7 +225,7 @@ class LocalEmotionDetector:
                 "is_neural": True
             }
             
-        except Exception as e:
+        except Exception:
             return self._keyword_fallback(text)
     
     def _keyword_fallback(self, text: str) -> Dict:

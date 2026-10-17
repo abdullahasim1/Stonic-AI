@@ -10,7 +10,6 @@ from services.error_handler import (
     ServiceError,
     CircuitOpenError,
     ErrorHandler,
-    error_handler,
 )
 
 

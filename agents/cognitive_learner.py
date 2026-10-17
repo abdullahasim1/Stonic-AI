@@ -491,7 +491,6 @@ Return ONLY a valid JSON object matching this schema:
         # Fallback companion reply if LLM didn't produce one
         user_name = memory_db.get_fact("user_name") or "mere pyare dost"
         if not companion_reply:
-            total_items = len(saved_facts) + len(saved_habits) + len(saved_episodes)
             companion_reply = f"Aapka bio-data maine apne zehan me save kar liya hai, {user_name}! Ab mujhe aapki routine aur pasand ka bakhubi andaza hai. Main hamesha aapke sath hoon!"
 
         # Log an affective memory entry

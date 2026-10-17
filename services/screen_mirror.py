@@ -10,10 +10,8 @@ Supports:
 import subprocess
 import time
 import base64
-import json
 import os
-from typing import Dict, Optional
-from pathlib import Path
+from typing import Dict
 
 
 class ScreenMirror:

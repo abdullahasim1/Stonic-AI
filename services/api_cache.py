@@ -4,11 +4,10 @@ Thread-safe cache with per-entry TTL, hit tracking, memory estimation,
 and automatic background cleanup.
 """
 
-import asyncio
 import sys
 import time
 import threading
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any, Callable, Optional
 
 

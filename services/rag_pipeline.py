@@ -1,11 +1,10 @@
 """RAG Pipeline — document upload, chunk, embed, retrieve into chat."""
 import json
-import os
 import re
 import time
 import uuid
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Dict, List
 
 from agents.memory_db import memory_db
 

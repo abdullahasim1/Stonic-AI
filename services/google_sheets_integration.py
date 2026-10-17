@@ -4,27 +4,25 @@ Read/write spreadsheets, cells, sheets.
 """
 import os
 import httpx
-from typing import Optional, Dict, List, Any
+from typing import Dict, List
+from services.base_integration import BaseIntegration
 
 
-class GoogleSheetsIntegration:
+class GoogleSheetsIntegration(BaseIntegration):
     """Google Sheets API — read, write, append, create sheets."""
+
+    _credential_attrs = ("api_key",)
+    _credential_label = "api_key_set"
+
+    def _extra_status(self) -> Dict:
+        return {"service_account_set": bool(self.service_account_json)}
+
 
     def __init__(self):
         self.api_key = os.getenv("GOOGLE_SHEETS_API_KEY", "")
         self.service_account_json = os.getenv("GOOGLE_SHEETS_SERVICE_ACCOUNT", "")
         self.base_url = "https://sheets.googleapis.com/v4/spreadsheets"
 
-    @property
-    def is_configured(self) -> bool:
-        return bool(self.api_key)
-
-    def get_status(self) -> Dict:
-        return {
-            "configured": self.is_configured,
-            "api_key_set": bool(self.api_key),
-            "service_account_set": bool(self.service_account_json),
-        }
 
     def _headers(self) -> Dict:
         return {"Authorization": f"Bearer {self.api_key}"}

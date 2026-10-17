@@ -6,14 +6,13 @@ Monitors email, WhatsApp, notifications and takes action automatically.
 """
 
 import subprocess
-import os
 import json
 import time
 import re
 import threading
 from pathlib import Path
-from typing import Dict, List, Optional, Any
-from datetime import datetime, timedelta
+from typing import Dict, List
+from datetime import datetime
 import psutil
 
 from services.config import config
@@ -36,8 +35,8 @@ class AutoAgent:
 
         # Config values from centralized config
         self.check_interval = config.defaults.CHECK_INTERVAL
-        email_signature = config.defaults.EMAIL_SIGNATURE or "Best regards"
-        whatsapp_greeting = config.defaults.WHATSAPP_GREETING or "Hello! I'm currently unavailable. I'll get back to you soon."
+        self.email_signature = config.defaults.EMAIL_SIGNATURE or "Best regards"
+        self.whatsapp_greeting = config.defaults.WHATSAPP_GREETING or "Hello! I'm currently unavailable. I'll get back to you soon."
         self.notify_desktop = config.features.NOTIFY_DESKTOP
         self.auto_send_approved = config.features.AUTO_SEND_APPROVED
 
@@ -88,7 +87,7 @@ class AutoAgent:
         try:
             # Open Gmail compose with reply
             reply_subject = f"Re: {subject}" if not subject.startswith("Re:") else subject
-            reply_body = f"{reply_text}\n\n{email_signature}"
+            reply_body = f"{reply_text}\n\n{self.email_signature}"
 
             url = f"https://mail.google.com/mail/?view=cm&fs=1&to={to}&su={reply_subject}&body={reply_body}"
             subprocess.Popen(["xdg-open", url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

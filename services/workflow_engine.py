@@ -10,10 +10,9 @@ Persistence: data/workflows.json
 
 import asyncio
 import json
-import time
 import uuid
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Dict, List, Optional
 from dataclasses import dataclass, field, asdict
 from datetime import datetime
 
@@ -99,7 +98,6 @@ class WorkflowEngine:
     async def _execute_tool(self, tool_name: str, params: Dict[str, Any]) -> Any:
         """Execute a registered tool through the agent orchestrator."""
         try:
-            from services.agent_orchestrator import agent_orchestrator
             from services.tool_registry import tool_registry
             if tool_registry.has_tool(tool_name):
                 result = await tool_registry.execute_tool(tool_name, params)
@@ -120,7 +118,6 @@ class WorkflowEngine:
 
     def _evaluate_condition(self, params: Dict[str, Any], context: Dict[str, Any]) -> Any:
         """Evaluate a condition against the current context."""
-        condition = params.get("condition", "")
         field_name = params.get("field", "")
         operator = params.get("operator", "==")
         expected = params.get("value")
@@ -218,7 +215,6 @@ class WorkflowEngine:
             step["result"] = None
             step["error"] = None
 
-        steps_map = {s["id"]: s for s in wf["steps"]}
         completed: set = set()
         failed = False
 

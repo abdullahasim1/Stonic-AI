@@ -13,7 +13,7 @@ How it works:
 import re
 import json
 import random
-from typing import Optional, List, Dict, Tuple
+from typing import Optional, Dict, Tuple
 
 from services.config import config
 

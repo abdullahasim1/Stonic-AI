@@ -5,11 +5,10 @@ Goal Tracking Engine — Intelligent Goal Management with LLM-powered Milestones
 import json
 import uuid
 from pathlib import Path
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import Any, Optional
 from dataclasses import dataclass, field, asdict
 
-from services.config import config
 
 
 @dataclass

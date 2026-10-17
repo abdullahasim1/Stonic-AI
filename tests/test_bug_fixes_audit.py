@@ -1,10 +1,6 @@
 """
 Comprehensive regression & validation tests for the 35 Bug Audit Fixes.
 """
-import pytest
-import os
-import tempfile
-from pathlib import Path
 
 def test_tts_clean_text_for_speech():
     from services.tts_engine import TTSEngine

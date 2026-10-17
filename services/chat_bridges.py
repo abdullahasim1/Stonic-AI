@@ -3,17 +3,12 @@ import hashlib
 import hmac
 import os
 import time
-from typing import Any, Dict, Optional
+from typing import Dict
 
 import httpx
 
 
 async def _agent_reply(text: str) -> str:
-    try:
-        from agents.jarvis_agent import JarvisAgent
-        # use the singleton agent created by server if available
-    except Exception:
-        pass
     try:
         import server  # circular-safe at request time
         res = await server.agent.execute_command(text, target_agent="STONIC")

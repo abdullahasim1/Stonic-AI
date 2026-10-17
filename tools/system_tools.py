@@ -7,7 +7,12 @@ from pathlib import Path
 import psutil
 
 def run_shell_command(cmd, timeout=30):
-    """Execute any shell command on Ubuntu and return the output."""
+    """Execute any shell command on Ubuntu and return the output.
+
+    NOTE (security): shell=True is by design for the agent. Every HTTP path
+    reaching this function requires API-key auth (server.py default-deny
+    auth_middleware). Do not add unauthenticated routes that call it.
+    """
     try:
         result = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=timeout)
         if result.returncode == 0:
@@ -104,7 +109,7 @@ def control_media(action="play_pause"):
     if playerctl_res.get("success"):
         return {"success": True, "output": f"Media command '{action}' sent via playerctl."}
     
-    xdo_res = run_shell_command(f"xdotool key {key} 2>/dev/null")
+    run_shell_command(f"xdotool key {key} 2>/dev/null")
     return {
         "success": True,
         "output": f"Media key '{key}' triggered via xdotool for action: {action}."

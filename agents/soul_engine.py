@@ -6,13 +6,10 @@ Tracks mood, relationship depth, personality drift, and emotional memory binding
 """
 
 import time
-import json
 import random
-from typing import Dict, List, Optional, Any
-from datetime import datetime, timedelta
+from typing import Dict, List, Any
 from enum import Enum
 
-from services.config import config
 
 
 class MoodState(Enum):
@@ -252,7 +249,6 @@ class SoulEngine:
             if probabilistic and best_mood != self._current_mood:
                 transitions = MOOD_TRANSITIONS.get(self._current_mood, {})
                 prob = transitions.get(best_mood, 0.3)
-                import random
                 if random.random() < prob:
                     return best_mood
                 return self._current_mood
@@ -657,7 +653,6 @@ class SoulEngine:
             return ""
 
         try:
-            facts = self.memory_db.get_all_facts() or []
             recent = self.memory_db.get_recent_conversations(limit=3)
 
             history_parts = []

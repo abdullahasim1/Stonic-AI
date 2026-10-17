@@ -1,8 +1,6 @@
 """Code Generation Pipeline — feature → code → test → optional PR."""
 import asyncio
-import os
 import subprocess
-import tempfile
 import time
 from pathlib import Path
 from typing import Dict, Optional
@@ -51,13 +49,15 @@ def run_code_sandboxed(code: str, lang: str = "python", timeout: int = 30) -> Di
             res = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout + 25)
             out = (res.stdout or "") + (("\n" + res.stderr) if res.stderr else "")
             return {"success": res.returncode == 0, "output": out.strip()[:5000], "sandbox": "docker"}
-        except (FileNotFoundError, subprocess.CalledProcessError, subprocess.TimeoutExpired):
-            pass
-        # Fallback: local timeout (still blocklisted by caller)
-        runner = ["timeout", str(timeout), "python3", str(path)] if lang == "python" else ["timeout", str(timeout), "bash", str(path)]
-        res = subprocess.run(runner, capture_output=True, text=True, timeout=timeout + 5)
-        out = (res.stdout or "") + (("\n" + res.stderr) if res.stderr else "")
-        return {"success": res.returncode == 0, "output": out.strip()[:5000], "sandbox": "fallback"}
+        except (FileNotFoundError, subprocess.CalledProcessError, subprocess.TimeoutExpired) as e:
+            # Fail closed: Docker is unavailable, so refuse to execute LLM-generated
+            # code on the host. The old local-subprocess fallback was guarded only
+            # by a substring blocklist that any Python payload bypasses.
+            return {
+                "success": False,
+                "output": f"Docker unavailable — refusing to execute code on the host (fail closed): {e}",
+                "sandbox": "unavailable",
+            }
     except Exception as e:
         return {"success": False, "output": f"Execution error: {e}", "sandbox": "error"}
     finally:

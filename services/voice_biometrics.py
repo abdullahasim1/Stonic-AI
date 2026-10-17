@@ -15,11 +15,10 @@ import time
 import base64
 import tempfile
 import threading
-from typing import Optional, Dict, Any, List, Tuple
+from typing import Optional, Dict, Any, List
 
 import numpy as np
 
-from services.config import config
 
 DATA_PATH = os.path.join("data", "voiceprint.json")
 

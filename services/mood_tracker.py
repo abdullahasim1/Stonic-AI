@@ -3,14 +3,12 @@ Mood Tracker Service — Voice tone + text sentiment mood tracking with trend an
 """
 
 import json
-import asyncio
 from pathlib import Path
 from datetime import datetime, timedelta
 from typing import Any, Optional
 from dataclasses import dataclass, field, asdict
 from collections import Counter
 
-from services.config import config
 
 VALID_MOODS = ["happy", "sad", "angry", "anxious", "neutral", "excited", "tired"]
 

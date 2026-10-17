@@ -10,7 +10,7 @@
 # =========================================================
 
 import time
-from typing import Dict, Optional
+from typing import Dict
 
 
 class HumanLikeResponseGenerator:

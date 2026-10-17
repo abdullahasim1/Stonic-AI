@@ -255,7 +255,7 @@ class MemoryDB:
                         emb = response["embedding"]
                     elif hasattr(response, "embedding"):
                         emb = response.embedding
-            except Exception as emb_e:
+            except Exception:
                 pass
 
         if emb:

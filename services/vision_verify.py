@@ -16,7 +16,6 @@ results in Stonic *seeing* GitHub open, not just hoping it worked.
 """
 
 import asyncio
-import base64
 import json
 import re
 import time
