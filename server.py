@@ -1176,6 +1176,30 @@ async def api_learning_suggestions():
     suggestions = learning_engine.generate_proactive_suggestions()
     return JSONResponse(content={"suggestions": suggestions})
 
+# ── Phase 5: learning flywheel observability ──
+
+@app.get("/api/learning/reward")
+async def api_learning_reward():
+    """Reward-model stats + what recent feedback says (shapes decisions)."""
+    from services.reward_learner import reward_learner
+    stats = reward_learner.feedback_stats()
+    stats["recent_guidance"] = reward_learner.recent_summary()
+    return JSONResponse(content=stats)
+
+@app.get("/api/skills/learned")
+async def api_skills_learned():
+    """Skills the AI distilled itself from repeated success."""
+    from services.skill_learner import SkillLearner
+    sl = SkillLearner()
+    skills = list(getattr(sl, "_skills", {}).values())
+    return JSONResponse(content={"count": len(skills), "skills": skills[-50:]})
+
+@app.get("/api/health/report")
+async def api_health_report():
+    """Latest self-diagnosis report."""
+    from services.self_diagnosis import SelfDiagnosis
+    return JSONResponse(content=SelfDiagnosis().get_health_report())
+
 @app.get("/api/memory/overview")
 @app.post("/api/memory/overview")
 async def api_get_memory_overview():

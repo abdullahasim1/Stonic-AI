@@ -252,6 +252,31 @@ class DecisionEngine:
         except Exception:
             pass
 
+        # Phase 5: what the human's feedback says about my behavior
+        try:
+            from services.reward_learner import reward_learner
+            fb = reward_learner.recent_summary()
+            if fb:
+                parts.append(f"Feedback on my recent behavior: {fb}")
+        except Exception:
+            pass
+
+        # Phase 5: known preferences (written by the learning loop, not hardcoded)
+        try:
+            from services.preference_engine import preference_engine
+            prefs = preference_engine.get_all_preferences() or {}
+            pref_bits = []
+            for cat, vals in list(prefs.items())[:4]:
+                if isinstance(vals, dict):
+                    for k, v in list(vals.items())[:3]:
+                        pref_bits.append(f"{k}: {str(v)[:60]}")
+                elif vals:
+                    pref_bits.append(f"{cat}: {str(vals)[:60]}")
+            if pref_bits:
+                parts.append("Known preferences: " + "; ".join(pref_bits[:8]))
+        except Exception:
+            pass
+
         # Live senses — what the world looks like right now (Phase 2: unified
         # perception feed; senses inform, they never nag)
         try:
