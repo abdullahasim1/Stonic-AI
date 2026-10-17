@@ -682,6 +682,11 @@ class RiskTierConfig:
     BLOCKED_PATTERNS: List[str] = field(default_factory=lambda: [
         "shutdown", "restart", "suspend", "rm -rf", "mkfs", "dd if=",
         "> /dev/", "chmod 777 /", "wget", "curl", ":(){ :|:&",
+        # Phase 3 — money: autonomous spending is NEVER allowed, in any mode.
+        # These match tool names or argument text; compound phrases avoid
+        # false positives on innocent words like "payment" in a message.
+        "transfer_money", "send_money", "spend_money", "make_payment",
+        "place_order", "buy_crypto", "withdraw_funds", "pay_invoice",
     ])
 
     VOICE_CONFIRM_PHRASES: List[str] = field(default_factory=lambda: [
