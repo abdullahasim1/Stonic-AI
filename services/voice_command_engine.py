@@ -6,7 +6,7 @@ Always-listening voice pipeline for Stonic:
   Mic → Vosk (lightweight wake detection, always on)
        → wake word detected ("hey stonic", "suno", "jarvis")
        → record until silence (max MAX_RECORD_SECONDS)
-       → Whisper (accurate transcription, English + Roman Urdu friendly)
+       → Whisper (sole transcription engine — no fallbacks)
        → callback to agent (command executed via orchestrator + risk tiers)
 
 Design: runs fully locally on CPU. No audio ever leaves the machine.
@@ -168,8 +168,13 @@ class VoiceCommandEngine:
 
         vosk_model = self._load_vosk()
         if vosk_model is None:
-            print("[VoiceCommand] No Vosk model — trying speech_recognition fallback")
-            self._run_sr_fallback()
+            # No Vosk model: this legacy engine cannot do wake-word detection.
+            # The Phase-2 wake_word listener (VoiceInput -> trigger bus ->
+            # decision engine) is the supported always-on path instead.
+            print("[VoiceCommand] No Vosk model — voice command engine disabled "
+                  "(use the wake_word listener instead)")
+            self._running = False
+            self._status["wake_listening"] = False
             return
 
         from vosk import KaldiRecognizer
@@ -335,7 +340,8 @@ class VoiceCommandEngine:
         """Transcribe WAV bytes with local Whisper (with 15s timeout)."""
         model = self._load_whisper()
         if model is None:
-            return self._transcribe_sr_fallback(wav_bytes)
+            print("[VoiceCommand] Whisper unavailable — cannot transcribe")
+            return None
 
         import tempfile
         tmp_path = None
@@ -356,108 +362,16 @@ class VoiceCommandEngine:
 
         except concurrent.futures.TimeoutError:
             print("[VoiceCommand] Whisper timed out after 15s")
-            return self._transcribe_sr_fallback(wav_bytes)
+            return None
         except Exception as e:
             print(f"[VoiceCommand] Whisper failed: {e}")
-            return self._transcribe_sr_fallback(wav_bytes)
+            return None
         finally:
             if tmp_path and os.path.exists(tmp_path):
                 try:
                     os.unlink(tmp_path)
                 except Exception:
                     pass
-
-    def _transcribe_sr_fallback(self, wav_bytes: bytes) -> Optional[str]:
-        """SpeechRecognition + Vosk fallback transcription."""
-        try:
-            import speech_recognition as sr
-
-            audio_data = sr.AudioData(wav_bytes, config.wake_word.VOSK_SAMPLE_RATE, 2)
-            r = sr.Recognizer()
-            text = r.recognize_vosk(audio_data)
-            if isinstance(text, str):
-                try:
-                    return json.loads(text).get("text", "")
-                except json.JSONDecodeError:
-                    return text
-            return str(text)
-        except Exception as e:
-            print(f"[VoiceCommand] SR fallback failed: {e}")
-            return None
-
-    # ==========================================================================
-    # Fallback loop (no Vosk model: use SpeechRecognition phrase detection)
-    # ==========================================================================
-
-    def _run_sr_fallback(self):
-        """Simpler loop using SpeechRecognition's listen + recognize."""
-        try:
-            import speech_recognition as sr
-            r = sr.Recognizer()
-            r.energy_threshold = config.wake_word.ENERGY_THRESHOLD
-            r.dynamic_energy_threshold = True
-            mic = sr.Microphone(sample_rate=config.wake_word.VOSK_SAMPLE_RATE)
-
-            wake_words = [w.lower() for w in config.wake_word.WAKE_WORDS]
-            self._status["wake_listening"] = True
-            print("[VoiceCommand] SR fallback listening active")
-
-            with mic as source:
-                r.adjust_for_ambient_noise(source, duration=1)
-                while self._running:
-                    try:
-                        audio = r.listen(
-                            source,
-                            timeout=None,
-                            phrase_time_limit=config.wake_word.MAX_RECORD_SECONDS,
-                        )
-                        text = (r.recognize_google(audio) or "").lower()
-                        if any(w in text for w in wake_words if w):
-                            # Strip wake word and dispatch remainder
-                            command = text
-                            for w in wake_words:
-                                if w in command:
-                                    command = command.split(w, 1)[-1]
-                                    break
-                            command = command.strip(" ,.!?")
-                            if len(command) >= 2:
-                                self._status["last_transcript"] = command
-                                self._dispatch_fallback(command)
-                            else:
-                                print("[VoiceCommand] Wake word only — waiting for command")
-                                # Listen once more for the actual command
-                                try:
-                                    audio2 = r.listen(source, timeout=5, phrase_time_limit=config.wake_word.MAX_RECORD_SECONDS)
-                                    command2 = r.recognize_google(audio2)
-                                    if command2:
-                                        self._dispatch_fallback(command2)
-                                except Exception:
-                                    pass
-                    except sr.WaitTimeoutError:
-                        continue
-                    except Exception:
-                        continue
-        except Exception as e:
-            print(f"[VoiceCommand] SR fallback crashed: {e}")
-            self._running = False
-
-    def _dispatch_fallback(self, transcript: str):
-        self._status["last_transcript"] = transcript
-        print(f"[VoiceCommand] Command heard: '{transcript}'")
-        if self._on_command:
-            cb = self._on_command
-            try:
-                if asyncio.iscoroutinefunction(cb):
-                    if self._loop and self._loop.is_running():
-                        asyncio.run_coroutine_threadsafe(cb(transcript), self._loop)
-                    else:
-                        threading.Thread(
-                            target=lambda: asyncio.run(cb(transcript)), daemon=True
-                        ).start()
-                else:
-                    threading.Thread(target=cb, args=(transcript,), daemon=True).start()
-            except Exception as e:
-                print(f"[VoiceCommand] Dispatch failed: {e}")
 
     # ==========================================================================
     # Utils
