@@ -4,12 +4,15 @@
  * three.js + @pixiv/three-vrm via importmap (see dashboard.html <head>).
  * Backend untouched. All avatar state is local to this module.
  *
- * MODEL SOURCING (binaries can't ride our git tooling, by design):
- *   1. Local override:  /static/models/stonic.vrm   (drop your own file here)
- *   2. window.STONIC_VRM_URL (set before this script loads)
- *   3. Built-in default: Alicia (vrm-c/UniVRM test model, VRM 0.x) via CDN
- *   4. If everything fails -> graceful fallback panel (no crash, no blank hole)
- * Make your own girl free in VRoid Studio -> export .vrm -> drop it at (1).
+ * MODEL SOURCING (binaries can't ride our git tooling as raw files, by design):
+ *   1. window.STONIC_VRM_URL (explicit override, set before this script loads)
+ *   2. Local override:  /static/models/stonic.vrm   (drop your own file here)
+ *   3. Bundled default: /static/models/stonic.vrm.b64.part<N> — the Alicia VRM
+ *      shipped INSIDE the repo as base64 text chunks (same-origin fetch, so no
+ *      CORS/CSP/network failures possible after `git pull`)
+ *   4. CDN last resort: Alicia (vrm-c/UniVRM test model, VRM 0.x) via jsDelivr/raw
+ *   5. If everything fails -> graceful fallback panel (no crash, no blank hole)
+ * Make your own girl free in VRoid Studio -> export .vrm -> drop it at (2).
  * ========================================================================== */
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -50,6 +53,32 @@ async function resolveModelUrls() {
   } catch (e) { /* no local model — fine */ }
   urls.push(...DEFAULT_VRM_URLS);
   return urls;
+}
+
+/* ---------- bundled base64 model (shipped in-repo, same-origin) ---------- */
+const BUNDLED_PREFIX = '/static/models/stonic.vrm.b64.part';
+const BUNDLED_MAX_PARTS = 24;
+
+async function loadBundledVrm(loader) {
+  // Collect text chunks until the first 404 — self-maintaining if parts change.
+  const chunks = [];
+  for (let i = 1; i <= BUNDLED_MAX_PARTS; i++) {
+    let resp;
+    try {
+      resp = await fetch(BUNDLED_PREFIX + i, { cache: 'force-cache' });
+    } catch (e) {
+      break; // network-level failure — treat as end of parts
+    }
+    if (!resp.ok) break;
+    chunks.push(await resp.text());
+  }
+  if (chunks.length === 0) throw new Error('no bundled model parts found');
+  const b64 = chunks.join('').replace(/\s+/g, '');
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  // GLB binary -> same parser pipeline as loadAsync (VRMLoaderPlugin applies)
+  return loader.parseAsync(bytes.buffer, '');
 }
 
 function showFallback(container, reason) {
@@ -149,14 +178,37 @@ function showFallback(container, reason) {
   loader.register((parser) => new VRMLoaderPlugin(parser));
   let vrm = null;
   let lastError = 'model unreachable';
+
+  async function vrmFromGltf(gltf) {
+    VRMUtils.removeUnnecessaryVertices(gltf.scene);
+    return gltf.userData.vrm;
+  }
+  function errMsg(e) {
+    return (e && e.message) ? String(e.message).slice(0, 90) : 'load failed';
+  }
+
+  // 1) explicit override + personal local file (his own VRoid drop always wins)
   for (const url of await resolveModelUrls()) {
+    if (DEFAULT_VRM_URLS.includes(url)) continue; // CDN is last resort (step 3)
     try {
-      const gltf = await loader.loadAsync(url);
-      VRMUtils.removeUnnecessaryVertices(gltf.scene);
-      vrm = gltf.userData.vrm;
+      vrm = await vrmFromGltf(await loader.loadAsync(url));
       break;
-    } catch (e) {
-      lastError = (e && e.message) ? String(e.message).slice(0, 90) : 'load failed';
+    } catch (e) { lastError = errMsg(e); }
+  }
+  // 2) bundled in-repo base64 model — same-origin fetch, so no CORS/CSP/DNS
+  //    failure mode is possible after `git pull`; this is the normal path now
+  if (!vrm) {
+    try {
+      vrm = await vrmFromGltf(await loadBundledVrm(loader));
+    } catch (e) { lastError = 'bundled model: ' + errMsg(e); }
+  }
+  // 3) CDN last resort
+  if (!vrm) {
+    for (const url of DEFAULT_VRM_URLS) {
+      try {
+        vrm = await vrmFromGltf(await loader.loadAsync(url));
+        break;
+      } catch (e) { lastError = errMsg(e); }
     }
   }
   if (!vrm) {
