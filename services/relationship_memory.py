@@ -58,6 +58,11 @@ class RelationshipMemory:
             "interaction_count": 0,
             "first_seen": datetime.now().isoformat(timespec="minutes"),
             "last_seen": datetime.now().isoformat(timespec="minutes"),
+            # Phase 7 — theory of mind: probabilistic predictions about this
+            # person's needs/state. Refreshed periodically; always labeled as
+            # predictions, never treated as facts. DND rules stay absolute.
+            "predictions": [],  # [{"prediction": str, "at": iso, "basis": str}]
+            "predictions_updated": "",
         }
 
     def note_interaction(
@@ -180,7 +185,102 @@ class RelationshipMemory:
         notes = p.get("notes") or []
         if notes:
             bits.append("note: " + notes[-1].get("note", "")[:120])
+        # Phase 7 — theory of mind: probabilistic predictions, labeled as such.
+        # These inform care; DND above remains absolute.
+        preds = p.get("predictions") or []
+        if preds:
+            ptxt = "; ".join(x.get("prediction", "")[:110] for x in preds[:3] if x.get("prediction"))
+            if ptxt:
+                bits.append(f"predicted needs (probabilistic, not certain): {ptxt}")
         return "Person: " + "; ".join(bits)
+
+    async def refresh_predictions(self, force: bool = False, max_age_hours: float = 12) -> Dict[str, Any]:
+        """Refresh theory-of-mind predictions for known people.
+
+        One LLM pass over all people with recent activity: predicts likely
+        needs/states from evidence (upcoming events, interaction recency and
+        tone, notes). Predictions are stored labeled as probabilistic and
+        surface in describe_for_context so the decision engine and the
+        proactive advisor can act on them with appropriate humility.
+        Skipped when predictions are fresh unless force=True.
+        """
+        from datetime import datetime as _dt, timedelta as _td
+        people = [p for p in self._people.values() if int(p.get("interaction_count", 0)) >= 2]
+        if not people:
+            return {"status": "no_people", "refreshed": 0}
+        now = _dt.now()
+        if not force:
+            people = [
+                p for p in people
+                if not p.get("predictions_updated")
+                or (now - _dt.fromisoformat(p["predictions_updated"])) > _td(hours=max_age_hours)
+            ]
+            if not people:
+                return {"status": "fresh", "refreshed": 0}
+
+        # Upcoming events as shared context (titles only, no bodies).
+        upcoming_txt = ""
+        try:
+            from services.calendar_engine import calendar_engine
+            import asyncio as _aio
+            evs = await _aio.wait_for(calendar_engine.get_events(days=2), timeout=15) or []
+            bits = []
+            for e in evs[:8]:
+                bits.append(f"{e.get('title', '(untitled)')} @ {e.get('start_time', '?')}")
+            if bits:
+                upcoming_txt = "Upcoming: " + " | ".join(bits)
+        except Exception:
+            pass
+
+        cards = []
+        for p in people[:12]:
+            recent = " | ".join(r.get("summary", "")[:90] for r in (p.get("recent") or [])[-3:])
+            cards.append(
+                f"- id={p['id']} name={p.get('name')} "
+                f"(interactions={p.get('interaction_count')}, last_seen={p.get('last_seen')}) "
+                f"recent=[{recent}] notes={[n.get('note', '')[:90] for n in (p.get('notes') or [])[-2:]]}"
+            )
+        prompt = (
+            "You are modeling what people in a human's life likely need — theory of mind. "
+            "For each person below, predict 1-2 likely near-term needs or states from the "
+            "evidence ONLY. Good predictions are concrete and time-aware "
+            "('likely wants a briefing before the 3pm meeting', 'messaged late — keep it short'). "
+            "Do not invent facts. Mark each with its basis.\n\n"
+            + "\n".join(cards)
+            + (f"\n{upcoming_txt}\n" if upcoming_txt else "\n")
+            + '\nRespond with JSON only: {"predictions": {"<person_id>": '
+              '[{"prediction": "...", "basis": "..."}]}}'
+        )
+        refreshed = 0
+        try:
+            from services.llm_gateway import llm_gateway
+            import json as _json
+            raw = await llm_gateway.generate_content(prompt, temperature=0.4)
+            if raw:
+                start, end = raw.find("{"), raw.rfind("}")
+                if start != -1 and end > start:
+                    data = _json.loads(raw[start:end + 1])
+                    pmap = data.get("predictions") or {}
+                    for pid, items in pmap.items():
+                        p = self._people.get(pid)
+                        if not p or not isinstance(items, list):
+                            continue
+                        clean = []
+                        for it in items[:3]:
+                            if isinstance(it, dict) and it.get("prediction"):
+                                clean.append({
+                                    "prediction": str(it["prediction"])[:160],
+                                    "basis": str(it.get("basis", ""))[:160],
+                                    "at": now.isoformat(timespec="minutes"),
+                                })
+                        p["predictions"] = clean
+                        p["predictions_updated"] = now.isoformat(timespec="minutes")
+                        refreshed += 1
+            if refreshed:
+                self._save()
+        except Exception as e:
+            print(f"[RelationshipMemory] prediction refresh note: {e}")
+        return {"status": "ok", "refreshed": refreshed}
 
     def all_people(self) -> List[Dict[str, Any]]:
         return sorted(self._people.values(),

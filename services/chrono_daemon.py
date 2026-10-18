@@ -317,14 +317,16 @@ class ChronoDaemon:
             try:
                 from services.learning_engine import learning_engine
                 nightly = await learning_engine.nightly_reflection()
-                if nightly.get("lessons", 0) > 0:
+                if nightly.get("lessons", 0) > 0 or nightly.get("ideas", 0) > 0:
                     await self._emit_event({
                         "type": "nightly_reflection",
                         "lessons": nightly.get("lessons", 0),
                         "preferences_written": nightly.get("preferences_written", 0),
+                        "ideas": nightly.get("ideas", 0),
+                        "idea_items": nightly.get("idea_items", []),
                         "message": (
                             f"Overnight reflection complete: {nightly.get('lessons', 0)} "
-                            f"lesson(s) learned from yesterday."
+                            f"lesson(s) learned, {nightly.get('ideas', 0)} new idea(s) dreamed."
                         ),
                     })
             except Exception as night_err:

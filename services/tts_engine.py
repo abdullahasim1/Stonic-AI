@@ -540,6 +540,50 @@ class TTSEngine:
         return {"success": False, "error": "All TTS providers failed", "emotion": emotion}
 
     @classmethod
+    async def speak_chunked(
+        cls,
+        text: str,
+        voice_key: str = "stonic",
+        emotion: str = "calm",
+        cancel_event=None,
+    ) -> Dict[str, Any]:
+        """Interruption-friendly speech: synthesize sentence by sentence.
+
+        Long replies are split into sentences; between chunks we check
+        `cancel_event` (an asyncio.Event). When the human interrupts, the
+        caller sets the event and speech stops at the next sentence boundary
+        instead of finishing a thought he walked away from.
+        Returns per-chunk results plus how many chunks were spoken.
+        """
+        import re as _re
+        import asyncio as _aio
+
+        sentences = [s.strip() for s in _re.split(r"(?<=[.!?।])\\s+", (text or "").strip()) if s.strip()]
+        if not sentences:
+            return {"success": False, "error": "Empty text", "chunks_spoken": 0}
+        chunks = []
+        for i, sent in enumerate(sentences):
+            if cancel_event is not None:
+                try:
+                    if cancel_event.is_set():
+                        break
+                except Exception:
+                    pass
+            res = await cls.synthesize(sent, voice_key=voice_key, emotion=emotion)
+            chunks.append({"index": i, "success": bool(res.get("success")), "result": res})
+            if not res.get("success"):
+                break
+            await _aio.sleep(0)  # yield so a cancel can land between chunks
+        spoken = sum(1 for c in chunks if c["success"])
+        return {
+            "success": spoken > 0,
+            "chunks_spoken": spoken,
+            "chunks_total": len(sentences),
+            "interrupted": spoken < len(sentences),
+            "chunks": chunks,
+        }
+
+    @classmethod
     async def _call_elevenlabs(cls, text: str, voice_id: str, api_key: str, emotion: str = "calm") -> Optional[str]:
         if getattr(cls, "_elevenlabs_disabled", False):
             return None

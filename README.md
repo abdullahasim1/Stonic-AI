@@ -34,6 +34,18 @@
 - **Vision verify loop** (`services/vision_verify.py`) — agent actions can be verified against what is actually on screen before proceeding.
 - **Hallucination guard** (`services/hallucination_guard.py`) — confidence thresholds and reply-length shaping keep answers grounded.
 
+### 💭 Thinking mind (Phase 7)
+- **Inner monologue** (`services/mindstream.py`) — in quiet moments the AI *thinks*: 1–3 short thoughts from memory, goals and senses, stored as inner-thought episodes. Thinking and acting are strictly separate; the decision engine may later choose to act on a thought.
+- **Functional affect as control signals** — curiosity (novelty rate), urgency (upcoming calendar), boredom (inaction + low novelty) computed from real state and fed to decisions as measurements, not feelings.
+- **Generative dreams** — nightly reflection now also fuses distant memories into novel ideas → `data/morning_ideas.json`, surfaced at morning review (`GET /api/ideas/morning`).
+- **Self-model** (`services/self_model.py`) — honest inventory of capabilities plus recurring failure patterns; the AI knows what it can't do reliably before promising it.
+- **Theory of mind** — per-person predicted needs (probabilistic, labeled as such) in `services/relationship_memory.py`; DND rules stay absolute.
+- **Human-like conversation** — shared-history callbacks, mood-calibrated humor, interruption-friendly chunked speech (`TTSEngine.speak_chunked`).
+
+### 🧬 Self-evolution (Phase 8)
+- The AI writes its own code: detect (self-diagnosis / missing capability) → draft → **Docker-sandbox test gates** (py_compile + pyflakes + pytest) → opens a PR labeled `self-evolved`. **A human always merges** — self-written code is never auto-merged.
+- Hard guardrails: `SELF_EVOLUTION_PROTECTED_PATHS` blocks all auth/safety modules; sandbox-only execution with no network; every step audit-logged; `SELF_EVOLUTION_ENABLED` kill switch.
+
 ### 🎙️ Streaming voice pipeline
 - **100% local wake word** — "hey stonic / stonic / suno / jarvis" via Vosk; offline STT (Vosk / Whisper).
 - **TTS** — Edge-TTS, ElevenLabs, and Gemini native audio; Urdu + English voice presets (`STONIC_URDU_EDGE_VOICE=ur-PK-UzmaNeural` by default).

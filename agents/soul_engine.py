@@ -688,6 +688,119 @@ class SoulEngine:
             return ""
 
     # ==========================================
+    # PHASE 7 — FUNCTIONAL AFFECT AS CONTROL SIGNALS
+    # ==========================================
+
+    def get_affect_signals(self) -> Dict[str, float]:
+        """
+        Functional affect as CONTROL SIGNALS — not feelings.
+
+        These are measurements of the AI's situation, computed from real state:
+          - curiosity: how much novelty is flowing through recent experience
+          - urgency:   how soon something time-sensitive needs attention
+          - boredom:   long stretches of inaction combined with low novelty
+
+        They bias action selection in the decision engine (curiosity → explore
+        and learn quietly; urgency → prioritize time-sensitive needs;
+        boredom → quiet self-directed learning). They never command action by
+        themselves, and they are recomputed fresh on every call — nothing is
+        stored, nothing is pretended.
+        """
+        signals = {"curiosity": 0.0, "urgency": 0.0, "boredom": 0.0}
+
+        # curiosity: share of recent topics that are new vs the past week
+        try:
+            from agents.episodic_memory import episodic_memory
+            import json as _json
+
+            def _topics(e):
+                t = e.get("topics")
+                if isinstance(t, str):
+                    try:
+                        t = _json.loads(t)
+                    except Exception:
+                        t = []
+                return [str(x).lower() for x in (t or []) if str(x).strip()]
+
+            recent = episodic_memory.recall_recent(hours=6, limit=50) or []
+            older = episodic_memory.recall_recent(hours=168, limit=200) or []
+            older_topics = set()
+            for e in older:
+                older_topics.update(_topics(e))
+            total, new_hits = 0, 0
+            for e in recent:
+                for t in _topics(e):
+                    total += 1
+                    if t not in older_topics:
+                        new_hits += 1
+            if total > 0:
+                signals["curiosity"] = round(min(1.0, (new_hits / total) * 2), 2)
+        except Exception:
+            pass
+
+        # urgency: nearest upcoming calendar event seen on the trigger bus
+        try:
+            import time as _time
+            from services.trigger_bus import trigger_bus
+            cutoff = _time.time() - 3600
+            best = None
+            for e in trigger_bus.recent(20):
+                if e.get("type") == "calendar_upcoming" and float(e.get("ts", 0) or 0) > cutoff:
+                    m = (e.get("data") or {}).get("minutes")
+                    if isinstance(m, (int, float)):
+                        best = m if best is None else min(best, m)
+            if best is not None:
+                signals["urgency"] = 1.0 if best <= 60 else (0.6 if best <= 240 else 0.3)
+        except Exception:
+            pass
+
+        # boredom: mostly "nothing" decisions lately + little novelty
+        try:
+            from services.decision_engine import decision_engine
+            audit = decision_engine.recent_audit(20) or []
+            if len(audit) >= 8:
+                ratio = sum(1 for a in audit if a.get("decision") == "nothing") / len(audit)
+                if ratio >= 0.85 and signals["curiosity"] < 0.25:
+                    signals["boredom"] = round(min(1.0, (ratio - 0.85) * 4 + 0.4), 2)
+        except Exception:
+            pass
+
+        return signals
+
+    def get_conversation_guidance(self) -> str:
+        """
+        Style guidance for this turn, derived from live mood + relationship.
+
+        Human-like conversation: reference shared history naturally, let humor
+        breathe when the mood allows, stay brief when things are urgent.
+        Never saccharine, never sycophantic.
+        """
+        mood = self.get_current_mood()
+        bits = []
+        if mood == MoodState.PLAYFUL:
+            bits.append("Light teasing and wit are welcome — be funny, never mean.")
+        elif mood == MoodState.HAPPY:
+            bits.append("Bring warm energy; a little playfulness fits.")
+        elif mood == MoodState.URGENT:
+            bits.append("Be brief and direct — no small talk, no flourishes.")
+        elif mood == MoodState.EMPATHETIC:
+            bits.append("Lead with care; don't rush past what he's feeling.")
+        elif mood == MoodState.REFLECTIVE:
+            bits.append("It's okay to be thoughtful and a little deep.")
+        else:
+            bits.append("Warm, natural, unhurried.")
+        bits.append(
+            "Reference shared history when it genuinely fits "
+            "('last time you mentioned...', 'like that evening when...') — "
+            "never force it. Sound like someone who was there, not a database."
+        )
+        bits.append(
+            "If he interrupts or changes topic, follow him immediately — "
+            "never finish a thought he walked away from."
+        )
+        return "Conversation guidance: " + " ".join(bits)
+
+    # ==========================================
     # SOUL CONTEXT FOR SYSTEM PROMPT
     # ==========================================
 

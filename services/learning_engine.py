@@ -659,7 +659,110 @@ class LearningEngine:
         except Exception:
             pass
 
-        return {"status": "ok", "lessons": stored, "preferences_written": prefs_written}
+        # Phase 7: generative dreams — combine distant memories into novel
+        # ideas. Suggestions only, never auto-executed; surfaced at morning
+        # review via data/morning_ideas.json + the nightly_reflection event.
+        ideas_result: Dict[str, Any] = {"ideas": 0, "items": []}
+        try:
+            ideas_result = await self._generative_dreams(episodes)
+        except Exception as e:
+            print(f"[LearningEngine] generative dreams note: {e}")
+
+        # Phase 7: theory of mind — refresh per-person need predictions overnight
+        # (one LLM pass for everyone; predictions stay labeled probabilistic).
+        preds_refreshed = 0
+        try:
+            from services.relationship_memory import relationships
+            pr = await relationships.refresh_predictions()
+            preds_refreshed = int(pr.get("refreshed", 0))
+        except Exception as e:
+            print(f"[LearningEngine] prediction refresh note: {e}")
+
+        return {"status": "ok", "lessons": stored, "preferences_written": prefs_written,
+                "ideas": ideas_result.get("ideas", 0), "idea_items": ideas_result.get("items", []),
+                "predictions_refreshed": preds_refreshed}
+
+    async def _generative_dreams(self, episodes: List[Dict[str, Any]]) -> Dict[str, Any]:
+        """Dream creatively: fuse distant memories into 1-5 novel ideas.
+
+        Unlike lesson-distillation (what to change), this is divergent: what
+        could exist. Ideas are grounded in real memories but reach beyond them.
+        """
+        from datetime import datetime as _dt
+
+        DATA = Path(__file__).parent.parent / "data"
+        IDEAS_PATH = DATA / "morning_ideas.json"
+
+        try:
+            from agents.episodic_memory import episodic_memory
+        except Exception as e:
+            return {"ideas": 0, "items": [], "error": str(e)}
+
+        # Distant memories: things from weeks/months ago, not today.
+        distant = episodic_memory.recall("project work learning idea", top_k=8, days_back=90) or []
+        today_ids = {e.get("id") for e in episodes}
+        distant = [e for e in distant if e.get("id") not in today_ids][:8]
+        if not distant:
+            return {"ideas": 0, "items": []}
+
+        dlines = []
+        for e in distant:
+            anchor = e.get("time_anchor", "")
+            ut = str(e.get("user_text", ""))[:160]
+            sr = str(e.get("stonic_reply", ""))[:160]
+            if ut and not ut.startswith("["):
+                dlines.append(f"- [{anchor}] {ut}" + (f" → {sr}" if sr else ""))
+        if not dlines:
+            return {"ideas": 0, "items": []}
+
+        prompt = (
+            "You are dreaming — the sleeping mind of Stonic, a personal AI companion. "
+            "Below are fragments of distant memories, weeks or months old. In dreams, "
+            "distant things fuse into new ones. Combine these fragments into 1-5 NOVEL, "
+            "genuinely useful ideas for your human (Abdullah: AI engineer, agency owner). "
+            "Ideas can be project concepts, automations he hasn't thought of, learning "
+            "paths, or small life improvements. Be specific and surprising — never generic "
+            "advice. Each idea must visibly grow out of at least one memory below.\n\n"
+            "--- DISTANT MEMORIES ---\n" + "\n".join(dlines[:10]) + "\n\n"
+            'Respond with JSON only: {"ideas": [{"idea": "one sentence", '
+            '"why": "which memory sparked this, briefly"}]} (empty list is fine)'
+        )
+
+        items: List[Dict[str, Any]] = []
+        try:
+            from services.llm_gateway import llm_gateway
+            raw = await llm_gateway.generate_content(prompt, temperature=0.85)
+            if raw:
+                start, end = raw.find("{"), raw.rfind("}")
+                if start != -1 and end > start:
+                    data = json.loads(raw[start:end + 1])
+                    for it in (data.get("ideas") or [])[:5]:
+                        if isinstance(it, dict) and it.get("idea"):
+                            items.append({
+                                "idea": str(it["idea"])[:300],
+                                "sparked_by": str(it.get("why", ""))[:200],
+                            })
+        except Exception as e:
+            print(f"[LearningEngine] dream-generation note: {e}")
+
+        if items:
+            try:
+                DATA.mkdir(parents=True, exist_ok=True)
+                history: List[Dict[str, Any]] = []
+                if IDEAS_PATH.exists():
+                    try:
+                        history = json.loads(IDEAS_PATH.read_text()) or []
+                    except Exception:
+                        history = []
+                history.insert(0, {
+                    "date": _dt.now().strftime("%Y-%m-%d"),
+                    "ideas": items,
+                })
+                IDEAS_PATH.write_text(json.dumps(history[:30], indent=2, ensure_ascii=False))
+            except Exception as e:
+                print(f"[LearningEngine] ideas persistence note: {e}")
+
+        return {"ideas": len(items), "items": items}
 
 
 # Global singleton

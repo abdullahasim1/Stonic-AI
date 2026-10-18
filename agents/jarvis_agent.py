@@ -1273,6 +1273,17 @@ class JarvisAgent:
         except Exception:
             pass
 
+        # Phase 7: human-like conversation guidance — shared-history callbacks,
+        # mood-calibrated humor, follow-the-human topic shifts.
+        conversation_guidance = ""
+        try:
+            if hasattr(self, 'soul') and self.soul:
+                cg = self.soul.get_conversation_guidance()
+                if cg:
+                    conversation_guidance = f"\n{cg}\n"
+        except Exception:
+            pass
+
         # Episodic Memory: Time-anchored emotional episode recall
         episodic_context = ""
         try:
@@ -1410,7 +1421,7 @@ class JarvisAgent:
 ────────────────────────────────────────
 WHAT YOU KNOW ABOUT HIM (from your memories — background, use only if relevant):
 {user_profile}
-{recalled_memory_block}{soul_context}{episodic_context}{skill_context}{vision_context}{speaker_directive}
+{recalled_memory_block}{soul_context}{conversation_guidance}{episodic_context}{skill_context}{vision_context}{speaker_directive}
 {summary_context}{recent_history}
 
 ────────────────────────────────────────
