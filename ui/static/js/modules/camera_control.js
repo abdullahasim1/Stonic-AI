@@ -484,7 +484,7 @@ function switchToCameraView() {
   document.getElementById("camera-vision-container")?.classList.remove("hidden");
 
   // Update buttons
-  document.querySelectorAll(".media-mode-selector .mode-btn").forEach(btn => {
+  document.querySelectorAll("#top-feature-icons .mode-btn").forEach(btn => {
     btn.classList.remove("active");
   });
   document.getElementById("btn-media-camera")?.classList.add("active");

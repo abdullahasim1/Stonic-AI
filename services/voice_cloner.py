@@ -20,6 +20,10 @@ import time
 from typing import Optional, Dict, Any
 
 
+# Coqui prompts license ToS via input() on headless runs → EOFError.
+# CPML is non-commercial license; user opts in via config/docs (see module docstring).
+os.environ.setdefault("COQUI_TOS_AGREED", "1")
+
 REF_PATH = os.path.join("data", "voice_reference.wav")
 _MODEL_DIR = os.path.join("data", "models", "xtts_v2")
 
@@ -40,8 +44,8 @@ class VoiceCloner:
     def _ensure_model(self) -> bool:
         if self._pipe is not None:
             return True
-        if self._load_error:
-            return False
+        # allow retry after a failed attempt (e.g. interrupted ToS/download)
+        self._load_error = None
         with self._lock:
             if self._pipe is not None or self._loading:
                 return self._pipe is not None

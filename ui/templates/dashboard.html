@@ -153,9 +153,49 @@
         </div>
       </div>
 
+      <!-- Top icon bar — left column icons moved here; world globe removed -->
+      <div class="top-feature-icons" id="top-feature-icons">
+        <span class="tfi-group-label">MEDIA</span>
+        <button class="mode-btn active" id="btn-media-radar" title="Tactical Radar">
+          <i class="fas fa-satellite-dish"></i>
+        </button>
+        <button class="mode-btn" id="btn-media-phone" title="Live Phone Mirroring">
+          <i class="fas fa-mobile-alt"></i>
+        </button>
+        <button class="mode-btn" id="btn-media-screen" title="Screen Vision">
+          <i class="fas fa-desktop"></i>
+        </button>
+        <button class="mode-btn" id="btn-media-webrtc" title="WebRTC Screen Share">
+          <i class="fas fa-share-square"></i>
+        </button>
+        <button class="icon-toggle-btn" id="toggle-cam-btn" title="Toggle Cam Feed">
+          <i class="fas fa-video"></i>
+        </button>
+        <span class="tfi-sep"></span>
+        <span class="tfi-group-label">FEATURES</span>
+        <button class="sf-tab active" data-sf="tasks" onclick="switchSFTab('tasks')" title="Tasks">
+          <i class="fas fa-check-circle"></i>
+        </button>
+        <button class="sf-tab" data-sf="battery" onclick="switchSFTab('battery')" title="Battery">
+          <i class="fas fa-battery-half"></i>
+        </button>
+        <button class="sf-tab" data-sf="report" onclick="switchSFTab('report')" title="Report">
+          <i class="fas fa-chart-bar"></i>
+        </button>
+        <button class="sf-tab" data-sf="password" onclick="switchSFTab('password')" title="Password">
+          <i class="fas fa-key"></i>
+        </button>
+        <button class="sf-tab" data-sf="youtube" onclick="switchSFTab('youtube')" title="YouTube">
+          <i class="fab fa-youtube"></i>
+        </button>
+        <button class="sf-tab" data-sf="more" onclick="switchSFTab('more')" title="More">
+          <i class="fas fa-ellipsis-h"></i>
+        </button>
+      </div>
+
       <!-- 3-Column Command Center Grid -->
       <main class="command-grid cockpit-mode-panoramica">
-        <!-- ================= LEFT COLUMN ================= -->
+        <!-- ================= LEFT COLUMN (hidden until media/features card opened from top bar) ================= -->
         <section class="grid-col col-left">
           <!-- 1. Media Link, Phone Mirroring & Screen Sharing Card -->
           <div class="hud-card media-link-card">
@@ -166,47 +206,12 @@
                 <span class="hud-bullet bullet-cyan"></span>
                 <span class="card-title">MEDIA & DEVICE MIRROR</span>
               </div>
-              <div class="header-right media-mode-selector">
+              <div class="header-right">
                 <button
                   class="card-btn btn-card-fullscreen"
                   title="Toggle Fullscreen Panel"
                 >
                   <i class="fas fa-expand"></i>
-                </button>
-                <button
-                  class="mode-btn active"
-                  id="btn-media-radar"
-                  title="Tactical Radar"
-                >
-                  <i class="fas fa-satellite-dish"></i> Radar
-                </button>
-                <button
-                  class="mode-btn"
-                  id="btn-media-phone"
-                  title="Live Phone Mirroring"
-                >
-                  <i class="fas fa-mobile-alt"></i> Phone
-                </button>
-                <button
-                  class="mode-btn"
-                  id="btn-media-screen"
-                  title="Screen Vision"
-                >
-                  <i class="fas fa-desktop"></i> Screen
-                </button>
-                <button
-                  class="mode-btn"
-                  id="btn-media-webrtc"
-                  title="WebRTC Screen Share"
-                >
-                  <i class="fas fa-share-square"></i> Share
-                </button>
-                <button
-                  class="icon-toggle-btn"
-                  id="toggle-cam-btn"
-                  title="Toggle Cam Feed"
-                >
-                  <i class="fas fa-video"></i>
                 </button>
               </div>
             </div>
@@ -367,131 +372,6 @@
             </div>
           </div>
 
-          <!-- 2. Satellite Stream (World Monitor & Cyber Threat Radar) -->
-          <div class="hud-card satellite-card">
-            <span class="hud-bracket-tl"></span><span class="hud-bracket-tr"></span>
-            <span class="hud-bracket-bl"></span><span class="hud-bracket-br"></span>
-            <div class="card-header">
-              <div class="header-left">
-                <span class="hud-bullet bullet-cyan"></span>
-                <div class="world-monitor-title-group">
-                  <span class="card-title">WORLD MONITOR</span>
-                  <span class="wm-subtitle"
-                    >The whole world, on your radar.</span
-                  >
-                </div>
-              </div>
-              <div class="header-right">
-                <button
-                  class="card-btn btn-card-fullscreen"
-                  title="Toggle Fullscreen World Monitor"
-                >
-                  <i class="fas fa-expand"></i>
-                </button>
-                <div class="view-mode-toggle">
-                  <button class="mode-btn active" id="btn-mode-3d">3D</button>
-                  <button
-                    class="mode-btn"
-                    id="btn-mode-cyber"
-                    title="Cyber Threat Missile Arcs"
-                  >
-                    CYBER
-                  </button>
-                  <button
-                    class="mode-btn"
-                    id="btn-mode-iss"
-                    title="ISS Satellite Tracking"
-                  >
-                    ISS
-                  </button>
-                  <button class="mode-btn" id="btn-mode-2d">2D</button>
-                </div>
-              </div>
-            </div>
-
-            <!-- Defcon / Threat Banner -->
-            <div class="satellite-notification">
-              <div class="notif-left">
-                <span class="defcon-pill defcon-3" id="defcon-badge"
-                  >DEFCON 3</span
-                >
-                <div class="notif-text">
-                  <span class="notif-title" id="radar-status-title"
-                    >Cyber Threats & Hotspots Monitored</span
-                  >
-                  <span class="notif-desc" id="radar-status-desc"
-                    >ISS telemetry 418km altitude active</span
-                  >
-                </div>
-              </div>
-              <button class="reload-pill-btn" id="sat-reload-btn">
-                <i class="fas fa-sync-alt"></i> Sync
-              </button>
-            </div>
-
-            <!-- 3D Globe / 2D Map Container -->
-            <div class="globe-viewport" id="globe-container">
-              <canvas id="globe-canvas"></canvas>
-              <canvas id="map-2d-canvas"></canvas>
-
-              <div class="globe-hud-controls">
-                <button class="globe-btn" id="globe-zoom-in" title="Zoom In">
-                  +
-                </button>
-                <button class="globe-btn" id="globe-zoom-out" title="Zoom Out">
-                  −
-                </button>
-                <button class="globe-btn" id="globe-reset" title="Reset View">
-                  <i class="fas fa-crosshairs"></i>
-                </button>
-              </div>
-              <div class="active-hotspot-label" id="hotspot-tooltip">
-                <span class="hotspot-beacon"></span>
-                <span id="hotspot-text"
-                  >RADAR: 5 HOTSPOTS + 3 CYBER ARCS ACTIVE</span
-                >
-              </div>
-
-              <!-- World News Overlay (shown in fullscreen) -->
-              <div class="news-overlay" id="news-overlay">
-                <div class="news-panel">
-                  <div class="news-header">
-                    <div class="news-title-row">
-                      <span class="hud-bullet bullet-red"></span>
-                      <h3>LIVE WORLD NEWS</h3>
-                    </div>
-                    <div class="news-controls">
-                      <span class="news-region-filter active" data-region="all">ALL</span>
-                      <span class="news-region-filter" data-region="sudan">Sudan</span>
-                      <span class="news-region-filter" data-region="middle_east">Mid East</span>
-                      <span class="news-region-filter" data-region="europe">Europe</span>
-                      <span class="news-region-filter" data-region="asia">Asia</span>
-                      <button class="news-refresh-btn" id="news-refresh" title="Refresh News">
-                        <i class="fas fa-sync-alt"></i>
-                      </button>
-                    </div>
-                  </div>
-                  <div class="news-feed" id="news-feed">
-                    <!-- Populated by JS -->
-                    <div class="news-loading">
-                      <i class="fas fa-satellite-dish"></i>
-                      <span>Scanning global news feeds...</span>
-                    </div>
-                  </div>
-                  <div class="news-footer">
-                    <div class="news-region-summary" id="news-region-summary">
-                      <!-- Region counts populated by JS -->
-                    </div>
-                    <div class="news-refresh-timer">
-                      <i class="fas fa-clock"></i>
-                      <span id="news-timer">Auto-refresh: 5:00</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
           <!-- 3. Super Features Panel -->
           <div class="hud-card super-features-card">
             <span class="hud-bracket-tl"></span><span class="hud-bracket-tr"></span>
@@ -506,29 +386,7 @@
               </div>
             </div>
 
-            <!-- Feature Tabs -->
-            <div class="sf-tabs">
-              <button class="sf-tab active" data-sf="tasks" onclick="switchSFTab('tasks')">
-                <i class="fas fa-check-circle"></i> Tasks
-              </button>
-              <button class="sf-tab" data-sf="battery" onclick="switchSFTab('battery')">
-                <i class="fas fa-battery-half"></i> Battery
-              </button>
-              <button class="sf-tab" data-sf="report" onclick="switchSFTab('report')">
-                <i class="fas fa-chart-bar"></i> Report
-              </button>
-              <button class="sf-tab" data-sf="password" onclick="switchSFTab('password')">
-                <i class="fas fa-key"></i> Password
-              </button>
-              <button class="sf-tab" data-sf="youtube" onclick="switchSFTab('youtube')">
-                <i class="fab fa-youtube"></i> YouTube
-              </button>
-              <button class="sf-tab" data-sf="more" onclick="switchSFTab('more')">
-                <i class="fas fa-ellipsis-h"></i> More
-              </button>
-            </div>
-
-            <!-- Feature Panels -->
+            <!-- Feature Panels (tabs live in top icon bar) -->
             <div class="sf-panels">
               <!-- Tasks Panel -->
               <div class="sf-panel active" id="sf-panel-tasks">
@@ -2038,6 +1896,40 @@ Select a report type above and click Generate Report.</pre
 
     <script src="/static/js/modules/automation_dashboard.js?v=1.0"></script>
     <script src="/static/js/modules/theme_toggle.js?v=1.0"></script>
+    <script>
+      // Top icon bar: open left-column cards on demand (no globe; column hides when empty)
+      (function () {
+        const bar = document.getElementById("top-feature-icons");
+        if (!bar) return;
+        const mediaCard = document.querySelector(".col-left .media-link-card");
+        const sfCard = document.querySelector(".col-left .super-features-card");
+        function openCard(card, other) {
+          if (!card) return;
+          card.classList.add("open");
+          if (other) other.classList.remove("open");
+          if (card === mediaCard) {
+            const c = document.getElementById("media-canvas");
+            if (c && c.clientWidth) {
+              c.width = c.clientWidth;
+              c.height = c.clientHeight;
+            }
+          }
+        }
+        bar.addEventListener("click", function (e) {
+          const label = e.target.closest(".tfi-group-label");
+          if (label) {
+            const which = (label.textContent || "").trim();
+            const card = which === "MEDIA" ? mediaCard : sfCard;
+            if (card) card.classList.toggle("open");
+            return;
+          }
+          const btn = e.target.closest("button");
+          if (!btn) return;
+          if (btn.classList.contains("sf-tab")) openCard(sfCard, mediaCard);
+          else openCard(mediaCard, sfCard);
+        });
+      })();
+    </script>
     <script type="module" src="/static/js/dashboard.js?v=5.0"></script>
     <script type="module" src="/static/js/super_features_init.js?v=1.0"></script>
   </body>

@@ -10,8 +10,8 @@
   header { padding: 1rem; text-align: center; }
   h1 { font-size: 1.2rem; color: #38bdf8; letter-spacing: 2px; }
   #stage { position: relative; width: min(420px, 92vw); aspect-ratio: 1; margin: 1rem auto; }
-  canvas { width: 100%; height: 100%; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #1e293b, #0f172a 70%); box-shadow: 0 0 60px rgba(56,189,248,.25); }
-  #hud { position: absolute; bottom: 8%; left: 50%; transform: translateX(-50%); text-align: center; width: 90%; }
+  #twin, #twin canvas { width: 100%; height: 100%; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #1e293b, #0f172a 70%); box-shadow: 0 0 60px rgba(56,189,248,.25); display: block; }
+  #hud { position: absolute; bottom: 8%; left: 50%; transform: translateX(-50%); text-align: center; width: 90%; pointer-events: none; }
   #emotion { font-size: 1.4rem; color: #f8fafc; text-shadow: 0 0 12px currentColor; }
   #moodbar { height: 6px; background: #1e293b; border-radius: 3px; margin-top: .5rem; overflow: hidden; }
   #moodfill { height: 100%; width: 50%; background: linear-gradient(90deg,#38bdf8,#a78bfa); transition: width .6s; }
@@ -27,7 +27,7 @@
   <div id="status">binding to soul engine…</div>
 </header>
 <div id="stage">
-  <canvas id="twin" width="420" height="420"></canvas>
+  <div id="twin"></div>
   <div id="hud">
     <div id="emotion">calm</div>
     <div id="moodbar"><div id="moodfill"></div></div>
@@ -38,111 +38,212 @@
   <a href="/mobile">Mobile</a>
   <a href="/api/soul/state">Soul API</a>
 </nav>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
-const cv = document.getElementById('twin');
-const ctx = cv.getContext('2d');
+const PALETTE = {
+  calm: '#38bdf8', happy: '#fbbf25', excited: '#f472b6', sad: '#60a5fa',
+  angry: '#f87171', empathetic: '#a78bfa', neutral: '#94a3b8', focus: '#34d399'
+};
 const emotionEl = document.getElementById('emotion');
 const moodfill = document.getElementById('moodfill');
 const statusEl = document.getElementById('status');
+const stage = document.getElementById('stage');
 
-const PALETTE = {
-  calm: '#38bdf8', happy: '#fbbf24', excited: '#f472b6', sad: '#60a5fa',
-  angry: '#f87171', empathetic: '#a78bfa', neutral: '#94a3b8', focus: '#34d399'
-};
 let emotion = 'calm', intensity = 0.5, t = 0;
+let waveUntil = 0, nodUntil = 0;
 
-function eyeOpen() {
-  const blink = (Math.sin(t * 0.05) > 0.98) ? 0.1 : 1;
-  return (emotion === 'sad' ? 0.5 : emotion === 'excited' ? 1.2 : 1) * blink;
+// ── Three.js scene ──────────────────────────────────────────────
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 100);
+camera.position.set(0, 0.3, 4.6);
+const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+stage.querySelector('#twin').appendChild(renderer.domElement);
+
+function sizeRenderer() {
+  const w = stage.clientWidth, h = stage.clientHeight;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setSize(w, h);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
 }
-function mouth() {
-  if (emotion === 'happy' || emotion === 'excited') return { curve: 18, open: emotion === 'excited' ? 8 : 3 };
-  if (emotion === 'sad') return { curve: -14, open: 0 };
-  if (emotion === 'angry') return { curve: -8, open: 4 };
-  if (emotion === 'focus') return { curve: 0, open: 0 };
-  return { curve: 6, open: 2 };
+sizeRenderer();
+window.addEventListener('resize', sizeRenderer);
+
+scene.add(new THREE.AmbientLight(0xffffff, 0.55));
+const keyLight = new THREE.DirectionalLight(0xffffff, 0.8);
+keyLight.position.set(3, 4, 5);
+scene.add(keyLight);
+const moodLight = new THREE.PointLight(0x38bdf8, 1.2, 12);
+moodLight.position.set(0, 0.5, 3);
+scene.add(moodLight);
+
+const avatar = new THREE.Group();
+scene.add(avatar);
+
+const moodColor = () => new THREE.Color(PALETTE[emotion] || PALETTE.neutral);
+
+// head
+const headGroup = new THREE.Group();
+headGroup.position.y = 0.75;
+avatar.add(headGroup);
+const headMat = new THREE.MeshPhongMaterial({ color: 0x1e293b, emissive: 0x0f172a, shininess: 60 });
+const head = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 48), headMat);
+head.scale.y = 1.1;
+headGroup.add(head);
+const rim = new THREE.Mesh(
+  new THREE.SphereGeometry(1.02, 48, 48),
+  new THREE.MeshBasicMaterial({ color: moodColor(), transparent: true, opacity: 0.35, side: THREE.BackSide })
+);
+rim.scale.y = 1.1;
+headGroup.add(rim);
+
+// eyes
+const eyeWhiteMat = new THREE.MeshPhongMaterial({ color: 0xf1f5f9 });
+const pupilMat = new THREE.MeshPhongMaterial({ color: 0x0f172a });
+const eyes = [];
+for (const sx of [-0.38, 0.38]) {
+  const g = new THREE.Group();
+  g.position.set(sx, 0.15, 0.86);
+  const white = new THREE.Mesh(new THREE.SphereGeometry(0.17, 24, 24), eyeWhiteMat);
+  white.scale.z = 0.55;
+  const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.08, 16, 16), pupilMat);
+  pupil.position.z = 0.1;
+  g.add(white, pupil);
+  headGroup.add(g);
+  eyes.push(g);
 }
 
-function draw() {
+// brows (tilt inward when angry)
+const browMat = new THREE.MeshPhongMaterial({ color: moodColor() });
+const brows = [];
+for (const sx of [-0.38, 0.38]) {
+  const b = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.05, 0.06), browMat);
+  b.position.set(sx, 0.45, 0.9);
+  b.rotation.z = sx < 0 ? 0.15 : -0.15;
+  headGroup.add(b);
+  brows.push(b);
+}
+
+// mouth — half torus; rotate.z = PI → smile (U), 0 → frown (∩)
+const mouthMat = new THREE.MeshPhongMaterial({ color: moodColor() });
+const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.045, 8, 28, Math.PI), mouthMat);
+mouth.position.set(0, -0.2, 0.92);
+headGroup.add(mouth);
+
+// body
+const bodyMat = new THREE.MeshPhongMaterial({ color: 0x1e293b, emissive: 0x0f172a, shininess: 40 });
+const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 0.3, 16), bodyMat);
+neck.position.y = -0.35;
+avatar.add(neck);
+const body = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.75, 1.1, 24), bodyMat);
+body.position.y = -1.1;
+avatar.add(body);
+const chest = new THREE.Mesh(
+  new THREE.SphereGeometry(0.16, 20, 20),
+  new THREE.MeshBasicMaterial({ color: moodColor() })
+);
+chest.position.set(0, -0.9, 0.68);
+avatar.add(chest);
+
+// arms — pivot at shoulder; right arm waves
+const armMat = new THREE.MeshPhongMaterial({ color: 0x1e293b, emissive: 0x0f172a });
+function makeArm(side) {
+  const pivot = new THREE.Group();
+  pivot.position.set(0.62 * side, -0.55, 0);
+  const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.09, 0.95, 12), armMat);
+  upper.position.y = -0.45;
+  pivot.add(upper);
+  const hand = new THREE.Mesh(new THREE.SphereGeometry(0.13, 16, 16), armMat);
+  hand.position.y = -0.95;
+  pivot.add(hand);
+  pivot.rotation.z = 0.18 * -side;
+  avatar.add(pivot);
+  return pivot;
+}
+const leftArm = makeArm(-1);
+const rightArm = makeArm(1);
+
+// orbiting particles
+const particles = [];
+for (let i = 0; i < 8; i++) {
+  const p = new THREE.Mesh(
+    new THREE.SphereGeometry(0.05, 8, 8),
+    new THREE.MeshBasicMaterial({ color: moodColor(), transparent: true, opacity: 0.7 })
+  );
+  scene.add(p);
+  particles.push(p);
+}
+
+function applyEmotion() {
+  const c = moodColor();
+  rim.material.color = c;
+  browMat.color = c;
+  mouthMat.color = c;
+  chest.material.color = c;
+  moodLight.color = c;
+  moodLight.intensity = 0.8 + intensity;
+  particles.forEach(p => p.material.color = c);
+
+  // mouth curve per emotion
+  if (emotion === 'happy' || emotion === 'excited') mouth.rotation.z = Math.PI;       // smile
+  else if (emotion === 'sad') mouth.rotation.z = 0;                                    // frown
+  else if (emotion === 'angry') mouth.rotation.z = Math.PI * 0.92;
+  else mouth.rotation.z = Math.PI * 0.75;                                              // gentle smile
+
+  // angry brows: inner ends tilt down
+  const angry = emotion === 'angry';
+  brows[0].rotation.z = angry ? -0.5 : 0.15;
+  brows[1].rotation.z = angry ? 0.5 : -0.15;
+
+  // eye openness per emotion
+  const openY = emotion === 'sad' ? 0.55 : emotion === 'excited' ? 1.25 : 1;
+  eyes.forEach(e => e.scale.y = openY);
+}
+applyEmotion();
+
+let lastEmotion = emotion, blinkT = 0;
+
+function animate() {
+  requestAnimationFrame(animate);
   t++;
-  const w = cv.width, h = cv.height, cx = w/2, cy = h/2 - 10;
-  ctx.clearRect(0,0,w,h);
 
-  // glow pulse
+  // blink every ~4s (closed for 8 frames)
+  blinkT = (blinkT + 1) % 240;
+  const blinking = blinkT < 8;
+  eyes.forEach(e => {
+    const base = emotion === 'sad' ? 0.55 : emotion === 'excited' ? 1.25 : 1;
+    e.scale.y = blinking ? 0.08 : base;
+  });
+
+  // pulse with mood intensity
   const pulse = 1 + Math.sin(t * 0.03) * 0.02 * (0.5 + intensity);
-  const color = PALETTE[emotion] || PALETTE.neutral;
+  headGroup.scale.setScalar(pulse);
 
-  // head
-  ctx.save();
-  ctx.translate(cx, cy);
-  ctx.scale(pulse, pulse);
-  const g = ctx.createRadialGradient(-40, -50, 10, 0, 0, 150);
-  g.addColorStop(0, '#1e293b');
-  g.addColorStop(1, '#0f172a');
-  ctx.fillStyle = g;
-  ctx.beginPath();
-  ctx.ellipse(0, 0, 130, 150, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = color;
-  ctx.lineWidth = 3;
-  ctx.globalAlpha = 0.7 + intensity * 0.3;
-  ctx.stroke();
-  ctx.globalAlpha = 1;
+  // breathing
+  body.position.y = -1.1 + Math.sin(t * 0.04) * 0.03;
+  avatar.rotation.y += 0.004;
 
-  // eyes
-  const eo = eyeOpen();
-  ctx.fillStyle = color;
-  for (const sx of [-48, 48]) {
-    ctx.beginPath();
-    ctx.ellipse(sx, -20, 22, 26 * eo, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#0f172a';
-    ctx.beginPath();
-    ctx.arc(sx + Math.sin(t*0.02)*4, -18, 8, 0, Math.PI*2);
-    ctx.fill();
-    ctx.fillStyle = color;
+  // gesture: wave (triggered on poll) — right arm swings up
+  if (performance.now() < waveUntil) {
+    rightArm.rotation.z = -(1.7 + 0.55 * Math.sin(t * 0.35));
+  } else {
+    rightArm.rotation.z += (0.18 - rightArm.rotation.z) * 0.08;
   }
 
-  // brows (angry)
-  if (emotion === 'angry') {
-    ctx.strokeStyle = color; ctx.lineWidth = 5;
-    ctx.beginPath(); ctx.moveTo(-70, -55); ctx.lineTo(-25, -42); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(70, -55); ctx.lineTo(25, -42); ctx.stroke();
-  }
-
-  // mouth
-  const m = mouth();
-  ctx.strokeStyle = color;
-  ctx.lineWidth = 5;
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.moveTo(-40, 60);
-  ctx.quadraticCurveTo(0, 60 + m.curve, 40, 60);
-  ctx.stroke();
-  if (m.open > 0) {
-    ctx.fillStyle = color;
-    ctx.globalAlpha = 0.35;
-    ctx.beginPath();
-    ctx.ellipse(0, 62, 30, m.open, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.globalAlpha = 1;
-  }
+  // gesture: nod (triggered on emotion change) — head bobs
+  headGroup.rotation.x = performance.now() < nodUntil ? 0.28 * Math.sin(t * 0.45) : 0;
 
   // orbiting particles
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < particles.length; i++) {
     const a = t * 0.01 + (i * Math.PI / 4);
-    const r = 175 + Math.sin(t * 0.02 + i) * 10;
-    ctx.fillStyle = color;
-    ctx.globalAlpha = 0.4 + 0.3 * Math.sin(t * 0.03 + i);
-    ctx.beginPath();
-    ctx.arc(Math.cos(a) * r, Math.sin(a) * r * 0.85, 3, 0, Math.PI * 2);
-    ctx.fill();
+    const r = 2.1 + Math.sin(t * 0.02 + i) * 0.15;
+    particles[i].position.set(Math.cos(a) * r, Math.sin(a * 0.8) * 1.6, Math.sin(a) * r);
+    particles[i].material.opacity = 0.35 + 0.35 * Math.sin(t * 0.03 + i);
   }
-  ctx.globalAlpha = 1;
-  ctx.restore();
-  requestAnimationFrame(draw);
+
+  renderer.render(scene, camera);
 }
-draw();
+animate();
 
 async function poll() {
   try {
@@ -162,6 +263,14 @@ async function poll() {
     intensity = Math.max(0, Math.min(1, score > 1 ? score / 10 : score));
     moodfill.style.width = Math.round(intensity * 100) + '%';
     statusEl.textContent = 'live · soul+mood linked · ' + new Date().toLocaleTimeString();
+
+    // gestures: nod on emotion change, wave every update
+    if (emotion !== lastEmotion) {
+      nodUntil = performance.now() + 1400;
+      lastEmotion = emotion;
+      applyEmotion();
+    }
+    waveUntil = performance.now() + 1500;
   } catch (e) {
     statusEl.textContent = 'offline: ' + e.message;
   }
