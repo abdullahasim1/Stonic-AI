@@ -1,8 +1,15 @@
 """
-WhatsApp Simple Integration — Node.js bridge
-Uses whatsapp-web.js for QR-based connection (like WhatsApp Web)
-Async I/O — result-based communication via asyncio.Queue.
-Supports real-time incoming message callbacks, contact search, and context-aware replies.
+WhatsApp transport 1 of 3 — PERSONAL BRIDGE (whatsapp-web.js via Node).
+
+This is the live personal-WhatsApp connection: QR pairing, real-time inbound
+messages, send/receive. Used by server.py for the always-on WhatsApp link.
+
+The other two WhatsApp modules are DIFFERENT transports, not duplicates:
+- services/whatsapp_service.py .... ADB phone automation (drives the Android
+  app via taps); used by reminder_service for scheduled reminder delivery.
+- services/whatsapp_integration.py . Meta WhatsApp Business Cloud API
+  (webhook + X-Hub-Signature-256 verification); used for the Cloud API path.
+Pick the transport that matches the deployment; do not merge them.
 """
 import os
 import re
