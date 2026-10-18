@@ -290,21 +290,25 @@ class SelfDiagnosis:
         status = "ok"
         issues = []
 
-        # Check local LLM
+        # Check local LLM (URL from config — FREE_LLM_BASE_URL env)
         try:
             import httpx
+            from services.config import config
+            llm_models_url = config.api_endpoints.FREE_LLM_BASE_URL.rstrip("/") + "/models"
             async with httpx.AsyncClient(timeout=3.0) as client:
-                resp = await client.get("http://127.0.0.1:3001/v1/models")
+                resp = await client.get(llm_models_url)
                 services["local_llm"] = "ok" if resp.status_code == 200 else "error"
         except Exception:
             services["local_llm"] = "offline"
             issues.append("local_llm offline")
 
-        # Check main server
+        # Check main server (port from config — SERVER_PORT env)
         try:
             import httpx
+            from services.config import config
+            health_url = f"http://127.0.0.1:{config.defaults.SERVER_PORT}/health"
             async with httpx.AsyncClient(timeout=3.0) as client:
-                resp = await client.get("http://127.0.0.1:8000/health")
+                resp = await client.get(health_url)
                 services["main_server"] = "ok" if resp.status_code == 200 else "error"
         except Exception:
             services["main_server"] = "offline"
