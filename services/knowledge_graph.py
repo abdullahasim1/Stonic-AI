@@ -170,18 +170,12 @@ class KnowledgeGraph:
             f"Text: \"{text[:1000]}\""
         )
         try:
-            import httpx
-            async with httpx.AsyncClient(timeout=20.0) as client:
-                res = await client.post(
-                    "http://localhost:8000/v1/chat/completions",
-                    json={
-                        "model": "groq",
-                        "messages": [{"role": "user", "content": prompt}],
-                        "temperature": 0.2,
-                    },
-                )
-            if res.status_code == 200:
-                raw = res.json()["choices"][0]["message"]["content"].strip()
+            # Routed through the shared LLM gateway (multi-provider fallback)
+            # instead of a hardcoded local endpoint.
+            from services.llm_gateway import llm_gateway
+            content = await llm_gateway.generate(prompt, temperature=0.2)
+            if content:
+                raw = content.strip()
                 if raw.startswith("```"):
                     raw = raw.split("\n", 1)[-1].rsplit("```", 1)[0].strip()
                 parsed = json.loads(raw)

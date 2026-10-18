@@ -56,22 +56,14 @@ class MoodTracker:
         return uuid.uuid4().hex[:8]
 
     async def _llm_analyze(self, prompt: str) -> Optional[str]:
+        # Routed through the shared LLM gateway (multi-provider fallback)
+        # instead of a hardcoded local endpoint.
         try:
-            import httpx
-            async with httpx.AsyncClient(timeout=15.0) as client:
-                res = await client.post(
-                    "http://localhost:8000/v1/chat/completions",
-                    json={
-                        "model": "groq",
-                        "messages": [{"role": "user", "content": prompt}],
-                        "temperature": 0.3,
-                    },
-                )
-            if res.status_code == 200:
-                return res.json()["choices"][0]["message"]["content"].strip()
+            from services.llm_gateway import llm_gateway
+            content = await llm_gateway.generate(prompt, temperature=0.3)
+            return content.strip() if content else None
         except Exception:
-            pass
-        return None
+            return None
 
     def record_mood(
         self,
