@@ -202,19 +202,34 @@ function createSplashWindow() {
 }
 
 // ------------------------------------------------------------------------------
-// Create Main Window
+// Media permissions: grant mic/camera to the local dashboard BEFORE any window
+// loads. Chromium denies getUserMedia by default in Electron unless the main
+// process grants it — without this the mic silently never works.
+// Registered once at app-ready (not per-window) so splash + main windows share it.
 // ------------------------------------------------------------------------------
-function createMainWindow() {
-  const iconPath = path.join(PROJECT_ROOT, "ui/static/assets/icon.png");
+function registerMediaPermissionHandlers() {
+  const { session } = require("electron");
+  const allowed = [
+    "media",
+    "camera",
+    "microphone",
+    "audioCapture",
+    "videoCapture",
+    "notifications",
+  ];
+  // Null-safe: a missing/unparseable origin denies (fail closed).
+  const isLocalOrigin = (origin) =>
+    typeof origin === "string" && origin.startsWith(SERVER_URL);
 
-  // Grant media permission requests (camera/mic) strictly for our local server
-  const session = require("electron").session;
   session.defaultSession.setPermissionRequestHandler(
-    (webContents, permission, callback) => {
-      const allowed = ["media", "camera", "microphone", "notifications"];
-      const origin = webContents ? webContents.getURL() : "";
-      const isLocalOrigin = origin.startsWith(SERVER_URL);
-      if (allowed.includes(permission) && isLocalOrigin) {
+    (webContents, permission, callback, details) => {
+      // details.requestingUrl is the most reliable origin for media requests;
+      // fall back to the webContents URL.
+      const origin =
+        (details && details.requestingUrl) ||
+        (webContents && webContents.getURL()) ||
+        "";
+      if (allowed.includes(permission) && isLocalOrigin(origin)) {
         console.log(
           `[Electron] Granting permission: ${permission} to ${origin}`,
         );
@@ -228,14 +243,20 @@ function createMainWindow() {
     },
   );
 
-  // Also handle permission checks (Electron >= 7 checks before requesting)
+  // Permission checks run before requests on newer Electron — grant mic/camera
+  // checks for our local server here too.
   session.defaultSession.setPermissionCheckHandler(
     (webContents, permission, requestingOrigin) => {
-      const allowed = ["media", "camera", "microphone", "notifications"];
-      const isLocalOrigin = requestingOrigin.startsWith(SERVER_URL);
-      return allowed.includes(permission) && isLocalOrigin;
+      return allowed.includes(permission) && isLocalOrigin(requestingOrigin);
     },
   );
+}
+
+// ------------------------------------------------------------------------------
+// Create Main Window
+// ------------------------------------------------------------------------------
+function createMainWindow() {
+  const iconPath = path.join(PROJECT_ROOT, "ui/static/assets/icon.png");
 
   // Set secure Content Security Policy header for renderer
   session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
@@ -458,6 +479,7 @@ function setupAppMenu() {
 // App Lifecycle
 // ------------------------------------------------------------------------------
 app.whenReady().then(async () => {
+  registerMediaPermissionHandlers();
   createSplashWindow();
   setupAppMenu();
 

@@ -667,15 +667,58 @@ export function getMicTelemetry() {
   };
 }
 
+// --- Mic diagnostics: surface real capture errors in the voice UI (not just console) ---
+function showMicError(err) {
+  const name = (err && err.name) || "Error";
+  const message = (err && err.message) || String(err || "unknown error");
+  console.error("[Voice] Mic error:", name, message);
+  let hint = "";
+  if (name === "NotAllowedError" || name === "SecurityError") {
+    hint = " — mic permission was blocked. Restart the desktop app and try again.";
+  } else if (
+    name === "NotFoundError" ||
+    name === "OverconstrainedError" ||
+    name === "NotSupportedError"
+  ) {
+    hint = " — no microphone found. Check OS sound settings (Linux: pavucontrol → Input Devices).";
+  } else if (name === "NotReadableError") {
+    hint = " — mic is busy. Another app may be using it.";
+  }
+  showLiveVoiceTranscription(`Mic error [${name}]: ${message}${hint}`, false, true);
+  updateVoiceButtonUI(false);
+  updateAgentState("STANDBY");
+  state.isListening = false;
+  isDuplexConversationActive = false;
+}
+
+// Throttled mic-level meter drawn into the live-voice banner — visible proof the mic is live.
+function updateMicLevelMeter(rms) {
+  const banner = document.getElementById("live-voice-banner");
+  const el = document.getElementById("live-voice-transcript");
+  if (!banner || !el || banner.style.display === "none") return;
+  const lvl = Math.max(0, Math.min(1, (rms || 0) * 10));
+  const filled = Math.round(lvl * 8);
+  el.textContent = `Listening… ${"▮".repeat(filled)}${"▯".repeat(8 - filled)} speak now`;
+  el.style.color = "#ffffff";
+}
+
 export function initSpeechRecognition(onCommand) {
   const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SpeechRec) {
+  // In Electron, webkitSpeechRecognition EXISTS but is non-functional (Chromium ships no
+  // Google speech-service API keys in Electron), so it fails forever with "network" errors.
+  // Force the local Whisper fallback in the desktop app so the mic actually works.
+  const isElectron =
+    typeof navigator !== "undefined" && /electron/i.test(navigator.userAgent || "");
+  if (!SpeechRec || isElectron) {
     // Electron / desktop app fallback — record audio → server Whisper transcription
-    console.log("[Voice] SpeechRecognition not available, using Electron Whisper fallback");
+    console.log("[Voice] Using local Whisper fallback (Electron desktop app)");
     recognition = {
       _active: false,
       _stream: null,
       _processor: null,
+      _ctx: null,
+      _sampleRate: 0,
+      _levelTick: 0,
       _chunks: [],
       _vadThreshold: 0.02,
       _silenceFrames: 0,
@@ -684,12 +727,26 @@ export function initSpeechRecognition(onCommand) {
         this._active = true;
         this._chunks = [];
         this._silenceFrames = 0;
+        this._levelTick = 0;
+        // Fail fast with a clear UI error if the mic API itself is unavailable
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          this._active = false;
+          showMicError({ name: "NotSupportedError", message: "navigator.mediaDevices.getUserMedia is not available in this context." });
+          return;
+        }
         navigator.mediaDevices.getUserMedia({ audio: true }).then(stream => {
+          if (!this._active) { stream.getTracks().forEach(t => t.stop()); return; }
           this._stream = stream;
           const ctx = new (window.AudioContext || window.webkitAudioContext)();
+          this._ctx = ctx;
+          this._sampleRate = ctx.sampleRate; // WAV header must match the real capture rate
           const source = ctx.createMediaStreamSource(stream);
           const processor = ctx.createScriptProcessor(4096, 1, 1);
           this._processor = processor;
+          // Route through a zero-gain node: keeps onaudioprocess firing without
+          // feeding the mic back into the speakers.
+          const silent = ctx.createGain();
+          silent.gain.value = 0;
           processor.onaudioprocess = (e) => {
             if (!this._active) return;
             const data = e.inputBuffer.getChannelData(0);
@@ -706,46 +763,64 @@ export function initSpeechRecognition(onCommand) {
             if (this._silenceFrames < this._maxSilenceFrames) {
               this._chunks.push(new Float32Array(data));
             }
+            // Live mic-level meter in the voice banner (throttled) — visible proof of capture
+            this._levelTick++;
+            if (this._levelTick % 12 === 0) updateMicLevelMeter(rms);
           };
           source.connect(processor);
-          processor.connect(ctx.destination);
+          processor.connect(silent);
+          silent.connect(ctx.destination);
           if (this.onstart) this.onstart();
         }).catch(err => {
-          console.error("[Voice] Mic access denied:", err);
           this._active = false;
+          showMicError(err);
         });
       },
       stop() {
         this._active = false;
-        if (this._processor) this._processor.disconnect();
-        if (this._stream) this._stream.getTracks().forEach(t => t.stop());
+        try { if (this._processor) this._processor.disconnect(); } catch (e) {}
+        try { if (this._stream) this._stream.getTracks().forEach(t => t.stop()); } catch (e) {}
+        try { if (this._ctx && this._ctx.close) this._ctx.close(); } catch (e) {}
+        this._processor = null; this._stream = null; this._ctx = null;
         // Merge chunks → WAV → send to server
         if (this._chunks.length === 0) {
           if (this.onend) this.onend();
           return;
         }
         const wavBlob = this._chunksToWav(this._chunks);
+        this._chunks = []; // don't re-transcribe the same audio on a second stop()
+        showLiveVoiceTranscription("Transcribing…", false);
         const reader = new FileReader();
         reader.onload = () => {
-          const b64 = reader.result.split(",")[1];
+          const b64 = String(reader.result).split(",")[1];
           fetch("/api/voice/transcribe-audio", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ audio_base64: b64, mime_type: "audio/wav" })
           }).then(r => r.json()).then(res => {
-            if (res.success && res.text) {
+            if (res && res.success && res.text) {
               if (this.onresult) this.onresult({ resultIndex: 0, results: [{ isFinal: true, 0: { transcript: res.text } }] });
+            } else if (res && res.error) {
+              showMicError({ name: "TranscribeError", message: res.error });
+            } else {
+              showLiveVoiceTranscription("Heard nothing — try speaking closer to the mic.", false, true);
             }
             if (this.onend) this.onend();
           }).catch(err => {
-            console.error("[Voice] Transcribe error:", err);
+            showMicError({ name: "TranscribeError", message: "Could not reach the transcription server: " + (err && err.message ? err.message : err) });
             if (this.onend) this.onend();
           });
+        };
+        reader.onerror = () => {
+          showMicError({ name: "TranscribeError", message: "Could not encode the recorded audio." });
+          if (this.onend) this.onend();
         };
         reader.readAsDataURL(wavBlob);
       },
       _chunksToWav(chunks) {
-        const numChannels = 1, sampleRate = 16000, bitsPerSample = 16;
+        // NOTE: header sample rate MUST match the AudioContext capture rate (usually
+        // 44100/48000). A wrong rate here plays back slowed-down and Whisper hears garbage.
+        const numChannels = 1, sampleRate = this._sampleRate || 16000, bitsPerSample = 16;
         let length = 0;
         chunks.forEach(c => length += c.length);
         const buffer = new ArrayBuffer(44 + length * 2);
@@ -779,15 +854,14 @@ export function initSpeechRecognition(onCommand) {
       onend: null,
       onerror: null
     };
-    return;
+  } else {
+    recognition = new SpeechRec();
+    recognition.continuous = false;
+    recognition.interimResults = true;
+    // Support Urdu, Hindi, and English based on stored preference
+    const savedLang = localStorage.getItem("stonic_voice_lang") || "ur-PK";
+    recognition.lang = savedLang;
   }
-
-  recognition = new SpeechRec();
-  recognition.continuous = false;
-  recognition.interimResults = true;
-  // Support Urdu, Hindi, and English based on stored preference
-  const savedLang = localStorage.getItem("stonic_voice_lang") || "ur-PK";
-  recognition.lang = savedLang;
 
   recognition.onstart = () => {
     state.isListening = true;
