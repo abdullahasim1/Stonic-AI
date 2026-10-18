@@ -536,6 +536,12 @@ function getAudioAnalyser(audioElement) {
       audioAnalyser.connect(audioContext.destination);
       audioElement._sourceNode = source;
     }
+    // Expose for the Stonic avatar glow (ui/static/js/avatar.js) — read-only hook
+    try {
+      window.__stonicVoice = window.__stonicVoice || {};
+      window.__stonicVoice.analyser = audioAnalyser;
+      window.__stonicVoice.dataArray = audioDataArray;
+    } catch (e) {}
     return audioAnalyser;
   } catch (e) {
     return null;
