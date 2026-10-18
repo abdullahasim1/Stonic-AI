@@ -133,6 +133,9 @@ class APIEndpoints:
     ELEVENLABS_API_BASE_URL: str = os.getenv("ELEVENLABS_API_BASE_URL", "https://api.elevenlabs.io/v1")
     OPENAI_TTS_BASE_URL: str = os.getenv("OPENAI_TTS_BASE_URL", "https://api.openai.com/v1/audio/speech")
     
+    # Smart home
+    SMART_HOME_BASE_URL: str = os.getenv("SMART_HOME_BASE_URL", "http://localhost:8080")
+
     # Communication APIs
     TELEGRAM_API_BASE_URL: str = os.getenv("TELEGRAM_API_BASE_URL", "https://api.telegram.org/bot")
     WHATSAPP_API_URL: str = os.getenv("WHATSAPP_API_URL", "https://graph.facebook.com/v18.0")

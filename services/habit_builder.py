@@ -82,22 +82,14 @@ class HabitBuilder:
         habit["best_streak"] = max(habit.get("best_streak", 0), streak)
 
     async def _llm_generate(self, prompt: str) -> Optional[str]:
+        # Routed through the shared LLM gateway (multi-provider fallback)
+        # instead of a hardcoded local endpoint.
         try:
-            import httpx
-            async with httpx.AsyncClient(timeout=20.0) as client:
-                res = await client.post(
-                    "http://localhost:8000/v1/chat/completions",
-                    json={
-                        "model": "groq",
-                        "messages": [{"role": "user", "content": prompt}],
-                        "temperature": 0.7,
-                    },
-                )
-            if res.status_code == 200:
-                return res.json()["choices"][0]["message"]["content"].strip()
+            from services.llm_gateway import llm_gateway
+            content = await llm_gateway.generate(prompt, temperature=0.7)
+            return content.strip() if content else None
         except Exception:
-            pass
-        return None
+            return None
 
     def add_habit(
         self,

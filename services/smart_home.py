@@ -85,9 +85,11 @@ class SmartHome:
         """Fallback HTTP control."""
         try:
             import httpx
+            from services.config import config
+            base = config.api_endpoints.SMART_HOME_BASE_URL.rstrip("/")
             async with httpx.AsyncClient(timeout=5.0) as client:
                 res = await client.post(
-                    f"http://localhost:8080/devices/{device_id}/control",
+                    f"{base}/devices/{device_id}/control",
                     json={"action": action, "params": params},
                 )
                 return res.status_code == 200

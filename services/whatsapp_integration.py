@@ -1,7 +1,15 @@
 """
-WhatsApp Full Integration Service
-Send/receive messages, manage chats, auto-reply, contacts.
-Uses WhatsApp Business API or web-based bridge.
+WhatsApp transport 3 of 3 — META BUSINESS CLOUD API.
+
+Official WhatsApp Business Cloud API path: webhook verification
+(X-Hub-Signature-256), verify-token handshake, template messaging.
+Used by server.py for the Meta webhook endpoints.
+
+The other two WhatsApp modules are DIFFERENT transports, not duplicates:
+- services/whatsapp_simple_bridge.py ... personal bridge (whatsapp-web.js,
+  QR pairing, real-time inbound); the server's always-on WhatsApp link.
+- services/whatsapp_service.py ......... ADB phone automation (drives the
+  Android app via taps); used by reminder_service for reminders.
 """
 import os
 import time

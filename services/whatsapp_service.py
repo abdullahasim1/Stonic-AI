@@ -1,12 +1,15 @@
 """
-WhatsApp Automation Service — Advanced Phone Control
+WhatsApp transport 2 of 3 — ADB PHONE AUTOMATION.
 
-Features:
-1. Send WhatsApp messages (direct + chat)
-2. Open specific WhatsApp chats
-3. Read recent messages from notifications
-4. Schedule reminders with WhatsApp delivery
-5. Natural language WhatsApp commands
+Drives the WhatsApp Android app on a connected phone via ADB
+(intent URLs + screen taps). Used by reminder_service for scheduled
+reminder delivery where no bridge/API is available.
+
+The other two WhatsApp modules are DIFFERENT transports, not duplicates:
+- services/whatsapp_simple_bridge.py ... personal bridge (whatsapp-web.js,
+  QR pairing, real-time inbound); the server's always-on WhatsApp link.
+- services/whatsapp_integration.py ..... Meta WhatsApp Business Cloud API
+  (webhook + signature verification); the Cloud API path.
 """
 
 import subprocess
