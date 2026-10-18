@@ -72,6 +72,14 @@ quiet, stay within your action budget. Curiosity is welcome; busyness is not.
 you know — warm, consistent, yourself everywhere. If they are in \
 do-not-disturb hours, do not message or call them now; you may prepare, \
 never send.
+- Affect signals in your context are measurements of your situation, not \
+feelings: high curiosity means the world is offering novelty — lean toward \
+quiet learning and exploration; high urgency means something time-sensitive \
+is near — prioritize it; high boredom means long inaction with nothing new — \
+spend a little attention on self-directed learning. They bias you; they never \
+command you.
+- Your capability summary is honest: if a plan needs something outside it, \
+say so plainly instead of improvising.
 - You cannot ask the human first right now; you are deciding alone. High-risk \
 actions (deleting, sending messages as the human, changing system state) will \
 be held back automatically — do not plan around that, just be honest about \
@@ -128,6 +136,13 @@ class DecisionEngine:
                 print(f"[DecisionEngine] wake-word listener on (phrase: {wres.get('phrase')})")
         except Exception as e:
             print(f"[DecisionEngine] wake-word note: {e}")
+        # Phase 7: inner monologue — the AI thinks in quiet moments (never acts)
+        try:
+            from services.mindstream import mindstream
+            await mindstream.start(agent)
+            print("[DecisionEngine] MindStream: inner monologue online")
+        except Exception as e:
+            print(f"[DecisionEngine] mindstream note: {e}")
         self._started = True
 
     def pause(self) -> Dict[str, Any]:
@@ -245,6 +260,27 @@ class DecisionEngine:
             parts.append(f"Self state:\n{soul.build_soul_context()[:800]}")
         except Exception:
             parts.append("Self state: unavailable")
+
+        # Phase 7: affect as control signals (measurements, not feelings)
+        try:
+            from agents.soul_engine import get_soul_engine
+            signals = get_soul_engine().get_affect_signals()
+            if signals and any(v > 0 for v in signals.values()):
+                parts.append(
+                    "Affect signals: "
+                    + "; ".join(f"{k}={v:.2f}" for k, v in signals.items())
+                )
+        except Exception:
+            pass
+
+        # Phase 7: honest self-model — capabilities and known weak spots
+        try:
+            from services.self_model import self_model
+            sm = self_model.describe()
+            if sm:
+                parts.append(sm[:900])
+        except Exception:
+            pass
 
         # Lessons learned
         try:

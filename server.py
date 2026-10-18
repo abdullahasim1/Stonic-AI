@@ -3185,6 +3185,42 @@ async def api_autonomy_audit(limit: int = 20):
     return JSONResponse(content={"entries": decision_engine.recent_audit(limit)})
 
 # ==========================================
+# MINDSTREAM — the AI's inner monologue (Phase 7)
+# (protected by default-deny auth like everything else)
+# ==========================================
+
+@app.get("/api/mindstream/status")
+async def api_mindstream_status():
+    """Is the inner monologue running? Pass stats."""
+    from services.mindstream import mindstream
+    return JSONResponse(content=mindstream.status())
+
+@app.get("/api/mindstream/thoughts")
+async def api_mindstream_thoughts(limit: int = 20):
+    """Recent inner thoughts (thinking is separate from acting)."""
+    from services.mindstream import mindstream
+    limit = max(1, min(int(limit or 20), 50))
+    return JSONResponse(content={"thoughts": mindstream.recent_thoughts(limit)})
+
+@app.get("/api/ideas/morning")
+async def api_morning_ideas():
+    """Ideas the AI dreamed overnight — suggestions for morning review."""
+    import json as _json
+    from pathlib import Path as _Path
+    p = _Path(__file__).parent / "data" / "morning_ideas.json"
+    try:
+        days = _json.loads(p.read_text()) if p.exists() else []
+    except Exception:
+        days = []
+    return JSONResponse(content={"days": days[:7]})
+
+@app.post("/api/people/refresh-predictions")
+async def api_refresh_predictions():
+    """Refresh theory-of-mind predictions for known people (probabilistic)."""
+    from services.relationship_memory import relationships
+    return JSONResponse(content=await relationships.refresh_predictions(force=True))
+
+# ==========================================
 # SENSES — unified perception feed (Phase 2)
 # (protected by default-deny auth like everything else)
 # ==========================================
