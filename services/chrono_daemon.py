@@ -6,6 +6,7 @@ birthday reminders, late-night coding check-ins, and dream-like memory organizat
 
 import asyncio
 import time
+import json
 import shutil
 from pathlib import Path
 from datetime import datetime
@@ -28,6 +29,15 @@ class ChronoDaemon:
         self._last_spaced_repetition = 0
         self._last_health_check = 0
         self._last_backup = 0
+        self._last_evolution = 0
+        # Self-evolution cadence: resume from the persisted timestamp so a
+        # restart doesn't trigger an immediate cycle (max once per 24h;
+        # see services/self_evolution.py). Not wired into the hot decision path.
+        try:
+            _evo_state = json.loads((Path(__file__).parent.parent / "data" / "self_evolution_state.json").read_text())
+            self._last_evolution = float(_evo_state.get("last_cycle_ts", 0) or 0)
+        except Exception:
+            pass
         self._proactive_callbacks: List = []
 
         # Intervals (seconds) - from config
@@ -112,6 +122,14 @@ class ChronoDaemon:
                 if now - self._last_backup >= self.BACKUP_INTERVAL:
                     await self._backup_databases()
                     self._last_backup = now
+
+                # 6. Self-evolution (Phase 8; max once per 24h — low cadence,
+                #    never on the hot decision path). The module enforces its
+                #    own cadence too; this gate just avoids waking it every tick.
+                from services.self_evolution import EVOLUTION_INTERVAL_SECONDS
+                if now - self._last_evolution >= EVOLUTION_INTERVAL_SECONDS:
+                    if await self._run_self_evolution():
+                        self._last_evolution = now
 
                 await asyncio.sleep(30)  # Check every 30 seconds
 
@@ -415,6 +433,22 @@ class ChronoDaemon:
 
         except Exception as e:
             print(f"ChronoDaemon backup error: {e}")
+
+    async def _run_self_evolution(self) -> bool:
+        """Phase 8: one self-evolution cycle (detect → draft → gates → sandbox → PR).
+
+        Low cadence (max once per 24h, gated in _run_loop and in the module).
+        Never raises; returns True if a cycle actually ran.
+        """
+        try:
+            from services.self_evolution import self_evolution
+            result = await self_evolution.run_cycle()
+            if result.get("ran"):
+                print(f"[Chrono] self-evolution cycle: {result.get('result')}")
+            return bool(result.get("ran"))
+        except Exception as e:
+            print(f"[Chrono] self-evolution error: {e}")
+            return False
 
     def get_status(self) -> Dict[str, Any]:
         """Return ChronoDaemon status."""
