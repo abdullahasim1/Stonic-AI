@@ -4,7 +4,7 @@ Repos, issues, PRs, commits, actions.
 """
 import os
 import httpx
-from typing import Dict, List
+from typing import Dict, List, Optional
 from services.base_integration import BaseIntegration
 
 
@@ -227,8 +227,13 @@ class GitHubIntegration(BaseIntegration):
     async def create_pull_request(
         self, repo: str, branch: str, file_path: str, content: str,
         title: str, body: str = "", base: str = "main",
+        labels: Optional[List[str]] = None,
     ) -> Dict:
-        """Branch → commit file → open PR (Contents + Pulls APIs)."""
+        """Branch → commit file → open PR (Contents + Pulls APIs).
+
+        Supports updating an existing file (fetches its blob sha) and applying
+        issue labels (e.g. ["self-evolved"]) after the PR is opened.
+        """
         if not self.is_configured:
             return {"success": False, "error": "GitHub token not configured"}
         import base64 as _b64
@@ -252,13 +257,26 @@ class GitHubIntegration(BaseIntegration):
                 if r.status_code not in (201, 222):  # 222 = already exists
                     return {"success": False, "error": f"Create branch failed: {r.text[:200]}"}
 
+                # If the file already exists on base, include its sha so the
+                # Contents API updates it instead of rejecting the commit.
+                put_body = {
+                    "message": title,
+                    "content": _b64.b64encode(content.encode()).decode(),
+                    "branch": branch,
+                }
+                r = await client.get(
+                    f"{self.base_url}/repos/{repo}/contents/{file_path}",
+                    params={"ref": base},
+                    headers=self._headers(),
+                )
+                if r.status_code == 200 and isinstance(r.json(), dict):
+                    existing_sha = (r.json() or {}).get("sha")
+                    if existing_sha:
+                        put_body["sha"] = existing_sha
+
                 r = await client.put(
                     f"{self.base_url}/repos/{repo}/contents/{file_path}",
-                    json={
-                        "message": title,
-                        "content": _b64.b64encode(content.encode()).decode(),
-                        "branch": branch,
-                    },
+                    json=put_body,
                     headers=self._headers(),
                 )
                 if r.status_code not in (200, 201):
@@ -271,7 +289,17 @@ class GitHubIntegration(BaseIntegration):
                 )
                 if r.status_code == 201:
                     data = r.json()
-                    return {"success": True, "url": data.get("html_url"), "number": data.get("number")}
+                    result = {"success": True, "url": data.get("html_url"),
+                              "number": data.get("number")}
+                    if labels:
+                        lr = await client.post(
+                            f"{self.base_url}/repos/{repo}/issues/{data.get('number')}/labels",
+                            json={"labels": labels},
+                            headers=self._headers(),
+                        )
+                        if lr.status_code not in (200, 201):
+                            result["labels_warning"] = f"labels failed: {lr.text[:150]}"
+                    return result
                 return {"success": False, "error": f"PR failed: {r.text[:200]}"}
         except Exception as e:
             return {"success": False, "error": str(e)}

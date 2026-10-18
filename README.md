@@ -43,8 +43,8 @@
 - **Human-like conversation** — shared-history callbacks, mood-calibrated humor, interruption-friendly chunked speech (`TTSEngine.speak_chunked`).
 
 ### 🧬 Self-evolution (Phase 8)
-- The AI writes its own code: detect (self-diagnosis / missing capability) → draft → **Docker-sandbox test gates** (py_compile + pyflakes + pytest) → opens a PR labeled `self-evolved`. **A human always merges** — self-written code is never auto-merged.
-- Hard guardrails: `SELF_EVOLUTION_PROTECTED_PATHS` blocks all auth/safety modules; sandbox-only execution with no network; every step audit-logged; `SELF_EVOLUTION_ENABLED` kill switch.
+- The AI writes its own code: detect (self-diagnosis code alerts / self-model capability gaps) → LLM drafts a patch or new module → **static gates on host** (py_compile + pyflakes + secret-pattern scan — analysis never executes code) → **Docker-sandbox selftest** (`--network none`; Docker unavailable = refuse, no PR) → opens a PR labeled `self-evolved`. **A human always merges** — self-written code is never auto-merged; the loop has no merge capability at all.
+- Hard guardrails: `SELF_EVOLUTION_PROTECTED_PATHS` (server.py, decision_engine.py, risk_engine.py, self_evolution.py itself + anything `.env`/secret/credential/`.pem`/`.key`) — modification attempts are BLOCKED and audit-logged as security events; max 1 candidate per cycle, max 1 cycle per 24h (chrono daemon, low cadence); every step audit-logged to `data/self_evolution.jsonl`; `SELF_EVOLUTION_ENABLED` kill switch + `POST /api/evolution/pause|resume`; observe via `GET /api/evolution/status` and `GET /api/evolution/log`.
 
 ### 🎙️ Streaming voice pipeline
 - **100% local wake word** — "hey stonic / stonic / suno / jarvis" via Vosk; offline STT (Vosk / Whisper).

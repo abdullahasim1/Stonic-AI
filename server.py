@@ -3185,6 +3185,36 @@ async def api_autonomy_audit(limit: int = 20):
     return JSONResponse(content={"entries": decision_engine.recent_audit(limit)})
 
 # ==========================================
+# SELF-EVOLUTION — Phase 8: the AI writes its own code
+# (protected by default-deny auth like everything else)
+# ==========================================
+
+@app.get("/api/evolution/status")
+async def api_evolution_status():
+    """Self-evolution loop status: enabled, paused, last cycle, guardrails, stats."""
+    from services.self_evolution import self_evolution
+    return JSONResponse(content=self_evolution.status())
+
+@app.post("/api/evolution/pause")
+async def api_evolution_pause():
+    """Kill switch: pause the self-evolution loop (no new drafts or PRs)."""
+    from services.self_evolution import self_evolution
+    return JSONResponse(content=self_evolution.pause())
+
+@app.post("/api/evolution/resume")
+async def api_evolution_resume():
+    """Resume the self-evolution loop."""
+    from services.self_evolution import self_evolution
+    return JSONResponse(content=self_evolution.resume())
+
+@app.get("/api/evolution/log")
+async def api_evolution_log(limit: int = 20):
+    """Self-evolution audit log: trigger → stage → target → blocked? → tests → PR."""
+    from services.self_evolution import self_evolution
+    limit = max(1, min(int(limit or 20), 100))
+    return JSONResponse(content={"entries": self_evolution.recent_audit(limit)})
+
+# ==========================================
 # MINDSTREAM — the AI's inner monologue (Phase 7)
 # (protected by default-deny auth like everything else)
 # ==========================================
