@@ -1,0 +1,353 @@
+/* =========================================================
+   STONIC AVATAR — holographic persona stage
+   v1.0 — audio-reactive glow driven by --voice-level (0..1)
+   ========================================================= */
+
+:root {
+  --stonic-cyan: #22d3ee;
+  --stonic-violet: #a78bfa;
+  --stonic-deep: #050914;
+  --stonic-glow: rgba(34, 211, 238, 0.55);
+}
+
+/* ---------- Stage ---------- */
+.stonic-avatar-stage {
+  --voice-level: 0;
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  max-height: 460px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 18px;
+  background:
+    radial-gradient(ellipse 70% 60% at 50% 42%, rgba(34, 211, 238, 0.10), transparent 70%),
+    radial-gradient(ellipse 50% 40% at 50% 90%, rgba(167, 139, 250, 0.08), transparent 70%),
+    var(--stonic-deep);
+}
+
+/* breathing float */
+@keyframes stonic-breathe {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50%      { transform: translateY(-9px) scale(1.012); }
+}
+
+/* ---------- Avatar frame ---------- */
+.avatar-frame {
+  position: relative;
+  width: 68%;
+  aspect-ratio: 3 / 4;
+  max-height: 88%;
+  border-radius: 46% 46% 42% 42% / 38% 38% 46% 46%;
+  overflow: hidden;
+  animation: stonic-breathe 6s ease-in-out infinite;
+  /* voice-reactive glow */
+  box-shadow:
+    0 0 calc(18px + var(--voice-level) * 70px) rgba(34, 211, 238, calc(0.35 + var(--voice-level) * 0.55)),
+    0 0 calc(60px + var(--voice-level) * 130px) rgba(167, 139, 250, calc(0.18 + var(--voice-level) * 0.35)),
+    inset 0 0 calc(24px + var(--voice-level) * 40px) rgba(34, 211, 238, calc(0.12 + var(--voice-level) * 0.25));
+  border: 1px solid rgba(34, 211, 238, 0.35);
+  transform: scale(calc(1 + var(--voice-level) * 0.035));
+  transition: box-shadow 120ms linear;
+  z-index: 3;
+}
+
+.stonic-avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 18%;
+  display: block;
+  filter: saturate(1.06) contrast(1.03);
+}
+
+/* holographic scanline sheen over the portrait */
+.avatar-frame::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    to bottom,
+    transparent 0px, transparent 3px,
+    rgba(34, 211, 238, 0.045) 3px, rgba(34, 211, 238, 0.045) 4px
+  );
+  mix-blend-mode: screen;
+}
+
+@keyframes stonic-sheen {
+  0%   { transform: translateY(-100%); }
+  100% { transform: translateY(100%); }
+}
+.avatar-frame::before {
+  content: "";
+  position: absolute;
+  left: 0; right: 0;
+  top: 0; height: 45%;
+  pointer-events: none;
+  background: linear-gradient(to bottom, transparent, rgba(160, 240, 255, 0.10), transparent);
+  animation: stonic-sheen 7s ease-in-out infinite;
+  z-index: 2;
+}
+
+/* ---------- Blink (eye-region eyelid) ---------- */
+.avatar-blink {
+  position: absolute;
+  left: 8%; right: 8%;
+  top: 33%;
+  height: 9%;
+  z-index: 4;
+  pointer-events: none;
+  background: linear-gradient(to bottom, rgba(8, 12, 24, 0) 0%, rgba(10, 16, 30, 0.85) 45%, rgba(10, 16, 30, 0.85) 55%, rgba(8, 12, 24, 0) 100%);
+  transform: scaleY(0);
+  transform-origin: center;
+  opacity: 0;
+  filter: blur(2px);
+}
+.avatar-frame.blinking .avatar-blink {
+  animation: stonic-blink 150ms ease-in-out;
+}
+@keyframes stonic-blink {
+  0%   { transform: scaleY(0);   opacity: 0; }
+  45%  { transform: scaleY(1);   opacity: 1; }
+  100% { transform: scaleY(0);   opacity: 0; }
+}
+
+/* ---------- Aura ---------- */
+.avatar-aura {
+  position: absolute;
+  width: 86%;
+  aspect-ratio: 1 / 1;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 1;
+  background: radial-gradient(circle,
+    rgba(34, 211, 238, calc(0.10 + var(--voice-level) * 0.30)) 0%,
+    rgba(167, 139, 250, calc(0.06 + var(--voice-level) * 0.18)) 45%,
+    transparent 70%);
+  transform: scale(calc(1 + var(--voice-level) * 0.22));
+  transition: transform 140ms linear;
+  filter: blur(6px);
+}
+
+/* ---------- Orbit rings ---------- */
+.avatar-orbit {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 2;
+}
+.orbit-1 {
+  width: 82%; aspect-ratio: 1/1;
+  border: 1px dashed rgba(34, 211, 238, 0.35);
+  animation: orbit-spin 26s linear infinite;
+}
+.orbit-2 {
+  width: 94%; aspect-ratio: 1/1;
+  border: 1px dotted rgba(167, 139, 250, 0.30);
+  animation: orbit-spin-rev 40s linear infinite;
+}
+.orbit-1::after, .orbit-2::after {
+  content: "";
+  position: absolute;
+  top: -4px; left: 50%;
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: var(--stonic-cyan);
+  box-shadow: 0 0 10px var(--stonic-cyan), 0 0 22px rgba(34,211,238,.6);
+}
+.orbit-2::after { background: var(--stonic-violet); box-shadow: 0 0 10px var(--stonic-violet), 0 0 22px rgba(167,139,250,.6); }
+@keyframes orbit-spin     { to { transform: rotate(360deg); } }
+@keyframes orbit-spin-rev { to { transform: rotate(-360deg); } }
+
+/* ---------- Sparkles canvas ---------- */
+.avatar-sparkles {
+  position: absolute;
+  inset: 0;
+  width: 100%; height: 100%;
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* ---------- Nameplate ---------- */
+.avatar-nameplate {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+  font-family: 'Orbitron', 'Chakra Petch', sans-serif;
+  font-size: 12px;
+  letter-spacing: 0.55em;
+  text-indent: 0.55em;
+  color: rgba(190, 242, 255, 0.92);
+  text-shadow: 0 0 12px rgba(34, 211, 238, 0.8);
+  padding: 6px 4px 6px 10px;
+  background: rgba(5, 10, 22, 0.55);
+  border: 1px solid rgba(34, 211, 238, 0.28);
+  border-radius: 999px;
+  backdrop-filter: blur(6px);
+  white-space: nowrap;
+}
+.avatar-nameplate .speaking-dot {
+  display: inline-block;
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  margin-right: 8px;
+  background: rgba(34,211,238,.35);
+  vertical-align: 1px;
+  transition: all 200ms;
+}
+.stonic-avatar-stage.speaking .avatar-nameplate .speaking-dot {
+  background: #4ade80;
+  box-shadow: 0 0 10px #4ade80;
+  animation: dot-pulse 0.9s ease-in-out infinite;
+}
+@keyframes dot-pulse { 50% { opacity: 0.45; } }
+
+/* =========================================================
+   LIVE WIDGETS — glassmorphism panels
+   ========================================================= */
+.stonic-widgets {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 12px;
+  margin-top: 14px;
+}
+.stonic-widget {
+  background: linear-gradient(160deg, rgba(13, 22, 41, 0.78), rgba(7, 12, 26, 0.82));
+  border: 1px solid rgba(34, 211, 238, 0.16);
+  border-radius: 14px;
+  padding: 12px 14px;
+  backdrop-filter: blur(10px);
+  min-height: 120px;
+  max-height: 220px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  position: relative;
+}
+.stonic-widget::before {
+  content: "";
+  position: absolute;
+  top: 0; left: 14px; right: 14px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(34,211,238,.5), transparent);
+}
+.stonic-widget h4 {
+  margin: 0 0 8px;
+  font-family: 'Chakra Petch', sans-serif;
+  font-size: 11px;
+  letter-spacing: 0.28em;
+  color: rgba(150, 225, 245, 0.85);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.stonic-widget h4 i { color: var(--stonic-cyan); font-size: 12px; }
+.stonic-widget .widget-body {
+  overflow-y: auto;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: rgba(203, 225, 240, 0.88);
+  scrollbar-width: thin;
+  scrollbar-color: rgba(34,211,238,.3) transparent;
+}
+.widget-body::-webkit-scrollbar { width: 5px; }
+.widget-body::-webkit-scrollbar-thumb { background: rgba(34,211,238,.25); border-radius: 4px; }
+
+.audit-item {
+  padding: 6px 0;
+  border-bottom: 1px dashed rgba(34,211,238,.12);
+  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  font-size: 11.5px;
+}
+.audit-item:last-child { border-bottom: none; }
+.audit-item .audit-time { color: rgba(167,139,250,.85); margin-right: 6px; }
+.audit-item .audit-decision-act { color: #4ade80; }
+.audit-item .audit-decision-nothing { color: rgba(148,163,184,.7); }
+.audit-item .audit-reason { display: block; color: rgba(160,180,200,.75); font-size: 10.5px; margin-top: 2px; }
+
+.thought-ticker {
+  font-style: italic;
+  color: rgba(196, 222, 245, 0.9);
+  min-height: 60px;
+  display: flex;
+  align-items: center;
+  transition: opacity 400ms;
+}
+.thought-ticker.fading { opacity: 0; }
+.thought-ticker .thought-prefix { color: var(--stonic-violet); font-style: normal; margin-right: 6px; }
+
+.idea-item {
+  padding: 5px 0 5px 18px;
+  position: relative;
+  border-bottom: 1px dashed rgba(167,139,250,.14);
+  font-size: 12px;
+}
+.idea-item:last-child { border-bottom: none; }
+.idea-item::before {
+  content: "✦";
+  position: absolute; left: 0;
+  color: var(--stonic-violet);
+  font-size: 10px;
+}
+
+.hud-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 2px;
+}
+.hud-stat {
+  background: rgba(34, 211, 238, 0.05);
+  border: 1px solid rgba(34,211,238,.12);
+  border-radius: 10px;
+  padding: 8px 10px;
+  text-align: center;
+}
+.hud-stat .stat-val {
+  font-family: 'Orbitron', sans-serif;
+  font-size: 19px;
+  color: #a5f3fc;
+  text-shadow: 0 0 14px rgba(34,211,238,.5);
+}
+.hud-stat .stat-label {
+  font-size: 9.5px;
+  letter-spacing: 0.18em;
+  color: rgba(148, 180, 205, 0.75);
+  margin-top: 3px;
+}
+.widget-offline {
+  color: rgba(148,163,184,.6);
+  font-size: 11.5px;
+  font-style: italic;
+}
+
+/* =========================================================
+   CHAT REFINEMENTS (non-destructive, additive only)
+   ========================================================= */
+#terminal-stream {
+  scroll-behavior: smooth;
+}
+.chat-typing-indicator .typing-dots span {
+  animation: typing-bounce 1.2s ease-in-out infinite;
+}
+.chat-typing-indicator .typing-dots span:nth-child(2) { animation-delay: 0.15s; }
+.chat-typing-indicator .typing-dots span:nth-child(3) { animation-delay: 0.3s; }
+@keyframes typing-bounce {
+  0%, 60%, 100% { transform: translateY(0); opacity: .5; }
+  30% { transform: translateY(-5px); opacity: 1; }
+}
+
+/* responsive */
+@media (max-width: 900px) {
+  .stonic-widgets { grid-template-columns: 1fr 1fr; }
+  .stonic-avatar-stage { max-height: 380px; }
+}
+@media (max-width: 560px) {
+  .stonic-widgets { grid-template-columns: 1fr; }
+}
