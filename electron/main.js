@@ -12,7 +12,7 @@ const {
   dialog,
 } = require("electron");
 const path = require("path");
-const { spawn } = require("child_process");
+const { spawn, spawnSync } = require("child_process");
 const http = require("http");
 const fs = require("fs");
 
@@ -94,6 +94,35 @@ function getPythonExecutable() {
     return venvPythonWin;
   }
   return process.platform === "win32" ? "python" : "python3";
+}
+
+// ------------------------------------------------------------------------------
+// Safe Auto-Update (runs BEFORE the backend boots)
+// git stash -> pull --ff-only -> stash pop, so the app always starts on the
+// latest main without ever touching uncommitted local work unsafely.
+// Never blocks startup long (fetch timeout ~20s); offline / diverged /
+// disabled -> skip silently and boot normally. See scripts/auto_update.py.
+// ------------------------------------------------------------------------------
+function runAutoUpdate() {
+  try {
+    if (process.env.STONIC_AUTO_UPDATE === "0") {
+      console.log("[AutoUpdate] Disabled via STONIC_AUTO_UPDATE=0");
+      return;
+    }
+    const script = path.join(PROJECT_ROOT, "scripts", "auto_update.py");
+    if (!fs.existsSync(script)) return; // e.g. packaged builds don't ship scripts/
+    const pythonBin = getPythonExecutable();
+    const res = spawnSync(pythonBin, [script, "--timeout", "20"], {
+      cwd: PROJECT_ROOT,
+      timeout: 25000,
+      encoding: "utf8",
+    });
+    const out = ((res.stdout || "") + "\n" + (res.stderr || "")).trim();
+    if (out) console.log("[AutoUpdate] " + out.split("\n").join("\n[AutoUpdate] "));
+    if (res.error) console.log("[AutoUpdate] Skipped:", res.error.message);
+  } catch (err) {
+    console.log("[AutoUpdate] Skipped:", err && err.message);
+  }
 }
 
 // ------------------------------------------------------------------------------
@@ -431,6 +460,9 @@ function setupAppMenu() {
 app.whenReady().then(async () => {
   createSplashWindow();
   setupAppMenu();
+
+  // Auto-update to latest main BEFORE the backend boots (safe: stash -> ff-only pull -> pop)
+  runAutoUpdate();
 
   // Register Global Hotkey: Ctrl+Alt+J to summon Jarvis
   try {

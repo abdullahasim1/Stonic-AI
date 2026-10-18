@@ -307,6 +307,21 @@ Stonic-AI/
 5. Security-sensitive changes (auth, exec, file I/O, messaging sends) need extra review — the default-deny model must stay intact.
 6. Open a PR against `main`; CI must pass.
 
+## Auto-update
+
+The app keeps itself on the latest `main` — you never need to `git pull` by hand.
+
+- On every app start, Electron runs `scripts/auto_update.py` **before** the
+  backend boots: `git fetch` → if behind, `git stash push` (your uncommitted
+  work) → `git pull --ff-only origin main` → `git stash pop`.
+- **Safety first:** fast-forward only, never merges/rebases/forces. Offline,
+  diverged history, or a stash conflict → it aborts, restores your working
+  tree exactly, and logs to `logs/auto_update.log` (git-ignored). Your local
+  changes are never lost.
+- Manual run: `python3 scripts/auto_update.py` (or `bash scripts/update.sh`);
+  `python3 scripts/auto_update.py --check` prints `{behind, local, remote}`.
+- Disable: `STONIC_AUTO_UPDATE=0`.
+
 ## License
 
 No license file is committed to this repository. It is a private project — do not reuse or redistribute the code without the owner's permission.
