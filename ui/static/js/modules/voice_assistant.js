@@ -542,6 +542,29 @@ function getAudioAnalyser(audioElement) {
   }
 }
 
+// ── STONIC avatar lip-sync hook (read-only): live TTS voice amplitude 0..1 ──
+// vrm_girl.js reads window.__stonicVoice.level() every frame for mouth motion.
+window.__stonicVoice = {
+  level() {
+    try {
+      if (typeof audioAnalyser !== 'undefined' && audioAnalyser && typeof audioDataArray !== 'undefined' && audioDataArray) {
+        audioAnalyser.getByteFrequencyData(audioDataArray);
+        let s = 0;
+        for (let i = 0; i < audioDataArray.length; i++) s += audioDataArray[i];
+        return Math.min(1, s / audioDataArray.length / 255);
+      }
+      if (window.speechSynthesis && window.speechSynthesis.speaking) return 0.35;
+    } catch (e) { /* noop */ }
+    return 0;
+  },
+  speaking() {
+    try {
+      if (window.speechSynthesis && window.speechSynthesis.speaking) return true;
+      return this.level() > 0.04;
+    } catch (e) { return false; }
+  }
+};
+
 function animateCore() {
   requestAnimationFrame(animateCore);
   if (!coreParticles || !coreRenderer || !coreScene || !coreCamera) return;
