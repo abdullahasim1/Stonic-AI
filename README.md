@@ -73,12 +73,6 @@ GitHub, Notion, Vercel, LinkedIn, Google Sheets, Google Calendar, Google Maps, S
 - **Dashboard / mobile / phone web UIs** — served from `ui/` (templates + static assets).
 - **REST API** — 535 unique routes; **WebSocket** realtime channel (`/ws`).
 
-### 🧍 3D avatar girl (VRM)
-The dashboard center stage renders a **real-time 3D girl** (three.js + `@pixiv/three-vrm`, pinned via importmap) — she breathes, blinks, follows your cursor with her head, and her mouth moves in sync with her real TTS voice amplitude.
-- **Use your own girl:** design her free in **VRoid Studio**, export `.vrm`, drop it at `ui/static/models/stonic.vrm` — she appears on next load (no code changes).
-- Or set `window.STONIC_VRM_URL` before the avatar script loads.
-- Default fallback model: Alicia (`vrm-c/UniVRM` test model) via CDN; if unreachable, a graceful panel explains the VRoid Studio route.
-
 ---
 
 ## Architecture
