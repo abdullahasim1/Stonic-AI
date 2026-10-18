@@ -322,6 +322,28 @@ The app keeps itself on the latest `main` — you never need to `git pull` by ha
   `python3 scripts/auto_update.py --check` prints `{behind, local, remote}`.
 - Disable: `STONIC_AUTO_UPDATE=0`.
 
+## Microphone troubleshooting (desktop app)
+
+The Electron app auto-grants mic/camera permission to the local dashboard — no
+browser prompt should appear. If the mic still doesn't work, the voice banner now
+shows the **real** error (`Mic error [Name]: message`) instead of failing silently.
+
+- **`Mic error [NotFoundError]`** — no input device visible to the app.
+  On Linux check the OS-level input:
+  ```bash
+  arecord -l                       # list capture devices
+  pavucontrol                       # → Input Devices → pick the mic, unmute, set as fallback
+  ```
+  Then restart the app (audio devices are enumerated at startup).
+- **`Mic error [NotReadableError]`** — the mic is held by another app (browser tab,
+  Zoom/Meet, etc.). Close it and retry.
+- **`Mic error [NotAllowedError]`** — permission was blocked. Restart the app;
+  the main process grants `media`/`microphone` to `http://127.0.0.1:*` on launch.
+- **`Heard nothing`** — the mic captured only silence. Speak closer / raise the
+  input volume in `pavucontrol`.
+- While listening, the voice banner shows a live level meter
+  (`Listening… ▮▮▮▯▯▯▯▯`) — if the bars never move, the OS isn't delivering audio.
+
 ## License
 
 No license file is committed to this repository. It is a private project — do not reuse or redistribute the code without the owner's permission.

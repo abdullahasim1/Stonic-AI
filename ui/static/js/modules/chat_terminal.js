@@ -138,7 +138,7 @@ function getActiveTypingIndicator() {
   return document.getElementById("chat-typing");
 }
 
-export function showLiveVoiceTranscription(text, isFinal = false) {
+export function showLiveVoiceTranscription(text, isFinal = false, isError = false) {
   const banner = document.getElementById("live-voice-banner");
   const transcriptEl = document.getElementById("live-voice-transcript");
   if (!banner || !transcriptEl) return;
@@ -150,6 +150,12 @@ export function showLiveVoiceTranscription(text, isFinal = false) {
 
   banner.style.display = "flex";
   transcriptEl.textContent = text;
+
+  if (isError) {
+    // Mic / transcription errors stay visible until dismissed — never auto-hide.
+    transcriptEl.style.color = "#ff5d5d";
+    return;
+  }
 
   if (isFinal) {
     transcriptEl.style.color = "#00f3ff";
