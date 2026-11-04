@@ -33,6 +33,7 @@ from services.trigger_bus import trigger_bus, register_default_sources
 
 DATA_DIR = Path(__file__).parent.parent / "data"
 AUDIT_PATH = DATA_DIR / "autonomy_audit.jsonl"
+STATE_PATH = DATA_DIR / "autonomy_state.json"
 
 DEFAULT_MAX_ACTIONS_PER_HOUR = 20
 
@@ -98,7 +99,13 @@ class DecisionEngine:
     """Owns autonomous choice. One instance, started with the agent."""
 
     def __init__(self) -> None:
-        self.enabled: bool = os.environ.get("AUTONOMY_ENABLED", "1") == "1"
+        # AUTONOMY_ENABLED is a hard force-disable: when it is not "1" the
+        # engine stays off regardless of any persisted pause/resume state.
+        self._env_enabled: bool = os.environ.get("AUTONOMY_ENABLED", "1") == "1"
+        # A human pause survives restarts (scan finding L2): the persisted
+        # state in data/autonomy_state.json is honoured on boot, mirroring
+        # SelfEvolution's data/self_evolution_state.json pattern.
+        self.enabled: bool = self._env_enabled and not self._load_paused()
         try:
             self.max_actions_per_hour: int = int(
                 os.environ.get("AUTONOMY_MAX_ACTIONS_PER_HOUR", str(DEFAULT_MAX_ACTIONS_PER_HOUR))
@@ -145,12 +152,32 @@ class DecisionEngine:
             print(f"[DecisionEngine] mindstream note: {e}")
         self._started = True
 
+    # ── persisted pause state (L2) ─────────────────────────────────────
+    def _load_paused(self) -> bool:
+        """Read the persisted paused flag; missing/corrupt file = not paused."""
+        try:
+            state = json.loads(STATE_PATH.read_text())
+            return bool(state.get("paused", False))
+        except Exception:
+            return False
+
+    def _save_paused(self, paused: bool) -> None:
+        try:
+            DATA_DIR.mkdir(parents=True, exist_ok=True)
+            STATE_PATH.write_text(json.dumps({"paused": paused}, indent=2))
+        except Exception:
+            pass
+
     def pause(self) -> Dict[str, Any]:
         self.enabled = False
+        self._save_paused(True)
         return {"success": True, "autonomy": "paused"}
 
     def resume(self) -> Dict[str, Any]:
-        self.enabled = True
+        self._save_paused(False)
+        # Resume honours the env force-disable: AUTONOMY_ENABLED != "1"
+        # keeps the engine off even after a resume.
+        self.enabled = self._env_enabled
         return {"success": True, "autonomy": "resumed"}
 
     def status(self) -> Dict[str, Any]:
