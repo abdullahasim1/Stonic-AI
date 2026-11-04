@@ -10,23 +10,8 @@ import uuid
 from pathlib import Path
 from datetime import datetime, timedelta
 from typing import Optional
-from dataclasses import dataclass, field
 
 from services.config import config, DATA_DIR
-
-
-@dataclass
-class CalendarEvent:
-    id: str = ""
-    title: str = ""
-    description: str = ""
-    start_time: str = ""
-    end_time: str = ""
-    location: str = ""
-    attendees: list[str] = field(default_factory=list)
-    status: str = "confirmed"
-    reminder_minutes: int = 15
-    notes_generated: str = ""
 
 
 class CalendarEngine:

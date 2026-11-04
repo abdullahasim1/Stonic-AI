@@ -11,27 +11,8 @@ import shutil
 from pathlib import Path
 from datetime import datetime, timedelta
 from typing import Optional
-from dataclasses import dataclass, field
 
 from services.config import DATA_DIR
-
-
-@dataclass
-class WatchedFolder:
-    path: str = ""
-    patterns: list[str] = field(default_factory=lambda: ["*"])
-    actions: list[str] = field(default_factory=list)
-    enabled: bool = True
-    last_scan: str = ""
-
-
-@dataclass
-class OrganizeRule:
-    name: str = ""
-    pattern: str = ""
-    destination: str = ""
-    action: str = "move"
-    enabled: bool = True
 
 
 class FileWatcher:

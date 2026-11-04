@@ -9,18 +9,8 @@ import json
 import uuid
 from datetime import datetime
 from typing import Optional
-from dataclasses import dataclass
 
 from services.config import DATA_DIR
-
-
-@dataclass
-class AutoReplyRule:
-    id: str = ""
-    trigger: str = ""
-    reply_template: str = ""
-    channel: str = "email"
-    enabled: bool = True
 
 
 class AutoReplyEngine:

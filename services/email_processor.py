@@ -13,22 +13,8 @@ from email.header import decode_header
 from pathlib import Path
 from datetime import datetime, timedelta
 from typing import Optional
-from dataclasses import dataclass, field
 
 from services.config import config, DATA_DIR
-
-
-@dataclass
-class EmailMessage:
-    id: str = ""
-    sender: str = ""
-    subject: str = ""
-    body: str = ""
-    received_at: str = ""
-    labels: list[str] = field(default_factory=list)
-    category: str = "uncategorized"
-    is_read: bool = False
-    action_taken: bool = False
 
 
 class EmailProcessor:

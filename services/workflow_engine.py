@@ -18,21 +18,6 @@ from datetime import datetime
 
 
 @dataclass
-class WorkflowStep:
-    id: str
-    name: str
-    action: str  # tool_name, "llm", or "condition"
-    params: Dict[str, Any] = field(default_factory=dict)
-    depends_on: List[str] = field(default_factory=list)
-    status: str = "pending"  # pending/running/completed/failed/skipped
-    result: Any = None
-    error: Optional[str] = None
-
-    def to_dict(self) -> Dict[str, Any]:
-        return asdict(self)
-
-
-@dataclass
 class WorkflowRun:
     id: str
     workflow_id: str

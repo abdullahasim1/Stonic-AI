@@ -6,25 +6,10 @@ import json
 from pathlib import Path
 from datetime import datetime, timedelta
 from typing import Any, Optional
-from dataclasses import dataclass, field, asdict
 from collections import Counter
 
 
 VALID_MOODS = ["happy", "sad", "angry", "anxious", "neutral", "excited", "tired"]
-
-
-@dataclass
-class MoodEntry:
-    id: str
-    mood: str
-    intensity: int  # 1-10
-    source: str  # voice, text, manual
-    context: str = ""
-    triggers: list[str] = field(default_factory=list)
-    timestamp: str = field(default_factory=lambda: datetime.now().isoformat())
-
-    def to_dict(self) -> dict[str, Any]:
-        return asdict(self)
 
 
 class MoodTracker:
