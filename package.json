@@ -1,6 +1,6 @@
 {
   "name": "jarvis-ai-command-center",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Jarvis AI Autonomous Command Center & Multi-Agent Neural OS",
   "main": "electron/main.js",
   "scripts": {
@@ -28,6 +28,14 @@
   "build": {
     "appId": "com.jarvis.ai.commandcenter",
     "productName": "Jarvis AI Command Center",
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "abdullahasim1",
+        "repo": "Stonic-AI",
+        "releaseType": "release"
+      }
+    ],
     "directories": {
       "output": "dist"
     },
@@ -126,6 +134,7 @@
   },
   "dependencies": {
     "@dietrichgebert/ponytail": "^4.9.0",
+    "electron-updater": "^6.3.9",
     "qrcode-terminal": "^0.12.0",
     "whatsapp-web.js": "^1.34.7"
   }
