@@ -126,6 +126,92 @@ function runAutoUpdate() {
 }
 
 // ------------------------------------------------------------------------------
+// Packaged App Auto-Update (VS Code style, electron-updater)
+// Two update paths, chosen by how the app runs:
+//   - Source checkout (not packaged): git auto-pull in runAutoUpdate() above,
+//     which runs BEFORE the backend boots so the backend starts on new code.
+//   - Packaged build (AppImage / NSIS): electron-updater checks GitHub
+//     Releases. The check runs in the BACKGROUND (after the backend is up)
+//     so it never delays boot; the update downloads automatically and the
+//     user is asked Restart now / Later (Later = install on next quit).
+// The repo is private, so release downloads need a token in the app's
+// environment: STONIC_UPDATE_TOKEN (falls back to GH_TOKEN) — a fine-grained
+// PAT with Contents read-only on this repo only. Without it, the check fails
+// logged-and-skipped; the app itself runs normally.
+// ------------------------------------------------------------------------------
+function runPackagedUpdate() {
+  try {
+    if (process.env.STONIC_AUTO_UPDATE === "0") {
+      console.log("[PackagedUpdate] Disabled via STONIC_AUTO_UPDATE=0");
+      return;
+    }
+    // Lazy require inside try/catch: a missing electron-updater (e.g. a dev
+    // checkout without installed deps) must never crash startup.
+    let autoUpdater;
+    try {
+      ({ autoUpdater } = require("electron-updater"));
+    } catch (e) {
+      console.log("[PackagedUpdate] electron-updater unavailable:", e.message);
+      return;
+    }
+
+    const token = process.env.STONIC_UPDATE_TOKEN || process.env.GH_TOKEN;
+    if (token) {
+      autoUpdater.setFeedURL({
+        provider: "github",
+        owner: "abdullahasim1",
+        repo: "Stonic-AI",
+        token,
+      });
+    } else {
+      console.log(
+        "[PackagedUpdate] No STONIC_UPDATE_TOKEN/GH_TOKEN set - " +
+          "private-repo update downloads need one; checks will fail until provided.",
+      );
+    }
+
+    autoUpdater.autoDownload = true;
+    autoUpdater.autoInstallOnAppQuit = true;
+    autoUpdater.on("error", (err) => {
+      console.log(
+        "[PackagedUpdate] Check failed (continuing normally):",
+        err && err.message,
+      );
+    });
+    autoUpdater.on("update-available", (info) => {
+      console.log("[PackagedUpdate] Update available:", info && info.version);
+    });
+    autoUpdater.on("update-downloaded", async (info) => {
+      console.log("[PackagedUpdate] Update downloaded:", info && info.version);
+      try {
+        const { response } = await dialog.showMessageBox({
+          type: "info",
+          title: "Update ready",
+          message: `Jarvis AI ${info && info.version} has been downloaded.`,
+          detail:
+            "Restart now to apply the update, or keep working - it will be installed automatically the next time you quit the app.",
+          buttons: ["Restart now", "Later"],
+          defaultId: 0,
+          cancelId: 1,
+        });
+        if (response === 0) autoUpdater.quitAndInstall();
+      } catch (e) {
+        console.log("[PackagedUpdate] Restart prompt failed:", e.message);
+      }
+    });
+    // Fire and forget: never awaited, never blocks startup.
+    autoUpdater.checkForUpdates().catch((err) => {
+      console.log(
+        "[PackagedUpdate] Check failed (continuing normally):",
+        err && err.message,
+      );
+    });
+  } catch (err) {
+    console.log("[PackagedUpdate] Skipped:", err && err.message);
+  }
+}
+
+// ------------------------------------------------------------------------------
 // Start Backend Server
 // ------------------------------------------------------------------------------
 async function ensureBackendServer() {
@@ -483,8 +569,13 @@ app.whenReady().then(async () => {
   createSplashWindow();
   setupAppMenu();
 
-  // Auto-update to latest main BEFORE the backend boots (safe: stash -> ff-only pull -> pop)
-  runAutoUpdate();
+  // Update path split: a source checkout git-pulls BEFORE the backend boots
+  // (safe: stash -> ff-only pull -> pop, so the backend starts on the newest
+  // code). A packaged build has no git checkout - it checks GitHub Releases
+  // in the background after the backend is up (see runPackagedUpdate below).
+  if (!app.isPackaged) {
+    runAutoUpdate();
+  }
 
   // Register Global Hotkey: Ctrl+Alt+J to summon Jarvis
   try {
@@ -527,6 +618,12 @@ app.whenReady().then(async () => {
       app.quit();
       return;
     }
+  }
+
+  // Packaged builds only: background GitHub Releases update check.
+  // Runs after the backend is healthy and is never awaited - boot is not delayed.
+  if (app.isPackaged) {
+    runPackagedUpdate();
   }
 
   createMainWindow();

@@ -322,6 +322,37 @@ The app keeps itself on the latest `main` — you never need to `git pull` by ha
   `python3 scripts/auto_update.py --check` prints `{behind, local, remote}`.
 - Disable: `STONIC_AUTO_UPDATE=0`.
 
+## Packaged app auto-update (VS Code style)
+
+The packaged desktop app updates itself from **GitHub Releases** — no git
+checkout needed on the machine running it.
+
+**How a release flows:**
+
+1. Bump `version` in `package.json`.
+2. Make sure the release workflow file is in place at
+   `.github/workflows/release.yml` (it builds on version tags).
+3. Push a tag matching the version: `git tag vX.Y.Z && git push origin vX.Y.Z`.
+4. GitHub Actions builds the Linux **AppImage** and creates a GitHub Release
+   with the update metadata (`latest-linux.yml`).
+5. Install that AppImage **once**. From then on, every launch checks the
+   latest release in the background, downloads a newer version automatically,
+   and prompts **Restart now / Later** when the download is ready (choosing
+   Later installs on the next quit).
+
+**Platform notes:**
+
+- **Linux:** auto-update works **only for the AppImage target**. The `deb` /
+  `rpm` builds cannot self-update and must be reinstalled manually.
+- **Windows:** the NSIS installer is supported by the same setup.
+- **Private repo:** releases are not public, so the packaged app needs
+  `STONIC_UPDATE_TOKEN` set in its environment (fine-grained PAT, Contents
+  read-only, this repo only — see `.env.example`). Without it, update checks
+  fail logged-and-skipped; the app itself runs normally.
+- **Source runs are unchanged:** running from a git clone keeps using the
+  git auto-pull above; the packaged updater only activates in packaged
+  builds (`app.isPackaged`). `STONIC_AUTO_UPDATE=0` disables both paths.
+
 ## Microphone troubleshooting (desktop app)
 
 The Electron app auto-grants mic/camera permission to the local dashboard — no
