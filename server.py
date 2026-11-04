@@ -4288,9 +4288,6 @@ async def api_workflow_history():
 
 # ── TIER 3: SKILL LEARNING ─────────────────────────────────────────────────
 
-@app.get("/api/skills/learned")
-async def api_learned_skills():
-    return JSONResponse(content=skill_learner.get_skills())
 
 @app.post("/api/skills/learn")
 async def api_learn_skill(payload: dict = Body(...)):
@@ -4319,9 +4316,6 @@ async def api_skill_stats():
 async def api_full_health():
     return JSONResponse(content=await self_diagnosis.run_full_check())
 
-@app.get("/api/health/report")
-async def api_health_report():
-    return JSONResponse(content=self_diagnosis.get_health_report())
 
 @app.get("/api/health/alerts")
 async def api_health_alerts(severity: str = None):
