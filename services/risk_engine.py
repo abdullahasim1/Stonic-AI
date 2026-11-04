@@ -12,6 +12,7 @@ karun?") via text/voice and waits for a yes/no. Pending confirmations can be
 approved by voice phrases ("haan", "kar do") or cancelled ("nahi", "ruko").
 """
 
+import re
 import time
 import uuid
 from enum import Enum
@@ -24,6 +25,21 @@ class RiskTier(str, Enum):
     SAFE = "safe"
     CAUTIOUS = "cautious"
     BLOCKED = "blocked"
+
+
+def _phrase_matches(phrase: str, text: str) -> bool:
+    """Whole-word / whole-phrase match (scan finding N6).
+
+    Substring matching let "looking" approve via "ok" and "know"/"not"
+    cancel via "no". A phrase only matches when it appears in the text
+    bounded by non-word characters (or string edges); multi-word phrases
+    ("kar do", "mat karo") must appear as a whole phrase.
+    """
+    phrase = (phrase or "").strip().lower()
+    if not phrase:
+        return False
+    pattern = r"(?<!\w)" + re.escape(phrase) + r"(?!\w)"
+    return re.search(pattern, text) is not None
 
 
 class RiskTierEngine:
@@ -237,14 +253,16 @@ class RiskTierEngine:
         confirm_phrases = [p.lower() for p in config.risk_tiers.VOICE_CONFIRM_PHRASES]
         cancel_phrases = [p.lower() for p in config.risk_tiers.VOICE_CANCEL_PHRASES]
 
+        # Whole-word/phrase matching (N6): "looking" must not approve via
+        # "ok", and "know"/"not"/"another" must not cancel via "no".
         # Cancel phrases win — safety first
         for phrase in cancel_phrases:
-            if phrase in text:
+            if _phrase_matches(phrase, text):
                 self._pending.pop(pending["id"], None)
                 return {"approved": False, **{k: pending[k] for k in ("tool", "args")}}
 
         for phrase in confirm_phrases:
-            if phrase in text:
+            if _phrase_matches(phrase, text):
                 self._pending.pop(pending["id"], None)
                 return {"approved": True, **{k: pending[k] for k in ("tool", "args")}}
 

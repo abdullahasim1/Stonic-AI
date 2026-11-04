@@ -50,7 +50,23 @@ SELF_EVOLUTION_PROTECTED_PATHS = frozenset({
     "services/decision_engine.py",
     "services/risk_engine.py",
     "services/self_evolution.py",  # its own guardrails — never editable by the AI
+    # Safety spine (scan finding N1): the loop must never draft changes to
+    # the sandbox it is tested in, the config its risk tiers live in, its
+    # GitHub/PR channel, its trigger plumbing, the main agent, the
+    # auto-updater that runs at every launch, or the Electron shell.
+    "services/code_pipeline.py",
+    "services/config.py",
+    "services/github_integration.py",
+    "services/trigger_bus.py",
+    "services/desktop_automation.py",
+    "agents/jarvis_agent.py",
+    "scripts/auto_update.py",
+    "electron/main.js",
 })
+
+# Directory prefixes that may never be touched at all (e.g. the test suite —
+# weakening tests would quietly weaken every gate that relies on them).
+_PROTECTED_PREFIXES = ("tests/",)
 
 # Substring guard: any path containing one of these is refused.
 _PROTECTED_SUBSTRINGS = (".env", "secret", "credential", ".pem", ".key")
@@ -109,6 +125,8 @@ def is_protected(target: str) -> bool:
     norm = os.path.normpath(p).replace("\\", "/")
     if norm in SELF_EVOLUTION_PROTECTED_PATHS:
         return True
+    if any(norm.startswith(prefix) for prefix in _PROTECTED_PREFIXES):
+        return True
     return False
 
 
@@ -137,7 +155,11 @@ RULES
 - Keep it SMALL: one focused fix or one small new module. No refactors, no new dependencies.
 - New files must live under services/, agents/, scripts/ or plugins/ and end in .py.
 - Never touch: server.py, services/decision_engine.py, services/risk_engine.py,
-  services/self_evolution.py, or any .env / secret / credential / .pem / .key path.
+  services/self_evolution.py, services/code_pipeline.py, services/config.py,
+  services/github_integration.py, services/trigger_bus.py,
+  services/desktop_automation.py, agents/jarvis_agent.py,
+  scripts/auto_update.py, electron/main.js, anything under tests/, or any
+  .env / secret / credential / .pem / .key path.
 - Code must be plain Python 3.12, stdlib only (plus imports that already exist in this repo).
 - NEVER include secrets, API keys, tokens, passwords, or placeholder credentials.
 - The selftest must exercise the change and FAIL LOUDLY (assert / raise / nonzero exit)

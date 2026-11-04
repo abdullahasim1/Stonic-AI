@@ -52,6 +52,9 @@ numpy>=1.24.0
 # Security
 cryptography==42.0.4
 
+# Code Quality (self-evolution static gate — services/self_evolution.py)
+pyflakes==3.4.0
+
 # Data
 pydantic==2.13.5
 python-dotenv==1.0.1
