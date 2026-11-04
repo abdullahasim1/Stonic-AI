@@ -8,22 +8,10 @@ Combines with traffic data for morning briefings.
 import json
 from datetime import datetime
 from typing import Optional
-from dataclasses import dataclass, field
 
 import httpx
 
 from services.config import config, DATA_DIR
-
-
-@dataclass
-class WeatherData:
-    location: str = ""
-    temperature: str = ""
-    condition: str = ""
-    humidity: str = ""
-    wind: str = ""
-    forecast: list[dict] = field(default_factory=list)
-    alerts: list[str] = field(default_factory=list)
 
 
 class WeatherTraffic:

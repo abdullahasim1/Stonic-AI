@@ -23,17 +23,6 @@ class Device:
         return asdict(self)
 
 
-@dataclass
-class PhoneNotification:
-    package: str
-    title: str
-    text: str
-    timestamp: str = field(default_factory=lambda: datetime.now().isoformat())
-
-    def to_dict(self) -> dict[str, Any]:
-        return asdict(self)
-
-
 class PhoneIntegration:
     """ADB phone control for calls, SMS, WhatsApp, contacts, notifications."""
 
