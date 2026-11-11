@@ -12,8 +12,6 @@ import time
 import os
 import sys
 import psutil
-import io
-import wave
 import base64
 import hmac
 import logging
@@ -322,14 +320,12 @@ async def lifespan(app: FastAPI):
     # ==========================================
     logger.info("Starting Jarvis AI OS v2.0.0...")
 
-    # Validate API keys
+    # Validate API keys — OpenAI is the only AI provider (Nov 2026 order)
     missing_keys = []
-    if not config.api_keys.GEMINI_API_KEY:
-        missing_keys.append("GEMINI_API_KEY")
-    if not config.api_keys.GROQ_API_KEY:
-        missing_keys.append("GROQ_API_KEY")
+    if not config.api_keys.OPENAI_API_KEY:
+        missing_keys.append("OPENAI_API_KEY")
     if missing_keys:
-        logger.warning(f"Missing API keys: {', '.join(missing_keys)} - Some features may not work")
+        logger.warning(f"Missing API keys: {', '.join(missing_keys)} - AI features (LLM/TTS/STT/vision) will not work")
 
     # Validate directories
     for dir_name, dir_path in [("data", config.paths.get("data_dir")), ("logs", config.paths.get("logs_dir"))]:
@@ -815,14 +811,14 @@ async def handle_agent_command(command: str, websocket: WebSocket, target_agent:
                 "audio_pending": bool(reply_text)
             }, websocket)
 
-            # BACKGROUND: Generate TTS audio (Gemini only) and dispatch
+            # BACKGROUND: Generate TTS audio (OpenAI only) and dispatch
             if reply_text:
                 asyncio.create_task(_generate_and_send_audio(
                     reply_text, speech_text, agent_name, emotion_str, websocket
                 ))
 
 async def _generate_and_send_audio(reply_text: str, speech_text: Optional[str], agent_name: str, emotion_str: str, websocket: WebSocket):
-    """STREAM Gemini TTS: send audio chunks the moment they arrive (voice starts in ~2-3s)."""
+    """OpenAI TTS: synthesize the reply and dispatch it as one audio chunk (OpenAI is the only TTS provider; the old Gemini streaming path was removed)."""
     try:
         # Voice barge-in: mark Stonic as speaking (wake-word 'stop/ruko' can interrupt)
         try:
@@ -835,72 +831,15 @@ async def _generate_and_send_audio(reply_text: str, speech_text: Optional[str], 
             "emotion": emotion_str,
         }, websocket)
 
-        # Language detection (same logic as synthesize)
-        has_arabic = any('\u0600' <= c <= '\u06FF' for c in (speech_text or reply_text))
-        is_urdu = has_arabic or any(w in reply_text.lower() for w in (
-            "hai", "houn", "karo", "kaisi", "kaise", "mera", "main", "acha",
-            "theek", "nahi", "haan", "pyaar", "jaan", "suno", "bolo"))
 
-        gemini_api_key = os.environ.get("GEMINI_API_KEY", "").strip()
-        TTSEngine._ensure_env_loaded()
-        gemini_api_key = os.environ.get("GEMINI_API_KEY", "").strip()
-        gemini_voice = os.environ.get("GEMINI_TTS_VOICE", "Kore").strip()
-
-        if not gemini_api_key:
+        # OpenAI TTS only — synthesize via TTSEngine (no Gemini/Edge fallback)
+        voice_key = (agent_name or "stonic").lower()
+        tts_res = await TTSEngine.synthesize(reply_text, voice_key, emotion=emotion_str, speech_text=speech_text)
+        if tts_res and tts_res.get("success") and tts_res.get("audio_base64"):
             await manager.send_personal_message({
-                "type": "audio_fallback",
-                "text": reply_text,
-                "agent": agent_name,
-                "emotion": emotion_str,
-                "speech_params": None
-            }, websocket)
-            return
-
-        total_chunks = 0
-        first_chunk_sent = False
-        pcm_buffer = bytearray()
-
-        async for chunk in TTSEngine.stream_gemini_tts(
-            text=reply_text, api_key=gemini_api_key,
-            voice_name=gemini_voice, emotion=emotion_str, is_urdu=is_urdu
-        ):
-            if chunk.get("final"):
-                break
-            audio_b64 = chunk.get("audio_b64", "")
-            if not audio_b64:
-                continue
-            import base64 as _b64
-            pcm_buffer.extend(_b64.b64decode(audio_b64))
-            total_chunks += 1
-            if not first_chunk_sent:
-                first_chunk_sent = True
-                # First chunk — tell browser streaming has begun
-                await manager.send_personal_message({
-                    "type": "audio_stream_start",
-                    "agent": agent_name,
-                    "emotion": emotion_str,
-                    "sample_rate": chunk.get("sample_rate", 24000),
-                }, websocket)
-            # Send raw PCM chunk immediately
-            await manager.send_personal_message({
-                "type": "audio_stream_chunk",
-                "audio_base64": audio_b64,
-                "agent": agent_name,
-            }, websocket)
-
-        if total_chunks > 0:
-            # Full WAV for word-sync reveal + duplex re-listen
-            buf = io.BytesIO()
-            with wave.open(buf, "wb") as wf:
-                wf.setnchannels(1)
-                wf.setsampwidth(2)
-                wf.setframerate(24000)
-                wf.writeframes(bytes(pcm_buffer))
-            full_wav_b64 = base64.b64encode(buf.getvalue()).decode("utf-8")
-            await manager.send_personal_message({
-                "type": "audio_stream_end",
-                "audio_base64": full_wav_b64,
-                "mime_type": "audio/wav",
+                "type": "audio_chunk",
+                "audio_base64": tts_res.get("audio_base64"),
+                "mime_type": tts_res.get("mime_type", "audio/mpeg"),
                 "agent": agent_name,
                 "emotion": emotion_str
             }, websocket)
@@ -1146,7 +1085,7 @@ async def api_run_code(payload: dict = Body(...)):
 
 @app.post("/api/voice/tts")
 async def api_synthesize_speech(payload: dict = Body(...)):
-    """Synthesize human-grade neural speech via Edge-TTS, ElevenLabs, or OpenAI."""
+    """Synthesize human-grade neural speech via OpenAI TTS (the only TTS provider)."""
     text = payload.get("text", "")
     speech_text = payload.get("speech_text")
     voice = payload.get("voice") or payload.get("voice_key") or payload.get("agent") or "stonic"
@@ -2070,14 +2009,14 @@ async def api_stonic_see_screen():
         return JSONResponse(content={
             "success": True,
             "frame": result["frame"],
-            "message": "Screen captured. Send to Gemini for analysis.",
+            "message": "Screen captured. Send to OpenAI for analysis.",
             "active_window": screen_capture.get_active_window_title(),
         })
     return JSONResponse(content=result)
 
 @app.post("/api/stonic/see-camera")
 async def api_stonic_see_camera(payload: dict = Body(default={})):
-    """Capture camera and send to Gemini for visual analysis."""
+    """Capture camera and send to OpenAI GPT Vision for visual analysis."""
     # Accept image from browser camera or capture from server camera
     image_payload = payload.get("image") if isinstance(payload, dict) else None
 
@@ -2092,30 +2031,24 @@ async def api_stonic_see_camera(payload: dict = Body(default={})):
     if not frame_b64:
         return JSONResponse(content={"success": False, "output": "No frame captured"})
 
-    # Strip data URL prefix for Gemini
+    # Strip data URL prefix
     if "," in frame_b64:
         frame_b64 = frame_b64.split(",", 1)[1]
 
     try:
-        import google.generativeai as genai
-        from services.config import config as _cfg
-        api_key = _cfg.api_keys.GEMINI_API_KEY
-        if not api_key:
-            return JSONResponse(content={"success": False, "output": "No Gemini API key configured"})
-
-        genai.configure(api_key=api_key)
-        model = genai.GenerativeModel("gemini-2.0-flash")
-
         import base64 as _b64
         image_bytes = _b64.b64decode(frame_b64)
-        image_part = {"mime_type": "image/jpeg", "data": image_bytes}
 
-        response = model.generate_content([
+        # OpenAI GPT Vision via the GPT-only gateway (Gemini path removed)
+        from services.llm_gateway import llm_gateway
+        analysis = await llm_gateway.generate_vision(
             "You are Stonic AI. Analyze this camera image. Identify any objects, people, animals, text, or notable things visible. Be concise — 1-2 sentences in mixed Urdu/English style like a friendly AI assistant. If someone is present, describe them briefly.",
-            image_part
-        ])
-
-        analysis = response.text.strip()
+            image_bytes,
+            mime_type="image/jpeg",
+        )
+        if not analysis:
+            return JSONResponse(content={"success": False, "output": "OpenAI vision unavailable (OPENAI_API_KEY missing or call failed)"})
+        analysis = analysis.strip()
         camera_service._last_mood = analysis[:80]
 
         return JSONResponse(content={
@@ -3032,7 +2965,7 @@ async def _start_voice_engine():
                     "emotion": emotion,
                 })
 
-            # 4. TTS audio broadcast (Gemini Urdu voice) — after chat so text is instant
+            # 4. TTS audio broadcast (OpenAI TTS) — after chat so text is instant
             try:
                 voice_command_engine.set_speaking(True)
                 if jarvis.ws_manager:

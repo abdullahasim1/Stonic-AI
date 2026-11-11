@@ -21,41 +21,29 @@ load_dotenv(dotenv_path=Path(__file__).parent / '.env', override=False)
 
 USE_REAL_AI = True
 # Loaded from .env — never hardcode API keys
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
+OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "").strip()
+OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-4o-mini").strip() or "gpt-4o-mini"
+OPENAI_API_URL = os.getenv("OPENAI_API_URL", "https://api.openai.com/v1").rstrip("/")
 
-# Initialize Gemini - using google-genai (new package)
-gemini_client = None
-if GEMINI_API_KEY:
-    try:
-        from google import genai
-        gemini_client = genai.Client(api_key=GEMINI_API_KEY)
-    except Exception as e:
-        print(f"Gemini client error: {e}")
+# OpenAI is the ONLY AI provider for Stonic (Nov 2026 order).
+openai_configured = bool(OPENAI_API_KEY)
 
-# Available models (try in order)
-GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash', 'gemini-pro']
-
-def call_gemini(prompt: str) -> str:
-    """Call Gemini API with model fallback and error handling."""
-    if not gemini_client:
+def call_openai(prompt: str) -> str:
+    """Call the OpenAI Chat Completions API. Returns text or None."""
+    if not openai_configured:
         return None
-    
-    for model in GEMINI_MODELS:
-        try:
-            response = gemini_client.models.generate_content(
-                model=model,
-                contents=prompt
+    try:
+        import httpx
+        with httpx.Client(timeout=30.0) as client:
+            res = client.post(
+                f"{OPENAI_API_URL}/chat/completions",
+                headers={"Authorization": f"Bearer {OPENAI_API_KEY}", "Content-Type": "application/json"},
+                json={"model": OPENAI_MODEL, "messages": [{"role": "user", "content": prompt}]},
             )
-            return response.text
-        except Exception as e:
-            error_msg = str(e)
-            if '429' in error_msg or 'RESOURCE_EXHAUSTED' in error_msg:
-                continue
-            elif '404' in error_msg:
-                continue
-            else:
-                continue
-    
+        if res.status_code == 200:
+            return res.json()["choices"][0]["message"]["content"].strip()
+    except Exception as e:
+        print(f"OpenAI error: {e}")
     return None
 
 # ============================================
@@ -107,15 +95,15 @@ def mock_ai_understand(user_input):
     return None, None
 
 # ============================================
-# REAL AI BRAIN (Gemini API)
+# REAL AI BRAIN (OpenAI API)
 # ============================================
 def real_ai_understand(user_input):
     """
-    Gemini API se natural language understanding.
+    OpenAI API se natural language understanding.
     Intent aur parameters extract karta hai.
     """
-    if not gemini_client:
-        return "general_chat", {"params": {}, "response": "Gemini configured nahi hai."}
+    if not openai_configured:
+        return "general_chat", {"params": {}, "response": "OpenAI configured nahi hai."}
 
     try:
         prompt = f"""You are Jarvis AI - a smart, friendly assistant. Parse this user command.
@@ -145,7 +133,7 @@ User: "{user_input}"
 
 Return ONLY valid JSON:"""
 
-        text = call_gemini(prompt)
+        text = call_openai(prompt)
 
         # Extract JSON from response
         if text and '{' in text:
@@ -160,7 +148,7 @@ Return ONLY valid JSON:"""
         return "general_chat", {"params": {}, "response": "Haan bolo?"}
 
     except Exception as e:
-        print(f"Gemini error: {e}")
+        print(f"OpenAI error: {e}")
         return "general_chat", {"params": {}, "response": "Thodi der baad try karo."}
 
 # ============================================
@@ -237,9 +225,9 @@ def execute_intent(intent, params, ai_response=""):
             speak(f"Abhi {now.strftime('%I:%M %p')} baj rahe hain.")
 
         elif intent == "joke":
-            if gemini_client:
+            if openai_configured:
                 try:
-                    text = call_gemini("Tell me a short funny joke in Hindi/Urdu")
+                    text = call_openai("Tell me a short funny joke in Hindi/Urdu")
                     if text:
                         speak(text)
                     else:
@@ -249,9 +237,9 @@ def execute_intent(intent, params, ai_response=""):
 
         elif intent == "weather":
             city = params.get("city", "Karachi")
-            if gemini_client:
+            if openai_configured:
                 try:
-                    text = call_gemini(f"What is the current weather in {city}? Reply briefly in Hindi/Urdu.")
+                    text = call_openai(f"What is the current weather in {city}? Reply briefly in Hindi/Urdu.")
                     if text:
                         speak(text)
                     else:
@@ -274,7 +262,7 @@ def process_command(user_input):
 
     ai_response = ""
     # Pehle AI se samajhne ki koshish karein
-    if USE_REAL_AI and gemini_client:
+    if USE_REAL_AI and openai_configured:
         intent, result = real_ai_understand(user_input)
         if isinstance(result, dict):
             params = result.get('params', {})

@@ -1,28 +1,67 @@
 """
 services/voice_input.py
 =======================
-Voice Input Service — Speech to Text
+Voice Input Service — Speech to Text (OpenAI Whisper API only)
 Allows user to speak instead of typing.
 Works on both Desktop and Mobile.
+
+Abdullah's order (Nov 2026): sunna bhi sirf OpenAI se — transcription
+uses the OpenAI Whisper API only. Local Whisper / Vosk / Google STT
+providers were removed (Vosk remains only as the wake-word detector
+in services/voice_command_engine.py, which is not transcription).
 """
 
 import subprocess
 import os
 import tempfile
-import json
 import threading
 from pathlib import Path
 from typing import Dict, Callable
 
+def transcribe_audio_openai(audio_path: str, language: str = None) -> Dict:
+    """Transcribe an audio file with the OpenAI Whisper API — the only STT provider.
+
+    Endpoint/model are config/env driven (OPENAI_API_URL base,
+    OPENAI_STT_MODEL, default whisper-1) so an OpenAI-compatible
+    endpoint can be pointed elsewhere by config alone.
+    """
+    try:
+        from services.config import config
+        api_key = (os.environ.get("OPENAI_API_KEY") or config.api_keys.OPENAI_API_KEY or "").strip()
+        base_url = (config.api_endpoints.OPENAI_API_URL or "https://api.openai.com/v1").rstrip("/")
+    except Exception as e:
+        return {"success": False, "error": f"STT config error: {e}"}
+    if not api_key:
+        return {"success": False, "error": "OPENAI_API_KEY not configured — OpenAI Whisper is the only STT provider"}
+    model = (os.environ.get("OPENAI_STT_MODEL") or "whisper-1").strip() or "whisper-1"
+    try:
+        import httpx
+        with open(audio_path, "rb") as f:
+            files = {"file": (os.path.basename(audio_path), f)}
+            data = {"model": model}
+            if language:
+                data["language"] = language
+            with httpx.Client(timeout=60.0) as client:
+                res = client.post(
+                    f"{base_url}/audio/transcriptions",
+                    headers={"Authorization": f"Bearer {api_key}"},
+                    files=files, data=data,
+                )
+        if res.status_code == 200:
+            return {"success": True, "text": (res.json().get("text") or "").strip(), "engine": "openai-whisper"}
+        return {"success": False, "error": f"OpenAI Whisper API error: HTTP {res.status_code}"}
+    except Exception as e:
+        return {"success": False, "error": str(e)}
+
+
 class VoiceInput:
-    """Voice input service using various STT engines."""
+    """Voice input service — OpenAI Whisper API is the only STT engine."""
 
     def __init__(self):
         self.temp_dir = Path(tempfile.gettempdir()) / "jarvis_voice"
         self.temp_dir.mkdir(exist_ok=True)
         self.listening = False
         self.callback = None
-        self._whisper_model = None  # Cache Whisper model
 
     def record_audio(self, duration: int = 5, output_path: str = None) -> Dict:
         """Record audio from microphone."""
@@ -70,82 +109,18 @@ class VoiceInput:
             if not os.path.exists(audio_path):
                 return {"success": False, "error": "No audio file found"}
 
-            # Try Whisper (OpenAI)
-            result = self._try_whisper(audio_path, language)
-            if result.get("success"):
-                return result
-
-            # Try Vosk
-            result = self._try_vosk(audio_path, language)
-            if result.get("success"):
-                return result
-
-            # Try Google Speech Recognition
-            result = self._try_google_stt(audio_path, language)
-            if result.get("success"):
-                return result
-
-            return {"success": False, "error": "No STT engine available"}
+            # OpenAI Whisper API — the only STT provider
+            return transcribe_audio_openai(audio_path, language)
         except Exception as e:
             return {"success": False, "error": str(e)}
 
-    def _try_whisper(self, audio_path: str, language: str) -> Dict:
-        """Try OpenAI Whisper for STT (cached model)."""
+    def _transcribe_audio_data(self, audio, language: str = "ur") -> Dict:
+        """Transcribe a SpeechRecognition AudioData object via OpenAI Whisper."""
         try:
-            import whisper
-            if self._whisper_model is None:
-                print("[VoiceInput] Loading Whisper model (first time only)...")
-                self._whisper_model = whisper.load_model("base")
-                print("[VoiceInput] Whisper model loaded and cached.")
-            result = self._whisper_model.transcribe(audio_path, language=language)
-            return {"success": True, "text": result["text"], "engine": "whisper"}
-        except ImportError:
-            return {"success": False, "error": "Whisper not installed"}
-        except Exception as e:
-            return {"success": False, "error": str(e)}
-
-    def _try_vosk(self, audio_path: str, language: str) -> Dict:
-        """Try Vosk for STT."""
-        try:
-            import vosk
-            import wave
-
-            wf = wave.open(audio_path, "rb")
-            if wf.getsampwidth() != 2 or wf.getframerate() != 16000:
-                return {"success": False, "error": "Audio format not supported for Vosk"}
-
-            model_lang = "vosk-model-small-urdu-0.22" if language == "ur" else "vosk-model-small-en-us-0.15"
-            model = vosk.Model(model_lang)
-            rec = vosk.KaldiRecognizer(model, wf.getframerate())
-
-            while True:
-                data = wf.readframes(4000)
-                if len(data) == 0:
-                    break
-                rec.AcceptWaveform(data)
-
-            result = json.loads(rec.FinalResult())
-            return {"success": True, "text": result.get("text", ""), "engine": "vosk"}
-        except ImportError:
-            return {"success": False, "error": "Vosk not installed"}
-        except Exception as e:
-            return {"success": False, "error": str(e)}
-
-    def _try_google_stt(self, audio_path: str, language: str) -> Dict:
-        """Try Google Speech Recognition (free, no API key)."""
-        try:
-            import speech_recognition as sr
-
-            recognizer = sr.Recognizer()
-            with sr.AudioFile(audio_path) as source:
-                audio = recognizer.record(source)
-
-            # Use Google's free speech recognition
-            lang_code = "ur-PK" if language == "ur" else "en-US"
-            text = recognizer.recognize_google(audio, language=lang_code)
-            return {"success": True, "text": text, "engine": "google"}
-        except ImportError:
-            return {"success": False, "error": "speech_recognition not installed"}
+            tmp_path = str(self.temp_dir / "sr_audio.wav")
+            with open(tmp_path, "wb") as f:
+                f.write(audio.get_wav_data())
+            return transcribe_audio_openai(tmp_path, language)
         except Exception as e:
             return {"success": False, "error": str(e)}
 
@@ -166,10 +141,10 @@ class VoiceInput:
                         with mic as source:
                             audio = recognizer.listen(source, timeout=10, phrase_time_limit=10)
 
-                        # Try Google STT
-                        lang_code = "ur-PK" if language == "ur" else "en-US"
-                        text = recognizer.recognize_google(audio, language=lang_code)
-                        callback(text)
+                        # OpenAI Whisper API — the only STT provider
+                        result = self._transcribe_audio_data(audio, language)
+                        if result and result.get("success") and result.get("text"):
+                            callback(result["text"])
 
                     except sr.WaitTimeoutError:
                         continue
@@ -186,25 +161,15 @@ class VoiceInput:
             return {"success": False, "error": str(e)}
 
     def get_available_engines(self) -> Dict:
-        """Check which STT engines are available."""
-        engines = {}
-
-        try:
-            engines["whisper"] = True
-        except ImportError:
-            engines["whisper"] = False
-
-        try:
-            engines["vosk"] = True
-        except ImportError:
-            engines["vosk"] = False
-
-        try:
-            engines["google"] = True
-        except ImportError:
-            engines["google"] = False
-
-        return engines
+        """OpenAI Whisper API is the only STT engine — available iff the key is set."""
+        available = bool(os.environ.get("OPENAI_API_KEY"))
+        if not available:
+            try:
+                from services.config import config
+                available = bool(config.api_keys.OPENAI_API_KEY)
+            except Exception:
+                pass
+        return {"openai-whisper": available}
 
     # ==========================================
     # DESKTOP SPECIFIC FEATURES
@@ -232,11 +197,13 @@ class VoiceInput:
                         with mic as source:
                             audio = recognizer.listen(source, timeout=5, phrase_time_limit=10)
 
-                        # Try Google STT
-                        lang_code = "ur-PK" if language == "ur" else "en-US"
-                        text = recognizer.recognize_google(audio, language=lang_code)
-                        print(f"[Voice] Heard: {text}")
-                        callback(text)
+                        # OpenAI Whisper API — the only STT provider
+                        result = self._transcribe_audio_data(audio, language)
+                        if result and result.get("success") and result.get("text"):
+                            text = result["text"]
+                            print(f"[Voice] Heard: {text}")
+                            callback(text)
+                            continue
 
                     except sr.WaitTimeoutError:
                         continue

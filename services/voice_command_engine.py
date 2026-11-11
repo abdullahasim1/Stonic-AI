@@ -6,10 +6,12 @@ Always-listening voice pipeline for Stonic:
   Mic → Vosk (lightweight wake detection, always on)
        → wake word detected ("hey stonic", "suno", "jarvis")
        → record until silence (max MAX_RECORD_SECONDS)
-       → Whisper (sole transcription engine — no fallbacks)
+       → OpenAI Whisper API (sole transcription engine — no fallbacks)
        → callback to agent (command executed via orchestrator + risk tiers)
 
-Design: runs fully locally on CPU. No audio ever leaves the machine.
+Design: wake detection runs fully locally on CPU (Vosk — not
+transcription). Command audio is transcribed by the OpenAI Whisper
+API only (Abdullah's Nov 2026 order: sirf OpenAI sab ke liye).
 """
 
 import asyncio
@@ -32,8 +34,6 @@ class VoiceCommandEngine:
         self._loop: Optional[asyncio.AbstractEventLoop] = None
         self._on_command: Optional[Callable] = None
         self._vosk_model = None
-        self._whisper_model = None
-        self._whisper_lock = threading.Lock()
         self._last_processed = 0.0
         self._stream_callbacks: list = []
         self._status = {
@@ -73,24 +73,6 @@ class VoiceCommandEngine:
             return self._vosk_model
         except Exception as e:
             print(f"[VoiceCommand] Vosk load failed: {e}")
-            return None
-
-    def _load_whisper(self):
-        """Load Whisper model for accurate command transcription."""
-        if self._whisper_model is not None:
-            return self._whisper_model
-        try:
-            import whisper
-            with self._whisper_lock:
-                if self._whisper_model is None:
-                    self._whisper_model = whisper.load_model(
-                        config.wake_word.WHISPER_MODEL,
-                        device=config.wake_word.WHISPER_DEVICE,
-                    )
-            print(f"[VoiceCommand] Whisper '{config.wake_word.WHISPER_MODEL}' loaded")
-            return self._whisper_model
-        except Exception as e:
-            print(f"[VoiceCommand] Whisper load failed: {e}")
             return None
 
     # ==========================================================================
@@ -134,9 +116,6 @@ class VoiceCommandEngine:
 
         self._on_command = on_command
         self._running = True
-        # Preload Whisper in background so the first spoken command doesn't
-        # pay the model-load latency (3-5s on first use otherwise)
-        threading.Thread(target=self._load_whisper, daemon=True).start()
         self._thread = threading.Thread(target=self._run_loop, daemon=True)
         self._thread.start()
         return {
@@ -337,12 +316,11 @@ class VoiceCommandEngine:
                 print(f"[VoiceCommand] Dispatch failed: {e}")
 
     def _transcribe(self, wav_bytes: bytes) -> Optional[str]:
-        """Transcribe WAV bytes with local Whisper (with 15s timeout)."""
-        model = self._load_whisper()
-        if model is None:
-            print("[VoiceCommand] Whisper unavailable — cannot transcribe")
-            return None
+        """Transcribe WAV bytes with the OpenAI Whisper API (15s timeout).
 
+        OpenAI is the only transcription provider — the local Whisper
+        model path was removed per Abdullah's Nov 2026 order.
+        """
         import tempfile
         tmp_path = None
         try:
@@ -350,21 +328,24 @@ class VoiceCommandEngine:
                 tmp.write(wav_bytes)
                 tmp_path = tmp.name
 
+            from services.voice_input import transcribe_audio_openai
             import concurrent.futures
             with concurrent.futures.ThreadPoolExecutor(max_workers=1) as executor:
                 future = executor.submit(
-                    model.transcribe, tmp_path,
-                    language=config.wake_word.WHISPER_LANGUAGE,
-                    fp16=False,
+                    transcribe_audio_openai, tmp_path,
+                    config.wake_word.WHISPER_LANGUAGE or None,
                 )
                 result = future.result(timeout=15.0)
-            return (result.get("text") or "").strip()
+            if result and result.get("success"):
+                return (result.get("text") or "").strip()
+            print(f"[VoiceCommand] OpenAI Whisper failed: {(result or {}).get('error')}")
+            return None
 
         except concurrent.futures.TimeoutError:
-            print("[VoiceCommand] Whisper timed out after 15s")
+            print("[VoiceCommand] OpenAI Whisper timed out after 15s")
             return None
         except Exception as e:
-            print(f"[VoiceCommand] Whisper failed: {e}")
+            print(f"[VoiceCommand] OpenAI Whisper failed: {e}")
             return None
         finally:
             if tmp_path and os.path.exists(tmp_path):

@@ -1,4 +1,8 @@
-"""Tests for LLM Gateway — Multi-provider LLM calls with fallback."""
+"""Tests for LLM Gateway — OpenAI-only LLM calls (GPT-only order, Nov 2026).
+
+Stonic uses OpenAI GPT for ALL LLM text + vision generation. Groq /
+Gemini / FreeLLM must never be called, even when their keys are present.
+"""
 import sys
 import os
 import pytest
@@ -18,141 +22,115 @@ def _make_gateway(**overrides):
         mock_cfg.ai_models.GROQ_MODELS = overrides.get("groq_models", ["llama-3.1-8b"])
         mock_cfg.ai_models.GEMINI_MODELS = overrides.get("gemini_models", ["gemini-1.5-flash"])
         mock_cfg.ai_models.OPENAI_MODEL = "gpt-4o-mini"
+        mock_cfg.ai_models.OPENAI_VISION_MODEL = "gpt-4o-mini"
         mock_cfg.api_endpoints.FREE_LLM_BASE_URL = ""
         mock_cfg.api_endpoints.GROQ_API_BASE_URL = "https://api.groq.com/v1"
-        mock_cfg.api_endpoints.OPENAI_API_BASE_URL = "https://api.openai.com/v1"
-        mock_cfg.timeouts.GROQ_API_TIMEOUT = 30
+        mock_cfg.api_endpoints.OPENAI_API_BASE_URL = "https://api.openai.com/v1/chat/completions"
         mock_cfg.timeouts.OPENAI_API_TIMEOUT = 30
         mock_cfg.timeouts.OPENAI_VISION_TIMEOUT = 30
-        mock_cfg.timeouts.FREELLM_TIMEOUT_READ = 30
-        mock_cfg.timeouts.FREELLM_TIMEOUT_CONNECT = 10
-        mock_cfg.timeouts.FREELLM_TIMEOUT_WRITE = 10
-        mock_cfg.timeouts.FREELLM_TIMEOUT_POOL = 10
         mock_cfg.limits.OPENAI_VISION_MAX_TOKENS = 1024
-        mock_cfg.ai_models.OPENAI_VISION_MODEL = "gpt-4o-mini"
 
         from services.llm_gateway import LLMGateway
         return LLMGateway()
+
+
+def _mock_http_client(status_code=200, content="hi from openai"):
+    mock_response = MagicMock()
+    mock_response.status_code = status_code
+    mock_response.json.return_value = {"choices": [{"message": {"content": content}}]}
+    mock_client = AsyncMock()
+    mock_client.__aenter__ = AsyncMock(return_value=mock_client)
+    mock_client.__aexit__ = AsyncMock(return_value=False)
+    mock_client.post = AsyncMock(return_value=mock_response)
+    return mock_client
 
 
 class TestLLMGateway:
     def test_init(self):
         gw = _make_gateway()
         assert gw is not None
-        assert gw.groq_api_key == ""
-        assert gw.gemini_api_key == ""
         assert gw.openai_api_key == ""
+        assert gw.gemini_client is None
 
     def test_init_with_keys(self):
         gw = _make_gateway(groq="gk", gemini="gk", openai="ok")
-        assert gw.groq_api_key == "gk"
-        assert gw.gemini_api_key == "gk"
         assert gw.openai_api_key == "ok"
 
     @pytest.mark.asyncio
     async def test_generate_returns_none_when_no_keys(self):
         gw = _make_gateway()
-        gw.gemini_client = None
-        result = await gw.generate("hello")
+        mock_client = _mock_http_client()
+        with patch("services.llm_gateway.httpx.AsyncClient", return_value=mock_client):
+            result = await gw.generate("hello")
         assert result is None
+        mock_client.post.assert_not_called()
 
     @pytest.mark.asyncio
-    async def test_generate_calls_groq_first(self):
-        gw = _make_gateway(groq="gk")
-        mock_response = MagicMock()
-        mock_response.status_code = 200
-        mock_response.json.return_value = {"choices": [{"message": {"content": "hi from groq"}}]}
+    async def test_generate_ignores_groq_and_gemini_keys(self):
+        """Groq+Gemini keys set but NO OpenAI key -> None, and no HTTP call at all."""
+        gw = _make_gateway(groq="gk", gemini="gk")
+        mock_client = _mock_http_client()
+        with patch("services.llm_gateway.httpx.AsyncClient", return_value=mock_client):
+            result = await gw.generate("hello")
+        assert result is None
+        mock_client.post.assert_not_called()
 
-        mock_client = AsyncMock()
-        mock_client.__aenter__ = AsyncMock(return_value=mock_client)
-        mock_client.__aexit__ = AsyncMock(return_value=False)
-        mock_client.post = AsyncMock(return_value=mock_response)
+    @pytest.mark.asyncio
+    async def test_generate_calls_openai_only(self):
+        """All keys set -> exactly one HTTP call, to the OpenAI endpoint, with the OpenAI model."""
+        gw = _make_gateway(groq="gk", gemini="gk", openai="ok")
+        mock_client = _mock_http_client(content="hi from openai")
 
         with patch("services.llm_gateway.httpx.AsyncClient", return_value=mock_client):
             result = await gw.generate("hello")
 
-        assert result == "hi from groq"
+        assert result == "hi from openai"
         mock_client.post.assert_called_once()
+        call = mock_client.post.call_args
+        assert call.args[0] == "https://api.openai.com/v1/chat/completions"
+        assert call.kwargs["json"]["model"] == "gpt-4o-mini"
+        assert call.kwargs["headers"]["Authorization"] == "Bearer ok"
 
     @pytest.mark.asyncio
-    async def test_generate_fallback_to_gemini(self):
-        gw = _make_gateway(groq="gk", gemini="gk")
-        gw.groq_api_key = "gk"
-        gw.gemini_api_key = "gk"
-
-        # Groq returns None (failure)
-        mock_client = AsyncMock()
-        mock_client.__aenter__ = AsyncMock(return_value=mock_client)
-        mock_client.__aexit__ = AsyncMock(return_value=False)
-        groq_resp = MagicMock()
-        groq_resp.status_code = 500
-        mock_client.post = AsyncMock(return_value=groq_resp)
-
-        # Gemini succeeds
-        mock_gemini_resp = MagicMock()
-        mock_gemini_resp.text = "hi from gemini"
-        mock_chat = MagicMock()
-        mock_chat.send_message.return_value = mock_gemini_resp
-        gw.gemini_client = MagicMock()
-        gw.gemini_client.chats.create.return_value = mock_chat
-
-        with patch("services.llm_gateway.httpx.AsyncClient", return_value=mock_client), \
-             patch("services.llm_gateway.asyncio.to_thread", new_callable=AsyncMock, return_value=mock_gemini_resp):
-            result = await gw.generate("hello")
-
-        assert result == "hi from gemini"
-
-    @pytest.mark.asyncio
-    async def test_generate_fallback_to_openai(self):
-        gw = _make_gateway(groq="gk", gemini="gk", openai="ok")
-        gw.gemini_client = None
-
-        # Groq fails
-        mock_client = AsyncMock()
-        mock_client.__aenter__ = AsyncMock(return_value=mock_client)
-        mock_client.__aexit__ = AsyncMock(return_value=False)
-        groq_resp = MagicMock()
-        groq_resp.status_code = 500
-        mock_client.post = AsyncMock(return_value=groq_resp)
-
-        with patch("services.llm_gateway.httpx.AsyncClient", return_value=mock_client), \
-             patch("services.llm_gateway.time.time", return_value=0.0):
-            await gw.generate("hello")
-
-        # OpenAI was attempted (post called multiple times: Groq + FreeLLM + OpenAI)
-        assert mock_client.post.call_count >= 2
-
-    @pytest.mark.asyncio
-    async def test_generate_returns_none_all_fail(self):
-        gw = _make_gateway()
-        gw.gemini_client = None
-        with patch("services.llm_gateway.time.time", return_value=0.0):
+    async def test_generate_returns_none_when_openai_fails(self):
+        gw = _make_gateway(openai="ok")
+        mock_client = _mock_http_client(status_code=500)
+        with patch("services.llm_gateway.httpx.AsyncClient", return_value=mock_client):
             result = await gw.generate("hello", max_retries=1)
         assert result is None
 
     @pytest.mark.asyncio
     async def test_json_detection(self):
-        gw = _make_gateway(groq="gk")
-        mock_response = MagicMock()
-        mock_response.status_code = 200
-        mock_response.json.return_value = {"choices": [{"message": {"content": '{"key":"val"}'}}]}
-
-        mock_client = AsyncMock()
-        mock_client.__aenter__ = AsyncMock(return_value=mock_client)
-        mock_client.__aexit__ = AsyncMock(return_value=False)
-        mock_client.post = AsyncMock(return_value=mock_response)
+        gw = _make_gateway(openai="ok")
+        mock_client = _mock_http_client(content='{"key":"val"}')
 
         with patch("services.llm_gateway.httpx.AsyncClient", return_value=mock_client):
             await gw.generate("return json with keys")
 
-        call_args = mock_client.post.call_args
-        # The payload should contain response_format
-        posted_json = call_args.kwargs.get("json", {})
+        posted_json = mock_client.post.call_args.kwargs.get("json", {})
         assert "response_format" in posted_json
+        assert posted_json["response_format"] == {"type": "json_object"}
 
     @pytest.mark.asyncio
-    async def test_vision_returns_none_when_no_keys(self):
-        gw = _make_gateway()
-        gw.gemini_client = None
-        result = await gw.generate_vision("describe this", b"\x89PNG")
+    async def test_vision_returns_none_when_no_openai_key(self):
+        gw = _make_gateway(gemini="gk")
+        mock_client = _mock_http_client()
+        with patch("services.llm_gateway.httpx.AsyncClient", return_value=mock_client):
+            result = await gw.generate_vision("describe this", b"\x89PNG")
         assert result is None
+        mock_client.post.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_vision_calls_openai(self):
+        gw = _make_gateway(gemini="gk", openai="ok")
+        mock_client = _mock_http_client(content="a cat on a desk")
+
+        with patch("services.llm_gateway.httpx.AsyncClient", return_value=mock_client):
+            result = await gw.generate_vision("describe this", b"\x89PNG")
+
+        assert result == "a cat on a desk"
+        mock_client.post.assert_called_once()
+        posted_json = mock_client.post.call_args.kwargs.get("json", {})
+        assert posted_json["model"] == "gpt-4o-mini"
+        content = posted_json["messages"][0]["content"]
+        assert content[1]["type"] == "image_url"
