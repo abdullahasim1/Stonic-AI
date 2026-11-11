@@ -2,12 +2,12 @@
 Vision Verify Loop — Stonic Checks Her Own Work
 ===============================================
 After executing a system action (open app, click, type, shell), Stonic takes
-a screenshot and asks Gemini Vision: "did the action succeed?"
+a screenshot and asks OpenAI GPT Vision: "did the action succeed?"
 
   action executed
     → wait VERIFY_COOLDOWN_SECONDS (UI settle)
     → screenshot
-    → Gemini Vision analysis (JSON verdict)
+    → OpenAI GPT Vision analysis via llm_gateway (JSON verdict)
     → success? → Stonic confirms warmly
       fail?   → Stonic notices, suggests/applies a fix
 
@@ -20,8 +20,6 @@ import json
 import re
 import time
 from typing import Any, Dict, Optional
-
-import httpx
 
 from services.config import config
 from services.desktop_automation import DesktopAutomation
@@ -120,68 +118,44 @@ class VisionVerifyLoop:
         }
 
     # ==========================================================================
-    # Vision model call (Gemini)
+    # Vision model call (OpenAI GPT via llm_gateway)
     # ==========================================================================
 
     async def _ask_vision(self, prompt: str, image_b64: str) -> Optional[Dict[str, Any]]:
-        """Ask Gemini Vision; parse JSON verdict from the response."""
-        api_key = config.api_keys.GEMINI_API_KEY
-        if not api_key:
+        """Ask OpenAI GPT Vision (via the GPT-only llm_gateway); parse JSON verdict."""
+        import base64
+        try:
+            image_bytes = base64.b64decode(image_b64)
+        except Exception:
             return None
 
-        model = config.function_calling.GEMINI_TOOL_MODEL
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-
-        payload = {
-            "contents": [{
-                "parts": [
-                    {"text": prompt},
-                    {
-                        "inlineData": {
-                            "mimeType": "image/png",
-                            "data": image_b64,
-                        }
-                    },
-                ]
-            }],
-            "generationConfig": {
-                "temperature": 0.1,
-                "maxOutputTokens": 200,
-            },
-        }
-
         try:
-            async with httpx.AsyncClient(timeout=config.timeouts.GEMINI_API_TIMEOUT) as client:
-                resp = await client.post(url, params={"key": api_key}, json=payload)
-                resp.raise_for_status()
-                data = resp.json()
-
-            parts = ((data.get("candidates") or [{}])[0].get("content") or {}).get("parts") or []
-            text = "".join(p.get("text", "") for p in parts)
-            if not text:
-                return None
-
-            # Extract JSON from the reply (model may wrap it in markdown)
-            cleaned = text.strip()
-            if cleaned.startswith("```"):
-                cleaned = cleaned.strip("`")
-                if cleaned.lower().startswith("json"):
-                    cleaned = cleaned[4:]
-            json_match = re.search(r"\{.*\}", cleaned, re.DOTALL)
-            if json_match:
-                try:
-                    parsed = json.loads(json_match.group(0))
-                    # Normalize values
-                    if isinstance(parsed.get("success"), str):
-                        parsed["success"] = parsed["success"].strip().lower() in ("true", "yes")
-                    return parsed
-                except json.JSONDecodeError:
-                    pass
-            return {"success": "yes" in text.lower(), "what_you_see": text[:200], "next_step": ""}
-
+            from services.llm_gateway import llm_gateway
+            text = await llm_gateway.generate_vision(prompt, image_bytes, mime_type="image/png")
         except Exception as e:
             print(f"[VisionVerify] Vision call failed: {e}")
             return None
+
+        if not text:
+            return None
+
+        # Extract JSON from the reply (model may wrap it in markdown)
+        cleaned = text.strip()
+        if cleaned.startswith("```"):
+            cleaned = cleaned.strip("`")
+            if cleaned.lower().startswith("json"):
+                cleaned = cleaned[4:]
+        json_match = re.search(r"\{.*\}", cleaned, re.DOTALL)
+        if json_match:
+            try:
+                parsed = json.loads(json_match.group(0))
+                # Normalize values
+                if isinstance(parsed.get("success"), str):
+                    parsed["success"] = parsed["success"].strip().lower() in ("true", "yes")
+                return parsed
+            except json.JSONDecodeError:
+                pass
+        return {"success": "yes" in text.lower(), "what_you_see": text[:200], "next_step": ""}
 
     # ==========================================================================
     # Stonic-style verdict phrasing (for TTS / chat reply)

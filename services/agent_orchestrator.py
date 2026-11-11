@@ -7,8 +7,9 @@ Flow:
   user command → LLM (with tools) → tool call → risk check → execute
   → (optional) vision verify → LLM sees result → reply / next tool call
 
-Supports Groq (llama tool_use) and Gemini (function_declarations) with
-automatic fallback. Multi-step: LLM can chain up to MAX_EXECUTION_STEPS tools.
+Uses OpenAI GPT function calling only (Abdullah's order, Nov 2026:
+"sirf GPT hi use ho, baqi ni"). Groq / Gemini tool paths were removed.
+Multi-step: LLM can chain up to MAX_EXECUTION_STEPS tools.
 """
 
 import asyncio
@@ -26,32 +27,30 @@ class AgentOrchestrator:
     """Multi-step tool-use loop between LLM and the local system."""
 
     def __init__(self):
-        self._groq_key = config.api_keys.GROQ_API_KEY
-        self._groq_url = config.api_endpoints.GROQ_API_BASE_URL
-        self._gemini_key = config.api_keys.GEMINI_API_KEY
-        self._tool_model = config.function_calling.GROQ_TOOL_MODEL
-        self._gemini_tool_model = config.function_calling.GEMINI_TOOL_MODEL
+        self._openai_key = config.api_keys.OPENAI_API_KEY
+        self._openai_url = config.api_endpoints.OPENAI_API_BASE_URL
+        self._tool_model = config.ai_models.OPENAI_MODEL
 
     # ==========================================================================
     # Provider calls
     # ==========================================================================
 
-    async def _call_groq_tools(
+    async def _call_openai_tools(
         self,
         messages: List[Dict[str, Any]],
         tools: List[Dict[str, Any]],
     ) -> Optional[Dict[str, Any]]:
-        """Call Groq chat.completions with tools. Returns raw response JSON."""
-        if not self._groq_key:
+        """Call OpenAI chat.completions with tools. Returns raw response JSON."""
+        if not self._openai_key:
             return None
         # Config may store the full completions URL or just the base — handle both
-        base = self._groq_url.rstrip("/")
+        base = self._openai_url.rstrip("/")
         if base.endswith("/chat/completions"):
             url = base
         else:
             url = f"{base}/chat/completions"
         headers = {
-            "Authorization": f"Bearer {self._groq_key}",
+            "Authorization": f"Bearer {self._openai_key}",
             "Content-Type": "application/json",
         }
         payload = {
@@ -62,147 +61,19 @@ class AgentOrchestrator:
             "max_tokens": 2048,
         }
         try:
-            async with httpx.AsyncClient(timeout=config.timeouts.GROQ_TOOL_TIMEOUT) as client:
+            async with httpx.AsyncClient(timeout=config.timeouts.OPENAI_API_TIMEOUT) as client:
                 resp = await client.post(url, headers=headers, json=payload)
                 resp.raise_for_status()
                 return resp.json()
         except Exception as e:
-            print(f"[Orchestrator] Groq tool call failed: {e}")
+            print(f"[Orchestrator] OpenAI tool call failed: {e}")
             return None
-
-    async def _call_gemini_tools(
-        self,
-        messages: List[Dict[str, Any]],
-        tools: List[Dict[str, Any]],
-    ) -> Optional[Dict[str, Any]]:
-        """Call Gemini with function declarations (fallback path)."""
-        if not self._gemini_key:
-            return None
-
-        def _sanitize_gemini_schema(schema: Any) -> Any:
-            if not isinstance(schema, dict):
-                return schema
-            s = dict(schema)
-            if s.get("type") == "array" and "items" not in s:
-                s["items"] = {"type": "string"}
-            if "properties" in s and isinstance(s["properties"], dict):
-                s["properties"] = {k: _sanitize_gemini_schema(v) for k, v in s["properties"].items()}
-            if "items" in s and isinstance(s["items"], dict):
-                s["items"] = _sanitize_gemini_schema(s["items"])
-            return s
-
-        # Convert OpenAI-style tools → Gemini function_declarations
-        declarations = []
-        for t in tools:
-            fn = t.get("function", {})
-            params = _sanitize_gemini_schema(fn.get("parameters", {}))
-            declarations.append({
-                "name": fn.get("name"),
-                "description": fn.get("description"),
-                "parameters": params,
-            })
-
-        # Convert messages → Gemini contents
-        contents = []
-        system_text = ""
-        for m in messages:
-            role = m.get("role")
-            content = m.get("content") or ""
-            if role == "system":
-                system_text += content + "\n"
-                continue
-            parts = []
-            if content:
-                parts.append({"text": content})
-            if role == "assistant" and m.get("tool_calls"):
-                for tc in m["tool_calls"]:
-                    fn = tc.get("function", {})
-                    parts.append({
-                        "functionCall": {
-                            "name": fn.get("name"),
-                            "args": json.loads(fn.get("arguments") or "{}"),
-                        }
-                    })
-            if role == "tool":
-                parts.append({
-                    "functionResponse": {
-                        "name": m.get("name", "tool"),
-                        "response": {"result": m.get("content", "")},
-                    }
-                })
-            if parts:
-                contents.append({
-                    "role": "model" if role == "assistant" else "user",
-                    "parts": parts,
-                })
-
-        payload: Dict[str, Any] = {
-            "contents": contents,
-            "tools": [{"functionDeclarations": declarations}],
-        }
-        if system_text.strip():
-            payload["systemInstruction"] = {"parts": [{"text": system_text.strip()}]}
-
-        url = (
-            f"https://generativelanguage.googleapis.com/v1beta/models/"
-            f"{self._gemini_tool_model}:generateContent"
-        )
-        try:
-            async with httpx.AsyncClient(timeout=config.timeouts.GEMINI_API_TIMEOUT) as client:
-                resp = await client.post(
-                    url,
-                    params={"key": self._gemini_key},
-                    json=payload,
-                )
-                resp.raise_for_status()
-                data = resp.json()
-                # Normalize Gemini response → OpenAI-ish structure
-                return self._normalize_gemini(data)
-        except Exception as e:
-            err_text = ""
-            if hasattr(e, "response") and e.response is not None:
-                err_text = f" Response: {e.response.text[:300]}"
-            print(f"[Orchestrator] Gemini tool call failed: {e}{err_text}")
-            return None
-
-    def _normalize_gemini(self, data: Dict[str, Any]) -> Dict[str, Any]:
-        """Convert Gemini generateContent response to OpenAI-like shape."""
-        candidates = data.get("candidates") or [{}]
-        cand = candidates[0] if candidates else {}
-        parts = (cand.get("content") or {}).get("parts") or []
-        text = ""
-        tool_calls = []
-        for p in parts:
-            if "text" in p:
-                text += p["text"]
-            fc = p.get("functionCall")
-            if fc:
-                tool_calls.append({
-                    "id": f"call_{len(tool_calls)}",
-                    "type": "function",
-                    "function": {
-                        "name": fc.get("name"),
-                        "arguments": json.dumps(fc.get("args") or {}),
-                    },
-                })
-        return {
-            "choices": [{
-                "message": {
-                    "role": "assistant",
-                    "content": text or None,
-                    "tool_calls": tool_calls or None,
-                }
-            }]
-        }
 
     async def _call_llm_tools(self, messages, tools):
-        """Try Groq first, then Gemini."""
-        result = await self._call_groq_tools(messages, tools)
+        """OpenAI GPT only — no other provider is ever called."""
+        result = await self._call_openai_tools(messages, tools)
         if result:
-            return result, "groq"
-        result = await self._call_gemini_tools(messages, tools)
-        if result:
-            return result, "gemini"
+            return result, "openai"
         return None, None
 
     # ==========================================================================

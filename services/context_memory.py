@@ -76,32 +76,22 @@ class ContextMemory:
         return [w for w, _ in top]
 
     async def _llm_topics(self, text: str) -> Optional[list[str]]:
+        """Extract topic keywords via the GPT-only llm_gateway."""
         try:
-            import httpx
-            async with httpx.AsyncClient(timeout=15.0) as client:
-                res = await client.post(
-                    "http://localhost:8000/v1/chat/completions",
-                    json={
-                        "model": "groq",
-                        "messages": [
-                            {
-                                "role": "user",
-                                "content": (
-                                    f"Extract 2-5 topic keywords from this text. "
-                                    f"Return ONLY a JSON array of lowercase strings. No explanation.\n\n{text[:500]}"
-                                ),
-                            }
-                        ],
-                        "temperature": 0.3,
-                    },
-                )
-            if res.status_code == 200:
-                raw = res.json()["choices"][0]["message"]["content"].strip()
+            from services.llm_gateway import llm_gateway
+            raw = await llm_gateway.generate_content(
+                "Extract 2-5 topic keywords from this text. "
+                "Return ONLY a JSON array of lowercase strings. No explanation.\n\n"
+                f"{text[:500]}",
+                temperature=0.3,
+            )
+            if raw:
+                raw = raw.strip()
                 if raw.startswith("```"):
                     raw = raw.split("\n", 1)[-1].rsplit("```", 1)[0].strip()
                 topics = json.loads(raw)
                 if isinstance(topics, list):
-                    return [str(t).lower().strip() for t in topics[:5]]
+                    return [str(x).lower().strip() for x in topics[:5]]
         except Exception:
             pass
         return None
