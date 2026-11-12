@@ -3,10 +3,22 @@
 # Understands Roman Urdu + English emotions
 # =========================================================
 
-import torch
-import torch.nn as nn
-from transformers import AutoTokenizer, AutoModel
 import numpy as np
+
+# torch/transformers are OPTIONAL: the neural emotion model uses them,
+# but the detector must still import (and the backend must still boot)
+# on machines without the heavy ML stack — keyword fallback then applies.
+try:
+    import torch
+    import torch.nn as nn
+    from transformers import AutoTokenizer, AutoModel
+    TORCH_AVAILABLE = True
+except ImportError:
+    torch = None
+    nn = None
+    AutoTokenizer = None
+    AutoModel = None
+    TORCH_AVAILABLE = False
 from pathlib import Path
 from typing import Dict, List, Tuple
 
@@ -27,23 +39,28 @@ ROMAN_URDU_KEYWORDS = {
     "stressed": ["stress", "tension", "problem", "bug", "stuck", "difficult", "mushkil", "masla"]
 }
 
-class EmotionNN(nn.Module):
-    """Neural Network for emotion classification"""
+if TORCH_AVAILABLE:
+    class EmotionNN(nn.Module):
+        """Neural Network for emotion classification"""
     
-    def __init__(self, input_size=384, hidden_size=128, num_classes=10):
-        super(EmotionNN, self).__init__()
-        self.network = nn.Sequential(
-            nn.Linear(input_size, hidden_size),
-            nn.ReLU(),
-            nn.Dropout(0.3),
-            nn.Linear(hidden_size, hidden_size // 2),
-            nn.ReLU(),
-            nn.Dropout(0.2),
-            nn.Linear(hidden_size // 2, num_classes)
-        )
+        def __init__(self, input_size=384, hidden_size=128, num_classes=10):
+            super(EmotionNN, self).__init__()
+            self.network = nn.Sequential(
+                nn.Linear(input_size, hidden_size),
+                nn.ReLU(),
+                nn.Dropout(0.3),
+                nn.Linear(hidden_size, hidden_size // 2),
+                nn.ReLU(),
+                nn.Dropout(0.2),
+                nn.Linear(hidden_size // 2, num_classes)
+            )
     
-    def forward(self, x):
-        return self.network(x)
+        def forward(self, x):
+            return self.network(x)
+else:
+    # torch not installed — neural path disabled; LocalEmotionDetector
+    # runs on its keyword fallback and never instantiates this class.
+    EmotionNN = None
 
 
 class LocalEmotionDetector:
@@ -53,7 +70,7 @@ class LocalEmotionDetector:
         self.model = None
         self.tokenizer = None
         self.emotion_model = None
-        self.device = torch.device("cpu")
+        self.device = torch.device("cpu") if TORCH_AVAILABLE else None
         _project_root = Path(__file__).parent.parent.parent
         self.model_path = _project_root / "data" / "emotion_model.pt"
         self.training_data_path = _project_root / "data" / "emotion_training.json"
@@ -63,6 +80,10 @@ class LocalEmotionDetector:
     
     def _load_model(self):
         """Load pre-trained model or create new one"""
+        if not TORCH_AVAILABLE:
+            print("torch/transformers not installed - neural emotion model disabled")
+            self._create_fallback_detector()
+            return
         try:
             # Load sentence transformer for embeddings
             print("Loading sentence transformer...")
@@ -94,6 +115,8 @@ class LocalEmotionDetector:
     
     def _get_embedding(self, text: str) -> np.ndarray:
         """Get sentence embedding using transformer"""
+        if not TORCH_AVAILABLE or getattr(self, 'tokenizer', None) is None or getattr(self, 'embed_model', None) is None:
+            return np.zeros(384)
         try:
             inputs = self.tokenizer(text, return_tensors="pt", truncation=True, max_length=128, padding=True)
             with torch.no_grad():
@@ -253,7 +276,7 @@ class LocalEmotionDetector:
     
     def learn_from_feedback(self, text: str, correct_emotion: str):
         """Learn from user feedback"""
-        if correct_emotion not in EMOTIONS:
+        if correct_emotion not in EMOTIONS or not TORCH_AVAILABLE or self.emotion_model is None:
             return False
         
         try:
