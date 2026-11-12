@@ -10,6 +10,7 @@ const {
   globalShortcut,
   shell,
   dialog,
+  session,
 } = require("electron");
 const path = require("path");
 const { spawn, spawnSync } = require("child_process");
